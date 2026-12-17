@@ -1,0 +1,14 @@
+{
+  "name": "TF.Bots",
+  "displayName": "TF.Bots",
+  "version": "0.2.0",
+  "author": "Lilisdev",
+  "description": "TowerFall bots as files: every .tfbot in <TowerFall>/Bots/ (and the bots it ships with) can be picked for a Local Play seat, in the modes its file allows. Includes the bot controllers and engines.",
+  "dll": "TF.Bots.dll",
+  "dependencies": [
+    { "name": "FortRise", "version": "5.5.0-beta.4" }
+  ],
+  "optionalDependencies": [
+    { "name": "TF.State", "version": "0.31.0" }
+  ]
+}

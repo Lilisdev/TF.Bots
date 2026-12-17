@@ -1,0 +1,328 @@
+using System;
+using System.Collections.Generic;
+using HarmonyLib;
+using Microsoft.Xna.Framework;
+using Monocle;
+using TowerFall;
+
+namespace TF.Bots.Core;
+
+/// <summary>The mod's side of BotSearch: the search's start state read from the running level
+/// (Bot.Arena fills it from its own arena instead).</summary>
+internal sealed partial class BotSearch
+{
+    // Plain reflection, not AccessTools.FieldRefAccess: that one emits IL (a DynamicMethod) the
+    // first time, and with the bot on the browser menu stayed on Loading (06/12). Read a few
+    // times per plan only.
+    static readonly System.Reflection.FieldInfo dodgeCooldownField = AccessTools.Field(typeof(Player), "dodgeCooldown"),
+        canVarJumpField = AccessTools.Field(typeof(Player), "canVarJump"), graceField = AccessTools.Field(typeof(Player), "jumpGraceCounter"),
+        dodgeEndField = AccessTools.Field(typeof(Player), "dodgeEndCounter"), dodgeStallField = AccessTools.Field(typeof(Player), "dodgeStallCounter"),
+        // Walls (SimArcher.Walls; read only when the search models them).
+        wallStickField = AccessTools.Field(typeof(Player), "wallStickMax"), autoMoveField = AccessTools.Field(typeof(Player), "autoMove"),
+        graceLedgeField = AccessTools.Field(typeof(Player), "graceLedgeDir"), jumpBufferField = AccessTools.Field(typeof(Player), "jumpBufferCounter");
+    internal static bool dodgeCooldownRef(Player p) => dodgeCooldownField != null && (bool)dodgeCooldownField.GetValue(p)!;
+    static bool canVarJumpRef(Player p) => canVarJumpField != null && (bool)canVarJumpField.GetValue(p)!;
+    static float CounterValue(System.Reflection.FieldInfo? f, Player p) => f?.GetValue(p) is Counter c ? c.Value : 0f;
+
+    // The dodge cooldown's time left (user, 11/12: "dodge cooldown should be an input to bots"): the
+    // game ends it with an action its scheduler runs 25 frames after the dodge; the scheduler's
+    // own lists hold the frames left (read by reflection, a few times a plan).
+    static readonly System.Reflection.FieldInfo? schedulerField = AccessTools.Field(typeof(Player), "scheduler"),
+        actionsField = AccessTools.Field(typeof(Scheduler), "actions"), countersField = AccessTools.Field(typeof(Scheduler), "counters");
+
+    /// <summary>Frames (60 Hz) until <paramref name="p"/>'s dodge cooldown ends; the full 25 when it
+    /// cannot be read (or the dodge is still running: the cooldown starts when it ends); 0 without one.</summary>
+    internal static int CooldownLeft(Player p)
+    {
+        if (!dodgeCooldownRef(p)) return 0;
+        try
+        {
+            if (schedulerField?.GetValue(p) is Scheduler s && actionsField?.GetValue(s) is System.Collections.Generic.List<Action> actions
+                && countersField?.GetValue(s) is System.Collections.Generic.List<float> counters)
+                for (int i = 0; i < actions.Count && i < counters.Count; i++)
+                    if (actions[i].Method.Name == "DodgeCooldown") return Math.Clamp((int)Math.Ceiling(counters[i]), 1, BotSim.DodgeCooldownTime);
+        }
+        catch (Exception) { }
+        return BotSim.DodgeCooldownTime;
+    }
+
+    /// <summary>The forward model's view of a live archer (private counters read by reflection).</summary>
+    internal static SimArcher Snapshot(Player p) => new()
+    {
+        Pos = p.Position, Speed = p.Speed, OnGround = p.OnGround, Facing = (int)p.Facing,
+        Aiming = p.Aiming, Arrows = p.Arrows.Count, Sliding = p.DodgeSliding,
+        Dodging = p.State == Player.PlayerStates.Dodging,
+        DodgeCooldown = dodgeCooldownRef(p), CanVarJump = canVarJumpRef(p),
+        Grace = (int)CounterValue(graceField, p), DodgeEnd = (int)CounterValue(dodgeEndField, p), DodgeStall = (int)CounterValue(dodgeStallField, p),
+        // The game's cooldown is a scheduled action: its frames left read from the scheduler (the
+        // full 25 when unreadable: worst case for the bot); see AddFoe for the enemy's.
+        // While dodging the cooldown is not counting yet (BotSim starts it when the dodge ends).
+        CooldownLeft = p.State == Player.PlayerStates.Dodging ? 0 : CooldownLeft(p),
+    };
+
+    /// <summary>The wall and ledge state of a live archer (SimArcher.Walls): the ledge hang, the
+    /// wall stick, the autoMove with its frames left (the scheduler's FinishAutoMove), the
+    /// grace ledge direction, the jump buffer.</summary>
+    static void SnapshotWalls(Player p, ref SimArcher a)
+    {
+        a.Walls = true;
+        a.Ledge = p.State == Player.PlayerStates.LedgeGrab;
+        if (wallStickField?.GetValue(p) is float stick) a.WallStick = Math.Max(0f, stick - 0.5f);
+        a.AutoMove = autoMoveField?.GetValue(p) is int am ? am : 0;
+        a.GraceLedgeDir = graceLedgeField?.GetValue(p) is int gl ? gl : 0;
+        a.JumpBuffer = (int)Math.Ceiling(CounterValue(jumpBufferField, p));
+        a.AutoMoveLeft = a.AutoMove != 0 ? ScheduledFrames(p, "FinishAutoMove", BotSim.WallJumpAutoMove) : 0;
+    }
+
+    /// <summary>Frames left before the scheduler runs <paramref name="method"/> (<paramref name="fallback"/> when unreadable).</summary>
+    static int ScheduledFrames(Player p, string method, int fallback)
+    {
+        try
+        {
+            if (schedulerField?.GetValue(p) is Scheduler s && actionsField?.GetValue(s) is System.Collections.Generic.List<Action> actions
+                && countersField?.GetValue(s) is System.Collections.Generic.List<float> counters)
+                for (int i = 0; i < actions.Count && i < counters.Count; i++)
+                    if (actions[i].Method.Name == method) return Math.Max(1, (int)Math.Ceiling(counters[i]));
+        }
+        catch (Exception) { }
+        return fallback;
+    }
+
+    /// <summary>The bot ping's buttons not yet applied (BotInput fills them before each plan).</summary>
+    internal readonly SimInput[] ModPending = new SimInput[MaxPending];
+    internal int ModPendingCount;
+
+    readonly List<Vector2> pathBuffer = new(H);
+    Player me = null!;
+    readonly Player[] foes = new Player[MaxFoes];
+
+    /// <summary>Searches from the level's current state (see <see cref="Run"/>).</summary>
+    public void Search(Level level, Player me, bool prevJump, bool prevDodge, BotMacro? running, int runningClock, BotMacro? goTo)
+    {
+        this.me = me;
+        var start = Snapshot(me);
+        if (ModelsWalls) SnapshotWalls(me, ref start);
+        Begin(BotWorld.For(level), start);
+        if (PlansFromNow) SetPending(ModPending.AsSpan(0, ModPendingCount));
+        Paths = BotPaths.For(level);
+        BlastBackPx = BotBlast.GameBackPx;
+        if (ModelsBlasts) SetShotBlast(NextShotBlast(me));
+        if (ModelsSpecials != 0) SetShotKind(NextShotKind(me));
+        GatherFoes(level);
+        GatherAllies(level);
+        GatherArrows(level);
+        GatherPickups(level);
+        Run(prevJump, prevDodge, running, runningClock, goTo);
+    }
+
+    /// <summary>The running shot's release checked against the teammates from the level's current
+    /// state (BotBrain.ReleaseNext; see <see cref="ReleaseMeetsAlly(BotMacro, int, bool, bool)"/>).</summary>
+    public bool ReleaseMeetsAlly(Level level, Player me, bool prevJump, bool prevDodge, BotMacro shot, int clock)
+    {
+        this.me = me;
+        var start = Snapshot(me);
+        if (ModelsWalls) SnapshotWalls(me, ref start);
+        Begin(BotWorld.For(level), start);
+        GatherAllies(level);
+        return ReleaseMeetsAlly(shot, clock, prevJump, prevDodge);
+    }
+
+    void GatherFoes(Level level)
+    {
+        int n = 0;
+        // Nearest enemies first (ties: lower player index), kept sorted by insertion: the first
+        // one replies in the search.
+        foreach (var e in level[GameTags.Player])
+        {
+            if (e is not Player p || p == me || p.Dead || !me.IsEnemy(p)) continue;
+            float d = ArrowPath.Distance(me.Position, p.Position);
+            int at = n;
+            while (at > 0 && Closer(d, p.PlayerIndex, foes[at - 1])) at--;
+            if (at >= MaxFoes) continue;
+            for (int k = Math.Min(n, MaxFoes - 1); k > at; k--) foes[k] = foes[k - 1];
+            foes[at] = p;
+            if (n < MaxFoes) n++;
+        }
+        for (int f = 0; f < n; f++)
+        {
+            var foe = Snapshot(foes[f]);
+            if (ModelsWalls) SnapshotWalls(foes[f], ref foe);
+            AddFoe(foe, ModelsBlasts ? NextShotBlast(foes[f]) : BlastKind.None, ModelsSpecials != 0 ? NextShotKind(foes[f]) : ArrowKind.Normal);
+        }
+    }
+
+    /// <summary>Teammates (not enemies by the game's own Player.IsEnemy: both archers in Quest and
+    /// Dark World, a team in team Versus) the bot's arrows can hurt (the game's Session.CanHurtPlayer:
+    /// all of them unless the no-friendly-fire variant is on), in the level's order (at most three
+    /// others: MaxAllies holds them all).</summary>
+    void GatherAllies(Level level)
+    {
+        int n = 0;
+        foreach (var e in level[GameTags.Player])
+        {
+            if (n >= MaxAllies) break;
+            if (e is not Player p || p == me || p.Dead || me.IsEnemy(p) || !level.Session.CanHurtPlayer(me.PlayerIndex, p.PlayerIndex)) continue;
+            var ally = Snapshot(p);
+            if (ModelsWalls) SnapshotWalls(p, ref ally);
+            // A bot teammate on this device: its running macro (AllyPlan), its archer InputDelay frames behind its brain.
+            if (BotInput.RunningOf(p.PlayerIndex) is (BotMacro plan, int clock)) AddAlly(ally, plan, clock - InputDelay);
+            else AddAlly(ally);
+            n++;
+        }
+    }
+
+    bool Closer(float d, int index, Player other)
+    {
+        float od = ArrowPath.Distance(me.Position, other.Position);
+        return d < od || (d == od && index < other.PlayerIndex);
+    }
+
+    void GatherArrows(Level level)
+    {
+        int n = 0;
+        foreach (var e in level[GameTags.Arrow])
+        {
+            if (n >= MaxArrows) break;
+            if (e is not Arrow arrow) continue;
+            var raw = KindOf(arrow);
+            var kind = ModelsSpecials != 0 ? Modelled(raw) : ArrowKind.Normal;
+            // A drill inside a solid is still on its way (ArrowStates.Drilling).
+            bool flying = ArrowPath.Flying(arrow) || (kind == ArrowKind.Drill && arrow.State == Arrow.ArrowStates.Drilling);
+            int index = -1;
+            if (arrow.Dangerous && flying)
+            {
+                var path = kind == ArrowKind.Normal ? ArrowPath.Predict(level, arrow, H, 1f, pathBuffer) : PredictSpecial(level, arrow, kind);
+                uint hurts = arrow.CannotHit != me ? 1u : 0u;
+                for (int f = 0; f < foeCount; f++) if (arrow.CannotHit != foes[f]) hurts |= 2u << f;
+                index = AddArrow(path, hurts, raw);
+                if (kind == ArrowKind.Prism) MarkPrism(index);
+                // A bolt or feather is flown again in each run toward that run's archer.
+                if (Seeks(kind))
+                {
+                    uint who = arrow.PlayerIndex != me.PlayerIndex ? 1u : 0u;
+                    for (int f = 0; f < foeCount; f++) if (arrow.PlayerIndex != foes[f].PlayerIndex) who |= 2u << f;
+                    AddSeekingArrow(index, kind, arrow.Position, arrow.Speed, ArrowPath.ShootingCounter(arrow), 0, 0, who);
+                }
+                n++;
+            }
+            if (ModelsBlasts) GatherBlast(level, arrow, flying, index);
+            // A trigger arrow of a live archer: it blasts the others coming near it (its owner detonates it).
+            if (kind == ArrowKind.Trigger && (flying ? index >= 0 : arrow.State == Arrow.ArrowStates.Stuck || arrow.State == Arrow.ArrowStates.LayingOnGround) && OwnerAlive(level, arrow.PlayerIndex))
+            {
+                uint who = arrow.PlayerIndex != me.PlayerIndex ? 1u : 0u;
+                for (int f = 0; f < foeCount; f++) if (arrow.PlayerIndex != foes[f].PlayerIndex) who |= 2u << f;
+                AddTrigger(flying ? index : -1, arrow.Position, who);
+            }
+        }
+        if ((ModelsSpecials & SpecialBit(ArrowKind.Bramble)) != 0) GatherBrambles(level);
+    }
+
+    // Special arrows (ModelsSpecials; docs/bot.md, "Special arrows in the search"): LaserArrow's
+    // Bounced (bounces made, of LaserBounces), Brambles' delayAlarm (frames before a patch hurts).
+    static readonly System.Reflection.PropertyInfo? laserBouncedProp = AccessTools.Property(typeof(LaserArrow), "Bounced");
+    static readonly System.Reflection.FieldInfo? brambleDelayField = AccessTools.Field(typeof(Brambles), "delayAlarm");
+    readonly Vector2[] seekBuffer = new Vector2[4];
+
+    static bool OwnerAlive(Level level, int index)
+    {
+        foreach (var e in level[GameTags.Player]) if (e is Player p && p.PlayerIndex == index) return !p.Dead;
+        return false;
+    }
+
+    /// <summary>The kind of a game arrow (ArrowKind numbers the game's ArrowTypes; bombs only for
+    /// the value features: ModelsSpecials never holds them).</summary>
+    static ArrowKind KindOf(Arrow arrow) => arrow switch
+    {
+        SuperBombArrow => ArrowKind.SuperBomb, BombArrow => ArrowKind.Bomb, LaserArrow => ArrowKind.Laser, DrillArrow => ArrowKind.Drill, BrambleArrow => ArrowKind.Bramble,
+        BoltArrow => ArrowKind.Bolt, FeatherArrow => ArrowKind.Feather,
+        _ => arrow.ArrowType is ArrowTypes.Trigger or ArrowTypes.Prism ? (ArrowKind)(int)arrow.ArrowType : ArrowKind.Normal,
+    };
+
+    /// <summary>A special arrow's path by BotSpecials (a laser with its bounces left, a drill in or
+    /// past its solid, a bolt or feather seeking the archers other than its owner where they are
+    /// now); a bramble arrow that sticks within the horizon leaves a patch (the arena's diamond,
+    /// BrambleDelay frames later: approximated).</summary>
+    List<Vector2> PredictSpecial(Level level, Arrow arrow, ArrowKind kind)
+    {
+        int bounces = kind == ArrowKind.Laser && laserBouncedProp?.GetValue(arrow) is int b ? b : 0;
+        int drill = kind != ArrowKind.Drill ? 0 : arrow.State == Arrow.ArrowStates.Drilling ? 1 : arrow.HasDrilled ? 2 : 0;
+        int n = 0;
+        if (kind is ArrowKind.Bolt or ArrowKind.Feather)
+            foreach (var e in level[GameTags.Player])
+                if (e is Player p && !p.Dead && p.PlayerIndex != arrow.PlayerIndex && n < seekBuffer.Length) seekBuffer[n++] = p.Position;
+        bool stuck = BotSpecials.Predict(world, kind, arrow.Position, arrow.Speed, ArrowPath.ShootingCounter(arrow), bounces, drill, 0, 0, seekBuffer.AsSpan(0, n), H, pathBuffer);
+        if (stuck && kind == ArrowKind.Bramble)
+            AddBramble(pathBuffer.Count > 0 ? pathBuffer[^1] : arrow.Position, pathBuffer.Count + BotSpecials.BrambleDelay, BotSpecials.BrambleRadius);
+        return pathBuffer;
+    }
+
+    /// <summary>The level's bramble patches (Brambles pieces, every layer): deadly where their
+    /// collider is, from when their growth delay (delayAlarm) runs out.</summary>
+    void GatherBrambles(Level level)
+    {
+        foreach (var layer in level.Layers.Values)
+            foreach (var piece in layer.GetList<Brambles>())
+            {
+                if (piece.Collider == null) continue;
+                bool growing = brambleDelayField?.GetValue(piece) is Alarm delay && delay.Active;
+                // Not collidable and not growing: dying or gone (harmless).
+                if (!growing && !piece.Collidable) continue;
+                int from = growing ? (int)Math.Ceiling(((Alarm)brambleDelayField!.GetValue(piece)!).FramesLeft) - 1 : 0;
+                var c = piece.Collider;
+                AddBramble(new Vector2(c.AbsoluteLeft + c.Width / 2f, c.AbsoluteTop + c.Height / 2f), from, 0f, new Vector2(c.Width / 2f, c.Height / 2f));
+            }
+    }
+
+    // The bombs' fuses (BombArrow / SuperBombArrow's private explodeAlarm: a Persist alarm of 50
+    // frames started on the shot, stopped when the arrow is dropped; Explode when it runs out).
+    static readonly System.Reflection.FieldInfo? bombAlarmField = AccessTools.Field(typeof(BombArrow), "explodeAlarm"),
+        superAlarmField = AccessTools.Field(typeof(SuperBombArrow), "explodeAlarm");
+    readonly List<Vector2> blastPathBuffer = new(H + LateBlastFrames);
+
+    /// <summary>A lit bomb (ModelsBlasts): its blast at the frame its fuse runs out, where it is
+    /// then (a flying one along its predicted path), <see cref="BotBlast.GameBackPx"/> behind its tip
+    /// as the game's Explode. <paramref name="index"/>: its AddArrow index while flying (a catch defuses it).</summary>
+    void GatherBlast(Level level, Arrow arrow, bool flying, int index)
+    {
+        var kind = arrow is SuperBombArrow ? BlastKind.Super : arrow is BombArrow ? BlastKind.Bomb : BlastKind.None;
+        if (kind == BlastKind.None) return;
+        if ((kind == BlastKind.Super ? superAlarmField : bombAlarmField)?.GetValue(arrow) is not Alarm alarm || !alarm.Active) return;
+        // The alarm counts down after the arrow's move each update and fires at 0: search frame t
+        // is update t + 1.
+        int at = Math.Max(0, (int)Math.Ceiling(alarm.FramesLeft) - 1);
+        if (at >= H + LateBlastFrames) return;
+        var tip = arrow.Position;
+        var heading = new Vector2((float)Math.Cos(arrow.Direction), (float)Math.Sin(arrow.Direction));
+        if (flying)
+        {
+            var path = ArrowPath.Predict(level, arrow, at + 2, 1f, blastPathBuffer);
+            if (path.Count > 0)
+            {
+                int k = Math.Min(at, path.Count - 1);
+                tip = path[k];
+                var prev = k > 0 ? path[k - 1] : arrow.Position;
+                if (tip != prev) heading = tip - prev;
+            }
+        }
+        AddBlast(BotBlast.Centre(world, tip, heading, BlastBackPx), at, kind, index);
+    }
+
+    /// <summary>The blast of the arrow <paramref name="p"/> fires next: its quiver's first (the game
+    /// shoots ArrowList.UseArrow's Arrows[0]; specials are sorted before normal arrows).</summary>
+    static BlastKind NextShotBlast(Player p) => p.Arrows.Count == 0 ? BlastKind.None : p.Arrows.Arrows[0] switch
+    {
+        ArrowTypes.Bomb => BlastKind.Bomb, ArrowTypes.SuperBomb => BlastKind.Super, _ => BlastKind.None,
+    };
+
+    /// <summary>The kind of the arrow <paramref name="p"/> fires next: its quiver's first (ArrowKind
+    /// numbers the game's ArrowTypes).</summary>
+    static ArrowKind NextShotKind(Player p) => p.Arrows.Count == 0 ? ArrowKind.Normal : (ArrowKind)(int)p.Arrows.Arrows[0];
+
+    void GatherPickups(Level level)
+    {
+        foreach (var e in level[GameTags.Arrow])
+            if (e is Arrow a && (a.State == Arrow.ArrowStates.Stuck || a.State == Arrow.ArrowStates.LayingOnGround)) AddPickup(a.Position, false);
+        foreach (var e in level[GameTags.TreasureChest])
+            if (e is TreasureChest c && c.State == TreasureChest.States.Closed) AddPickup(c.Position, true);
+    }
+}

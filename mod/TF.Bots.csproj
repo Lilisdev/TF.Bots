@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- TF.Bots, the FortRise mod (installed as Mods/Lili.TF.Bots/, shown as TF.Bots): loads .tfbot files
+       for Local Play. The reader (../src/TfBot) is compiled in, so the mod is one DLL. Game and FortRise are
+       references only, never shipped (no TowerFall file in this repository):
+         dotnet build mod -c Release -p:TowerFallRefs=DIR
+       TowerFallRefs: the FortRise-patched game's folder (TowerFall.Patch.dll with FortRise patched in, FNA.dll,
+       Microsoft.Extensions.Logging.Abstractions.dll and 0Harmony.dll). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>TF.Bots</AssemblyName>
+    <RootNamespace>TF.Bots</RootNamespace>
+    <TowerFallRefs Condition="'$(TowerFallRefs)' == ''">$(MSBuildThisFileDirectory)../.refs/towerfall</TowerFallRefs>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Core/BotValue.bin" LogicalName="TF.Bots.Core.BotValue.bin" />
+    <EmbeddedResource Include="Core/NeuralPolicy.bin" LogicalName="TF.Bots.Core.NeuralPolicy.bin" />
+    <Reference Include="0Harmony"><HintPath>$(TowerFallRefs)/0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Compile Include="../src/TfBot/*.cs" Link="TfBot/%(Filename)%(Extension)" />
+    <Reference Include="TowerFall"><HintPath>$(TowerFallRefs)/TowerFall.Patch.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="FNA"><HintPath>$(TowerFallRefs)/FNA.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Microsoft.Extensions.Logging.Abstractions"><HintPath>$(TowerFallRefs)/Microsoft.Extensions.Logging.Abstractions.dll</HintPath><Private>false</Private></Reference>
+    <None Include="meta.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="bots/*.tfbot" CopyToOutputDirectory="PreserveNewest" LinkBase="bots" />
+  </ItemGroup>
+</Project>

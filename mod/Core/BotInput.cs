@@ -1,0 +1,712 @@
+using System;
+using System.Collections.Generic;
+using HarmonyLib;
+using Microsoft.Xna.Framework;
+using Monocle;
+using TowerFall;
+
+namespace TF.Bots.Core;
+
+/// <summary>The bot's controller (docs/bot.md): a PlayerInput the game reads like any other,
+/// whose buttons come from the running level, one decision per game update. In order: reflexes
+/// (an arrow that will hit it → shoot it down if a shot can meet it in time, else dodge just
+/// before it lands: a dodging archer catches it), then the search brain (BotBrain) at 60 steps a
+/// second; the older rules (kill shot, path steering) only when the game runs at another rate. Only the level's state is
+/// read (no clock, no own random): every page computes the same buttons.</summary>
+public sealed class BotInput : PlayerInput
+{
+    readonly Subtexture icon;
+
+    // Buttons held this update and the previous one (Pressed = held now, not before).
+    bool jump, shoot, dodge, prevJump, prevShoot, prevDodge;
+    int moveX, moveY;
+    Vector2 aim;
+    // A planned shot: aim held with SHOOT down this update, released on the next.
+    Vector2? release;
+    int menuTick, debugClock;
+    float scanClock;
+
+    public BotInput() : this(null) { }
+
+    /// <summary>A bot seat playing <paramref name="kindId"/> (BotRegistry id; null: the one picked in OPTIONS).</summary>
+    public BotInput(string? kindId)
+    {
+        icon = BotIcon.Get() ?? TFGame.MenuAtlas["controls/xb360/player1"];
+        KindId = kindId;
+    }
+
+    /// <summary>User 13/12: each bot seat can play its own bot (Oracle, a style, the neural bot, a mod's),
+    /// set by the seat menus; null follows OPTIONS > Bot.</summary>
+    public string? KindId { get; set; }
+
+    /// <summary>The kind this seat plays.</summary>
+    public TF.Bots.BotKind Kind => TF.Bots.BotRegistry.Find(KindId) ?? TF.Bots.BotRegistry.Selected;
+
+    /// <summary>The bot kind of seat <paramref name="index"/> on this device, or null for a human or an empty seat.</summary>
+    public static TF.Bots.BotKind? KindOf(int index) =>
+        TFGame.PlayerInputs != null && index >= 0 && index < TFGame.PlayerInputs.Length && TFGame.PlayerInputs[index] is BotInput b ? b.Kind : null;
+
+    int Index => Array.IndexOf(TFGame.PlayerInputs, this);
+
+    // Menus: join the rollcall once (TowerFall's join is CONFIRM on the not-joined portrait).
+    bool JoinPulse()
+    {
+        if (TFGame.Instance?.Scene is not MainMenu menu || menu.State != MainMenu.MenuState.Rollcall) return false;
+        int i = Index;
+        if (i < 0 || TFGame.Players[i] || TakenByOther(i)) return false;
+        if (BotHost.Held()) return false;
+        return Pulse(20, 0);
+    }
+
+    // A press held for one whole frame every `every` frames: the same answer to every read in the
+    // frame (TF.EX reads CONFIRM before the game does; counting reads made the game miss it, 08/12).
+    float pulseFrame = -1f;
+    bool Pulse(int every, int at)
+    {
+        float frame = Engine.Instance?.Scene?.FrameCounter ?? 0f;
+        if (frame != pulseFrame) { pulseFrame = frame; menuTick++; }
+        return menuTick % every == at;
+    }
+
+    public override bool MenuConfirm => JoinPulse();
+
+    // Online lobby (LobbyBots): a taken archer → step right until a free one, then join (lock).
+    bool RightPulse()
+    {
+        if (TFGame.Instance?.Scene is not MainMenu menu || menu.State != MainMenu.MenuState.Rollcall) return false;
+        int i = Index;
+        if (i < 0 || TFGame.Players[i] || !TakenByOther(i)) return false;
+        return Pulse(10, 5);
+    }
+
+    static bool TakenByOther(int i)
+    {
+        for (int k = 0; k < TFGame.Players.Length; k++)
+            if (k != i && TFGame.Players[k] && TFGame.Characters[k] == TFGame.Characters[i]) return true;
+        return false;
+    }
+    public override bool MenuConfirmCheck => false;
+    public override bool MenuBack => false;
+    public override bool MenuBackCheck => false;
+    public override bool MenuStart => false;
+    public override bool MenuStartCheck => false;
+    public override bool MenuAlt => false;
+    public override bool MenuAltCheck => false;
+    public override bool MenuAlt2 => false;
+    public override bool MenuAlt2Check => false;
+    public override bool MenuArrows => false;
+    public override bool MenuArrowsCheck => false;
+    public override bool MenuSkipReplay => false;
+    public override bool MenuSaveReplay => false;
+    public override bool MenuSaveReplayCheck => false;
+    public override bool MenuUp => false;
+    public override bool MenuDown => false;
+    public override bool MenuLeft => false;
+    public override bool MenuRight => RightPulse();
+    public override bool MenuUpCheck => false;
+    public override bool MenuDownCheck => false;
+    public override bool MenuLeftCheck => false;
+    public override bool MenuRightCheck => false;
+
+    public override Subtexture Icon => icon;
+    public override Subtexture ArrowsIcon => icon;
+    public override Subtexture ConfirmIcon => icon;
+    public override Subtexture BackIcon => icon;
+    public override Subtexture AltIcon => icon;
+    public override Subtexture Alt2Icon => icon;
+    public override Subtexture StartIcon => icon;
+    public override Subtexture SkipReplayIcon => icon;
+    public override Subtexture SaveReplayIcon => icon;
+    public override Subtexture JumpIcon => icon;
+    public override Subtexture ShootIcon => icon;
+    public override Subtexture AltShootIcon => icon;
+    public override Subtexture DodgeIcon => icon;
+    // The Quest / Dark World intro (IntroControls) draws every player's move icon, or the four
+    // arrows when there is none: a null one crashed the level (09/12, "a bot in Quest co-op makes
+    // the game freeze at start"). The pad's stick picture.
+    static Subtexture? stick;
+    static Subtexture Stick => stick ??= TFGame.MenuAtlas["controls/xb360/stick"];
+    public override Subtexture MoveIcon => Stick;
+    public override Subtexture UpIcon => Stick;
+    public override Subtexture DownIcon => Stick;
+    public override Subtexture LeftIcon => Stick;
+    public override Subtexture RightIcon => Stick;
+    public override bool Attached => true;
+    public override string Name => "BOT";
+    public override string ID => "HYPERFOLD-BOT";
+
+    // The game reads a controller more than once per update (TF.EX records the inputs too): the
+    // bot decides once per update (the scene's frame counter) and gives the same state to each read.
+    float stampFrame = float.NaN;
+    object? stampScene;
+    InputState cachedState;
+
+    public override InputState GetState()
+    {
+        // Online (a lobby bot, LobbyBots): as TF.EX does for a local controller, the bot's buttons
+        // are this device's input for its seat, and the game plays the synced input of the frame.
+        if (BotHost.InMatch())
+        {
+            // TF.EX's instant replay re-runs hundreds of frames in one update at a round's end, and a
+            // rollback re-runs a few: their inputs are the recorded ones, so the bot does not think
+            // then (10/12: two searches per re-run frame froze both pages 15 to 150 s).
+            if (BotHost.Replaying()) return BotHost.Synced(this, cachedState);
+            return BotHost.Feed(this, Decided());
+        }
+        return Decided();
+    }
+
+    /// <summary>This frame's decision, for TF.Net's BOSS-API: the host asks its own bot seats for
+    /// their buttons once per frame (BotNetplayTfNet.Decide). Same frame stamp as GetState, so the
+    /// search runs once.</summary>
+    internal InputState BossDecide() => Decided();
+
+    InputState Decided()
+    {
+        var scene = TFGame.Instance?.Scene;
+        // The scene's FrameCounter moves at the start of Scene.Update, between TF.EX's read and
+        // the player's: use a tick that moves only after each Level.Update instead.
+        float frame = BotDeaths.UpdateTick;
+        if (ReferenceEquals(scene, stampScene) && frame == stampFrame) return cachedState;
+        bool newScene = !ReferenceEquals(scene, stampScene);
+        stampScene = scene; stampFrame = frame;
+        cachedState = Late(Decide(), newScene);
+        return cachedState;
+    }
+
+    // Simulated ping (OPTIONS > BOT PING, user 09/12): the bot's buttons reach its archer that many
+    // frames later, as a human's do online. Bot.Arena trains with the same delay (Arena.Settings.Ping).
+    InputState[] late = Array.Empty<InputState>();
+    int lateAt;
+    InputState Late(InputState now, bool newScene)
+    {
+        // User 13/12: a bot loaded in LOCAL play is synchronous, no fake netplay (the setting is a
+        // simulated delay, off by default). Online the netplay engine already delays every seat.
+        int frames = BotHost.InMatch() ? 0 : BotHost.Delay();
+        if (frames <= 0) { lateCount = 0; lastDue = now; return now; }
+        if (late.Length != frames || newScene) { late = new InputState[frames]; lateAt = 0; lastDue = default; }
+        var due = late[lateAt];
+        late[lateAt] = now;
+        lateAt = (lateAt + 1) % late.Length;
+        lateCount = frames; lastDue = due;
+        return due;
+    }
+    int lateCount;
+    /// <summary>The buttons the archer got last update (the ping ring's last output).</summary>
+    InputState lastDue;
+
+    /// <summary>The buttons still in the ping ring, oldest (next to reach the archer) first, into the
+    /// search (BotSearch.PlansFromNow; docs/bot.md, "Falls and stomps (12/12)"): it plans from the
+    /// archer as it is now and plays them first, in step with the enemies' replies and the arrows.</summary>
+    void PendingToSearch()
+    {
+        var s = brain.Search;
+        s.ModPendingCount = Math.Min(lateCount, BotSearch.MaxPending);
+        for (int k = 0; k < s.ModPendingCount; k++)
+        {
+            var b = late[(lateAt + k) % late.Length];
+            s.ModPending[k] = new SimInput { MoveX = b.MoveX, MoveY = b.MoveY, Aim = b.AimAxis, Jump = b.JumpCheck, DodgeCheck = b.DodgeCheck, Shoot = b.ShootCheck };
+        }
+    }
+
+    InputState Decide()
+    {
+        prevJump = jump; prevShoot = shoot; prevDodge = dodge;
+        jump = shoot = dodge = false; moveX = moveY = 0; aim = Vector2.Zero;
+        brainUsed = false;
+        // A bot added by another mod (BotRegistry): its brain decides in a match.
+        var kind = Kind;
+        // A search style or a registered search bot: the same search with its weights, value network and models.
+        (kind.Search ?? BotSearchSetup.Mod).Apply(brain.Search);
+        if (!TF.Bots.BotRegistry.IsSearch(kind))
+        {
+            try { if (External(kind)) return Pressed(); }
+            catch (Exception e) { if (!failedExternal) Console.WriteLine($"[Hyperfold] bot {kind.Id}: " + e); failedExternal = true; }
+        }
+        try { Think(); }
+        catch (Exception e) { if (!failed) Console.WriteLine("[Hyperfold] bot: " + e); failed = true; }
+        if (!brainUsed) { brain.Interrupt(); held = null; frameAccum = 0f; }
+        return Pressed();
+    }
+
+    InputState Pressed()
+    {
+        return new InputState
+        {
+            MoveX = moveX, MoveY = moveY, AimAxis = aim,
+            JumpCheck = jump, JumpPressed = jump && !prevJump,
+            ShootCheck = shoot, ShootPressed = shoot && !prevShoot,
+            DodgeCheck = dodge, DodgePressed = dodge && !prevDodge,
+        };
+    }
+
+    static bool failed, failedExternal;
+    TF.Bots.BotKind? externalKind;
+    TF.Bots.IBotBrain? external;
+    Player? externalMe;
+    int externalLog;
+
+    /// <summary>A registered bot's brain plays this update; false outside a match (menus stay ours).</summary>
+    bool External(TF.Bots.BotKind kind)
+    {
+        if (TFGame.Instance?.Scene is not Level level) return false;
+        var me = level.GetPlayer(Index);
+        if (me == null || me.Dead) { externalMe = null; return true; }
+        if (!ReferenceEquals(kind, externalKind) || external == null) { externalKind = kind; external = kind.Create(); externalMe = null; }
+        if (!ReferenceEquals(me, externalMe)) { externalMe = me; external.Reset(); }
+        var b = external.Decide(new TF.Bots.BotView(level, me, Index, Engine.TimeMult > 0f ? Engine.TimeMult : 1f));
+        moveX = Math.Sign(b.MoveX); moveY = Math.Sign(b.MoveY); aim = b.Aim;
+        jump = b.Jump; shoot = b.Shoot; dodge = b.Dodge;
+        if (externalLog++ % 120 == 0) Console.WriteLine($"[Hyperfold] bot {kind.Id} P{Index + 1}: at {me.X:0},{me.Y:0} move {moveX},{moveY} jump {jump} shoot {shoot} dodge {dodge}");
+        return true;
+    }
+    static readonly Vector2[] Directions =
+    {
+        new(1, 0), new(-1, 0), new(0, -1), new(0, 1),
+        Vector2.Normalize(new Vector2(1, -1)), Vector2.Normalize(new Vector2(-1, -1)),
+        Vector2.Normalize(new Vector2(1, 1)), Vector2.Normalize(new Vector2(-1, 1)),
+    };
+
+    void Think()
+    {
+        if (TFGame.Instance?.Scene is not Level level) { release = null; return; }
+        var me = level.GetPlayer(Index);
+        if (me == null || me.Dead) { release = null; return; }
+        if (me.State == Player.PlayerStates.Dodging && lastState != Player.PlayerStates.Dodging) Log("dodging");
+        lastState = me.State;
+        float tm = Engine.TimeMult > 0f ? Engine.TimeMult : 1f;
+
+        // Finish a planned shot: SHOOT released with the aim held (the game shoots on release).
+        if (release is Vector2 r) { aim = r; release = null; return; }
+
+        // 1. Danger: the first dangerous arrow that will reach our hitbox.
+        int horizon = (int)(40f / tm);
+        List<Vector2>? threatPath = null; int threatAt = int.MaxValue;
+        foreach (var entity in level[GameTags.Arrow])
+        {
+            if (entity is not Arrow arrow || !arrow.Dangerous || arrow.CannotHit == me) continue;
+            var path = ArrowPath.Predict(level, arrow, horizon, tm);
+            for (int k = 0; k < path.Count && k < threatAt; k++)
+                if (Hits(me.Position, path[k])) { threatAt = k; threatPath = path; break; }
+        }
+        if (threatPath != null)
+        {
+            if (threatPath != lastThreatPath && threatPath.Count > 0 && (lastThreatAt < 0 || threatAt > lastThreatAt + 4))
+                Log($"threat in {threatAt * tm:0} frames at {me.X:0},{me.Y:0}, arrows {me.Arrows.Count} aiming {me.Aiming} state {me.State}");
+            lastThreatPath = threatPath; lastThreatAt = threatAt;
+            // Shoot it down: a shot released next update whose path meets the arrow head-on in time.
+            if (parryCooldown > 0f) parryCooldown -= tm;
+            if (me.Arrows.HasArrows && !me.Aiming && parryCooldown <= 0f)
+            {
+                foreach (var d in Directions)
+                {
+                    var shot = ArrowPath.PredictShot(level, Index, me.Position + new Vector2(0f, -1f), (float)Math.Atan2(d.Y, d.X), threatAt, tm);
+                    for (int k = 0; k + 1 < threatAt && k < shot.Count; k++)
+                    {
+                        if (Math.Abs(Wrap(shot[k].X - threatPath[k + 1].X, 320f)) < 4f && Math.Abs(Wrap(shot[k].Y - threatPath[k + 1].Y, 240f)) < 4f)
+                        {
+                            shoot = true; aim = d; release = d; parryCooldown = threatAt * tm + 2f;
+                            Log($"parry at {threatAt * tm:0} frames");
+                            return;
+                        }
+                    }
+                }
+            }
+            // Else dodge just before impact: a dodging archer catches the arrow. At 60 steps a second
+            // the search brain models the arrow, the catch and the escapes, so it decides; at other
+            // rates only a press that can start a dodge (no cooldown, DODGE free to press again):
+            // holding DODGE during the cooldown would never make a new press and freeze the bot.
+            bool brainRate = BrainRate(tm);
+            if (!brainRate && threatAt * tm <= 10f && me.State != Player.PlayerStates.Dodging && !prevDodge && !BotSearch.dodgeCooldownRef(me))
+            {
+                dodge = true;
+                if (me.State != lastState || !prevDodge) Log($"dodge at {threatAt * tm:0} frames");
+                return;
+            }
+        }
+
+        if (debugClock++ % 2400 == 0)
+            Log($"at {me.X:0},{me.Y:0} arrows {me.Arrows.Count} aiming {me.Aiming} ground {me.OnGround} state {me.State} timeMult {tm:0.000}");
+
+        // The search brain (BotBrain) drives the bot at 60 steps a second (its forward model
+        // counts in whole frames); hanging on a ledge stays with Steer (not in the model).
+        if (BrainRate(tm) && me.State != Player.PlayerStates.LedgeGrab)
+        {
+            thinkLevel = level; thinkMe = me; brainUsed = true;
+            goToStep ??= () => PathMacro(thinkLevel!, thinkMe!, Goal(thinkLevel!, thinkMe!));
+            // The brain counts in whole 60 Hz frames. Local play and our servers step at 60/s
+            // (TimeMult 1); TF.EX's 240/s (TimeMult 0.25) is handled too: it plans once per whole frame and its buttons are held over the frame's steps
+            // (a press is a press on the first step only, as for a player holding a button).
+            // TowerFall's variable step (Engine: IsFixedTimeStep false) gives TimeMult 0.98-1.008 in
+            // the browser and on desktop, never exactly 1: up to 5 % short of a whole frame still plans.
+            frameAccum += tm;
+            if (frameAccum >= 1f - FrameSlack || held == null)
+            {
+                frameAccum = 0f;
+                // The buttons' delay in 60 Hz frames (as Late and NeuralBot): the search leads its teammates by it.
+                brain.Search.InputDelay = (int)Math.Round((BotHost.InMatch() ? BotHost.InputDelay() : BotHost.Delay()) * tm);
+                // With the bot ping the archer's last buttons are the ring's output, not the brain's last ones.
+                PendingToSearch();
+                bool pj = lateCount > 0 ? lastDue.JumpCheck : heldJump, pd = lateCount > 0 ? lastDue.DodgeCheck : heldDodge;
+                held = brain.Next(level, me, Index, pj, pd, goToStep);
+                heldJump = held.Value.Jump; heldDodge = held.Value.DodgeCheck;
+            }
+            var b = held.Value;
+            moveX = b.MoveX; moveY = b.MoveY; aim = b.Aim; jump = b.Jump; dodge = b.DodgeCheck; shoot = b.Shoot;
+            return;
+        }
+        held = null; frameAccum = 0f;
+
+        // 2. Kill shot: once per frame, a direction whose arrow reaches an enemy where it is now.
+        // One kill shot at a time: wait 30 frames after a shot (its arrow is on the way) instead of
+        // emptying the quiver on the same line.
+        scanClock += tm;
+        if (shotCooldown > 0f) shotCooldown -= tm;
+        if (scanClock >= 1f && shotCooldown <= 0f && me.Arrows.HasArrows && !me.Aiming)
+        {
+            scanClock = 0f;
+            foreach (var entity in level[GameTags.Player])
+            {
+                if (entity is not Player enemy || enemy == me || enemy.Dead) continue;
+                if (enemy.Allegiance != Allegiance.Neutral && enemy.Allegiance == me.Allegiance) continue;
+                foreach (var d in Directions)
+                {
+                    var shot = ArrowPath.PredictShot(level, Index, me.Position + new Vector2(0f, -1f), (float)Math.Atan2(d.Y, d.X), (int)(70f / tm), tm);
+                    // Lead the target: where the enemy will be when the arrow gets there (its
+                    // speed held; gravity left out over these few frames).
+                    for (int k = 0; k < shot.Count; k++)
+                    {
+                        var p = shot[k];
+                        var at = enemy.Position + enemy.Speed * tm * (k + 1);
+                        if (Hits(at, p))
+                        {
+                            shoot = true; aim = d; release = d;
+                            shotCooldown = 30f;
+                            Log($"shot at P{enemy.PlayerIndex + 1} dir {d.X:0.0},{d.Y:0.0} from {me.X:0},{me.Y:0} arrows {me.Arrows.Count} state {me.State} ground {me.OnGround}");
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+
+        Steer(level, me, Goal(level, me), tm);
+    }
+
+    // A plan every frame (user, 11/12: "the bots decide at every frame"); the 30-frame forecast
+    // is revised each frame and the running move kept unless another is clearly better
+    // (duel vs every 4 frames, miasma on, 200 games a seed: 51.0 / 53.0 %).
+    readonly BotBrain brain = WithWalls(new BotBrain { ReplanEvery = 1, KeepRunning = true });
+
+    /// <summary>The running macro and clock of the search bot driving player <paramref name="index"/>
+    /// on this device (BotSearch.AllyPlan), null for anyone else (a human, a remote seat, a registered bot).</summary>
+    internal static (BotMacro, int)? RunningOf(int index)
+    {
+        var inputs = TFGame.PlayerInputs;
+        if (inputs == null || index < 0 || index >= inputs.Length || inputs[index] is not BotInput b || !b.brainUsed) return null;
+        return (b.brain.Current, b.brain.Clock);
+    }
+
+    /// <summary>The mod's search (BotSearchSetup.Mod, set again each update by the seat's kind): walls
+    /// and the wall macros (wall slide, wall jump, ledge grab; docs/bot.md, "Walls and ledges (11/12)"):
+    /// duel --walls-a vs the former default, 200 games a seed, 53.2 % (seed 7) and 57.3 % (seed 11);
+    /// most 4649 nodes a plan. Bomb blasts (docs/bot.md, "Bomb blasts in the search"): duel --blasts-a
+    /// --blast-kills --bombs 3, 200 games a seed: 67.7 % (seed 7), 72.5 % (seed 11); without bombs it
+    /// plays as before (BOMBS-STATUS.md). Special arrows (docs/bot.md, "Special arrows in the search"),
+    /// duel --specials-a KIND --start-kind KIND --start-count 3 (with blasts on both seats), 200 games a
+    /// seed: drill 68.8 % (seed 7), 67.7 % (seed 11); bramble 64.0 %, 62.3 %; laser (v5) 55.7 %, 55.7 %.
+    /// Without special arrows it plays as before (SPECIALS-STATUS.md). Bolt (each run's archer sought
+    /// frame by frame, the bot's own bolt flying straight), against drill + bramble + laser: 57.3 %,
+    /// 62.0 % (BOLT-STATUS.md); feather (the same seeking), 64.0 %, 61.3 %; prism (v9: an encasing shot
+    /// is not wasted), 55.7 % (223 of 400, seed 7), 55.5 % (222 of 400, seed 11).</summary>
+    static BotBrain WithWalls(BotBrain b)
+    {
+        // Plans from the archer now with the bot ping's pending buttons played first (docs/bot.md,
+        // "Falls and stomps (12/12)"): before, it planned from now as if its buttons acted at once.
+        b.Search.PlansFromNow = true;
+        BotSearchSetup.Mod.Apply(b.Search);
+        return b;
+    }
+    SimInput? held; float frameAccum; bool heldJump, heldDodge;
+
+    /// <summary>The brain drives at 60 steps a second and at whole fractions of it (240/s: 4 steps
+    /// per frame), each within <see cref="FrameSlack"/>; other rates (a round's slow start) keep
+    /// the older steering. Before 11/12 the test was exact (within 0.001 of 1): TowerFall's
+    /// variable step (TimeMult 1.008 when a frame runs late, 0.98-0.99 when early) left the search
+    /// brain out of most browser frames (the alpha's probe logged one plan in 90 s).</summary>
+    internal static bool BrainRate(float tm)
+    {
+        // Monocle caps the variable step at 1 + 1/120 (Engine.Update: DeltaTime <= 1/60 * (1 + 1/120)).
+        if (tm <= 0f || tm > 1.0084f) return false;
+        float steps = 1f / tm;
+        return Math.Abs(steps - (float)Math.Round(steps)) <= FrameSlack * (float)Math.Round(steps);
+    }
+    internal const float FrameSlack = 0.05f;
+    // The path step is computed only when the brain plans (one delegate, made once).
+    Func<BotMacro?>? goToStep;
+    bool brainUsed;
+    Level? thinkLevel;
+    Player? thinkMe;
+
+    // The last BFS answer, reused while the bot and its goal stay in the same cells (the BFS is
+    // the costliest part of a plan and the answer only depends on those two cells and the level).
+    Level? stepLevel;
+    Point stepFrom, stepGoal;
+    BotPaths.Step? stepCached;
+
+    /// <summary>The path-finder's next step toward <paramref name="goal"/> as a macro-action
+    /// (the search gives it a bonus), null on no step or in the air.</summary>
+    BotMacro? PathMacro(Level level, Player me, Vector2 goal)
+    {
+        if (!me.OnGround) return null;
+        // The exact platform planner once its graph of the level is made (2 000 simulated
+        // frames of it per plan, a count: every page in lockstep makes the same graph).
+        if (BotPlatform.Enabled && BotPlatform.For(level).NavMacro(BotSearch.Snapshot(me), goal, 2000) is BotMacro planned) return planned;
+        Point from = BotPaths.CellOf(me.Position), to = BotPaths.CellOf(goal);
+        if (!ReferenceEquals(level, stepLevel) || from != stepFrom || to != stepGoal)
+        {
+            stepLevel = level; stepFrom = from; stepGoal = to;
+            stepCached = BotPaths.For(level).FirstStep(from, to);
+        }
+        return stepCached is BotPaths.Step s ? BotPaths.ToMacro(s, me.Position) : null;
+    }
+
+    /// <summary>Where the bot wants to go: an arrow when out of them, a chest or pickup near
+    /// and nearer than the enemy, else the nearest enemy (to get a line on it), else the middle.</summary>
+    Vector2 Goal(Level level, Player me)
+    {
+        Vector2 goal = new(160f, me.Y);
+        if (!me.Arrows.HasArrows && Nearest(level, me.Position, e => e is Arrow a && (a.State == Arrow.ArrowStates.Stuck || a.State == Arrow.ArrowStates.LayingOnGround)) is Entity pick)
+            goal = pick.Position;
+        else
+        {
+            var foe = Nearest(level, me.Position, e => e is Player p && p != me && !p.Dead && (p.Allegiance == Allegiance.Neutral || p.Allegiance != me.Allegiance));
+            float foeD = foe == null ? float.MaxValue : ArrowPath.Distance(me.Position, foe.Position);
+            // A closed chest or a pickup (shield, wings, arrows…) near us and nearer than the enemy.
+            var loot = NearestTagged(level, me.Position, e => (e is TreasureChest c && c.State == TreasureChest.States.Closed) || (e is Pickup && e.Collidable), GameTags.TreasureChest, GameTags.PlayerCollectible);
+            // User 13/12 ("does not go for chests"): 200 px, was 120, and a chest always beats a farther
+            // enemy (the arrows, wings or shield it holds are what the round turns on).
+            // User 13/12: a chest (or a pickup) is a secondary objective and its distance does not matter:
+            // the bot walks to it whatever the gap, and only drops it when an enemy is in its face.
+            if (loot != null && ArrowPath.Distance(me.Position, loot.Position) is float lootD && foeD > 100f)
+            {
+                if (loot != lastLoot) Log($"loot {loot.GetType().Name} at {loot.X:0},{loot.Y:0}");
+                lastLoot = loot;
+                goal = loot.Position;
+            }
+            else if (foe != null) goal = foe.Position;
+        }
+        return goal;
+    }
+
+    // Jump held for a full jump (JumpCheck makes it higher), counted in frames.
+    float jumpHold, shotCooldown, parryCooldown, hyperCooldown;
+    int hyperPhase, hyperDir;
+
+    void Steer(Level level, Player me, Vector2 goal, float tm)
+    {
+        // Hanging on a ledge: climb up (a jump), or let go (down) when the goal is below.
+        if (me.State == Player.PlayerStates.LedgeGrab)
+        {
+            if (Wrap(goal.Y - me.Y, 240f) > 16f) moveY = 1;
+            else { jump = true; jumpHold = 8f; }
+            return;
+        }
+        // A held jump goes on until it has risen enough (JumpCheck makes it higher).
+        if (jumpHold > 0f) { jump = true; jumpHold -= tm; moveX = stepDir; return; }
+
+        // Hyperdash, only when safe: on the ground, the goal far on the same level, a clear floor
+        // and no wall over the next 60 px. A dodge slide down-diagonal, then a jump while it slides
+        // (the jump keeps the slide's speed).
+        if (hyperCooldown > 0f) hyperCooldown -= tm;
+        if (hyperPhase == 1)
+        {
+            if (me.State == Player.PlayerStates.Dodging) { jump = true; moveX = hyperDir; hyperPhase = 2; Log("hyperdash"); return; }
+            hyperPhase = 0;
+        }
+        else if (hyperPhase == 2) { hyperPhase = 0; }
+        float hx = Wrap(goal.X - me.X, 320f);
+        if (hyperPhase == 0 && hyperCooldown <= 0f && me.OnGround && me.State == Player.PlayerStates.Normal && !me.Aiming
+            && Math.Abs(hx) > 70f && Math.Abs(Wrap(goal.Y - me.Y, 240f)) < 8f && ClearRun(level, me, Math.Sign(hx)))
+        {
+            hyperDir = Math.Sign(hx);
+            dodge = true; aim = Vector2.Normalize(new Vector2(hyperDir, 1f)); moveX = hyperDir; moveY = 1;
+            hyperPhase = 1; hyperCooldown = 90f;
+            return;
+        }
+
+        var paths = BotPaths.For(level);
+        var from = BotPaths.CellOf(me.Position);
+        var step = me.OnGround ? paths.FirstStep(from, BotPaths.CellOf(goal)) : planned;
+        planned = step;
+        if (step is not BotPaths.Step s)
+        {
+            float gx = Wrap(goal.X - me.X, 320f);
+            if (Math.Abs(gx) > 6f) moveX = Math.Sign(gx);
+            return;
+        }
+        var target = BotPaths.Centre(s.To);
+        float dx = Wrap(target.X - me.X, 320f);
+        stepDir = Math.Abs(dx) > 2f ? Math.Sign(dx) : 0;
+        moveX = stepDir;
+        if (!me.OnGround) return;
+        switch (s.How)
+        {
+            case BotPaths.Move.Jump:
+                jump = true;
+                jumpHold = 6f + 4f * Math.Max(0f, (me.Y - target.Y) / 10f);
+                break;
+            case BotPaths.Move.Drop:
+                moveY = 1; jump = true; moveX = 0;
+                break;
+        }
+    }
+
+    BotPaths.Step? planned;
+    Player.PlayerStates lastState;
+    List<Vector2>? lastThreatPath;
+    Entity? lastLoot;
+    int lastThreatAt = -1;
+    int stepDir;
+
+    /// <summary>Floor under and no wall in front over the next 60 px (a hyperdash stays on it).</summary>
+    static bool ClearRun(Level level, Player me, int dir)
+    {
+        for (int k = 8; k <= 60; k += 4)
+        {
+            float x = me.X + dir * k; if (x < 0f) x += 320f; else if (x >= 320f) x -= 320f;
+            var body = new Rectangle((int)x - 4, (int)me.Y - 6, 8, 14);
+            if (level.CollideCheck(body, GameTags.Solid)) return false;
+            var under = new Rectangle((int)x - 4, (int)me.Y + 8, 8, 2);
+            if (!level.CollideCheck(under, GameTags.Solid) && !level.CollideCheck(under, GameTags.JumpThru)) return false;
+        }
+        return true;
+    }
+
+    static Entity? NearestTagged(Level level, Vector2 from, Func<Entity, bool> ok, params GameTags[] tags)
+    {
+        Entity? best = null; float bestD = float.MaxValue;
+        foreach (var tag in tags)
+            foreach (var e in level[tag])
+            {
+                if (!ok(e)) continue;
+                float d = ArrowPath.Distance(from, e.Position);
+                if (d < bestD) { bestD = d; best = e; }
+            }
+        return best;
+    }
+
+    static readonly GameTags[] NearestTags = { GameTags.Arrow, GameTags.Player };
+
+    static Entity? Nearest(Level level, Vector2 from, Func<Entity, bool> ok)
+    {
+        Entity? best = null; float bestD = float.MaxValue;
+        foreach (var tag in NearestTags)
+            foreach (var e in level[tag])
+            {
+                if (!ok(e)) continue;
+                float d = ArrowPath.Distance(from, e.Position);
+                if (d < bestD) { bestD = d; best = e; }
+            }
+        return best;
+    }
+
+    // The archer's hitbox (8x14 from -4,-6) against the arrow's (2x2 centred), screen wrap included.
+    static bool Hits(Vector2 player, Vector2 arrow)
+    {
+        float dx = Wrap(arrow.X - player.X, 320f), dy = Wrap(arrow.Y - (player.Y + 1f), 240f);
+        return Math.Abs(dx) <= 5f && Math.Abs(dy) <= 8f;
+    }
+
+    static float Wrap(float d, float size)
+    {
+        if (d > size / 2f) d -= size; else if (d < -size / 2f) d += size;
+        return d;
+    }
+
+    int logged;
+    void Log(string what)
+    {
+        if (logged++ < 300) Console.WriteLine("[Hyperfold] bot P" + (Index + 1) + ": " + what);
+    }
+}
+
+/// <summary>The lobby bot in an online match: the netplay engine's lockstep sends its buttons like a
+/// controller's. Every netplay call goes through <see cref="BotNetplay"/> (no netplay engine type here).</summary>
+/// <summary>HYPERFOLD_BOT=1 (tests): player 2 is the bot, after TowerFall assigns its
+/// controllers (and the touch pad, AssignTouchInput, which runs first or after: both keep it).</summary>
+[HarmonyPatch(typeof(PlayerInput), nameof(PlayerInput.AssignInputs))]
+[HarmonyPriority(Priority.Last)]
+internal static class AssignBotInput
+{
+    internal static readonly bool On = Environment.GetEnvironmentVariable("HYPERFOLD_BOT") == "1";
+
+    static void Postfix()
+    {
+        // Runs on TowerFall's loading thread at start-up: an exception there leaves the menu on
+        // "Loading" for ever, so it is caught and logged.
+        try { Assign(); }
+        catch (Exception e) { Console.WriteLine("[Hyperfold] bot: " + e.ToString().Replace("\n", " | ")); }
+    }
+
+    static void Assign()
+    {
+        if (TFGame.PlayerInputs == null || TFGame.PlayerInputs.Length < 2) return;
+        if (!On)
+        {
+            if (BotHost.Managed || TfBotsMod.NetworkModLoaded || TFGame.PlayerInputs[1] != null) return;
+            if (BotHost.SelectedId() is not string id || BotRegistry.Find(id) is not { } kind || !kind.Modes.HasFlag(BotModes.Versus)) return;
+            TFGame.PlayerInputs[1] = new BotInput(id);
+            return;
+        }
+        // Never online (review 06/12): the bot keeps state between updates that TF.State does
+        // not save, so a rollback or a synctest would replay it wrong and the match desyncs.
+        // Lockstep bot seats come later (docs/bot.md); until then the bot is local play only.
+        if (BotHost.OnlineNow()) { Console.WriteLine("[Hyperfold] bot: not online"); return; }
+        TFGame.PlayerInputs[1] = new BotInput();
+        Console.WriteLine("[Hyperfold] bot: player 2 is the bot");
+    }
+
+
+}
+
+/// <summary>Deaths in a level, for the bot's tests (HYPERFOLD_BOT=1).</summary>
+[HarmonyPatch(typeof(Level), nameof(Level.Update))]
+internal static class BotDeaths
+{
+    static readonly bool[] wasAlive = new bool[4];
+
+    static int fired;
+    static float fireClock;
+    static readonly bool fire = Environment.GetEnvironmentVariable("HYPERFOLD_BOT_FIRE") == "1";
+
+    internal static int UpdateTick;
+
+    static void Postfix(Level __instance)
+    {
+        UpdateTick++;
+        if (!AssignBotInput.On) return;
+        // HYPERFOLD_BOT_FIRE=1 (tests): every 4 s of play, P1 "shoots" an arrow at the bot from 80 px
+        // away, alternating sides, to measure the parry and the dodge.
+        if (fire && !__instance.Frozen && __instance.GetPlayer(1) is Player bot && !bot.Dead && __instance.GetPlayer(0) is Player p1 && !p1.Dead)
+        {
+            fireClock += Engine.TimeMult;
+            if (fireClock >= 240f)
+            {
+                fireClock = 0f; fired++;
+                float side = fired % 2 == 0 ? 1f : -1f;
+                var from = bot.Position + new Vector2(80f * side, -1f);
+                var arrow = Arrow.Create(ArrowTypes.Normal, p1, from, side > 0 ? (float)Math.PI : 0f);
+                __instance.Add(arrow);
+                Console.WriteLine($"[Hyperfold] bot test: fire {fired} from {from.X:0},{from.Y:0}");
+            }
+        }
+        for (int i = 0; i < 4; i++)
+        {
+            var p = __instance.GetPlayer(i);
+            bool alive = p != null && !p.Dead;
+            if (!alive && wasAlive[i]) Console.WriteLine("[Hyperfold] bot test: P" + (i + 1) + " died");
+            wasAlive[i] = alive;
+        }
+    }
+}
