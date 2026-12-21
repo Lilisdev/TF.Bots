@@ -156,8 +156,8 @@ public sealed class BotInput : PlayerInput
         return Decided();
     }
 
-    /// <summary>This frame's decision, for TF.Net's BOSS-API: the host asks its own bot seats for
-    /// their buttons once per frame (BotNetplayTfNet.Decide). Same frame stamp as GetState, so the
+    /// <summary>This frame's decision, for a host mod that sends the bot's buttons to other devices
+    /// itself (the bot is then one more local controller to it). Same frame stamp as GetState, so the
     /// search runs once.</summary>
     internal InputState BossDecide() => Decided();
 
