@@ -1,0 +1,7 @@
+#!/bin/sh
+# Refuse any commit that would add TowerFall files. Tests read a licensed copy outside the repository.
+set -e
+root=$(git rev-parse --show-toplevel)
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+git checkout-index -a --prefix="$tmp/"
+python3 "$root/tools/check_no_game_files.py" "$tmp"

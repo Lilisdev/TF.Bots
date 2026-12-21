@@ -1,0 +1,11 @@
+name: check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  no-game-files:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Never commit TowerFall: tests and builds read a licensed copy outside the repository.
+      - run: python3 tools/check_no_game_files.py
