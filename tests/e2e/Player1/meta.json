@@ -1,0 +1,9 @@
+{
+  "name": "TfBotsE2E.Player1",
+  "displayName": "E2E player 1 (test only)",
+  "version": "0.1.0",
+  "author": "Lilisdev",
+  "description": "Test harness, never shipped: with E2E_PLAYER1=1, a scripted player 1 plays a Local Play Versus match and reports what is on screen. It does not reference TF.Bots.",
+  "dll": "TfBotsE2E.Player1.dll",
+  "dependencies": [ { "name": "FortRise", "version": "5.5.0-beta.4" } ]
+}

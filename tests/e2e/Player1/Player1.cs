@@ -1,0 +1,250 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using FortRise;
+using HarmonyLib;
+using Microsoft.Extensions.Logging;
+using Microsoft.Xna.Framework;
+using Monocle;
+using TowerFall;
+
+namespace TfBotsE2E;
+
+/// <summary>
+/// Test-only FortRise mod (E2E_PLAYER1=1, never shipped). It knows nothing about TF.Bots: it plays
+/// player 1 as a gamepad would, through TowerFall's menus, and reports what anyone can see on screen.
+/// Main menu → VERSUS → join → START → a tower → play → at the match end QUIT → exit the game.
+/// Every log line starts with "[e2e] "; the harness reads only those and the game's own log.
+/// </summary>
+public sealed class Player1Mod : Mod
+{
+    internal static readonly bool On = Environment.GetEnvironmentVariable("E2E_PLAYER1") == "1";
+
+    public Player1Mod(IModContent content, IModuleContext context, ILogger logger) : base(content, context, logger)
+    {
+        if (!On) return;
+        context.Harmony.PatchAll(typeof(Player1Mod).Assembly);
+        Script.Say("player 1 ready");
+    }
+}
+
+/// <summary>Player 1's controller: one-update button pulses in menus, a simple play script in levels.</summary>
+internal sealed class Pad : PlayerInput
+{
+    internal static readonly Pad Instance = new();
+    internal enum Button { Confirm, Back, Start, Up, Down }
+    readonly Dictionary<Button, long> pulses = new();
+    internal void Press(Button b) => pulses[b] = Script.Tick + 1;
+    bool P(Button b) => pulses.TryGetValue(b, out var t) && t == Script.Tick;
+    static Subtexture Icon_ => TFGame.MenuAtlas["controls/xb360/player1"];
+    static Subtexture Stick => TFGame.MenuAtlas["controls/xb360/stick"];
+
+    public override bool MenuConfirm => P(Button.Confirm);
+    public override bool MenuConfirmCheck => P(Button.Confirm);
+    public override bool MenuBack => P(Button.Back);
+    public override bool MenuBackCheck => P(Button.Back);
+    public override bool MenuStart => P(Button.Start);
+    public override bool MenuStartCheck => P(Button.Start);
+    public override bool MenuAlt => false;
+    public override bool MenuAltCheck => false;
+    public override bool MenuAlt2 => false;
+    public override bool MenuAlt2Check => false;
+    public override bool MenuArrows => false;
+    public override bool MenuArrowsCheck => false;
+    public override bool MenuSkipReplay => false;
+    public override bool MenuSaveReplay => false;
+    public override bool MenuSaveReplayCheck => false;
+    public override bool MenuUp => P(Button.Up);
+    public override bool MenuDown => P(Button.Down);
+    public override bool MenuLeft => false;
+    public override bool MenuRight => false;
+    public override bool MenuUpCheck => P(Button.Up);
+    public override bool MenuDownCheck => P(Button.Down);
+    public override bool MenuLeftCheck => false;
+    public override bool MenuRightCheck => false;
+    public override Subtexture Icon => Icon_;
+    public override Subtexture ArrowsIcon => Icon_;
+    public override Subtexture ConfirmIcon => Icon_;
+    public override Subtexture BackIcon => Icon_;
+    public override Subtexture AltIcon => Icon_;
+    public override Subtexture Alt2Icon => Icon_;
+    public override Subtexture StartIcon => Icon_;
+    public override Subtexture SkipReplayIcon => Icon_;
+    public override Subtexture SaveReplayIcon => Icon_;
+    public override Subtexture JumpIcon => Icon_;
+    public override Subtexture ShootIcon => Icon_;
+    public override Subtexture AltShootIcon => Icon_;
+    public override Subtexture DodgeIcon => Icon_;
+    public override Subtexture MoveIcon => Stick;
+    public override Subtexture UpIcon => Stick;
+    public override Subtexture DownIcon => Stick;
+    public override Subtexture LeftIcon => Stick;
+    public override Subtexture RightIcon => Stick;
+    public override bool Attached => true;
+    public override string Name => "E2E P1";
+    public override string ID => "E2E-P1";
+
+    long stateTick = -1;
+    InputState state;
+    bool prevJump, prevShoot, prevDodge;
+
+    public override InputState GetState()
+    {
+        if (stateTick == Script.Tick) return state;
+        stateTick = Script.Tick;
+        var (moveX, jump, shoot, dodge, aim) = Script.Play();
+        state = new InputState
+        {
+            MoveX = moveX, AimAxis = aim,
+            JumpCheck = jump, JumpPressed = jump && !prevJump,
+            ShootCheck = shoot, ShootPressed = shoot && !prevShoot,
+            DodgeCheck = dodge, DodgePressed = dodge && !prevDodge,
+        };
+        prevJump = jump; prevShoot = shoot; prevDodge = dodge;
+        return state;
+    }
+}
+
+internal static class Script
+{
+    internal static long Tick;
+    static long sceneTicks, lastPress, doneAt;
+    static object? lastScene;
+    static bool matchDone, exiting, endChosen, startPressed;
+    static readonly HashSet<string> said = new();
+    // What player 2 did, as seen on screen: distinct positions and arrows it fired.
+    static readonly HashSet<(int, int)> p2Cells = new();
+    static int p2Arrows, lastP2ArrowCount = -1;
+
+    internal static void Say(string line) => Console.WriteLine("[e2e] " + line);
+    static void Once(string line) { if (said.Add(line)) Say(line); }
+
+    static void Press(Pad.Button b, int every)
+    {
+        if (Tick - lastPress < every) return;
+        lastPress = Tick;
+        Pad.Instance.Press(b);
+    }
+
+    internal static void Update()
+    {
+        Tick++;
+        var scene = Engine.Instance?.Scene;
+        if (!ReferenceEquals(scene, lastScene)) { lastScene = scene; sceneTicks = 0; Say($"scene {scene?.GetType().Name}"); }
+        sceneTicks++;
+        // A virtual display gives the window no focus; the game would pause.
+        if (Engine.Instance is Engine e && !e.IsActive) typeof(Game).GetProperty("IsActive")!.GetSetMethod(true)!.Invoke(e, new object[] { true });
+        if (exiting && Tick - doneAt > 120) { Say("exit"); Engine.Instance?.Exit(); exiting = false; }
+    }
+
+    /// <summary>Player 1 is this pad. Seat 2 is left to whatever the game and its mods put there.</summary>
+    internal static void Assign()
+    {
+        TFGame.PlayerInputs[0] = Pad.Instance;
+        MenuInput.UpdateInputs();
+    }
+
+    internal static void Menu(MainMenu menu)
+    {
+        if (matchDone)
+        {
+            if (!exiting && menu.State == MainMenu.MenuState.Main) { exiting = true; doneAt = Tick; }
+            return;
+        }
+        if (sceneTicks < 30 || menu.Transitioning) return;
+        switch (menu.State)
+        {
+            case MainMenu.MenuState.PressStart: Press(Pad.Button.Confirm, 60); break;
+            case MainMenu.MenuState.Main: if (menu.CanAct) Press(Pad.Button.Confirm, 90); break;   // VERSUS is selected first
+            case MainMenu.MenuState.Rollcall:
+                if (!TFGame.Players[0]) { Press(Pad.Button.Confirm, 60); break; }
+                Once("seats joined: " + string.Join("", TFGame.Players.Select(p => p ? "1" : "0")));
+                if (TFGame.Players[1]) { Press(Pad.Button.Start, 60); startPressed = true; }
+                else if (sceneTicks > 1800) Fail("seat 2 never joined");
+                break;
+            case MainMenu.MenuState.VersusOptions: if (menu.CanAct) Press(Pad.Button.Start, 60); break;
+            default: if ((int)menu.State > 20) Press(Pad.Button.Confirm, 60); break;
+        }
+    }
+
+    static void Fail(string why) { Say("FAIL " + why); matchDone = true; exiting = true; doneAt = Tick; }
+
+    internal static void Map(MapScene map)
+    {
+        if (sceneTicks > 90 && !map.MatchStarting) Press(Pad.Button.Confirm, 60);
+    }
+
+    internal static void Level(Level level)
+    {
+        var s = level.Session;
+        // Who plays seat 2, as the game sees it once the match runs (any mod may have assigned it).
+        var seat2 = TFGame.PlayerInputs.Length > 1 ? TFGame.PlayerInputs[1] : null;
+        Once("seat 2 controller: " + (seat2 == null ? "none" : seat2.GetType().Name + " " + seat2.Name));
+        var p2 = level.GetPlayer(1);
+        if (p2 != null && !p2.Dead)
+        {
+            p2Cells.Add(((int)p2.Position.X / 10, (int)p2.Position.Y / 10));
+            int count = level.Layers.Values.SelectMany(l => l.Entities).OfType<Arrow>().Count(a => a.PlayerIndex == 1);
+            if (lastP2ArrowCount >= 0 && count > lastP2ArrowCount) p2Arrows += count - lastP2ArrowCount;
+            lastP2ArrowCount = count;
+        }
+        int winner = s.GetWinner();
+        if (winner >= 0 && level.Ending && !endChosen)
+            Once($"match over: winner seat {winner + 1}, scores {string.Join("/", s.Scores.Take(2))}, rounds {s.RoundIndex + 1}, seat 2 cells {p2Cells.Count}, seat 2 arrows {p2Arrows}");
+        var pause = level.Layers.Values.SelectMany(l => l.Entities).OfType<PauseMenu>().FirstOrDefault();
+        if (pause != null && !matchDone)
+        {
+            var t = Traverse.Create(pause);
+            var type = t.Field<PauseMenu.MenuType>("menuType").Value;
+            var names = t.Field<List<string>>("optionNames").Value;
+            int index = t.Field<int>("optionIndex").Value;
+            if (type == PauseMenu.MenuType.VersusMatchEnd)
+            {
+                int quit = names.FindIndex(n => n.StartsWith("QUIT", StringComparison.Ordinal));
+                if (quit < 0) quit = names.Count - 1;
+                if (index < quit) Press(Pad.Button.Down, 20);
+                else if (index > quit) Press(Pad.Button.Up, 20);
+                else { Press(Pad.Button.Confirm, 40); if (lastPress == Tick) { endChosen = matchDone = true; Say("quit"); } }
+            }
+            else if (index == 0) Press(Pad.Button.Confirm, 40); else Press(Pad.Button.Up, 20);
+            return;
+        }
+        if (level.Frozen || level.Ending || !(s.RoundLogic?.RoundStarted ?? true) || winner >= 0) Press(Pad.Button.Confirm, 90);
+    }
+
+    /// <summary>Walk toward player 2, jump, aim and shoot now and then.</summary>
+    internal static (int, bool, bool, bool, Vector2) Play()
+    {
+        var level = Engine.Instance?.Scene as Level;
+        if (level == null || level.Paused) return (0, false, false, false, Vector2.Zero);
+        var me = level.GetPlayer(0);
+        var other = level.GetPlayer(1);
+        if (me == null || me.Dead) return (0, false, false, false, Vector2.Zero);
+        Vector2 to = other != null && !other.Dead ? other.Position - me.Position : new Vector2(1, 0);
+        int dir = to.X >= 0 ? 1 : -1;
+        long c = Tick % 180;
+        bool jump = c is >= 40 and < 52 || (c >= 120 && c < 130 && to.Y < -20);
+        bool shoot = c is >= 70 and < 95;
+        bool dodge = c is >= 150 and < 154;
+        int moveX = c < 70 || c >= 100 ? dir : 0;
+        var aim = to.LengthSquared() > 0 ? Vector2.Normalize(to) : new Vector2(dir, 0);
+        return (moveX, jump, shoot, dodge, aim);
+    }
+}
+
+[HarmonyPatch(typeof(TFGame), "Update")]
+static class GameUpdatePatch { static void Prefix() { try { Script.Update(); } catch (Exception e) { Script.Say("FAIL update: " + e.Message); } } }
+
+[HarmonyPatch(typeof(PlayerInput), nameof(PlayerInput.AssignInputs))]
+[HarmonyPriority(Priority.Last)]
+static class AssignPatch { static void Postfix() { try { Script.Assign(); } catch (Exception e) { Script.Say("FAIL assign: " + e.Message); } } }
+
+[HarmonyPatch(typeof(MainMenu), nameof(MainMenu.Update))]
+[HarmonyPriority(Priority.Last)]
+static class MenuPatch { static void Postfix(MainMenu __instance) { try { Script.Menu(__instance); } catch (Exception e) { Script.Say("FAIL menu: " + e.Message); } } }
+
+[HarmonyPatch(typeof(MapScene), nameof(MapScene.Update))]
+static class MapPatch { static void Postfix(MapScene __instance) { try { Script.Map(__instance); } catch (Exception e) { Script.Say("FAIL map: " + e.Message); } } }
+
+[HarmonyPatch(typeof(Level), nameof(Level.Update))]
+static class LevelPatch { static void Postfix(Level __instance) { try { Script.Level(__instance); } catch (Exception e) { Script.Say("FAIL level: " + e.Message); } } }
