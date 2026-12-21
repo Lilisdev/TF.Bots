@@ -1,0 +1,273 @@
+#!/usr/bin/env python3
+"""TF.Bots end-to-end scenarios (tests/e2e/README.md).
+
+Each scenario builds a disposable copy of a licensed FortRise game OUTSIDE the repository, installs
+TF.Bots exactly as released (its folder from `mod/bin/Release/net10.0` plus `mod/bots`) and the test
+player 1, sets the scenario's inputs (files in Bots/, the mod's settings), runs the game under a
+virtual display and judges only observable output: the game log and files written for the player.
+
+Usage: run.py --game DIR --launcher DLL --dotnet DIR --xvfb DIR [--only NAME] [--keep]
+  --game      a FortRise-patched game folder (TowerFall.exe, TowerFall.Patch.dll, FortRise)
+  --launcher  the FortRise launcher DLL that runs the patched game (mkpatch.dll or equivalent); its folder
+              is copied per scenario because FortRise keeps Saves/ next to it
+Exit 0 only when every scenario passes.
+"""
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+RELEASE = REPO / 'mod/bin/Release/net10.0'
+PLAYER1 = REPO / 'tests/e2e/Player1/bin/Release/net10.0'
+ORACLE = 'lili.oracle'
+
+
+class Failed(AssertionError):
+    pass
+
+
+def require(what, ok):
+    if not ok:
+        raise Failed(what)
+
+
+def copy_game(src, dst):
+    # Hard links keep the copy cheap; the original is never written (Mods, Bots and Saves are new dirs).
+    skip = {'Mods', 'Bots', 'Saves', '_RelinkerCache'}
+    for item in src.iterdir():
+        if item.name in skip:
+            continue
+        target = dst / item.name
+        if item.is_dir():
+            shutil.copytree(item, target, copy_function=os.link, symlinks=True)
+        else:
+            try:
+                os.link(item, target)
+            except OSError:
+                shutil.copy2(item, target)
+    mods = dst / 'Mods'
+    mods.mkdir()
+    # FortRise's own content mods, from the source game when present.
+    for item in (src / 'Mods').iterdir() if (src / 'Mods').is_dir() else []:
+        if item.name.startswith('FortRise.'):
+            shutil.copytree(item, mods / item.name)
+    tf = mods / 'Lili.TF.Bots'
+    tf.mkdir()
+    for name in ('TF.Bots.dll', 'meta.json'):
+        shutil.copy2(RELEASE / name, tf / name)
+    shutil.copytree(REPO / 'mod/bots', tf / 'bots')
+    p1 = mods / 'TfBotsE2E.Player1'
+    p1.mkdir()
+    for name in ('TfBotsE2E.Player1.dll', 'meta.json'):
+        shutil.copy2(PLAYER1 / name, p1 / name)
+
+
+def settings(work, data):
+    path = work / 'launcher/Saves/TF.Bots/TF.Bots.settings.json'
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data))
+
+
+def run_game(args, game, launcher, log, seconds):
+    """One game start; returns the log text. Kills the game and the display at the end."""
+    env = {
+        'PATH': '/usr/bin:/bin', 'HOME': str(launcher.parent),
+        'E2E_PLAYER1': '1', 'DISPLAY': ':91', 'XAUTHORITY': '/dev/null', 'SDL_AUDIODRIVER': 'dummy',
+        'DOTNET_ROOT': args.dotnet, 'DOTNET_ROLL_FORWARD': 'Major', 'DOTNET_SYSTEM_GLOBALIZATION_INVARIANT': '1',
+        'LD_LIBRARY_PATH': f'{game}:{args.xvfb}/root/usr/lib/x86_64-linux-gnu', 'LIBGL_ALWAYS_SOFTWARE': '1',
+    }
+    # The virtual display. Its keyboard maps come from the toolchain when the system has none.
+    xdir = launcher.parent / 'xvfb'
+    xdir.mkdir(exist_ok=True)
+    if not (xdir / 'xkbbin').exists():
+        (xdir / 'xkbbin').symlink_to(Path(args.xvfb) / 'xkbbin')
+    xkb = [] if Path('/usr/share/X11/xkb').is_dir() else ['-xkbdir', f'{args.xvfb}/root/usr/share/X11/xkb']
+    xlog = open(xdir / 'xvfb.log', 'w')
+    xvfb = subprocess.Popen([f'{args.xvfb}/Xvfb-local', ':91', *xkb, '-nolock', '-screen', '0', '640x480x24', '-nolisten', 'tcp', '-ac'],
+                            cwd=xdir, env={'LD_LIBRARY_PATH': f'{args.xvfb}/root/usr/lib/x86_64-linux-gnu'},
+                            stdout=xlog, stderr=subprocess.STDOUT, start_new_session=True)
+    for _ in range(30):
+        if Path('/tmp/.X11-unix/X91').exists() or xvfb.poll() is not None:
+            break
+        time.sleep(0.2)
+    if xvfb.poll() is not None or not Path('/tmp/.X11-unix/X91').exists():
+        raise RuntimeError('the virtual display did not start: ' + (xdir / 'xvfb.log').read_text()[-400:])
+    with open(log, 'w') as out:
+        proc = subprocess.Popen(['nice', '-n', '19', f'{args.dotnet}/dotnet', str(launcher / Path(args.launcher).name), str(game), str(game / 'TowerFall.exe'),
+                                 str(game / 'TowerFall.Patch.dll'), '--run'],
+                                cwd=launcher, env=env, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+        end = time.time() + seconds
+        try:
+            while time.time() < end and proc.poll() is None:
+                time.sleep(2)
+                if '[e2e] exit' in Path(log).read_text(errors='replace'):
+                    time.sleep(3)
+                    break
+        finally:
+            for p in (proc, xvfb):
+                if p.poll() is None:
+                    os.killpg(p.pid, signal.SIGTERM)
+            for p in (proc, xvfb):
+                try:
+                    p.wait(5)
+                except subprocess.TimeoutExpired:
+                    os.killpg(p.pid, signal.SIGKILL)
+    return Path(log).read_text(errors='replace')
+
+
+def lines(text, prefix):
+    return [l for l in text.splitlines() if prefix in l]
+
+
+def shipped_ids():
+    ids = []
+    for f in sorted((REPO / 'mod/bots').glob('*.tfbot')):
+        with zipfile.ZipFile(f) as z:
+            ids.append(json.loads(z.read('bot.json'))['id'])
+    return ids
+
+
+def mod_messages(text, mod='TF.Bots'):
+    """A mod's log messages. Browser logs: '[TF.Bots] Information: message'. Desktop console logs put
+    the category on its own line ('info: TF.Bots[0]') and the message, indented, on the next."""
+    out, lines_ = [], text.splitlines()
+    for i, l in enumerate(lines_):
+        m = re.search(r'\[' + re.escape(mod) + r'\] \w+: (.*)', l)
+        if m:
+            out.append(m.group(1))
+        elif re.match(r'(info|warn|fail|crit|dbug): ' + re.escape(mod) + r'\[\d+\]$', l.strip()) and i + 1 < len(lines_):
+            out.append(lines_[i + 1].strip())
+    return out
+
+
+def registered(text):
+    """Bots TF.Bots reported as registered: '<id>: <NAME> <version> (<brain>, <modes>, identity <hash>) from <file>'."""
+    out = {}
+    for message in mod_messages(text):
+        m = re.match(r'(\S+): (\S+) (\S+) \((\S+), [^)]*\) from (\S+)', message)
+        if m:
+            out[m.group(1)] = m.group(5)
+    return out
+
+
+# ------------------------------------------------------------------ scenarios
+
+def standalone_load(args, work):
+    settings(work, {'Kind': None})
+    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 150)
+    loaded = [l.strip() for l in text.splitlines() if l.strip().endswith('has been loaded.')]
+    require('FortRise loads TF.Bots', any(l.startswith('TF.Bots ') for l in loaded))
+    require('no other gameplay mod', not any(l.startswith(('TF.EX ', 'Hyperfold.Inner ')) for l in loaded))
+    got = registered(text)
+    require(f'every shipped bot registered ({len(got)} of {len(shipped_ids())})', set(shipped_ids()) <= set(got))
+    require('no refused file', not [m for m in mod_messages(text) if m.startswith('refused ')])
+
+
+def oracle_plays(args, work):
+    settings(work, {'Kind': ORACLE})
+    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900)
+    seat2 = [l.split('[e2e] seat 2 controller: ', 1)[1] for l in lines(text, '[e2e] seat 2 controller: ')]
+    require(f'seat 2 is played by a bot ({seat2})', len(seat2) == 1 and seat2[0].startswith('BotInput '))
+    over = [l for l in lines(text, '[e2e] match over: ')]
+    require('the match reached a winner', bool(over))
+    m = re.search(r'winner seat (\d), scores (\d+)/(\d+), rounds (\d+), seat 2 cells (\d+), seat 2 arrows (\d+)', over[0])
+    require('readable result', m is not None)
+    _, s1, s2, rounds, cells, arrows = map(int, m.groups())
+    require(f'seat 2 scored ({s2})', s2 > 0)
+    require(f'seat 2 moved around the level ({cells} cells)', cells >= 20)
+    require(f'seat 2 shot arrows ({arrows})', arrows >= 3)
+    require('no failure from player 1', not lines(text, '[e2e] FAIL'))
+
+
+def player_file(args, work):
+    bots = work / 'game/Bots'
+    bots.mkdir()
+    copy = bots / 'my-oracle.tfbot'
+    shutil.copy2(REPO / 'mod/bots/oracle.tfbot', copy)
+    settings(work, {'Kind': None})
+    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 150)
+    require("the player's copy is the one registered", registered(text).get(ORACLE, '').endswith('/Bots/my-oracle.tfbot'))
+
+
+def refused_file(args, work):
+    bots = work / 'game/Bots'
+    bots.mkdir()
+    data = bytearray((REPO / 'mod/bots/oracle.tfbot').read_bytes())
+    data[len(data) // 2] ^= 0xFF   # corrupt one byte inside the archive
+    (bots / 'broken.tfbot').write_bytes(bytes(data))
+    settings(work, {'Kind': None})
+    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 150)
+    require('the broken file is refused with its name', any(m.startswith('refused ') and 'broken.tfbot' in m for m in mod_messages(text)))
+    require('the shipped bots still load', set(shipped_ids()) <= set(registered(text)))
+
+
+def removed_file(args, work):
+    bots = work / 'game/Bots'
+    bots.mkdir()
+    shutil.copy2(REPO / 'mod/bots/oracle.tfbot', bots / 'my-oracle.tfbot')
+    settings(work, {'Kind': None})
+    first = run_game(args, work / 'game', work / 'launcher', work / 'first.log', 150)
+    require('first start uses the copy', registered(first).get(ORACLE, '').endswith('/Bots/my-oracle.tfbot'))
+    (bots / 'my-oracle.tfbot').unlink()
+    second = run_game(args, work / 'game', work / 'launcher', work / 'second.log', 150)
+    require('second start falls back to the shipped bot', '/Lili.TF.Bots/bots/' in registered(second).get(ORACLE, ''))
+
+
+SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, oracle_plays, player_file, refused_file, removed_file)}
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument('--game', type=Path, required=True)
+    p.add_argument('--launcher', required=True)
+    p.add_argument('--dotnet', required=True)
+    p.add_argument('--xvfb', required=True)
+    p.add_argument('--only', choices=sorted(SCENARIOS))
+    p.add_argument('--keep', action='store_true', help='keep the work folders (logs) after the run')
+    args = p.parse_args()
+    game = args.game.resolve()
+    if game.is_relative_to(REPO):
+        p.error('the game folder must be outside the repository: game files are never stored in it')
+    for need in (RELEASE / 'TF.Bots.dll', PLAYER1 / 'TfBotsE2E.Player1.dll'):
+        if not need.is_file():
+            p.error(f'build first: {need.relative_to(REPO)} is missing')
+    failures = 0
+    for name, scenario in SCENARIOS.items():
+        if args.only and name != args.only:
+            continue
+        work = Path(tempfile.mkdtemp(prefix=f'tfbots-e2e-{name}-'))
+        try:
+            (work / 'game').mkdir()
+            copy_game(game, work / 'game')
+            # The launcher's folder, without its saves: FortRise writes Saves/ next to it.
+            shutil.copytree(Path(args.launcher).resolve().parent, work / 'launcher', ignore=shutil.ignore_patterns('Saves', 'Mods'))
+            started = time.time()
+            scenario(args, work)
+            print(f'PASS {name} ({time.time() - started:.0f} s)', flush=True)
+        except Failed as e:
+            failures += 1
+            print(f'FAIL {name}: {e} (log: {work})', flush=True)
+            args.keep = True
+        except RuntimeError as e:
+            # An environment problem (no display, no game) is not a test result.
+            failures += 1
+            print(f'ERROR {name}: {e} (log: {work})', flush=True)
+            args.keep = True
+        finally:
+            if not args.keep:
+                shutil.rmtree(work, ignore_errors=True)
+    sys.exit(1 if failures else 0)
+
+
+if __name__ == '__main__':
+    main()
