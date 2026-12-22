@@ -5,7 +5,7 @@ Call it from `IBotBrain.Decide`. No shipped bot uses it yet.
 
 | Call | Answer |
 |---|---|
-| `Danger(level, archer)` | `Risk`, the chance of dying within 60 frames, and the frames before an arrow, a possible shot, a stomp or the miasma |
+| `Danger(level, archer, maxAge)` | `Risk`, the chance of dying within 60 frames, and the frames before an arrow, a possible shot, a stomp or the miasma |
 | `Routes(level, archer, out age)` | the fastest way found to each closed chest and arrow on the ground, with the buttons that start it |
 | `Shots(level, shooter, target)` | the eight shots: does each hit, and how many of nine reactions it kills |
 | `Facts(archer)` | height, distance from the centre, arrows, next arrow, dodge ready, on the ground, aiming |
@@ -24,5 +24,6 @@ Measured on recorded human 1v1 matches, never on a bot's wins.
 - Fitted and checked with two archers only. With more, `Danger` looks at the nearest enemy.
 - Moving blocks are not seen.
 - `Routes` is worked out over several frames. On a level not seen before, the full tables took 910 to 1,614 frames in the browser; until then only ways of about a second are found, and a third of the items humans took are called out of reach.
-- Cost in the browser on our server, per archer and frame: about 1.4 to 1.8 ms for `Danger`, 0.6 to 0.9 ms for `Routes`, with peaks up to 9 ms. `Shots` and `Facts` have not been timed or run in the game.
+- Mean cost in the browser on our server (busy, one match), per archer and call: `Danger` 0.7 ms, `Routes` 0.9 ms, `Shots` 0.7 ms, `Facts` 0.04 ms. The slowest single calls took 15, 21, 4 and 0.4 ms. No phone was measured.
+- `Danger` can return an earlier answer (`maxAge`), but it ages fast: 10 frames old, its AUC falls from 0.779 to 0.717. Shorter ages were not measured. The default is a fresh answer.
 - Tables of known levels are kept, so two devices may get `Routes` at different frames: run the bot on one device.

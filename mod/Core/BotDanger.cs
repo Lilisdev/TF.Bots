@@ -53,32 +53,23 @@ internal struct BotDanger
     internal static BotDanger Of(BotWorld w, in SimArcher archer, bool hasFoe, in SimArcher foe, ReadOnlySpan<Arrow> arrows, ReadOnlySpan<Vector2> brambles = default, ArrowKind foeShot = ArrowKind.Normal)
     {
         var d = new BotDanger { ArrowIn = None, ShotIn = None, StompIn = None, MiasmaIn = None, NoDodge = archer.DodgeCooldown };
-        // This archer under each reaction.
+        // This archer under each reaction, played only as far as something can reach it.
         Span<Vector2> pos = stackalloc Vector2[ReactionCount * Look]; Span<bool> dodging = stackalloc bool[ReactionCount * Look], ducking = stackalloc bool[ReactionCount * Look];
-        Span<float> vy = stackalloc float[Look];
-        for (int r = 0; r < ReactionCount; r++)
-        {
-            var a = archer; a.Walls = true; bool pj = false, pd = false;
-            for (int t = 0; t < Look; t++)
-            {
-                var i = Reactions[r].Input(t);
-                i.JumpPressed = i.Jump && !pj; i.DodgePressed = i.DodgeCheck && !pd; pj = i.Jump; pd = i.DodgeCheck;
-                BotSim.Step(w, ref a, i, out _);
-                pos[r * Look + t] = a.Pos; dodging[r * Look + t] = a.Dodging; ducking[r * Look + t] = a.Ducking;
-                if (r == 0) { vy[t] = a.Speed.Y; if (d.MiasmaIn == None && !a.Dodging && w.HasMiasma && w.InMiasma(a.Pos.X, t)) d.MiasmaIn = t + 1; }
-            }
-        }
+        Span<float> vy = stackalloc float[Look]; Span<SimArcher> at = stackalloc SimArcher[ReactionCount]; Span<int> done = stackalloc int[ReactionCount];
+        var me = new Futures(w, archer, pos, dodging, ducking, vy, at, done);
+        for (int t = 0; t < Look && w.HasMiasma; t++) { me.Play(0, t); if (!dodging[t] && w.InMiasma(pos[t].X, t)) { d.MiasmaIn = t + 1; break; } }
         Span<bool> dead = stackalloc bool[ReactionCount];
         foreach (var arrow in arrows)
-            Fly(w, arrow, pos, dodging, ducking, dead, ref d.ArrowIn);
+            Fly(w, arrow, ref me, dead, ref d.ArrowIn);
         foreach (var patch in brambles)
             for (int r = 0; r < ReactionCount; r++)
-                for (int t = 0; t < Look; t++)
+                for (int t = 0; t < Look && !(dead[r] && r > 0); t++)
                 {
-                    var at = pos[r * Look + t];
+                    if (!me.Near(r, t, patch, 8f, 12f)) continue;
+                    var body = pos[r * Look + t];
                     // One bramble tile (8 x 8) against the body (8 x 14, or 8 x 6 ducking).
-                    float by = BotWorld.Delta(patch.Y - at.Y, BotWorld.Height);
-                    if (dodging[r * Look + t] || Math.Abs(BotWorld.Delta(at.X - patch.X, BotWorld.Width)) >= 8f || by >= 12f || by <= (ducking[r * Look + t] ? -2f : -10f)) continue;
+                    float by = BotWorld.Delta(patch.Y - body.Y, BotWorld.Height);
+                    if (dodging[r * Look + t] || Math.Abs(BotWorld.Delta(body.X - patch.X, BotWorld.Width)) >= 8f || by >= 12f || by <= (ducking[r * Look + t] ? -2f : -10f)) continue;
                     dead[r] = true; if (r == 0) d.ArrowIn = Math.Min(d.ArrowIn, t + 1);
                     break;
                 }
@@ -90,18 +81,64 @@ internal struct BotDanger
             foreach (var (dx, dy) in BotMacro.Eight)
             {
                 var dir = Vector2.Normalize(new Vector2(dx, dy)); bool bomb = foeShot is ArrowKind.Bomb or ArrowKind.SuperBomb;
-                Fly(w, new Arrow { Pos = foe.Pos, Speed = BotSpecials.ShotSpeed(foeShot, dir), Counter = 25f, Kind = foeShot, Fuse = bomb ? BotBlast.BombFuse : -1 }, pos, dodging, ducking, dead, ref d.ShotIn);
+                Fly(w, new Arrow { Pos = foe.Pos, Speed = BotSpecials.ShotSpeed(foeShot, dir), Counter = 25f, Kind = foeShot, Fuse = bomb ? BotBlast.BombFuse : -1 }, ref me, dead, ref d.ShotIn);
             }
             foreach (bool x in dead) if (x) d.ShotCovers++;
         }
         var f = foe; f.Walls = true;
         for (int t = 0; t < Look && d.StompIn == None; t++)
         {
+            me.Play(0, t);
             BotSim.Step(w, ref f, new SimInput { MoveX = Math.Abs(f.Speed.X) > 0.5f ? Math.Sign(f.Speed.X) : 0 }, out _);
             if (!dodging[t] && !f.Dodging && BotSim.Stomps(f.Pos, f.Speed.Y, pos[t], vy[t])) d.StompIn = t + 1;
         }
         d.Risk = RiskOf(d, archer, true, foe);
         return d;
+    }
+
+    /// <summary>The archer under the nine reactions, each played frame by frame only when asked: most arrows
+    /// never come near most of them.</summary>
+    ref struct Futures
+    {
+        readonly BotWorld w; public readonly Span<Vector2> Pos; public readonly Span<bool> Dodging, Ducking; readonly Span<float> vy; readonly Span<SimArcher> at; readonly Span<int> done;
+
+        public Futures(BotWorld w, in SimArcher archer, Span<Vector2> pos, Span<bool> dodging, Span<bool> ducking, Span<float> vy, Span<SimArcher> at, Span<int> done)
+        {
+            this.w = w; Pos = pos; Dodging = dodging; Ducking = ducking; this.vy = vy; this.at = at; this.done = done;
+            at.Fill(archer); for (int r = 0; r < ReactionCount; r++) at[r].Walls = true;
+            done.Clear();
+        }
+
+        /// <summary>Plays reaction <paramref name="r"/> up to frame <paramref name="t"/>.</summary>
+        public void Play(int r, int t) { while (done[r] <= t) Next(r); }
+
+        void Next(int r)
+        {
+            int t = done[r]++, k = r * Look + t; ref var a = ref at[r];
+            var i = Reactions[r].Input(t); var last = t > 0 ? Reactions[r].Input(t - 1) : default;
+            i.JumpPressed = i.Jump && !last.Jump; i.DodgePressed = i.DodgeCheck && !last.DodgeCheck;
+            BotSim.Step(w, ref a, i, out _);
+            Pos[k] = a.Pos; Dodging[k] = a.Dodging; Ducking[k] = a.Ducking;
+            if (r == 0) vy[t] = a.Speed.Y;
+        }
+
+        /// <summary>Whether <paramref name="p"/> can be within (<paramref name="rx"/>, <paramref name="ry"/>) of
+        /// reaction <paramref name="r"/> at frame <paramref name="t"/>: plays it on only while its top speed could
+        /// bring it there. True: that frame has been played.</summary>
+        public bool Near(int r, int t, Vector2 p, float rx, float ry)
+        {
+            while (done[r] <= t)
+            {
+                // Sideways 2 px a frame (a wall jump), up or down 3.5, or its speed if thrown faster; a dodge adds
+                // 7.7 px a frame at most, 52 in all as it slows by 0.85; 10 px: a ledge grab's snap.
+                ref var a = ref at[r]; int n = t + 1 - done[r];
+                float dash = a.Dodging || done[r] == 0 ? Math.Min(8f * n, 52f) : 0f;
+                if (Math.Abs(BotWorld.Delta(p.X - a.Pos.X, BotWorld.Width)) > rx + 10f + dash + n * Math.Max(2f, Math.Abs(a.Speed.X))
+                    || Math.Abs(BotWorld.Delta(p.Y - a.Pos.Y, BotWorld.Height)) > ry + 10f + dash + n * Math.Max(3.5f, Math.Abs(a.Speed.Y))) return false;
+                Next(r);
+            }
+            return true;
+        }
     }
 
     /// <summary>The shooter's eight shots (<see cref="BotMacro.Eight"/>'s order) released now at one archer:
@@ -110,22 +147,13 @@ internal struct BotDanger
     internal static void Shots(BotWorld w, in SimArcher shooter, ArrowKind kind, in SimArcher target, Span<int> hitIn, Span<int> covers)
     {
         Span<Vector2> pos = stackalloc Vector2[ReactionCount * Look]; Span<bool> dodging = stackalloc bool[ReactionCount * Look], ducking = stackalloc bool[ReactionCount * Look];
-        for (int r = 0; r < ReactionCount; r++)
-        {
-            var a = target; a.Walls = true; bool pj = false, pd = false;
-            for (int t = 0; t < Look; t++)
-            {
-                var i = Reactions[r].Input(t);
-                i.JumpPressed = i.Jump && !pj; i.DodgePressed = i.DodgeCheck && !pd; pj = i.Jump; pd = i.DodgeCheck;
-                BotSim.Step(w, ref a, i, out _);
-                pos[r * Look + t] = a.Pos; dodging[r * Look + t] = a.Dodging; ducking[r * Look + t] = a.Ducking;
-            }
-        }
+        Span<float> vy = stackalloc float[Look]; Span<SimArcher> at = stackalloc SimArcher[ReactionCount]; Span<int> done = stackalloc int[ReactionCount];
+        var me = new Futures(w, target, pos, dodging, ducking, vy, at, done);
         Span<bool> dead = stackalloc bool[ReactionCount]; bool bomb = kind is ArrowKind.Bomb or ArrowKind.SuperBomb;
         for (int k = 0; k < BotMacro.Eight.Length; k++)
         {
             var dir = Vector2.Normalize(new Vector2(BotMacro.Eight[k].dx, BotMacro.Eight[k].dy)); int idle = None; dead.Clear();
-            Fly(w, new Arrow { Pos = shooter.Pos, Speed = BotSpecials.ShotSpeed(kind, dir), Counter = 25f, Kind = kind, Fuse = bomb ? BotBlast.BombFuse : -1 }, pos, dodging, ducking, dead, ref idle);
+            Fly(w, new Arrow { Pos = shooter.Pos, Speed = BotSpecials.ShotSpeed(kind, dir), Counter = 25f, Kind = kind, Fuse = bomb ? BotBlast.BombFuse : -1 }, ref me, dead, ref idle);
             hitIn[k] = idle; covers[k] = 0; foreach (bool x in dead) if (x) covers[k]++;
         }
     }
@@ -151,7 +179,7 @@ internal struct BotDanger
         return 1f / (1f + MathF.Exp(-z));
     }
 
-    static void Fly(BotWorld w, in Arrow arrow, ReadOnlySpan<Vector2> pos, ReadOnlySpan<bool> dodging, ReadOnlySpan<bool> ducking, Span<bool> dead, ref int idle)
+    static void Fly(BotWorld w, in Arrow arrow, ref Futures me, Span<bool> dead, ref int idle)
     {
         var p = arrow.Pos; var s = arrow.Speed; float c = arrow.Counter; int bounces = arrow.Bounces, drill = arrow.Drilled ? 2 : 0, turn = 0, bramble = -1;
         bool flying = !arrow.Stuck, seeks = arrow.Kind is ArrowKind.Bolt or ArrowKind.Feather;
@@ -159,19 +187,24 @@ internal struct BotDanger
         {
             if (flying)
             {
+                if (seeks) me.Play(0, t);
                 // A seeking arrow is flown toward the archer where the first reaction leaves it.
-                flying = BotSpecials.Fly(w, arrow.Kind, ref p, ref s, ref c, ref bounces, ref drill, t + 1, seeks ? pos.Slice(t, 1) : default, ref turn);
+                flying = BotSpecials.Fly(w, arrow.Kind, ref p, ref s, ref c, ref bounces, ref drill, t + 1, seeks ? me.Pos.Slice(t, 1) : default, ref turn);
                 if (!flying && arrow.Kind == ArrowKind.Bramble) bramble = t + BotSpecials.BrambleDelay;
             }
             bool blast = arrow.Fuse >= 0 && t == arrow.Fuse, super = arrow.Kind == ArrowKind.SuperBomb;
             if (!flying && bramble < 0 && arrow.Fuse < 0) return;
+            if (!blast && bramble < 0 && arrow.Spares) continue;
             var centre = blast ? BotBlast.Centre(w, p, s, BotBlast.GameBackPx) : default;
             for (int r = 0; r < ReactionCount; r++)
             {
-                int k = r * Look + t; bool hit = blast && BotBlast.Kills(w, centre, pos[k], super, ducking[k]);
-                if (!hit && !dodging[k])
-                    hit = flying && !arrow.Spares && BotSim.ArrowHits(pos[k], p, ducking[k])
-                        || bramble >= 0 && t >= bramble && Math.Abs(BotWorld.Delta(pos[k].X - p.X, BotWorld.Width)) + Math.Abs(BotWorld.Delta(pos[k].Y - p.Y, BotWorld.Height)) <= BotSpecials.BrambleRadius;
+                // Already counted; the first one still tells how soon.
+                if (dead[r] && (r > 0 || t + 1 >= idle)) continue;
+                if (blast) me.Play(r, t); else if (!me.Near(r, t, p, bramble >= 0 ? BotSpecials.BrambleRadius + 1f : 5.1f, bramble >= 0 ? BotSpecials.BrambleRadius + 1f : 9.1f)) continue;
+                int k = r * Look + t; bool hit = blast && BotBlast.Kills(w, centre, me.Pos[k], super, me.Ducking[k]);
+                if (!hit && !me.Dodging[k])
+                    hit = flying && !arrow.Spares && BotSim.ArrowHits(me.Pos[k], p, me.Ducking[k])
+                        || bramble >= 0 && t >= bramble && Math.Abs(BotWorld.Delta(me.Pos[k].X - p.X, BotWorld.Width)) + Math.Abs(BotWorld.Delta(me.Pos[k].Y - p.Y, BotWorld.Height)) <= BotSpecials.BrambleRadius;
                 if (!hit) continue;
                 dead[r] = true;
                 if (r == 0 && t + 1 < idle) idle = t + 1;

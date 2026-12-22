@@ -76,15 +76,18 @@ public static class BotAnalysis
     {
         if (ReferenceEquals(level, l)) return;
         level = l; routes = null; built = -1; wasReady = false; tables.Clear(); Array.Clear(questions);
-        for (int i = 0; i < dangers.Length; i++) dangers[i].frame = -1;
+        for (int i = 0; i < dangers.Length; i++) dangers[i].frame = int.MinValue / 2;
     }
 
-    /// <summary>What threatens this archer now, from the arrows, the nearest enemy and the miasma.</summary>
-    public static ArcherDanger Danger(Level l, Player archer)
+    /// <summary>What threatens this archer now, from the arrows, the nearest enemy and the miasma.
+    /// <paramref name="maxAge"/>: an answer up to that many frames old will do (it is the costly analysis: with
+    /// 3, an archer is worked out one frame in four), at a price: 10 frames old it is clearly less right (docs/analyses.md).</summary>
+    public static ArcherDanger Danger(Level l, Player archer, int maxAge = 0)
     {
         Enter(l);
         int now = Now(l), who = archer.PlayerIndex & 7;
-        if (dangers[who].frame == now) return dangers[who].danger;
+        int old = now - dangers[who].frame;
+        if (old >= 0 && old <= maxAge) return dangers[who].danger;
         var world = BotWorld.For(l); Player? foe = null; float near = float.MaxValue;
         foreach (var e in l[GameTags.Player])
             if (e is Player p && p != archer && !p.Dead && archer.IsEnemy(p) && ArrowPath.Distance(archer.Position, p.Position) is float d && d < near) { near = d; foe = p; }
