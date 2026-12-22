@@ -141,7 +141,17 @@ internal sealed class BotRoutes
         }
     }
 
-    int CellOf(Vector2 p) { var c = BotPaths.CellOf(p); return cellAt[c.Y * W + c.X]; }
+    /// <summary>The standing cell of an archer on the ground here; at a platform's edge its centre is over the
+    /// void and one foot holds it: the cell under that foot.</summary>
+    int CellOf(Vector2 p)
+    {
+        var c = BotPaths.CellOf(p); int at = cellAt[c.Y * W + c.X];
+        if (at >= 0) return at;
+        var l = BotPaths.CellOf(new Vector2(BotWorld.WrapX(p.X - 4f), p.Y)); at = cellAt[l.Y * W + l.X];
+        if (at >= 0) return at;
+        var r = BotPaths.CellOf(new Vector2(BotWorld.WrapX(p.X + 3.9f), p.Y));
+        return cellAt[r.Y * W + r.X];
+    }
 
     static void Mark(byte[] table, int at, Vector2 p, int dx, int up, int down, int t)
     {
