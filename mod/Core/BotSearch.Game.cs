@@ -231,7 +231,7 @@ internal sealed partial class BotSearch
 
     /// <summary>The kind of a game arrow (ArrowKind numbers the game's ArrowTypes; bombs only for
     /// the value features: ModelsSpecials never holds them).</summary>
-    static ArrowKind KindOf(Arrow arrow) => arrow switch
+    internal static ArrowKind KindOf(Arrow arrow) => arrow switch
     {
         SuperBombArrow => ArrowKind.SuperBomb, BombArrow => ArrowKind.Bomb, LaserArrow => ArrowKind.Laser, DrillArrow => ArrowKind.Drill, BrambleArrow => ArrowKind.Bramble,
         BoltArrow => ArrowKind.Bolt, FeatherArrow => ArrowKind.Feather,
@@ -277,6 +277,22 @@ internal sealed partial class BotSearch
     // frames started on the shot, stopped when the arrow is dropped; Explode when it runs out).
     static readonly System.Reflection.FieldInfo? bombAlarmField = AccessTools.Field(typeof(BombArrow), "explodeAlarm"),
         superAlarmField = AccessTools.Field(typeof(SuperBombArrow), "explodeAlarm");
+    /// <summary>Frames before a lit bomb's blast (0: at the next update), -1 when the arrow is no lit bomb.</summary>
+    internal static int FuseLeft(Arrow arrow)
+    {
+        var field = arrow is SuperBombArrow ? superAlarmField : arrow is BombArrow ? bombAlarmField : null;
+        return field?.GetValue(arrow) is Alarm alarm && alarm.Active ? Math.Max(0, (int)Math.Ceiling(alarm.FramesLeft) - 1) : -1;
+    }
+
+    /// <summary>An archer's whole state for the shared analyses (BotAnalysis): walls, ledge and ducking included.</summary>
+    internal static SimArcher SnapshotFull(Player p)
+    {
+        var a = Snapshot(p);
+        SnapshotWalls(p, ref a);
+        a.Ducking = p.State == Player.PlayerStates.Ducking;
+        return a;
+    }
+
     readonly List<Vector2> blastPathBuffer = new(H + LateBlastFrames);
 
     /// <summary>A lit bomb (ModelsBlasts): its blast at the frame its fuse runs out, where it is
@@ -316,7 +332,7 @@ internal sealed partial class BotSearch
 
     /// <summary>The kind of the arrow <paramref name="p"/> fires next: its quiver's first (ArrowKind
     /// numbers the game's ArrowTypes).</summary>
-    static ArrowKind NextShotKind(Player p) => p.Arrows.Count == 0 ? ArrowKind.Normal : (ArrowKind)(int)p.Arrows.Arrows[0];
+    internal static ArrowKind NextShotKind(Player p) => p.Arrows.Count == 0 ? ArrowKind.Normal : (ArrowKind)(int)p.Arrows.Arrows[0];
 
     void GatherPickups(Level level)
     {

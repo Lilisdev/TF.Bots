@@ -1,0 +1,145 @@
+using System;
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
+using Monocle;
+using TowerFall;
+using TF.Bots.Core;
+
+namespace TF.Bots;
+
+/// <summary>What threatens an archer. Risk: its chance (0..1) of dying within a second, fitted on human 1v1
+/// matches. The rest in frames of 1/60 s, <see cref="Never"/> when it is not coming.</summary>
+public readonly record struct ArcherDanger(float Risk, int ArrowIn, int ShotIn, int StompIn, int MiasmaIn, int TrappedReactions, bool CanDodge)
+{
+    public const int Never = BotDanger.None;
+}
+
+/// <summary>A chest or an arrow on the ground and the fastest way found to it: frames of 1/60 s
+/// (<see cref="Unknown"/>: none found), and the buttons that start it, frame by frame.</summary>
+public sealed class ItemRoute
+{
+    public const int Unknown = BotRoutes.Far;
+    public Vector2 Position { get; internal init; }
+    public bool Chest { get; internal init; }
+    public int Frames { get; internal init; }
+    internal int Script = -1;
+    /// <summary>The buttons of the way's frame <paramref name="t"/>; false when there is none.</summary>
+    public bool TryButtons(int t, out BotButtons buttons)
+    {
+        buttons = default;
+        if (Script < 0 || t < 0) return false;
+        bool j = false, d = false; var i = BotRoutes.ButtonsOf(Script, t, ref j, ref d);
+        buttons = new BotButtons { MoveX = i.MoveX, MoveY = i.MoveY, Aim = i.Aim, Jump = i.Jump, Dodge = i.DodgeCheck };
+        return true;
+    }
+}
+
+/// <summary>Analyses any bot can read about any archer, itself or an enemy (user, 22/12). They propose nothing
+/// and choose nothing. Ask from <see cref="IBotBrain.Decide"/>; work starts only once asked for, and is shared
+/// by every bot of the level.</summary>
+public static class BotAnalysis
+{
+    /// <summary>Simulated frames a game frame may spend on the level's tables, and on the ways.</summary>
+    internal const int BuildSteps = 240, RouteSteps = 240, RefreshEvery = 30;
+
+    sealed class Question
+    {
+        public SimArcher From; public Vector2[] Items = Array.Empty<Vector2>(); public bool[] Chest = Array.Empty<bool>(); public int[][] To = Array.Empty<int[]>();
+        public int[] Frames = Array.Empty<int>(), Script = Array.Empty<int>(); public int Next, At; public bool Running;
+        public IReadOnlyList<ItemRoute> Answer = Array.Empty<ItemRoute>(); public int AnsweredAt = int.MinValue / 2, Worked = -1;
+    }
+
+    // Levels come back within a session: their tables are kept, by their tiles.
+    static readonly Dictionary<string, BotRoutes> known = new();
+    static Level? level; static BotRoutes? routes; static int built = -1; static bool wasReady;
+    static readonly Question?[] questions = new Question?[8];
+    static readonly Dictionary<(float, float, bool), int[]> tables = new();
+    static readonly (int frame, ArcherDanger danger)[] dangers = new (int, ArcherDanger)[8];
+
+    static int Now(Level l) => (int)l.FrameCounter;
+
+    static void Enter(Level l)
+    {
+        if (ReferenceEquals(level, l)) return;
+        level = l; routes = null; built = -1; wasReady = false; tables.Clear(); Array.Clear(questions);
+        for (int i = 0; i < dangers.Length; i++) dangers[i].frame = -1;
+    }
+
+    /// <summary>What threatens this archer now, from the arrows, the nearest enemy and the miasma.</summary>
+    public static ArcherDanger Danger(Level l, Player archer)
+    {
+        Enter(l);
+        int now = Now(l), who = archer.PlayerIndex & 7;
+        if (dangers[who].frame == now) return dangers[who].danger;
+        var world = BotWorld.For(l); Player? foe = null; float near = float.MaxValue;
+        foreach (var e in l[GameTags.Player])
+            if (e is Player p && p != archer && !p.Dead && archer.IsEnemy(p) && ArrowPath.Distance(archer.Position, p.Position) is float d && d < near) { near = d; foe = p; }
+        var arrows = new List<BotDanger.Arrow>();
+        foreach (var e in l[GameTags.Arrow])
+        {
+            if (e is not Arrow a) continue;
+            bool flying = ArrowPath.Flying(a) || a.State == Arrow.ArrowStates.Drilling; int fuse = BotSearch.FuseLeft(a);
+            if (!flying && fuse < 0) continue;
+            arrows.Add(new BotDanger.Arrow { Pos = a.Position, Speed = a.Speed, Counter = ArrowPath.ShootingCounter(a), Kind = BotSearch.KindOf(a), Fuse = fuse, Stuck = !flying, Spares = !flying || !a.Dangerous || a.CannotHit == archer });
+        }
+        var brambles = new List<Vector2>();
+        foreach (var e in l[GameTags.PlayerCollider]) if (e is Brambles b && b.Collidable) brambles.Add(b.Position);
+        var r = BotDanger.Of(world, BotSearch.SnapshotFull(archer), foe != null, foe != null ? BotSearch.SnapshotFull(foe) : default,
+            System.Runtime.InteropServices.CollectionsMarshal.AsSpan(arrows), System.Runtime.InteropServices.CollectionsMarshal.AsSpan(brambles), foe != null ? BotSearch.NextShotKind(foe) : ArrowKind.Normal);
+        dangers[who] = (now, new ArcherDanger(r.Risk, r.ArrowIn, r.ShotIn, r.StompIn, r.MiasmaIn, r.Trapped, !r.NoDodge));
+        return dangers[who].danger;
+    }
+
+    /// <summary>The fastest ways found from this archer to every closed chest and arrow on the ground. Worked out
+    /// over several frames: empty at first, on a level not seen before only the ways of about a second, then renewed about twice a second while it is asked for
+    /// (<paramref name="age"/>: frames since the archer was where these ways start). Moving blocks are not seen.</summary>
+    public static IReadOnlyList<ItemRoute> Routes(Level l, Player archer, out int age)
+    {
+        Enter(l);
+        int now = Now(l); var q = questions[archer.PlayerIndex & 7] ??= new Question();
+        if (routes == null)
+        {
+            var world = BotWorld.TilesOf(l); string tiles = world.TileKey();
+            if (known.Count > 24) known.Clear();
+            if (!known.TryGetValue(tiles, out routes)) known[tiles] = routes = new BotRoutes(world, BotPaths.For(l), now: false);
+        }
+        if (!routes.Ready && built != now) { built = now; routes.Build(BuildSteps); }
+        // The tables just came: the short answers given without them are renewed at once.
+        if (routes.Ready && !wasReady) { wasReady = true; tables.Clear(); foreach (var x in questions) if (x != null) { x.Running = false; x.AnsweredAt = int.MinValue / 2; } }
+        if (q.Worked != now)
+        {
+            q.Worked = now;
+            if (!q.Running && now - q.AnsweredAt >= RefreshEvery) Begin(l, archer, q, now);
+            if (q.Running) Work(q);
+        }
+        age = Math.Max(0, now - q.AnsweredAt);
+        return q.Answer;
+    }
+
+    static void Begin(Level l, Player archer, Question q, int now)
+    {
+        var items = new List<Vector2>(); var chest = new List<bool>();
+        foreach (var e in l[GameTags.TreasureChest]) if (e is TreasureChest c && c.State == TreasureChest.States.Closed) { items.Add(c.Position); chest.Add(true); }
+        foreach (var e in l[GameTags.Arrow]) if (e is Arrow a && a.State is Arrow.ArrowStates.Stuck or Arrow.ArrowStates.LayingOnGround) { items.Add(((Arrow)e).Position); chest.Add(false); }
+        if (tables.Count > 64) tables.Clear();
+        q.From = BotSearch.SnapshotFull(archer); q.Items = items.ToArray(); q.Chest = chest.ToArray(); q.To = new int[items.Count][];
+        for (int k = 0; k < items.Count; k++)
+        {
+            var key = (items[k].X, items[k].Y, chest[k]);
+            if (!tables.TryGetValue(key, out var to)) tables[key] = to = routes!.Ready ? routes.To(items[k], chest[k]) : routes.Unknown();
+            q.To[k] = to;
+        }
+        q.Frames = new int[items.Count]; q.Script = new int[items.Count]; Array.Fill(q.Frames, BotRoutes.Far); Array.Fill(q.Script, -1);
+        for (int k = 0; k < items.Count; k++) if (BotRoutes.Touching(q.From.Pos, items[k], chest[k])) q.Frames[k] = 0;
+        q.Next = 0; q.At = now; q.Running = true;
+    }
+
+    static void Work(Question q)
+    {
+        q.Next = q.Items.Length == 0 ? BotRoutes.ScriptCount : routes!.Try(q.From, q.Items, q.Chest, q.To, q.Frames, q.Script, q.Next, RouteSteps);
+        if (q.Next < BotRoutes.ScriptCount) return;
+        var answer = new ItemRoute[q.Items.Length];
+        for (int k = 0; k < answer.Length; k++) answer[k] = new ItemRoute { Position = q.Items[k], Chest = q.Chest[k], Frames = q.Frames[k], Script = q.Script[k] };
+        q.Answer = answer; q.AnsweredAt = q.At; q.Running = false;
+    }
+}

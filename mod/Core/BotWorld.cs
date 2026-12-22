@@ -118,6 +118,14 @@ internal sealed partial class BotWorld
 
     public bool HasMovers => moverCount > 0;
 
+    /// <summary>The tiles as a text key (the same level read again has the same one).</summary>
+    internal string TileKey()
+    {
+        var c = new char[W * H];
+        for (int i = 0; i < c.Length; i++) c[i] = solid[i] ? '#' : thru[i] ? '-' : '.';
+        return new string(c);
+    }
+
     static int Wx(int x) => ((x % W) + W) % W;
     static int Wy(int y) => ((y % H) + H) % H;
     public bool SolidTile(int x, int y) => solid[Wy(y) * W + Wx(x)];

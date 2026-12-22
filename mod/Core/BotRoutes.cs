@@ -26,6 +26,9 @@ internal sealed class BotRoutes
 
     static readonly Script[] Scripts = Build();
 
+    /// <summary>The frame from which a script only drifts: landing after it, the tables know the rest.</summary>
+    static int Acted(in Script s) => s.Kind == Walk ? Depth : s.Kind == Jump ? s.Run + Math.Max(s.Delay, s.Again) + 2 : 4;
+
     static Script[] Build()
     {
         var l = new List<Script> { new(Walk, -1, 0, 0, -1, 0, 0, 0), new(Walk, 1, 0, 0, 1, 0, 0, 0), new(Walk, 0, 0, 0, 0, 0, 0, 0) };
@@ -82,7 +85,11 @@ internal sealed class BotRoutes
     readonly byte[] chestAt, arrowAt;     // [cell * GW * GH + place] frames to touch an item there within one script
     int N => Cells.Length;
 
-    internal BotRoutes(BotWorld world, BotPaths paths)
+    readonly IEnumerator<int> build;
+    /// <summary>The level's tables are ready (before: no answer).</summary>
+    internal bool Ready { get; private set; }
+
+    internal BotRoutes(BotWorld world, BotPaths paths, bool now = true)
     {
         this.world = world; this.paths = paths;
         var cells = new List<Point>();
@@ -97,6 +104,21 @@ internal sealed class BotRoutes
         between = new ushort[n * n]; Array.Fill(between, (ushort)Far);
         chestAt = new byte[n * GW * GH]; arrowAt = new byte[n * GW * GH];
         Array.Fill(chestAt, (byte)255); Array.Fill(arrowAt, (byte)255);
+        build = Tables().GetEnumerator();
+        if (now) Build(int.MaxValue);
+    }
+
+    /// <summary>Works on the level's tables for about <paramref name="steps"/> simulated frames: a count, never
+    /// a clock, so every device in lockstep has them at the same frame.</summary>
+    internal void Build(int steps)
+    {
+        while (!Ready && steps > 0)
+            if (build.MoveNext()) steps -= build.Current; else Ready = true;
+    }
+
+    IEnumerable<int> Tables()
+    {
+        int n = N;
         var direct = new ushort[n * n]; Array.Fill(direct, (ushort)Far);
         for (int c = 0; c < n; c++)
         {
@@ -105,9 +127,11 @@ internal sealed class BotRoutes
             Mark(chestAt, at, start.Pos, 8, -10, 12, 0); Mark(arrowAt, at, start.Pos, 11, -16, 14, 0);
             foreach (var s in Scripts)
             {
+                int used = 0, acted = Acted(s); bool air = false;
                 var a = start; bool pj = false, pd = false;
                 for (int t = 0; t < Depth; t++)
                 {
+                    used++;
                     BotSim.Step(world, ref a, Buttons(s, t, ref pj, ref pd), out _);
                     if (!a.Dodging) Mark(chestAt, at, a.Pos, 8, -10, 12, t + 1);
                     Mark(arrowAt, at, a.Pos, 11, -16, 14, t + 1);
@@ -115,8 +139,11 @@ internal sealed class BotRoutes
                     {
                         int to = CellOf(a.Pos);
                         if (to >= 0 && t + 1 < direct[c * n + to]) direct[c * n + to] = (ushort)(t + 1);
+                        if (to >= 0 && t >= acted && (air || s.Kind == Dodge)) break;
                     }
+                    else if (!a.OnGround) air = true;
                 }
+                yield return used;
             }
             direct[c * n + c] = 0;
         }
@@ -130,13 +157,14 @@ internal sealed class BotRoutes
         var queue = new PriorityQueue<int, int>();
         for (int i = 0; i < n; i++)
         {
-            var row = between.AsSpan(i * n, n);
-            row[i] = 0; queue.Enqueue(i, 0);
+            yield return Depth;
+            int row = i * n;
+            between[row + i] = 0; queue.Enqueue(i, 0);
             while (queue.TryDequeue(out int a, out int d))
             {
-                if (d > row[a]) continue;
+                if (d > between[row + a]) continue;
                 foreach (var (b, cost) in next[a])
-                    if (d + cost < row[b]) { row[b] = (ushort)(d + cost); queue.Enqueue(b, d + cost); }
+                    if (d + cost < between[row + b]) { between[row + b] = (ushort)(d + cost); queue.Enqueue(b, d + cost); }
             }
         }
     }
@@ -172,6 +200,9 @@ internal sealed class BotRoutes
         return chest ? dx < 9f && dy > -11f && dy < 13f : dx < 12f && dy > -17f && dy < 15f;
     }
 
+    /// <summary>Before the tables are ready: only what one script touches by itself.</summary>
+    internal int[] Unknown() { var d = new int[N]; Array.Fill(d, Far); return d; }
+
     /// <summary>For an item: the frames from every cell to touching it (keep it while the item is there).</summary>
     internal int[] To(Vector2 item, bool chest)
     {
@@ -197,21 +228,30 @@ internal sealed class BotRoutes
     {
         frames.Fill(Far); script.Fill(-1);
         for (int k = 0; k < items.Length; k++) if (Touches(archer.Pos, items[k], chest[k])) frames[k] = 0;
+        Try(archer, items, chest, to, frames, script, 0, int.MaxValue);
+    }
+
+    /// <summary>The scripts from <paramref name="first"/> on, about <paramref name="steps"/> simulated frames of
+    /// them, improving <paramref name="frames"/>; the next script to try (<see cref="ScriptCount"/>: done).</summary>
+    internal int Try(in SimArcher archer, ReadOnlySpan<Vector2> items, ReadOnlySpan<bool> chest, int[][] to, Span<int> frames, Span<int> script, int first, int steps)
+    {
         // Left out: dodges while the dodge cools down (during a dodge the press cancels it: kept), drops
         // off solid ground. Jumps in the air stay: a wall jump, or the press buffered until the landing
         // (leaving them out cost 1.5 points of accuracy on human matches, 22/12).
         bool thru = archer.OnGround && world.OnThru(archer.Pos.X - 4f, archer.Pos.X + 4f, archer.Pos.Y + 8f);
-        for (int s = 0; s < Scripts.Length; s++)
+        for (int s = first; s < Scripts.Length; s++)
         {
+            if (steps <= 0) return s;
             ref readonly var script_ = ref Scripts[s];
             if (script_.Kind == Dodge && archer.DodgeCooldown && !archer.Dodging) continue;
             if (script_.Kind == Drop && !thru) continue;
             int worst = 0;
             foreach (int f in frames) worst = Math.Max(worst, f);
-            int acted = script_.Kind == Walk ? Depth : script_.Kind == Jump ? script_.Run + Math.Max(script_.Delay, script_.Again) + 2 : 4;
+            int acted = Acted(script_);
             var a = archer; a.Walls = true; bool pj = false, pd = false, air = false;
             for (int t = 0; t < Depth && t + 1 < worst; t++)
             {
+                steps--;
                 BotSim.Step(world, ref a, Buttons(script_, t, ref pj, ref pd), out _);
                 int cell = a.OnGround && !a.Dodging ? CellOf(a.Pos) : -1;
                 for (int k = 0; k < items.Length; k++)
@@ -224,5 +264,13 @@ internal sealed class BotRoutes
                 else if (cell >= 0 && t >= acted && (air || script_.Kind == Dodge)) break;
             }
         }
+        return Scripts.Length;
     }
+
+    internal static int ScriptCount => Scripts.Length;
+
+    /// <summary>The buttons of a way's script at frame <paramref name="t"/> (a bot follows them if it wants).</summary>
+    internal static SimInput ButtonsOf(int script, int t, ref bool prevJump, ref bool prevDodge) => Buttons(Scripts[script], t, ref prevJump, ref prevDodge);
+
+    internal static bool Touching(Vector2 archer, Vector2 item, bool chest) => Touches(archer, item, chest);
 }
