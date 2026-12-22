@@ -7,8 +7,8 @@ namespace TF.Bots.Core;
 
 /// <summary>Shared analysis, for any bot and any archer (user, 22/12: "savoir si on est en danger ou si
 /// l'adversaire est en danger aussi"): what can kill this archer in the next <see cref="Look"/> frames,
-/// from the arrows in flight, one enemy and the miasma. It decides nothing. Tiles only; special arrows
-/// fly as normal ones here.</summary>
+/// from the arrows in flight, one enemy and the miasma. It decides nothing. Tiles only (no moving
+/// blocks). Special arrows fly by BotSpecials' rules, bombs blast (dodging does not save), brambles hurt.</summary>
 internal struct BotDanger
 {
     internal const int Look = 45, None = 999;
@@ -27,7 +27,15 @@ internal struct BotDanger
     /// <summary>It cannot dodge now.</summary>
     public bool NoDodge;
 
-    internal struct Arrow { public Vector2 Pos, Speed; public float Counter; public bool Spares; }
+    internal struct Arrow
+    {
+        public Vector2 Pos, Speed; public float Counter; public bool Spares;
+        public ArrowKind Kind;
+        /// <summary>A lit bomb's frames to its blast (-1: none); a laser's bounces; a drill that already drilled.</summary>
+        public int Fuse, Bounces; public bool Drilled;
+        /// <summary>It no longer flies (a lit bomb where it stuck).</summary>
+        public bool Stuck;
+    }
 
     static readonly BotMacro[] Reactions =
     {
@@ -36,8 +44,10 @@ internal struct BotDanger
     };
     internal const int ReactionCount = 9;
 
-    /// <summary><paramref name="arrows"/>: those in flight (Spares: this one cannot hit this archer).</summary>
-    internal static BotDanger Of(BotWorld w, in SimArcher archer, bool hasFoe, in SimArcher foe, ReadOnlySpan<Arrow> arrows)
+    /// <summary><paramref name="arrows"/>: those in flight and lit bombs (Spares: this one cannot hit this
+    /// archer; its blast still can). <paramref name="brambles"/>: the centres of the grown bramble tiles. <paramref
+    /// name="foeShot"/>: the kind the enemy shoots next.</summary>
+    internal static BotDanger Of(BotWorld w, in SimArcher archer, bool hasFoe, in SimArcher foe, ReadOnlySpan<Arrow> arrows, ReadOnlySpan<Vector2> brambles = default, ArrowKind foeShot = ArrowKind.Normal)
     {
         var d = new BotDanger { ArrowIn = None, ShotIn = None, StompIn = None, MiasmaIn = None, NoDodge = archer.DodgeCooldown };
         // This archer under each reaction.
@@ -57,14 +67,28 @@ internal struct BotDanger
         }
         Span<bool> dead = stackalloc bool[ReactionCount];
         foreach (var arrow in arrows)
-            if (!arrow.Spares) Fly(w, arrow.Pos, arrow.Speed, arrow.Counter, pos, dodging, ducking, dead, ref d.ArrowIn);
+            Fly(w, arrow, pos, dodging, ducking, dead, ref d.ArrowIn);
+        foreach (var patch in brambles)
+            for (int r = 0; r < ReactionCount; r++)
+                for (int t = 0; t < Look; t++)
+                {
+                    var at = pos[r * Look + t];
+                    // One bramble tile (8 x 8) against the body (8 x 14, or 8 x 6 ducking).
+                    float by = BotWorld.Delta(patch.Y - at.Y, BotWorld.Height);
+                    if (dodging[r * Look + t] || Math.Abs(BotWorld.Delta(at.X - patch.X, BotWorld.Width)) >= 8f || by >= 12f || by <= (ducking[r * Look + t] ? -2f : -10f)) continue;
+                    dead[r] = true; if (r == 0) d.ArrowIn = Math.Min(d.ArrowIn, t + 1);
+                    break;
+                }
         foreach (bool x in dead) if (x) d.Trapped++;
         if (!hasFoe) return d;
         if (foe.Arrows > 0 && !foe.Dodging && !foe.Ledge)
         {
             dead.Clear();
             foreach (var (dx, dy) in BotMacro.Eight)
-                Fly(w, foe.Pos, Vector2.Normalize(new Vector2(dx, dy)) * 4f, 25f, pos, dodging, ducking, dead, ref d.ShotIn);
+            {
+                var dir = Vector2.Normalize(new Vector2(dx, dy)); bool bomb = foeShot is ArrowKind.Bomb or ArrowKind.SuperBomb;
+                Fly(w, new Arrow { Pos = foe.Pos, Speed = BotSpecials.ShotSpeed(foeShot, dir), Counter = 25f, Kind = foeShot, Fuse = bomb ? BotBlast.BombFuse : -1 }, pos, dodging, ducking, dead, ref d.ShotIn);
+            }
             foreach (bool x in dead) if (x) d.ShotCovers++;
         }
         var f = foe; f.Walls = true;
@@ -76,15 +100,32 @@ internal struct BotDanger
         return d;
     }
 
-    static void Fly(BotWorld w, Vector2 p, Vector2 s, float c, ReadOnlySpan<Vector2> pos, ReadOnlySpan<bool> dodging, ReadOnlySpan<bool> ducking, Span<bool> dead, ref int idle)
+    static void Fly(BotWorld w, in Arrow arrow, ReadOnlySpan<Vector2> pos, ReadOnlySpan<bool> dodging, ReadOnlySpan<bool> ducking, Span<bool> dead, ref int idle)
     {
-        for (int t = 0; t < Look && BotSim.ArrowStep(w, ref p, ref s, ref c); t++)
+        var p = arrow.Pos; var s = arrow.Speed; float c = arrow.Counter; int bounces = arrow.Bounces, drill = arrow.Drilled ? 2 : 0, turn = 0, bramble = -1;
+        bool flying = !arrow.Stuck, seeks = arrow.Kind is ArrowKind.Bolt or ArrowKind.Feather;
+        for (int t = 0; t < Look; t++)
+        {
+            if (flying)
+            {
+                // A seeking arrow is flown toward the archer where the first reaction leaves it.
+                flying = BotSpecials.Fly(w, arrow.Kind, ref p, ref s, ref c, ref bounces, ref drill, t + 1, seeks ? pos.Slice(t, 1) : default, ref turn);
+                if (!flying && arrow.Kind == ArrowKind.Bramble) bramble = t + BotSpecials.BrambleDelay;
+            }
+            bool blast = arrow.Fuse >= 0 && t == arrow.Fuse, super = arrow.Kind == ArrowKind.SuperBomb;
+            if (!flying && bramble < 0 && arrow.Fuse < 0) return;
+            var centre = blast ? BotBlast.Centre(w, p, s, BotBlast.GameBackPx) : default;
             for (int r = 0; r < ReactionCount; r++)
             {
-                int k = r * Look + t;
-                if (dodging[k] || !BotSim.ArrowHits(pos[k], p, ducking[k])) continue;
+                int k = r * Look + t; bool hit = blast && BotBlast.Kills(w, centre, pos[k], super, ducking[k]);
+                if (!hit && !dodging[k])
+                    hit = flying && !arrow.Spares && BotSim.ArrowHits(pos[k], p, ducking[k])
+                        || bramble >= 0 && t >= bramble && Math.Abs(BotWorld.Delta(pos[k].X - p.X, BotWorld.Width)) + Math.Abs(BotWorld.Delta(pos[k].Y - p.Y, BotWorld.Height)) <= BotSpecials.BrambleRadius;
+                if (!hit) continue;
                 dead[r] = true;
                 if (r == 0 && t + 1 < idle) idle = t + 1;
             }
+            if (blast) return;
+        }
     }
 }
