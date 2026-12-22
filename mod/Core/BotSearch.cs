@@ -304,6 +304,28 @@ internal sealed partial class BotSearch
     /// archer-block inputs added in the last plan (cost measure).</summary>
     internal bool ValueIncremental;
     internal int ValueInputs;
+    /// <summary>A long view beside <see cref="Value"/> (user, 22/12: strategies chosen by a network): a layout 2
+    /// network of "who wins this round", learned on human matches. Once per rescored candidate, against
+    /// the enemy standing still: AdviceWeight × its value in [-1, 1] is added to the score. Null: off.</summary>
+    internal BotValueNet? Advice;
+    internal float AdviceWeight;
+    float[][] adviceAct = Array.Empty<float[]>();
+
+    float Advise(BotRun me)
+    {
+        var net = Advice!; var layout = net.Layout; var foe = theirs[0];
+        if (adviceAct.Length == 0 || adviceAct[0].Length != net.Net.Inputs) adviceAct = net.Net.NewActivations();
+        int n = valueArrowCount, nb = valueBombCount, nr = valueBrambleCount;
+        if (me.ShotAt >= 0 && me.ShotAlive[H - 1]) valueArrows[n++] = ShotArrow(me, H - 1 - me.ShotAt >= OwnShotSafeFrames, true);
+        Span<float> x = stackalloc float[layout.Size];
+        bool hm = NearestPickup(me.End.Pos, out var am), hf = NearestPickup(foe.End.Pos, out var af);
+        ValueFeatures.Archer(x, world, me.End, H - 1, hm, am, layout.V2, NextKindAtEnd(me.End, meShotRaw));
+        ValueFeatures.Archer(x.Slice(layout.ArcherSize), world, foe.End, H - 1, hf, af, layout.V2, NextKindAtEnd(foe.End, foeShotRaw[0]));
+        ValueFeatures.Pair(valuePair, world, me.End, foe.End, valueArrows.AsSpan(0, n), valueBombs.AsSpan(0, nb), valueBrambles.AsSpan(0, nr), layout.V2);
+        valuePair.AsSpan(0, layout.PairSize).CopyTo(x.Slice(2 * layout.ArcherSize));
+        return net.Full(x, adviceAct);
+    }
+
     readonly float[] valuePrevMe = new float[ValueFeatures.ArcherSize2], valuePrevFoe = new float[ValueFeatures.ArcherSize2];
     bool valueMeReady;
     int valueLastFoe;
@@ -488,6 +510,7 @@ internal sealed partial class BotSearch
         }
         float score, own = BotEval.Own(run, ctx);
         if (useValue && meDie == H) ValueMine(run);
+        float advice = useValue && Advice != null && meDie == H && replyCount > 0 ? AdviceWeight * Advise(run) : 0f;
         bool killsSometimes = false, shotKills = false, encasesSometimes = false;
         if (replyCount == 0)
         {
@@ -499,7 +522,7 @@ internal sealed partial class BotSearch
             bool cut = false;
             score = 0f;
             // The cut-off's terms once per candidate (BotParams.MaxPairScore is a computed property).
-            float worstWeight = P.WorstWeight, maxPair = P.MaxPairScore, floor = best - P.Margin;
+            float worstWeight = P.WorstWeight, maxPair = P.MaxPairScore, floor = best - P.Margin - advice;
             for (int k = 0; k < replyCount; k++)
             {
                 int die = meDie, foeDie; float extra = baseScore;
@@ -527,6 +550,7 @@ internal sealed partial class BotSearch
             }
             if (!cut) score = worstWeight * worst + (1f - worstWeight) * sum / replyCount;
         }
+        score += advice;
         // A shot into a teammate (AddAlly): P.AllyHitFrac of the bot's own death (1.0 before 13/12: a
         // teammate in the line made the whole team passive; see BotParams.AllyHitFrac).
         if (run.AllyHitAt < H) score += P.Death * P.AllyHitFrac;
