@@ -295,6 +295,12 @@ internal sealed class BotRoutes
 
     internal static int ScriptCount => Scripts.Length;
 
+    /// <summary>The standing cell an archer is on (its index in Cells, -1: none).</summary>
+    internal int At(Vector2 p) => CellOf(p);
+
+    /// <summary>For a cell to stand on: the frames from every cell.</summary>
+    internal int[] ToCell(int goal) { var d = new int[N]; for (int i = 0; i < d.Length; i++) d[i] = between[i * N + goal]; return d; }
+
     /// <summary>The buttons of a way's script at frame <paramref name="t"/> (a bot follows them if it wants).</summary>
     internal static SimInput ButtonsOf(int script, int t, ref bool prevJump, ref bool prevDodge) => Buttons(Scripts[script], t, ref prevJump, ref prevDodge);
 
