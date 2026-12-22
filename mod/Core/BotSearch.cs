@@ -240,6 +240,7 @@ internal sealed partial class BotSearch
     internal const int WallShotReachSteps = 5;
     /// <summary>The level's path graph for the wall-shot check (null: every wall shot costs).</summary>
     internal BotPaths? Paths;
+    internal readonly BotStrategy Strategy = new();
     internal const int MaxCand = 48, MaxFoes = 3, MaxArrows = 24, MaxPickups = 16, MaxAllies = 3;
 
     readonly BotRun[] mine = NewRuns(MaxCand), theirs = NewRuns(MaxCand), others = NewRuns(MaxFoes), allies = NewRuns(MaxAllies);
@@ -399,6 +400,11 @@ internal sealed partial class BotSearch
         else leaf = null;
         ctx = new BotEval.Context { P = P, WrapsX = !Legacy && world.WrapsX, World = miasma ? world : null, OtherFoes = Math.Max(0, foeCount - 1), Hurry = Hurry };
         ctx.HasPickup = NearestPickup(meStart.Pos, out ctx.Pickup);
+        if (P.StratPull > 0f && Paths != null && allyCount == 0)
+        {
+            Strategy.Think(Paths, meStart, foeStart[0], foeCount > 0, pickups, pickupIsChest, pickupCount, P);
+            ctx.Strategy = Strategy;
+        }
 
         CandCount = 0; pairFrames = 0; planStamp++;
         if (running is BotMacro r && runningClock > 0) AddCand(r, runningClock);

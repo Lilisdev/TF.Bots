@@ -106,6 +106,15 @@ internal sealed class BotParams
     /// miasma's nearest edge, BotEval.MiasmaLook frames after the horizon (docs/bot.md, "Miasma").
     /// Hand-set (not trained): up to 400 at the edge, under a death by far.</summary>
     [BotParamRange(0f, 30f)] public float MiasmaRoom = 10f;
+    /// <summary>BotStrategy: points per frame of travel left to the chosen goal (0: no strategy), and the
+    /// value of each strategy against the others.</summary>
+    [BotParamRange(0f, 6f)] public float StratPull = 0f;
+    [BotParamRange(0f, 1f)] public float StratChest = 0.6f;
+    [BotParamRange(0f, 1f)] public float StratArrow = 1f;
+    [BotParamRange(0f, 1f)] public float StratCentre = 0.1f;
+    [BotParamRange(0f, 1f)] public float StratTop = 0.2f;
+    [BotParamRange(0f, 1f)] public float StratSurvive = 0.6f;
+    [BotParamRange(0f, 1f)] public float StratAttack = 0.4f;
     /// <summary>The search ends its lines where nobody dies with the shipped value network
     /// (BotValueNet.Shipped, docs/bot.md, "NNUE leaf evaluation"), blended with BotEval. Not a
     /// trained weight (Bot.Arena's JSON holds floats only). On since 11/12 (61.5 % / 59.5 % against

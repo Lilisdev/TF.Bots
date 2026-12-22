@@ -22,6 +22,8 @@ internal static class BotEval
         public Vector2 Pickup;
         /// <summary>The world when it has a miasma (the room left at the end is scored), else null.</summary>
         public BotWorld? World;
+        /// <summary>The strategy whose goal the bot is after (null: none).</summary>
+        public BotStrategy? Strategy;
         /// <summary>Enemies alive besides the one scored (a team game: BotParams.TeamKill).</summary>
         public int OtherFoes;
         /// <summary>Team games: how much a kill is worth extra because the round drags (BotParams.HurryKill).</summary>
@@ -51,6 +53,10 @@ internal static class BotEval
         // the arena wraps: the edges are no corners, and the pull kept the bot off the wrap
         // (movement review 10/12).
         if (!ctx.WrapsX) s -= Math.Abs(p.X - 160f) * P.Centre;
+
+        // The strategy's goal: fewer frames of travel left is better.
+        if (ctx.Strategy is BotStrategy g && g.Goal >= 0)
+            s -= Math.Min(180, g.Map!.Time(p, g.Goal)) * P.StratPull * g.Pull;
 
         // The miasma beyond the horizon: the room left between the archer and the nearest edge
         // MiasmaLook frames after the horizon (the edge keeps closing), short of MiasmaRoomPx.

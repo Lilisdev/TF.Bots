@@ -35,6 +35,10 @@ internal sealed partial class BotPaths
             }
     }
 
+    BotMapInfo? info;
+    /// <summary>The level's static analysis (BotStrategy), made on first use.</summary>
+    internal BotMapInfo Info => info ??= new BotMapInfo(this);
+
     static int Wx(int x) => ((x % W) + W) % W;
     static int Wy(int y) => ((y % H) + H) % H;
     bool Solid(int x, int y) => solid[Wx(x), Wy(y)];
