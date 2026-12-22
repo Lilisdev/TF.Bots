@@ -116,12 +116,29 @@ internal sealed class BotRoutes
             if (build.MoveNext()) steps -= build.Current; else Ready = true;
     }
 
+    /// <summary>The right half was read from the left one (a level the same on both sides).</summary>
+    internal bool Mirrored { get; private set; }
+
+    /// <summary>Each cell's twin on the other side; null when the level's tiles or cells differ left and right.</summary>
+    int[]? Twins()
+    {
+        for (int y = 0; y < H; y++)
+            for (int x = 0; x < W / 2; x++)
+                if (world.SolidTile(x, y) != world.SolidTile(W - 1 - x, y) || world.ThruTile(x, y) != world.ThruTile(W - 1 - x, y)) return null;
+        var twin = new int[N];
+        for (int c = 0; c < N; c++) if ((twin[c] = cellAt[Cells[c].Y * W + W - 1 - Cells[c].X]) < 0) return null;
+        return twin;
+    }
+
     IEnumerable<int> Tables()
     {
         int n = N;
         var direct = new ushort[n * n]; Array.Fill(direct, (ushort)Far);
+        // Nearly every level is the same left and right: its right half is then read from the left one.
+        var twin = Twins(); Mirrored = twin != null;
         for (int c = 0; c < n; c++)
         {
+            if (twin != null && twin[c] < c) continue;
             var start = new SimArcher { Pos = BotPaths.Centre(Cells[c]), OnGround = true, Grace = BotSim.JumpGrace, Facing = 1, Walls = true };
             int at = c * GW * GH;
             Mark(chestAt, at, start.Pos, 8, -10, 12, 0); Mark(arrowAt, at, start.Pos, 11, -16, 14, 0);
@@ -147,6 +164,14 @@ internal sealed class BotRoutes
             }
             direct[c * n + c] = 0;
         }
+        for (int c = 0; twin != null && c < n; c++)
+        {
+            int o = twin[c]; if (o >= c) continue;
+            for (int j = 0; j < n; j++) direct[c * n + twin[j]] = direct[o * n + j];
+            for (int y = 0; y < GH; y++)
+                for (int x = 0, from = (o * GH + y) * GW, to = (c * GH + y) * GW + GW - 1; x < GW; x++) { chestAt[to - x] = chestAt[from + x]; arrowAt[to - x] = arrowAt[from + x]; }
+            yield return Depth;
+        }
         // Shortest chains of scripts (Dijkstra from every cell).
         var next = new List<(int to, int cost)>[n];
         for (int i = 0; i < n; i++)
@@ -157,6 +182,7 @@ internal sealed class BotRoutes
         var queue = new PriorityQueue<int, int>();
         for (int i = 0; i < n; i++)
         {
+            if (twin != null && twin[i] < i) { for (int j = 0; j < n; j++) between[i * n + twin[j]] = between[twin[i] * n + j]; continue; }
             yield return Depth;
             int row = i * n;
             between[row + i] = 0; queue.Enqueue(i, 0);
