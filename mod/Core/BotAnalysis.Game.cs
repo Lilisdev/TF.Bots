@@ -14,6 +14,19 @@ public readonly record struct ArcherDanger(float Risk, int ArrowIn, int ShotIn, 
     public const int Never = BotDanger.None;
 }
 
+/// <summary>One of the eight shots an archer could release now at another. HitIn: frames until it hits a target
+/// that lets go of the buttons (<see cref="ArcherDanger.Never"/>: it does not). Covers: how many of
+/// <see cref="Reactions"/> simple reactions (stay, walk, jump, dodge) it kills.</summary>
+public readonly record struct ShotLine(Vector2 Direction, int HitIn, int Covers)
+{
+    public const int Reactions = BotDanger.ReactionCount;
+}
+
+/// <summary>Where an archer stands, as plain facts: on human matches none of them told who dies first well enough
+/// to make a score of it. Height: pixels above the bottom of the screen. FromCentre: pixels from the middle
+/// column. NextArrow: the kind it shoots next (the game's ArrowTypes number), -1 without arrows.</summary>
+public readonly record struct ArcherFacts(float Height, float FromCentre, int Arrows, int NextArrow, bool DodgeReady, bool OnGround, bool Aiming);
+
 /// <summary>A chest or an arrow on the ground and the fastest way found to it: frames of 1/60 s
 /// (<see cref="Unknown"/>: none found), and the buttons that start it, frame by frame.</summary>
 public sealed class ItemRoute
@@ -36,7 +49,8 @@ public sealed class ItemRoute
 
 /// <summary>Analyses any bot can read about any archer, itself or an enemy (user, 22/12). They propose nothing
 /// and choose nothing. Ask from <see cref="IBotBrain.Decide"/>; work starts only once asked for, and is shared
-/// by every bot of the level.</summary>
+/// by every bot of the level. Tables of levels already seen are kept, so two devices may have <see cref="Routes"/>
+/// at different frames: a bot that reads them must run on one device, which sends its buttons (as lobby bots do).</summary>
 public static class BotAnalysis
 {
     /// <summary>Simulated frames a game frame may spend on the level's tables, and on the ways.</summary>
@@ -88,6 +102,23 @@ public static class BotAnalysis
             System.Runtime.InteropServices.CollectionsMarshal.AsSpan(arrows), System.Runtime.InteropServices.CollectionsMarshal.AsSpan(brambles), foe != null ? BotSearch.NextShotKind(foe) : ArrowKind.Normal);
         dangers[who] = (now, new ArcherDanger(r.Risk, r.ArrowIn, r.ShotIn, r.StompIn, r.MiasmaIn, r.Trapped, !r.NoDodge));
         return dangers[who].danger;
+    }
+
+    /// <summary>The eight shots <paramref name="shooter"/> could release now, with the arrow it shoots next, against
+    /// <paramref name="target"/>. It is about the lines: whether the shooter has an arrow is in <see cref="Facts"/>.</summary>
+    public static ShotLine[] Shots(Level l, Player shooter, Player target)
+    {
+        Span<int> hit = stackalloc int[8], covers = stackalloc int[8];
+        BotDanger.Shots(BotWorld.For(l), BotSearch.SnapshotFull(shooter), BotSearch.NextShotKind(shooter), BotSearch.SnapshotFull(target), hit, covers);
+        var lines = new ShotLine[8];
+        for (int k = 0; k < 8; k++) lines[k] = new ShotLine(Vector2.Normalize(new Vector2(BotMacro.Eight[k].dx, BotMacro.Eight[k].dy)), hit[k], covers[k]);
+        return lines;
+    }
+
+    public static ArcherFacts Facts(Player archer)
+    {
+        var a = BotSearch.SnapshotFull(archer);
+        return new ArcherFacts(BotWorld.Height - a.Pos.Y, Math.Abs(a.Pos.X - BotWorld.Width / 2f), a.Arrows, a.Arrows > 0 ? (int)BotSearch.NextShotKind(archer) : -1, !a.DodgeCooldown, a.OnGround, a.Aiming);
     }
 
     /// <summary>The fastest ways found from this archer to every closed chest and arrow on the ground. Worked out

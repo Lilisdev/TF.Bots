@@ -104,6 +104,32 @@ internal struct BotDanger
         return d;
     }
 
+    /// <summary>The shooter's eight shots (<see cref="BotMacro.Eight"/>'s order) released now at one archer:
+    /// frames until each hits it if it lets go of the buttons (None: it does not), and how many of the nine
+    /// reactions each one kills. An archer that cannot shoot now still gets the answer: it is about the lines.</summary>
+    internal static void Shots(BotWorld w, in SimArcher shooter, ArrowKind kind, in SimArcher target, Span<int> hitIn, Span<int> covers)
+    {
+        Span<Vector2> pos = stackalloc Vector2[ReactionCount * Look]; Span<bool> dodging = stackalloc bool[ReactionCount * Look], ducking = stackalloc bool[ReactionCount * Look];
+        for (int r = 0; r < ReactionCount; r++)
+        {
+            var a = target; a.Walls = true; bool pj = false, pd = false;
+            for (int t = 0; t < Look; t++)
+            {
+                var i = Reactions[r].Input(t);
+                i.JumpPressed = i.Jump && !pj; i.DodgePressed = i.DodgeCheck && !pd; pj = i.Jump; pd = i.DodgeCheck;
+                BotSim.Step(w, ref a, i, out _);
+                pos[r * Look + t] = a.Pos; dodging[r * Look + t] = a.Dodging; ducking[r * Look + t] = a.Ducking;
+            }
+        }
+        Span<bool> dead = stackalloc bool[ReactionCount]; bool bomb = kind is ArrowKind.Bomb or ArrowKind.SuperBomb;
+        for (int k = 0; k < BotMacro.Eight.Length; k++)
+        {
+            var dir = Vector2.Normalize(new Vector2(BotMacro.Eight[k].dx, BotMacro.Eight[k].dy)); int idle = None; dead.Clear();
+            Fly(w, new Arrow { Pos = shooter.Pos, Speed = BotSpecials.ShotSpeed(kind, dir), Counter = 25f, Kind = kind, Fuse = bomb ? BotBlast.BombFuse : -1 }, pos, dodging, ducking, dead, ref idle);
+            hitIn[k] = idle; covers[k] = 0; foreach (bool x in dead) if (x) covers[k]++;
+        }
+    }
+
     static float RiskOf(in BotDanger d, in SimArcher me, bool hasFoe, in SimArcher foe)
     {
         static float Soon(int v) => v == None ? 0f : 1f - (v - 1f) / Look;

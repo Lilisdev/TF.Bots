@@ -109,7 +109,7 @@ internal sealed class BotRoutes
     }
 
     /// <summary>Works on the level's tables for about <paramref name="steps"/> simulated frames: a count, never
-    /// a clock, so every device in lockstep has them at the same frame.</summary>
+    /// a clock, so the same calls give the same tables at the same frame.</summary>
     internal void Build(int steps)
     {
         while (!Ready && steps > 0)

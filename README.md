@@ -15,6 +15,7 @@ TowerFall bots as files.
 | `src/TfBot/` | The reference reader (C#, .NET base library only): zip limits, manifest validation, known brains, weights and their ranges, sha256 of the networks, identity hash; `TfBotLive` for live copies (load rule, retired lines, atomic save, snapshots); `TfBotLearn` (SPSA over the search weights); `TfBotWriter`. |
 | `tests/TfBot.Tests/` | Its checks: `dotnet run --project tests/TfBot.Tests` (exit code 0 when all pass). |
 | `mod/` | The FortRise mod TF.Bots (`lili.tf.bots`, installed as `Mods/Lili.TF.Bots/`). It is independent: its controllers, registry and engines are in `mod/Core/`; Hyperfold.Inner is an optional host, not a dependency. Build: `dotnet build mod -c Release -p:TowerFallRefs=DIR`; the references come from your own game install, none is in this repository. |
+| `docs/analyses.md` | What any bot can ask about any archer (danger, routes, shots, facts), with measured accuracy and limits. |
 | `docs/` | The `.tfbot` format (`docs/tfbot.md`), the v2 draft with code in the file (`docs/tfbot-v2.md`), the architecture with diagrams (`docs/architecture.md`) and the decision records (`docs/adr/`). |
 | `mod/bots/` | Two direct NN policies: MILAN (Ranger run 10) and HIBOU (Shaper run 6). Two NNUE search bots with incremental evaluation: CHOUCAS (Prophet) and FAUCON. Eight planners using the Corbeau network: ORACLE, WARDEN, BERSERKER, SENTINEL, HAMMER, MAGPIE, RICOCHET and JUGGLER. Our own weights and networks. The former embedded policy remains available to legacy seats only. |
 
