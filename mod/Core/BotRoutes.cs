@@ -187,18 +187,31 @@ internal sealed class BotRoutes
     {
         frames.Fill(Far); script.Fill(-1);
         for (int k = 0; k < items.Length; k++) if (Touches(archer.Pos, items[k], chest[k])) frames[k] = 0;
+        // Left out: dodges while the dodge cools down (during a dodge the press cancels it: kept), drops
+        // off solid ground. Jumps in the air stay: a wall jump, or the press buffered until the landing
+        // (leaving them out cost 1.5 points of accuracy on human matches, 22/12).
+        bool thru = archer.OnGround && world.OnThru(archer.Pos.X - 4f, archer.Pos.X + 4f, archer.Pos.Y + 8f);
         for (int s = 0; s < Scripts.Length; s++)
         {
-            var a = archer; a.Walls = true; bool pj = false, pd = false;
-            for (int t = 0; t < Depth; t++)
+            ref readonly var script_ = ref Scripts[s];
+            if (script_.Kind == Dodge && archer.DodgeCooldown && !archer.Dodging) continue;
+            if (script_.Kind == Drop && !thru) continue;
+            int worst = 0;
+            foreach (int f in frames) worst = Math.Max(worst, f);
+            int acted = script_.Kind == Walk ? Depth : script_.Kind == Jump ? script_.Run + Math.Max(script_.Delay, script_.Again) + 2 : 4;
+            var a = archer; a.Walls = true; bool pj = false, pd = false, air = false;
+            for (int t = 0; t < Depth && t + 1 < worst; t++)
             {
-                BotSim.Step(world, ref a, Buttons(Scripts[s], t, ref pj, ref pd), out _);
+                BotSim.Step(world, ref a, Buttons(script_, t, ref pj, ref pd), out _);
                 int cell = a.OnGround && !a.Dodging ? CellOf(a.Pos) : -1;
                 for (int k = 0; k < items.Length; k++)
                 {
                     int f = Touches(a.Pos, items[k], chest[k]) && !(chest[k] && a.Dodging) ? t + 1 : cell >= 0 ? t + 1 + to[k][cell] : Far;
                     if (f < frames[k]) { frames[k] = f; script[k] = s; }
                 }
+                // Landed after its action: from here the level's table knows the way.
+                if (!a.OnGround) air = true;
+                else if (cell >= 0 && t >= acted && (air || script_.Kind == Dodge)) break;
             }
         }
     }
