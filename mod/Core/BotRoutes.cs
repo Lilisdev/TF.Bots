@@ -1,0 +1,205 @@
+using System;
+using System.Collections.Generic;
+#if !HF_ARENA
+using Microsoft.Xna.Framework;
+#endif
+
+namespace TF.Bots.Core;
+
+/// <summary>Shared analysis, for any bot and any archer (user, 22/12: "calculer le chemin le plus rapide
+/// pour atteindre chaque coffre, tous les bots devraient pouvoir le faire"): the frames an archer needs to
+/// touch an item, and the buttons that start the way there. It decides nothing.
+/// Once per level: from every standing cell, scripts of buttons (walks, jumps, wall jumps and ledge
+/// climbs, drops, dodges, hyperdashes) run through BotSim; kept are the frames to every other cell and to
+/// every place an item could be. Per question: the same scripts from the archer's exact state, then two
+/// table reads. Tiles only: moving blocks, enemies and arrows are not seen here.</summary>
+internal sealed class BotRoutes
+{
+    internal const int Far = 999;
+    const int W = 32, H = 24, G = 5, GW = 320 / G, GH = 240 / G, Depth = 60;
+
+    /// <summary>A script: walk Run frames toward D0, then the button (jump held Hold frames, a drop or a
+    /// dodge), then the stick toward Air; a second press at Again (wall jump, ledge climb, dodge cancel or
+    /// hyperdash).</summary>
+    internal readonly record struct Script(byte Kind, sbyte D0, byte Run, byte Hold, sbyte Air, byte Delay, byte Again, sbyte Air2);
+    const byte Walk = 0, Jump = 1, Drop = 2, Dodge = 3;
+
+    static readonly Script[] Scripts = Build();
+
+    static Script[] Build()
+    {
+        var l = new List<Script> { new(Walk, -1, 0, 0, -1, 0, 0, 0), new(Walk, 1, 0, 0, 1, 0, 0, 0), new(Walk, 0, 0, 0, 0, 0, 0, 0) };
+        sbyte[] dirs = { -1, 0, 1 };
+        foreach (byte run in new byte[] { 0, 6 })
+            foreach (sbyte d0 in run == 0 ? new sbyte[] { 0 } : new sbyte[] { -1, 1 })
+                foreach (byte hold in new byte[] { 1, 5, 10, 20 })
+                    foreach (sbyte air in dirs)
+                        foreach (byte delay in new byte[] { 0, 8 })
+                            if (air != 0 || delay == 0) l.Add(new(Jump, d0, run, hold, air, delay, 0, 0));
+        // Jump at a wall, let go, press again: a wall jump, or a climb from the ledge it grabbed.
+        foreach (sbyte air in new sbyte[] { -1, 1 })
+            foreach (byte again in new byte[] { 10, 14, 18, 24 })
+                foreach (sbyte air2 in new sbyte[] { (sbyte)-air, air })
+                    l.Add(new(Jump, 0, 0, (byte)(again - 2), air, 0, again, air2));
+        foreach (sbyte air in dirs) l.Add(new(Drop, 0, 0, 0, air, 0, 0, 0));
+        for (sbyte k = 0; k < 8; k++)
+            foreach (sbyte air in dirs)
+                foreach (byte again in new byte[] { 0, 1, 3 })   // full, cancelled, hyperdash
+                    l.Add(new(Dodge, k, 0, 12, air, 0, again, 0));
+        return l.ToArray();
+    }
+
+    static SimInput Buttons(in Script s, int t, ref bool pj, ref bool pd)
+    {
+        var i = new SimInput();
+        switch (s.Kind)
+        {
+            case Walk: i.MoveX = s.Air; break;
+            case Drop: if (t == 0) { i.MoveY = 1; i.Jump = true; } else i.MoveX = s.Air; break;
+            case Jump:
+                if (t < s.Run) { i.MoveX = s.D0; break; }
+                int j = t - s.Run;
+                i.MoveX = j >= s.Delay ? s.Air : s.D0; i.Jump = j < s.Hold;
+                if (s.Again > 0 && j >= s.Again) { i.MoveX = j == s.Again ? s.Air : s.Air2; i.Jump = j < s.Again + 14; }
+                break;
+            default:
+                var (dx, dy) = BotMacro.Eight[s.D0];
+                bool press = t == 0 || (s.Again == 1 && t == 4);
+                if (press) { i.Aim = Vector2.Normalize(new Vector2(dx, dy)); i.MoveX = dx; i.MoveY = dy > 0 ? 1 : 0; i.DodgeCheck = true; }
+                else { i.MoveX = s.Air; i.Jump = s.Again == 3 && t >= 2 && t < 2 + s.Hold; }
+                break;
+        }
+        i.JumpPressed = i.Jump && !pj; i.DodgePressed = i.DodgeCheck && !pd;
+        pj = i.Jump; pd = i.DodgeCheck;
+        return i;
+    }
+
+    readonly BotWorld world;
+    readonly BotPaths paths;
+    readonly int[] cellAt = new int[W * H];
+    internal readonly Point[] Cells;
+    readonly ushort[] between;            // [from * n + to] frames
+    readonly byte[] chestAt, arrowAt;     // [cell * GW * GH + place] frames to touch an item there within one script
+    int N => Cells.Length;
+
+    internal BotRoutes(BotWorld world, BotPaths paths)
+    {
+        this.world = world; this.paths = paths;
+        var cells = new List<Point>();
+        for (int y = 0; y < H; y++)
+            for (int x = 0; x < W; x++)
+            {
+                cellAt[y * W + x] = -1;
+                if (paths.Stand(x, y)) { cellAt[y * W + x] = cells.Count; cells.Add(new Point(x, y)); }
+            }
+        Cells = cells.ToArray();
+        int n = N;
+        between = new ushort[n * n]; Array.Fill(between, (ushort)Far);
+        chestAt = new byte[n * GW * GH]; arrowAt = new byte[n * GW * GH];
+        Array.Fill(chestAt, (byte)255); Array.Fill(arrowAt, (byte)255);
+        var direct = new ushort[n * n]; Array.Fill(direct, (ushort)Far);
+        for (int c = 0; c < n; c++)
+        {
+            var start = new SimArcher { Pos = BotPaths.Centre(Cells[c]), OnGround = true, Grace = BotSim.JumpGrace, Facing = 1, Walls = true };
+            int at = c * GW * GH;
+            Mark(chestAt, at, start.Pos, 8, -10, 12, 0); Mark(arrowAt, at, start.Pos, 11, -16, 14, 0);
+            foreach (var s in Scripts)
+            {
+                var a = start; bool pj = false, pd = false;
+                for (int t = 0; t < Depth; t++)
+                {
+                    BotSim.Step(world, ref a, Buttons(s, t, ref pj, ref pd), out _);
+                    if (!a.Dodging) Mark(chestAt, at, a.Pos, 8, -10, 12, t + 1);
+                    Mark(arrowAt, at, a.Pos, 11, -16, 14, t + 1);
+                    if (a.OnGround && !a.Dodging)
+                    {
+                        int to = CellOf(a.Pos);
+                        if (to >= 0 && t + 1 < direct[c * n + to]) direct[c * n + to] = (ushort)(t + 1);
+                    }
+                }
+            }
+            direct[c * n + c] = 0;
+        }
+        // Shortest chains of scripts (Dijkstra from every cell).
+        var next = new List<(int to, int cost)>[n];
+        for (int i = 0; i < n; i++)
+        {
+            next[i] = new();
+            for (int j = 0; j < n; j++) if (j != i && direct[i * n + j] < Far) next[i].Add((j, direct[i * n + j]));
+        }
+        var queue = new PriorityQueue<int, int>();
+        for (int i = 0; i < n; i++)
+        {
+            var row = between.AsSpan(i * n, n);
+            row[i] = 0; queue.Enqueue(i, 0);
+            while (queue.TryDequeue(out int a, out int d))
+            {
+                if (d > row[a]) continue;
+                foreach (var (b, cost) in next[a])
+                    if (d + cost < row[b]) { row[b] = (ushort)(d + cost); queue.Enqueue(b, d + cost); }
+            }
+        }
+    }
+
+    int CellOf(Vector2 p) { var c = BotPaths.CellOf(p); return cellAt[c.Y * W + c.X]; }
+
+    static void Mark(byte[] table, int at, Vector2 p, int dx, int up, int down, int t)
+    {
+        // Places whose middle is touched from p.
+        int x0 = (int)Math.Ceiling((p.X - dx) / G - .5f), x1 = (int)Math.Floor((p.X + dx) / G - .5f);
+        int y0 = (int)Math.Ceiling((p.Y + up) / G - .5f), y1 = (int)Math.Floor((p.Y + down) / G - .5f);
+        for (int y = y0; y <= y1; y++)
+            for (int x = x0; x <= x1; x++)
+            {
+                int k = at + ((y + GH) % GH) * GW + (x + GW) % GW;
+                if (t < table[k]) table[k] = (byte)t;
+            }
+    }
+
+    static bool Touches(Vector2 p, Vector2 item, bool chest)
+    {
+        float dx = Math.Abs(BotWorld.Delta(item.X - p.X, BotWorld.Width)), dy = BotWorld.Delta(item.Y - p.Y, BotWorld.Height);
+        return chest ? dx < 9f && dy > -11f && dy < 13f : dx < 12f && dy > -17f && dy < 15f;
+    }
+
+    /// <summary>For an item: the frames from every cell to touching it (keep it while the item is there).</summary>
+    internal int[] To(Vector2 item, bool chest)
+    {
+        int n = N, place = (int)(BotWorld.WrapY(item.Y) / G) % GH * GW + (int)(BotWorld.WrapX(item.X) / G) % GW;
+        var table = chest ? chestAt : arrowAt;
+        var d = new int[n];
+        for (int i = 0; i < n; i++)
+        {
+            int best = Far;
+            for (int j = 0; j < n; j++)
+            {
+                int last = table[j * GW * GH + place];
+                if (last != 255) best = Math.Min(best, between[i * n + j] + last);
+            }
+            d[i] = best;
+        }
+        return d;
+    }
+
+    /// <summary>The fastest way from this archer's exact state to each item: frames (Far: none found) and
+    /// the script that starts it (its index, -1: none).</summary>
+    internal void From(in SimArcher archer, ReadOnlySpan<Vector2> items, ReadOnlySpan<bool> chest, int[][] to, Span<int> frames, Span<int> script)
+    {
+        frames.Fill(Far); script.Fill(-1);
+        for (int k = 0; k < items.Length; k++) if (Touches(archer.Pos, items[k], chest[k])) frames[k] = 0;
+        for (int s = 0; s < Scripts.Length; s++)
+        {
+            var a = archer; a.Walls = true; bool pj = false, pd = false;
+            for (int t = 0; t < Depth; t++)
+            {
+                BotSim.Step(world, ref a, Buttons(Scripts[s], t, ref pj, ref pd), out _);
+                int cell = a.OnGround && !a.Dodging ? CellOf(a.Pos) : -1;
+                for (int k = 0; k < items.Length; k++)
+                {
+                    int f = Touches(a.Pos, items[k], chest[k]) && !(chest[k] && a.Dodging) ? t + 1 : cell >= 0 ? t + 1 + to[k][cell] : Far;
+                    if (f < frames[k]) { frames[k] = f; script[k] = s; }
+                }
+            }
+        }
+    }
+}
