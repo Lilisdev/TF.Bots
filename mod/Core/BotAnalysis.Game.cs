@@ -47,6 +47,11 @@ public sealed class ItemRoute
     }
 }
 
+/// <summary>An item seen as a race. Takes: the chance (0..1) that a human there
+/// takes it within two seconds, wanting it or not (not the success rate of a bot that goes for it). First:
+/// if one of the two takes it soon, the chance that it is this archer rather than its nearest enemy.</summary>
+public readonly record struct ItemChance(ItemRoute Route, float Takes, float First);
+
 /// <summary>Analyses any bot can read about any archer, itself or an enemy (user, 22/12). They propose nothing
 /// and choose nothing. Ask from <see cref="IBotBrain.Decide"/>; work starts only once asked for, and is shared
 /// by every bot of the level. Tables of levels already seen are kept, so two devices may have <see cref="Routes"/>
@@ -88,9 +93,7 @@ public static class BotAnalysis
         int now = Now(l), who = archer.PlayerIndex & 7;
         int old = now - dangers[who].frame;
         if (old >= 0 && old <= maxAge) return dangers[who].danger;
-        var world = BotWorld.For(l); Player? foe = null; float near = float.MaxValue;
-        foreach (var e in l[GameTags.Player])
-            if (e is Player p && p != archer && !p.Dead && archer.IsEnemy(p) && ArrowPath.Distance(archer.Position, p.Position) is float d && d < near) { near = d; foe = p; }
+        var world = BotWorld.For(l); var foe = Nearest(l, archer);
         var arrows = new List<BotDanger.Arrow>();
         foreach (var e in l[GameTags.Arrow])
         {
@@ -148,6 +151,33 @@ public static class BotAnalysis
         }
         age = Math.Max(0, now - q.AnsweredAt);
         return q.Answer;
+    }
+
+    /// <summary>The items of <see cref="Routes"/> with the archer's chances, against its nearest enemy (whose ways
+    /// are worked out too). An item the enemy's ways do not list yet counts as out of its reach.</summary>
+    public static ItemChance[] Chances(Level l, Player archer, out int age)
+    {
+        var mine = Routes(l, archer, out age); var foe = Nearest(l, archer); int foeAge = 0;
+        var theirs = foe == null ? Array.Empty<ItemRoute>() : Routes(l, foe, out foeAge);
+        age = Math.Max(age, foeAge);
+        var all = new ItemChance[mine.Count]; if (all.Length == 0) return all;
+        float risk = Danger(l, archer).Risk;
+        for (int k = 0; k < all.Length; k++)
+        {
+            var i = mine[k]; int other = BotRoutes.Far;
+            foreach (var x in theirs) if (x.Chest == i.Chest && x.Position == i.Position) { other = x.Frames; break; }
+            float d = ArrowPath.Distance(archer.Position, i.Position), e = foe == null ? BotRace.NoFoe : ArrowPath.Distance(foe.Position, i.Position);
+            all[k] = new ItemChance(i, BotRace.Takes(i.Chest, i.Frames, other, d, e, risk, archer.Arrows.Count), BotRace.First(i.Chest, i.Frames, other, d, e));
+        }
+        return all;
+    }
+
+    static Player? Nearest(Level l, Player archer)
+    {
+        Player? foe = null; float near = float.MaxValue;
+        foreach (var e in l[GameTags.Player])
+            if (e is Player p && p != archer && !p.Dead && archer.IsEnemy(p) && ArrowPath.Distance(archer.Position, p.Position) is float d && d < near) { near = d; foe = p; }
+        return foe;
     }
 
     static void Begin(Level l, Player archer, Question q, int now)
