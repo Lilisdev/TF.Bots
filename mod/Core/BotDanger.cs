@@ -26,6 +26,9 @@ internal struct BotDanger
     public int MiasmaIn;
     /// <summary>It cannot dodge now.</summary>
     public bool NoDodge;
+    /// <summary>All of it as one number: the chance (0..1) that this archer dies within 60 frames. Weights
+    /// fitted on recorded human 1v1 matches (Bot.Arena tools/danger_score.py), checked on others.</summary>
+    public float Risk;
 
     internal struct Arrow
     {
@@ -80,7 +83,7 @@ internal struct BotDanger
                     break;
                 }
         foreach (bool x in dead) if (x) d.Trapped++;
-        if (!hasFoe) return d;
+        if (!hasFoe) { d.Risk = RiskOf(d, archer, false, foe); return d; }
         if (foe.Arrows > 0 && !foe.Dodging && !foe.Ledge)
         {
             dead.Clear();
@@ -97,7 +100,29 @@ internal struct BotDanger
             BotSim.Step(w, ref f, new SimInput { MoveX = Math.Abs(f.Speed.X) > 0.5f ? Math.Sign(f.Speed.X) : 0 }, out _);
             if (!dodging[t] && !f.Dodging && BotSim.Stomps(f.Pos, f.Speed.Y, pos[t], vy[t])) d.StompIn = t + 1;
         }
+        d.Risk = RiskOf(d, archer, true, foe);
         return d;
+    }
+
+    static float RiskOf(in BotDanger d, in SimArcher me, bool hasFoe, in SimArcher foe)
+    {
+        static float Soon(int v) => v == None ? 0f : 1f - (v - 1f) / Look;
+        float trapped = d.Trapped / (float)ReactionCount;
+        float z = -3.837f + 2.27f * trapped + 1.46f * Soon(d.ArrowIn) + 0.99f * d.ShotCovers / ReactionCount - 0.21f * Soon(d.ShotIn) + 1.61f * Soon(d.StompIn) + 3.37f * Soon(d.MiasmaIn);
+        if (d.NoDodge) z += 0.47f * trapped - 0.05f;
+        if (me.Arrows == 0) z += 0.57f;
+        if (me.Dodging) z += 0.48f;
+        if (hasFoe)
+        {
+            float dx = BotWorld.Delta(foe.Pos.X - me.Pos.X, BotWorld.Width), dy = BotWorld.Delta(foe.Pos.Y - me.Pos.Y, BotWorld.Height), gap = MathF.Sqrt(dx * dx + dy * dy);
+            float near = MathF.Exp(-gap / 40f), mid = MathF.Exp(-gap / 100f);
+            z += 0.83f * near + 0.63f * mid;
+            if (d.NoDodge) z += 0.12f * near;
+            if (foe.Arrows > 0) z += 0.84f * mid + 0.92f * near - 0.54f;
+            if (dy < -8f) z += 1.26f * near;
+            if (foe.Aiming) z += 0.60f + 0.29f * mid;
+        }
+        return 1f / (1f + MathF.Exp(-z));
     }
 
     static void Fly(BotWorld w, in Arrow arrow, ReadOnlySpan<Vector2> pos, ReadOnlySpan<bool> dodging, ReadOnlySpan<bool> ducking, Span<bool> dead, ref int idle)
