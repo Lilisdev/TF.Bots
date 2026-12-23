@@ -110,7 +110,7 @@ public static class BotRegistry
     }
 
     /// <summary>A kind by id (null when none is registered under it).</summary>
-    public static BotKind? Find(string? id) => id == Neural ? legacyPolicy : kinds.Find(k => k.Id == id);
+    public static BotKind? Find(string? id) => id == Neural ? legacyPolicy : id == Coop.Id ? Coop : kinds.Find(k => k.Id == id);
 
     /// <summary>The search kinds (Hyperfold's own bot and its styles) play inside BotInput; the others through their brain.</summary>
     public static bool IsSearch(BotKind kind) => kind.Id == BuiltIn || kind.Search != null;

@@ -223,6 +223,8 @@ public sealed class BotInput : PlayerInput
         // A bot added by another mod (BotRegistry): its brain decides in a match.
         // Quest and Dark World: one bot, whatever the seat was given (user, 22/12: it "cannot be chosen").
         var kind = TFGame.Instance?.Scene is Level l && CoopBrain.Plays(l) ? TF.Bots.BotRegistry.Coop : Kind;
+        // Seated for co-op, then the lobby changed to Versus: that brain knows no archer.
+        if (ReferenceEquals(kind, TF.Bots.BotRegistry.Coop) && TFGame.Instance?.Scene is Level v && !CoopBrain.Plays(v)) kind = TF.Bots.BotRegistry.Selected;
         if (TFGame.Instance?.Scene is Level && ReactionMs != saidReaction) { saidReaction = ReactionMs; Console.WriteLine($"[Hyperfold] bot P{Index + 1} {kind.Name} plays with a reaction time of {ReactionMs} ms"); }
         // A search style or a registered search bot: the same search with its weights, value network and models.
         (kind.Search ?? BotSearchSetup.Mod).Apply(brain.Search);
