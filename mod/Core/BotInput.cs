@@ -231,6 +231,8 @@ public sealed class BotInput : PlayerInput
 
     InputState Pressed()
     {
+        // One line a press, whatever decided it (search, reflex or network): the tests count them.
+        if (shoot && !prevShoot) Console.WriteLine($"[Hyperfold] bot P{Index + 1} presses SHOOT");
         return new InputState
         {
             MoveX = moveX, MoveY = moveY, AimAxis = aim,
@@ -296,7 +298,7 @@ public sealed class BotInput : PlayerInput
             lastThreatPath = threatPath; lastThreatAt = threatAt;
             // Shoot it down: a shot released next update whose path meets the arrow head-on in time.
             if (parryCooldown > 0f) parryCooldown -= tm;
-            if (me.Arrows.HasArrows && !me.Aiming && parryCooldown <= 0f)
+            if (me.Arrows.HasArrows && !me.Aiming && parryCooldown <= 0f && brain.P.NoShoot < 1f)
             {
                 foreach (var d in Directions)
                 {
@@ -362,7 +364,7 @@ public sealed class BotInput : PlayerInput
         // emptying the quiver on the same line.
         scanClock += tm;
         if (shotCooldown > 0f) shotCooldown -= tm;
-        if (scanClock >= 1f && shotCooldown <= 0f && me.Arrows.HasArrows && !me.Aiming)
+        if (scanClock >= 1f && shotCooldown <= 0f && me.Arrows.HasArrows && !me.Aiming && brain.P.NoShoot < 1f)
         {
             scanClock = 0f;
             foreach (var entity in level[GameTags.Player])

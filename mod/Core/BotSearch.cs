@@ -403,6 +403,7 @@ internal sealed partial class BotSearch
     }
 
     BotWorld world = null!;
+    bool leaving;
     BotEval.Context ctx;
     SimArcher meStart;
     readonly SimArcher[] foeStart = new SimArcher[MaxFoes];
@@ -421,6 +422,13 @@ internal sealed partial class BotSearch
         else if (P.LeafNet && !Legacy) { leaf = BotValueNet.Shipped; leafWeight = BotValueNet.ShippedWeight; leafScale = BotValueNet.ShippedScale; }
         else leaf = null;
         ctx = new BotEval.Context { P = P, WrapsX = !Legacy && world.WrapsX, World = miasma ? world : null, OtherFoes = Math.Max(0, foeCount - 1), Hurry = Hurry };
+        if (P.Taunt > 0f && foeCount > 0)
+        {
+            float gap = ArrowPath.Distance(meStart.Pos, foeStart[0].Pos);
+            if (gap < P.TauntNear) leaving = true; else if (gap > P.TauntFar) leaving = false;
+            ctx.Leaving = leaving;
+        }
+        bool shoots = meStart.Arrows > 0 && P.NoShoot < 1f;
         ctx.HasPickup = NearestPickup(meStart.Pos, out ctx.Pickup);
         if (P.StratPull > 0f && Paths != null && allyCount == 0)
         {
@@ -431,10 +439,10 @@ internal sealed partial class BotSearch
         CandCount = 0; pairFrames = 0; planStamp++;
         if (running is BotMacro r && runningClock > 0) AddCand(r, runningClock);
         // The navigation's step next (scored before a budget cut-off), then the fixed order.
-        bool navFirst = !Legacy && goTo is BotMacro nav && (nav.What != BotMacro.Kind.Shoot || meStart.Arrows > 0);
+        bool navFirst = !Legacy && goTo is BotMacro nav && (nav.What != BotMacro.Kind.Shoot || shoots);
         if (navFirst) AddCand(goTo!.Value, 0);
         foreach (var m in Macros)
-            if ((m.What != BotMacro.Kind.Shoot || meStart.Arrows > 0) && !(navFirst && Same(m, goTo!.Value))) AddCand(m, 0);
+            if ((m.What != BotMacro.Kind.Shoot || shoots) && !(navFirst && Same(m, goTo!.Value))) AddCand(m, 0);
 
         for (int c = 0; c < CandCount; c++)
             Simulate(meStart, prevJump, prevDodge, Cands[c], CandOffset[c], mine[c], true);
@@ -769,9 +777,20 @@ internal sealed partial class BotSearch
 
     static bool Same(BotMacro a, BotMacro b) => a.What == b.What && a.Dx == b.Dx && a.Dy == b.Dy && a.K == b.K;
 
+    /// <summary>BotParams.HyperOnly: the moves a bot that only hyperdashes may start from where it stands.</summary>
+    bool Allowed(BotMacro m)
+    {
+        if (P.HyperOnly < 1f) return true;
+        // Any other dodge is kept for a miracle grab: only while an arrow that can hurt it flies.
+        if (arrowHurtsMe == 0 && (m.What is BotMacro.Kind.Dodge or BotMacro.Kind.DodgeChain or BotMacro.Kind.JumpDodge)) return false;
+        if (!meStart.OnGround) return true;
+        if (m.What is BotMacro.Kind.JumpHeld or BotMacro.Kind.Hop or BotMacro.Kind.JumpDodge or BotMacro.Kind.WallJump) return false;
+        return meStart.DodgeCooldown || meStart.Dodging || !(m.What is BotMacro.Kind.Idle or BotMacro.Kind.Walk);
+    }
+
     void AddCand(BotMacro m, int offset)
     {
-        if (CandCount >= MaxCand) return;
+        if (CandCount >= MaxCand || (offset == 0 && !Allowed(m))) return;
         // The same macro with the same offset is the same run: a second copy would simulate the same
         // 30 frames and score the same. The running macro and the navigation's step are added on top
         // of the fixed list, so this fires when they repeat one of it (provably identical, so the

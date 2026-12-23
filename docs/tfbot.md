@@ -88,7 +88,7 @@ Which brain plays the bot, and with what data.
 | `models` | What the search predicts: `walls`, bomb `blasts` (booleans), `specials`: any of `laser`, `bramble`, `drill`, `bolt`, `toy`, `feather`, `trigger`, `prism`. Without `models`, the brain's own defaults. |
 
 Kinds known in v1:
-- **`hyperfold.search`, version 1:** the planner bot. It covers Oracle and its styles (Warden, Berserker, …), and Oracle with a value network.
+- **`hyperfold.search`, version 1:** the planner bot. It covers Oracle and its styles (Warden, Berserk, …), and Oracle with a value network.
 - **`hyperfold.neural`, version 1:** the policy network bot.
 
 ### `rules`

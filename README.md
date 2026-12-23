@@ -17,7 +17,7 @@ TowerFall bots as files.
 | `mod/` | The FortRise mod TF.Bots (`lili.tf.bots`, installed as `Mods/Lili.TF.Bots/`). It is independent: its controllers, registry and engines are in `mod/Core/`; Hyperfold.Inner is an optional host, not a dependency. Build: `dotnet build mod -c Release -p:TowerFallRefs=DIR`; the references come from your own game install, none is in this repository. |
 | `docs/analyses.md` | What any bot can ask about any archer (danger, routes, shots, facts), with measured accuracy and limits. |
 | `docs/` | The `.tfbot` format (`docs/tfbot.md`), the v2 draft with code in the file (`docs/tfbot-v2.md`), the architecture with diagrams (`docs/architecture.md`) and the decision records (`docs/adr/`). |
-| `mod/bots/` | Two direct NN policies: MILAN (Ranger run 10) and HIBOU (Shaper run 6). Two NNUE search bots with incremental evaluation: CHOUCAS (Prophet) and FAUCON. Eight planners using the Corbeau network: ORACLE, WARDEN, BERSERKER, SENTINEL, HAMMER, MAGPIE, RICOCHET and JUGGLER. Our own weights and networks. The former embedded policy remains available to legacy seats only. |
+| `mod/bots/` | One bot per algorithm and play style. SYNAPSE: a direct policy network (Shaper run 6). CIPHER: search with an incremental NNUE evaluation (Prophet). Planners using the Corbeau network: ORACLE, WARDEN (defensive), BERSERK (offensive), SLEDGE (only jumps on heads) and SWIRL (hyperdashes in and out, catches arrows); the last two never shoot. Our own weights and networks. The former embedded policy remains available to legacy seats only. |
 
 ## Status
 

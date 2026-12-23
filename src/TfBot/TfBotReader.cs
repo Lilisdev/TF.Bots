@@ -42,6 +42,8 @@ public static class TfBotReader
         ("LineNear", 20f, 320f), ("LineChance", 0f, 300f), ("StompHeight", 0f, 3f), ("StompClamp", 0f, 100f),
         ("StompDx", 0f, 100f), ("Approach", 0f, 1f), ("KeepAway", 0f, 1f), ("KeepAwayCap", 0f, 320f),
         ("MiasmaRoom", 0f, 30f),
+        ("NoShoot", 0f, 1f), ("Acrobat", 0f, 1f), ("Speed", 0f, 10f), ("HyperOnly", 0f, 1f), ("Hyper", 0f, 2000f), ("Still", 0f, 100f), ("WrapDown", 0f, 2000f),
+        ("Taunt", 0f, 10f), ("TauntNear", 10f, 100f), ("TauntFar", 40f, 200f),
     };
 
     /// <summary>The value network's input counts (layouts 1 and 2).</summary>

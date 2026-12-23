@@ -39,7 +39,7 @@ internal sealed class BotSearchSetup
         s.P = P;
         s.Value = Value; s.ValueWeight = ValueWeight; s.ValueScale = ValueScale; s.ValueTopK = ValueTopK; s.ValueIncremental = ValueIncremental;
         s.ModelsWalls = Walls;
-        s.Macros = Walls ? WallMacros : BotMacro.All;
+        s.Macros = P.Acrobat >= 1f ? BotMacro.Acrobat(Walls) : Walls ? WallMacros : BotMacro.All;
         s.ModelsBlasts = Blasts; s.ScoresBlastKills = Blasts;
         s.ModelsSpecials = Specials;
     }
