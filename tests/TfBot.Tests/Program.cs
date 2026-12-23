@@ -452,13 +452,12 @@ static class Program
         }
         var policies = read.Where(f => f.Brain.PolicyNet != null).ToArray();
         var incremental = read.Where(f => f.Brain.ValueNet?.Incremental == true).ToArray();
-        Check(policies.Select(f => f.Name).OrderBy(n => n).SequenceEqual(new[] { "HIBOU", "MILAN" }) &&
-              policies.Select(f => TfBotReader.Sha256(f.FileBytes[f.Brain.PolicyNet!])).Distinct().Count() == 2,
-              "two distinct direct policies");
-        Check(incremental.Select(f => f.Name).OrderBy(n => n).SequenceEqual(new[] { "CHOUCAS", "FAUCON" }) &&
-              incremental.Select(f => TfBotReader.Sha256(f.FileBytes[f.Brain.ValueNet!.File])).Distinct().Count() == 2,
-              "two distinct incremental evaluators");
-        Check(files.Length == 12 && read.Count == 12 && read.All(f => f.Brain.Known && !f.Learns) && read.Select(f => f.Id).Distinct().Count() == 12,
+        // User, 22/12: only the best bot of each algorithm and style is published.
+        Check(read.Select(f => f.Name).OrderBy(n => n, StringComparer.Ordinal).SequenceEqual(new[] { "BERSERK", "CIPHER", "ORACLE", "SLEDGE", "SWIRL", "SYNAPSE", "WARDEN" }), "one bot per algorithm and style");
+        Check(policies.Select(f => f.Name).SequenceEqual(new[] { "SYNAPSE" }), "one direct policy");
+        Check(incremental.Select(f => f.Name).SequenceEqual(new[] { "CIPHER" }), "one incremental evaluator");
+        Check(read.Where(f => f.Brain.Params.TryGetValue("NoShoot", out var n) && n >= 1f).Select(f => f.Name).OrderBy(n => n, StringComparer.Ordinal).SequenceEqual(new[] { "SLEDGE", "SWIRL" }), "the two bots that never shoot");
+        Check(files.Length == 7 && read.Count == 7 && read.All(f => f.Brain.Known && !f.Learns) && read.Select(f => f.Id).Distinct().Count() == 7,
             $"mod/bots: {read.Count} shipped bots read ({string.Join(", ", read.Select(f => $"{f.Name} {f.Version} {f.ShortHash}"))})");
     }
 
