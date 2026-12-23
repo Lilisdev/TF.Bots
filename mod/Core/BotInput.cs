@@ -39,6 +39,12 @@ public sealed class BotInput : PlayerInput
     /// set by the seat menus; null follows OPTIONS > Bot.</summary>
     public string? KindId { get; set; }
 
+    /// <summary>The reaction time chosen for this seat, in milliseconds; null: the bot's own (its file).</summary>
+    public int? ReactionChoice { get; set; }
+
+    /// <summary>The reaction time this seat plays with.</summary>
+    public int ReactionMs => Math.Clamp(ReactionChoice ?? Kind.ReactionMs, 0, BotEyes.MaxMs);
+
     /// <summary>The kind this seat plays.</summary>
     public TF.Bots.BotKind Kind => TF.Bots.BotRegistry.Find(KindId) ?? TF.Bots.BotRegistry.Selected;
 
@@ -216,6 +222,7 @@ public sealed class BotInput : PlayerInput
         brainUsed = false;
         // A bot added by another mod (BotRegistry): its brain decides in a match.
         var kind = Kind;
+        if (TFGame.Instance?.Scene is Level && ReactionMs != saidReaction) { saidReaction = ReactionMs; Console.WriteLine($"[Hyperfold] bot P{Index + 1} {kind.Name} plays with a reaction time of {ReactionMs} ms"); }
         // A search style or a registered search bot: the same search with its weights, value network and models.
         (kind.Search ?? BotSearchSetup.Mod).Apply(brain.Search);
         if (!TF.Bots.BotRegistry.IsSearch(kind))
@@ -243,6 +250,7 @@ public sealed class BotInput : PlayerInput
     }
 
     static bool failed, failedExternal;
+    int saidReaction = -1;
     TF.Bots.BotKind? externalKind;
     TF.Bots.IBotBrain? external;
     Player? externalMe;
@@ -255,6 +263,7 @@ public sealed class BotInput : PlayerInput
         var me = level.GetPlayer(Index);
         if (me == null || me.Dead) { externalMe = null; return true; }
         if (!ReferenceEquals(kind, externalKind) || external == null) { externalKind = kind; external = kind.Create(); externalMe = null; }
+        if (external is NeuralBot own) own.ReactionMs = ReactionMs;
         if (!ReferenceEquals(me, externalMe)) { externalMe = me; external.Reset(); }
         var b = external.Decide(new TF.Bots.BotView(level, me, Index, Engine.TimeMult > 0f ? Engine.TimeMult : 1f));
         moveX = Math.Sign(b.MoveX); moveY = Math.Sign(b.MoveY); aim = b.Aim;
@@ -278,7 +287,7 @@ public sealed class BotInput : PlayerInput
         lastState = me.State;
         float tm = Engine.TimeMult > 0f ? Engine.TimeMult : 1f;
         // A reaction time: everything about the others is read from what this bot knows of them (BotSight).
-        int lag = BotEyes.Frames(Kind.ReactionMs);
+        int lag = BotEyes.Frames(ReactionMs);
         sight = lag > 0 ? ownSight ??= new BotSight() : null;
         sight?.Look(level, me, lag); brain.Search.Sight = sight;
 

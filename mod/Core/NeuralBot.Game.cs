@@ -24,7 +24,9 @@ internal sealed class NeuralBot : TF.Bots.IBotBrain
 
     /// <summary>A neural bot playing <paramref name="net"/> (BotRegistry.RegisterNeural: a .tfbot's policy).</summary>
     public NeuralBot(NeuralNet net, int reactionMs = 0) { brain = new NeuralBrain(net); lag = BotEyes.Frames(reactionMs); }
-    readonly int lag; readonly BotSight sight = new();
+    int lag; readonly BotSight sight = new();
+    /// <summary>Set by the seat that plays it.</summary>
+    internal int ReactionMs { set => lag = BotEyes.Frames(value); }
     readonly NeuralScene scene = new();
     // The 60 Hz frames played since the archer appeared, the fraction of the next one (at TF.EX's 240
     // updates a second, TimeMult 0.25; locally 60/s, TimeMult 1), and the buttons of the frame running.

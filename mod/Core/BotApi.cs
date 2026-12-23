@@ -66,6 +66,8 @@ public sealed class BotKind
     /// was applied in the game (BotEyes). 0: at once. Applied to search and neural bots; a brain of another mod
     /// reads the level itself, so nothing can be hidden from it.</summary>
     public int ReactionMs { get; init; }
+    /// <summary>Hyperfold's neural brain with a policy network.</summary>
+    internal bool Neural { get; init; }
     /// <summary>The seat menus where it can be picked (<see cref="BotModes"/>; Hyperfold's own bots: both).</summary>
     public BotModes Modes { get; init; } = BotModes.Both;
 
@@ -149,7 +151,7 @@ public static class BotRegistry
         catch (Exception e) when (e is System.IO.IOException or System.IO.InvalidDataException) { throw new ArgumentException("policy network: " + e.Message); }
         _ = new TF.Bots.Core.NeuralBrain(net);
         string v = version ?? "";
-        return Add(new BotKind(Checked(id), Shown(id, name), () => new TF.Bots.Core.NeuralBot(net, reactionMs), () => v) { Modes = Modes(modes), ReactionMs = Reaction(reactionMs) });
+        return Add(new BotKind(Checked(id), Shown(id, name), () => new TF.Bots.Core.NeuralBot(net, reactionMs), () => v) { Modes = Modes(modes), ReactionMs = Reaction(reactionMs), Neural = true });
     }
 
     static int Reaction(int ms) => ms >= 0 && ms <= TF.Bots.Core.BotEyes.MaxMs ? ms : throw new ArgumentException($"reaction time {ms} ms outside [0, {TF.Bots.Core.BotEyes.MaxMs}]");

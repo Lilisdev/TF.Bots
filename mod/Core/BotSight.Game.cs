@@ -31,7 +31,7 @@ internal sealed class BotSight
     internal static void Note(Level level)
     {
         bool wanted = false;
-        if (TFGame.PlayerInputs != null) foreach (var input in TFGame.PlayerInputs) if (input is BotInput b && b.Kind.ReactionMs > 0) { wanted = true; break; }
+        if (TFGame.PlayerInputs != null) foreach (var input in TFGame.PlayerInputs) if (input is BotInput b && b.ReactionMs > 0) { wanted = true; break; }
         if (!wanted) { of = null; return; }
         if (!ReferenceEquals(of, level)) { of = level; newest = -1; foreach (var r in records) r.Used = false; }
         float frame = level.FrameCounter;

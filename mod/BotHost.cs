@@ -30,13 +30,18 @@ public static class BotHost
     }
 
     public static PlayerInput Create(string? id) => new BotInput(id);
+    /// <summary>A seat's reaction time in milliseconds (below 0: the bot's own, from its file).</summary>
+    public static void SetReaction(PlayerInput? input, int ms) { if (input is BotInput bot) bot.ReactionChoice = ms < 0 ? null : ms; }
+    public static int Reaction(PlayerInput? input) => (input as BotInput)?.ReactionMs ?? 0;
     public static string? KindId(PlayerInput? input) => (input as BotInput)?.Kind.Id;
     public static bool IsBot(PlayerInput? input) => input is BotInput;
     public static string Selected() => BotRegistry.Selected.Id;
     public static string[][] List()
     {
         BotRegistry.RaiseListing();
-        return BotRegistry.All.Select(k => new[] { k.Id, k.Name, k.Version, k.Tag, ((int)k.Modes).ToString() }).ToArray();
+        return BotRegistry.All.Select(k => new[] { k.Id, k.Name, k.Version, k.Tag, ((int)k.Modes).ToString(),
+            // Its own reaction time, or -1: a brain of another mod reads the level itself, nothing can be hidden from it.
+            (BotRegistry.IsSearch(k) || k.Neural ? k.ReactionMs : -1).ToString() }).ToArray();
     }
 }
 

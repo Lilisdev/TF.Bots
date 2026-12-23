@@ -69,6 +69,7 @@ The TF.Bots loader requires `format` and `brain`. Without `modes` it assumes Ver
 | `updateCheckUrl` | string | Optional HTTPS link to check for a new version. |
 | `downloadUrl` | string | Optional HTTPS link to a replacement `.tfbot`. |
 | `modes` | array | **Required**, non-empty, no duplicates: `["versus"]`, `["coop"]` or `["versus", "coop"]`. It says where the bot can be picked: a Versus seat menu (Versus, Last Man Standing, Headhunters, Team Deathmatch) lists only bots with `"versus"`, a Co-op seat menu (Quest, Dark World) only bots with `"coop"`. A file without it, empty, or with any other value is refused. Netplay bots follow the same rule: `tfbot-net` enters only queues and lobbies of its modes. |
+| `reaction_ms` | integer | Optional, 0 to 500, default 0. What another player does is known to the bot only that long after it was applied in the game (not after it came over the network); the bot carries what it saw forward to now. Its own archer and shots are known at once. The seat menus can choose another value (0, 50 or 100). Applied to `hyperfold.search` and `hyperfold.neural`. |
 
 The two links are independent. Omit an unavailable link rather than writing `null` or an empty string. If present, each must be a well-formed absolute HTTPS URL with a host, at most 2048 UTF-16 code units, without user information, raw whitespace or control characters. An invalid link makes the manifest invalid. Older v1 readers ignore these new fields.
 
