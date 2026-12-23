@@ -34,7 +34,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
     readonly System.Diagnostics.Stopwatch watch = new(); double worstMs;   // for the log line only
     Entity? shotAt; int shotWait, sinceLog, shots;
 
-    public void Reset() { current = new BotMacro(BotMacro.Kind.Idle); clock = 0; sincePlan = Every; sent = default; accum = 0f; started = false; shotAt = null; shotWait = 0; pursued = null; given.Clear(); }
+    public void Reset() { current = new BotMacro(BotMacro.Kind.Idle); clock = 0; sincePlan = Every; sent = default; accum = 0f; started = false; shotAt = null; shotWait = 0; chases.Clear(); given.Clear(); }
 
     public TF.Bots.BotButtons Decide(in TF.Bots.BotView view)
     {
@@ -169,7 +169,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
     void Map(BotPaths paths)
     {
         if (ReferenceEquals(mapFor, paths)) return;
-        mapFor = paths; given.Clear(); pursued = null;
+        mapFor = paths; given.Clear(); chases.Clear();
         for (int k = 0; k < into.Length; k++) (into[k] ??= new List<int>()).Clear();
         for (int y = 0; y < H; y++) for (int x = 0; x < W; x++)
             if (paths.Stand(x, y)) foreach (var s in paths.Next(new Point(x, y))) into[CellAt(s.To)].Add(y * W + x);
@@ -219,7 +219,9 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
     }
 
     // A goal it does not get nearer to for 4 seconds is dropped for 10: something the map does not show is in the way.
-    readonly List<(Vector2 At, int Until)> given = new(); Vector2? pursued; float nearest; int nearerAt, now;
+    // Counted for each goal by itself: it may go back and forth between two of them within one jump.
+    sealed class Chase { public Vector2 At; public float Nearest; public int Spent, Seen; }
+    readonly List<(Vector2 At, int Until)> given = new(); readonly List<Chase> chases = new(); Vector2 lastGoal; int now, changes;
 
     Vector2? Goal(Level level, Player me, out string why)
     {
@@ -240,15 +242,20 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
         foreach (var e in level[GameTags.PlayerCollectible]) if (e is Pickup && e.Collidable) Offer(e.Position, 0f, "pickup");
         if (me.Arrows.HasArrows || best == null) foreach (var f in foes) if (!f.Attack) Offer(f.Pos, 40f, "monster");
         why = kind;
-        if (best is not Vector2 to) { pursued = null; return null; }
+        if (best is not Vector2 to) return null;
+        if (ArrowPath.Distance(lastGoal, to) > 10f) { changes++; lastGoal = to; }
         Spread(to);
+        chases.RemoveAll(c => now - c.Seen > 600);
+        if (kind == "monster") return best;
         float left = Left(me.Position, to);
-        if (kind == "monster" || pursued is not Vector2 p || ArrowPath.Distance(p, to) > 10f) { pursued = to; nearest = left; nearerAt = now; }
-        else if (left < nearest - 6f) { nearest = left; nearerAt = now; }
-        else if (now - nearerAt > 240)
+        var chase = chases.Find(c => ArrowPath.Distance(c.At, to) < 10f);
+        if (chase == null) chases.Add(chase = new Chase { At = to, Nearest = left, Seen = now });
+        chase.Spent += Math.Min(now - chase.Seen, 2 * Every); chase.Seen = now;
+        if (left < chase.Nearest - 6f) { chase.Nearest = left; chase.Spent = 0; }
+        else if (chase.Spent > 240)
         {
             Console.WriteLine($"[Hyperfold] co-op bot P{me.PlayerIndex + 1}: gives up {kind} {to.X:0},{to.Y:0} from {me.X:0},{me.Y:0}");
-            given.Add((to, now + 600)); pursued = null;
+            given.Add((to, now + 600)); chases.Remove(chase);
         }
         return best;
     }
@@ -302,7 +309,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
         if (sinceLog >= 60)
         {
             sinceLog = 0;
-            Console.WriteLine($"[Hyperfold] co-op bot P{me.PlayerIndex + 1}: {current} = {best:0}, at {me.X:0},{me.Y:0} arrows {me.Arrows.Count}, monsters and blows {foes.Count}, goal {why} {goal?.X:0},{goal?.Y:0}, shots {shots}, worst plan {worstMs:0.0} ms"); worstMs = 0;
+            Console.WriteLine($"[Hyperfold] co-op bot P{me.PlayerIndex + 1}: {current} = {best:0}, at {me.X:0},{me.Y:0} arrows {me.Arrows.Count}, monsters and blows {foes.Count}, goal {why} {goal?.X:0},{goal?.Y:0}, shots {shots}, goal changes {changes}, worst plan {worstMs:0.0} ms"); worstMs = 0; changes = 0;
         }
     }
 }
