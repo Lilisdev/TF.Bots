@@ -17,11 +17,12 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
 {
     internal const string Id = "hyperfold.coop";
     const int Horizon = 36, Every = 3, ShotFrames = 60, Near = 9;
+    const float Reach = 230f;   // 36 frames of the fastest run or dodge, a monster's own 20 frames and its size
     const float Death = 10000f, Stomp = 2200f, Shot = 2600f;
 
     internal static bool Plays(Level level) => level.Session?.MatchSettings?.Mode is Modes.Quest or Modes.DarkWorld;
 
-    struct Foe { public Entity Who; public Vector2 Pos, Speed; public float L, T, R, B, HL, HT, HR, HB; public bool Stompable, Attack, Stays, Lava; }
+    struct Foe { public Entity Who; public Vector2 Pos, Speed; public float L, T, R, B, HL, HT, HR, HB; public bool Stompable, Attack, Stays, Lava, Away; }
 
     static readonly BotMacro[] Next =
     {
@@ -77,7 +78,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
             if (e is Enemy m && m.Alive && m.Collidable && m.Collider is Collider c)
             {
                 var h = m.TargetCollider ?? c;
-                foes.Add(new Foe { Who = m, Pos = m.Position, Speed = m.Speed, L = c.Left, T = c.Top, R = c.Right, B = c.Bottom, HL = h.Left, HT = h.Top, HR = h.Right, HB = h.Bottom, Stompable = m.CanBounceOn });
+                foes.Add(new Foe { Who = m, Pos = m.Position, Speed = m.Speed, L = c.Left, T = c.Top, R = c.Right, B = c.Bottom, HL = h.Left, HT = h.Top, HR = h.Right, HB = h.Bottom, Stompable = m.CanBounceOn, Away = ArrowPath.Distance(m.Position, me.Position) > Reach });
             }
         foreach (var e in level[GameTags.PlayerCollider])
             if (Deadly(e) && e.Collidable && e.Collider is Collider c && ArrowPath.Distance(e.Position, me.Position) < 160f)
@@ -113,6 +114,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
             {
                 if (f < 64 && (gone >> f & 1) != 0) continue;
                 var foe = foes[f];
+                if (foe.Away) continue;
                 // Carried on at its speed for a third of a second: after that nobody knows.
                 float dt = foe.Attack ? 0f : Math.Min(t + 1, 20);
                 // The lava's box is as wide as the screen: no wrapping to the nearest side.
@@ -163,22 +165,24 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
     // ------------------------------------------------------------ where to go
     const int W = 32, H = 24, Far = 9999;
     BotPaths? mapFor; readonly List<int>[] into = new List<int>[W * H];   // the cells a move leads here from
+    readonly List<BotPaths.Step>[] moves = new List<BotPaths.Step>[W * H]; Vector2? spreadAt;
     readonly int[] toGoal = new int[W * H], fromMe = new int[W * H]; readonly Queue<int> queue = new();
     static int CellAt(Point c) => c.Y * W + c.X;
 
     void Map(BotPaths paths)
     {
         if (ReferenceEquals(mapFor, paths)) return;
-        mapFor = paths; given.Clear(); chases.Clear();
-        for (int k = 0; k < into.Length; k++) (into[k] ??= new List<int>()).Clear();
+        mapFor = paths; given.Clear(); chases.Clear(); spreadAt = null;
+        for (int k = 0; k < into.Length; k++) { (into[k] ??= new List<int>()).Clear(); (moves[k] ??= new List<BotPaths.Step>()).Clear(); }
         for (int y = 0; y < H; y++) for (int x = 0; x < W; x++)
-            if (paths.Stand(x, y)) foreach (var s in paths.Next(new Point(x, y))) into[CellAt(s.To)].Add(y * W + x);
+            if (paths.Stand(x, y)) foreach (var s in paths.Next(new Point(x, y))) { into[CellAt(s.To)].Add(y * W + x); moves[y * W + x].Add(s); }
     }
 
     /// <summary>Moves from every cell to one that touches <paramref name="at"/> (Far: no way known).</summary>
     void Spread(Vector2 at)
     {
-        Array.Fill(toGoal, Far); queue.Clear();
+        if (spreadAt == at) return;
+        spreadAt = at; Array.Fill(toGoal, Far); queue.Clear();
         for (int y = 0; y < H; y++) for (int x = 0; x < W; x++)
         {
             if (!mapFor!.Stand(x, y)) continue;
@@ -198,8 +202,18 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
         while (queue.Count > 0)
         {
             int c = queue.Dequeue();
-            foreach (var n in mapFor.Next(new Point(c % W, c / W))) { int k = CellAt(n.To); if (fromMe[k] == Far) { fromMe[k] = fromMe[c] + 1; queue.Enqueue(k); } }
+            foreach (var n in moves[c]) { int k = CellAt(n.To); if (fromMe[k] == Far) { fromMe[k] = fromMe[c] + 1; queue.Enqueue(k); } }
         }
+    }
+
+    /// <summary>The first move of the shortest way to the goal; no way known: toward the place nearest to it.</summary>
+    BotPaths.Step? First(Vector2 from, Vector2 goal)
+    {
+        var c = BotPaths.CellOf(from); int at = CellAt(c);
+        if (toGoal[at] == Far) return mapFor!.FirstStep(c, BotPaths.CellOf(goal));
+        BotPaths.Step? best = null; int left = toGoal[at];
+        foreach (var s in moves[at]) if (toGoal[CellAt(s.To)] < left) { left = toGoal[CellAt(s.To)]; best = s; }
+        return best;
     }
 
     /// <summary>Moves from the archer to <paramref name="at"/>, or Far.</summary>
@@ -268,7 +282,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
         Map(BotPaths.For(level));
         var goal = Goal(level, me, out string why);
         BotMacro? nav = null;
-        if (goal is Vector2 g && me.OnGround && BotPaths.For(level).FirstStep(BotPaths.CellOf(me.Position), BotPaths.CellOf(g)) is BotPaths.Step s) nav = BotPaths.ToMacro(s, me.Position);
+        if (goal is Vector2 g && me.OnGround && First(me.Position, g) is BotPaths.Step s) nav = BotPaths.ToMacro(s, me.Position);
         bool canShoot = me.Arrows.HasArrows && me.State == Player.PlayerStates.Normal;
         bool calm = flights.Count == 0 && !foes.Exists(f => f.Stays || ArrowPath.Distance(f.Pos, me.Position) < 110f);
         float best = float.MinValue; var chosen = current; int at = clock; Entity? aimed = null;
