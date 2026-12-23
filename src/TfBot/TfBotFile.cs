@@ -94,6 +94,8 @@ public sealed class TfBotFile
     /// <summary>Optional HTTPS link to a replacement package. The reader never opens it.</summary>
     public string? DownloadUrl { get; init; }
     public TfBotModes Modes { get; init; }
+    /// <summary><c>reaction_ms</c>: the bot learns what another player did only this long after it was applied in the game (0: at once).</summary>
+    public int ReactionMs { get; init; }
     public TfBotBrain Brain { get; init; } = new();
     public TfBotRules? Rules { get; init; }
     public TfBotLearning? Learning { get; init; }

@@ -144,11 +144,12 @@ public sealed class TfBotsMod : Mod
                 Params = weights, ValueNet = vn != null ? plays.FileBytes[vn.File] : null,
                 ValueWeight = vn?.Weight ?? 0f, ValueScale = vn?.Scale ?? 1f, ValueTopK = vn?.TopK ?? 0,
                 ValueIncremental = vn?.Incremental ?? false, Walls = plays.Brain.Models?.Walls,
-                Blasts = plays.Brain.Models?.Blasts, Specials = plays.Brain.Models?.Specials
+                Blasts = plays.Brain.Models?.Blasts, Specials = plays.Brain.Models?.Specials,
+                ReactionMs = plays.ReactionMs
             }, modes);
         }
         else if (plays.Brain.Kind == TfBotReader.NeuralKind)
-            BotRegistry.RegisterNeural(plays.Id, plays.Name, plays.Version, plays.FileBytes[plays.Brain.PolicyNet!], modes);
+            BotRegistry.RegisterNeural(plays.Id, plays.Name, plays.Version, plays.FileBytes[plays.Brain.PolicyNet!], modes, plays.ReactionMs);
         else return;
         registered[placed.Id] = signature;
         log.LogInformation("{id}: {name} {version} ({kind}, {modes}, identity {hash}) from {file}{how}",

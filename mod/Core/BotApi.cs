@@ -62,6 +62,10 @@ public sealed class BotKind
     /// <summary>A search kind other than Hyperfold's own (a style, a registered <see cref="SearchBotSpec"/>):
     /// what its search plays with (null: Oracle as the mod plays it, or not a search bot).</summary>
     internal TF.Bots.Core.BotSearchSetup? Search { get; init; }
+    /// <summary>Its reaction time in milliseconds: what another player does is known to it only that long after it
+    /// was applied in the game (BotEyes). 0: at once. Applied to search and neural bots; a brain of another mod
+    /// reads the level itself, so nothing can be hidden from it.</summary>
+    public int ReactionMs { get; init; }
     /// <summary>The seat menus where it can be picked (<see cref="BotModes"/>; Hyperfold's own bots: both).</summary>
     public BotModes Modes { get; init; } = BotModes.Both;
 
@@ -131,13 +135,13 @@ public static class BotRegistry
         if (spec == null) throw new ArgumentNullException(nameof(spec));
         var setup = TF.Bots.Core.BotSearchSetup.From(spec);
         string v = version ?? "";
-        return Add(new BotKind(Checked(id), Shown(id, name), () => throw new InvalidOperationException("a search kind plays inside BotInput"), () => v) { Search = setup, Modes = Modes(modes) });
+        return Add(new BotKind(Checked(id), Shown(id, name), () => throw new InvalidOperationException("a search kind plays inside BotInput"), () => v) { Search = setup, Modes = Modes(modes), ReactionMs = Reaction(spec.ReactionMs) });
     }
 
     /// <summary>Adds a neural bot described by data (TF.Bots: a .tfbot of brain hyperfold.neural): Hyperfold's
     /// neural brain with the policy network <paramref name="policyNet"/> (HFNN bytes). Throws ArgumentException
     /// when the network is not a policy the brain can play (its observation size, 12 or 16 outputs).</summary>
-    public static BotKind RegisterNeural(string id, string name, string version, byte[] policyNet, BotModes modes = BotModes.Both)
+    public static BotKind RegisterNeural(string id, string name, string version, byte[] policyNet, BotModes modes = BotModes.Both, int reactionMs = 0)
     {
         if (policyNet == null) throw new ArgumentNullException(nameof(policyNet));
         TF.Bots.Core.NeuralNet net;
@@ -145,8 +149,10 @@ public static class BotRegistry
         catch (Exception e) when (e is System.IO.IOException or System.IO.InvalidDataException) { throw new ArgumentException("policy network: " + e.Message); }
         _ = new TF.Bots.Core.NeuralBrain(net);
         string v = version ?? "";
-        return Add(new BotKind(Checked(id), Shown(id, name), () => new TF.Bots.Core.NeuralBot(net), () => v) { Modes = Modes(modes) });
+        return Add(new BotKind(Checked(id), Shown(id, name), () => new TF.Bots.Core.NeuralBot(net, reactionMs), () => v) { Modes = Modes(modes), ReactionMs = Reaction(reactionMs) });
     }
+
+    static int Reaction(int ms) => ms >= 0 && ms <= TF.Bots.Core.BotEyes.MaxMs ? ms : throw new ArgumentException($"reaction time {ms} ms outside [0, {TF.Bots.Core.BotEyes.MaxMs}]");
 
     /// <summary>Removes a kind another mod registered (TF.Bots: a .tfbot taken out of the folder); false
     /// when none is registered under <paramref name="id"/>. A seat playing it falls back to OPTIONS' bot.</summary>

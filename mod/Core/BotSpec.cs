@@ -28,6 +28,8 @@ public sealed class SearchBotSpec
     public int ValueTopK { get; init; } = 6;
     /// <summary>The archer blocks go through the first layer incrementally.</summary>
     public bool ValueIncremental { get; init; }
+    /// <summary>The bot's reaction time in milliseconds, 0 to 500 (<see cref="BotKind.ReactionMs"/>).</summary>
+    public int ReactionMs { get; init; }
     /// <summary>What the search predicts; null: the mod's own (walls, blasts, its special arrows).</summary>
     public bool? Walls { get; init; }
     public bool? Blasts { get; init; }

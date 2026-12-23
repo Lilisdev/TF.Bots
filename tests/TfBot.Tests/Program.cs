@@ -197,6 +197,11 @@ static class Program
         Refused("a name of 13 characters", () => TfBotReader.Read(With(m => m["name"] = "ABCDEFGHIJKLM")), "name");
         Refused("an empty name", () => TfBotReader.Read(With(m => m["name"] = "")), "name");
         Refused("a version of 7 characters", () => TfBotReader.Read(With(m => m["version"] = "1234567")), "version");
+        Check(TfBotReader.Read(With(m => { })).ReactionMs == 0, "no reaction_ms: 0 ms");
+        Check(TfBotReader.Read(With(m => m["reaction_ms"] = 100)).ReactionMs == 100, "reaction_ms is read");
+        Refused("a reaction time of 501 ms", () => TfBotReader.Read(With(m => m["reaction_ms"] = 501)), "reaction_ms");
+        Refused("a negative reaction time", () => TfBotReader.Read(With(m => m["reaction_ms"] = -1)), "reaction_ms");
+        Refused("a reaction time written as text", () => TfBotReader.Read(With(m => m["reaction_ms"] = "50")), "reaction_ms");
         Refused("a description of 201 characters", () => TfBotReader.Read(With(m => m["description"] = new string('x', 201))), "description");
         var anonymous = TfBotReader.Read(With(m => { foreach (var k in new[] { "id", "name", "version", "modes" }) m.Remove(k); }));
         Check(anonymous.Modes == TfBotModes.Versus && anonymous.Id.StartsWith("import.") && anonymous.Name.StartsWith("BOT ") && anonymous.Version.Length == 6, "optional metadata and conservative mode default");

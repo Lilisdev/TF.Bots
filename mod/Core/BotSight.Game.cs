@@ -1,0 +1,165 @@
+using System;
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
+using Monocle;
+using TowerFall;
+
+namespace TF.Bots.Core;
+
+/// <summary>What a bot with a reaction time (BotEyes) knows of a running level. After every update the level is
+/// written down while such a bot is seated; the bot reads the record that is its reaction time old, carried forward
+/// to now. Records go by the level's own frame counter: online a rollback writes the corrected frame over the
+/// guessed one, so what counts is when a button was applied in the game, not when it came over the network.</summary>
+internal sealed class BotSight
+{
+    internal struct Archer { public Player Who; public int Index; public SimArcher A; public BlastKind Blast; public ArrowKind Shot; }
+    internal struct Flight { public BotEyes.Arrow E; public int CannotHit; public bool Dangerous, Pickup, AntiGravity; public Vector2 Heading; }
+    internal struct Patch { public Vector2 At, Half; public int From; public float Radius; }
+
+    sealed class Record
+    {
+        public float Frame; public bool Used;
+        public readonly List<Archer> Archers = new(); public readonly List<Flight> Arrows = new(); public readonly List<Patch> Brambles = new();
+        public readonly List<Vector2> Chests = new(), Pickups = new();
+    }
+
+    // At 240 updates a second, four records a frame.
+    static readonly Record[] records = NewRecords(); static int newest = -1; static Level? of;
+    static Record[] NewRecords() { var r = new Record[BotEyes.MaxFrames * 4 + 8]; for (int i = 0; i < r.Length; i++) r[i] = new Record(); return r; }
+
+    /// <summary>After each Level.Update.</summary>
+    internal static void Note(Level level)
+    {
+        bool wanted = false;
+        if (TFGame.PlayerInputs != null) foreach (var input in TFGame.PlayerInputs) if (input is BotInput b && b.Kind.ReactionMs > 0) { wanted = true; break; }
+        if (!wanted) { of = null; return; }
+        if (!ReferenceEquals(of, level)) { of = level; newest = -1; foreach (var r in records) r.Used = false; }
+        float frame = level.FrameCounter;
+        // Paused or frozen: nothing moves while the counter runs, so the records keep their age.
+        if ((level.Paused || level.Frozen) && newest >= 0)
+        {
+            float still = frame - records[newest].Frame;
+            if (still > 0f) foreach (var r in records) r.Frame += still;
+            return;
+        }
+        // A rollback: the frames from here on are played again.
+        if (newest >= 0 && records[newest].Frame >= frame - 0.01f)
+            for (int k = 0; k < records.Length && records[newest].Used && records[newest].Frame >= frame - 0.01f; k++) { records[newest].Used = false; newest = (newest + records.Length - 1) % records.Length; }
+        newest = (newest + 1) % records.Length;
+        var w = records[newest]; w.Frame = frame; w.Used = true; Write(level, w);
+    }
+
+    static void Write(Level level, Record r)
+    {
+        r.Archers.Clear(); r.Arrows.Clear(); r.Brambles.Clear(); r.Chests.Clear(); r.Pickups.Clear();
+        foreach (var e in level[GameTags.Player])
+            if (e is Player p && !p.Dead) r.Archers.Add(new Archer { Who = p, Index = p.PlayerIndex, A = BotSearch.SnapshotFull(p), Blast = BotSearch.NextShotBlast(p), Shot = BotSearch.NextShotKind(p) });
+        foreach (var e in level[GameTags.Arrow]) if (e is Arrow a) r.Arrows.Add(Read(level, a));
+        foreach (var layer in level.Layers.Values)
+            foreach (var piece in layer.GetList<Brambles>())
+                if (BotSearch.BramblePatch(piece) is Patch patch) r.Brambles.Add(patch);
+        foreach (var e in level[GameTags.TreasureChest]) if (e is TreasureChest c && c.State == TreasureChest.States.Closed) r.Chests.Add(c.Position);
+        foreach (var e in level[GameTags.PlayerCollectible]) if (e is Pickup && e.Collidable) r.Pickups.Add(e.Position);
+    }
+
+    static Flight Read(Level level, Arrow a)
+    {
+        var kind = BotSearch.KindOf(a); bool drilling = kind == ArrowKind.Drill && a.State == Arrow.ArrowStates.Drilling;
+        return new Flight
+        {
+            E = new BotEyes.Arrow
+            {
+                Pos = a.Position, Speed = a.Speed, Counter = ArrowPath.ShootingCounter(a), Kind = kind, Flying = ArrowPath.Flying(a) || drilling, Owner = a.PlayerIndex,
+                Fuse = BotSearch.FuseLeft(a), Bounces = BotSearch.BouncesOf(a), Drill = kind != ArrowKind.Drill ? 0 : drilling ? 1 : a.HasDrilled ? 2 : 0,
+            },
+            Heading = new Vector2((float)Math.Cos(a.Direction), (float)Math.Sin(a.Direction)),
+            CannotHit = a.CannotHit is Player p ? p.PlayerIndex : -1, Dangerous = a.Dangerous, Pickup = a.State is Arrow.ArrowStates.Stuck or Arrow.ArrowStates.LayingOnGround,
+            AntiGravity = a.PlayerIndex >= 0 && level.Session.MatchSettings.Variants.AntiGravityArrows[a.PlayerIndex],
+        };
+    }
+
+    // ------------------------------------------------------------ one bot's view
+    internal readonly List<Archer> Others = new(); internal readonly List<Flight> Arrows = new(); internal readonly List<Patch> Brambles = new();
+    internal readonly List<Vector2> Chests = new(), Pickups = new();
+    readonly Vector2[] targets = new Vector2[8];
+    Level? madeFor; float madeAt = float.NaN;
+
+    /// <summary>The level as this bot knows it now, <paramref name="lag"/> frames of reaction time behind the others' buttons.</summary>
+    internal void Look(Level level, Player me, int lag)
+    {
+        if (ReferenceEquals(madeFor, level) && madeAt == level.FrameCounter) return;
+        madeFor = level; madeAt = level.FrameCounter;
+        Others.Clear(); Arrows.Clear(); Brambles.Clear(); Chests.Clear(); Pickups.Clear();
+        if (!ReferenceEquals(of, level) || newest < 0) return; // the level has not run yet: nothing seen
+        // The newest record at least that old, or the oldest there is (the round just began).
+        // Local play asks in the middle of an update (Player.Update): the arrows have already moved in it (they are
+        // updated before the archers), the archers have not. Online asks before the update: nothing has moved.
+        float now = records[newest].Frame, into = level.Updating ? Engine.TimeMult : 0f; var r = records[newest];
+        for (int k = 1; k < records.Length && r.Frame > now + into - lag + 0.01f; k++)
+        {
+            var older = records[(newest + records.Length - k) % records.Length];
+            if (!older.Used || older.Frame >= r.Frame) break;
+            r = older;
+        }
+        int frames = (int)Math.Round(now - r.Frame), flight = (int)Math.Round(now + into - r.Frame);
+        foreach (var a in r.Archers) if (a.Index != me.PlayerIndex) Others.Add(a);
+        Arrows.AddRange(r.Arrows); Brambles.AddRange(r.Brambles); Chests.AddRange(r.Chests); Pickups.AddRange(r.Pickups);
+        var world = BotWorld.For(level); world.T = 0;
+        for (int b = 0; b < Brambles.Count; b++) { var p = Brambles[b]; p.From = Math.Max(0, p.From - frames); Brambles[b] = p; }
+        for (int f = 0; f < flight; f++)
+        {
+            for (int j = 0; f < frames && j < Others.Count; j++) { var o = Others[j]; BotEyes.Carry(world, ref o.A); Others[j] = o; }
+            for (int k = 0; k < Arrows.Count; k++)
+            {
+                var a = Arrows[k]; float counter = a.E.Counter; int n = 0;
+                if (a.E.Owner != me.PlayerIndex) targets[n++] = me.Position;
+                foreach (var o in Others) if (o.Index != a.E.Owner && n < targets.Length) targets[n++] = o.A.Pos;
+                if (a.AntiGravity && a.E.Flying) a.E.Counter = 25f;
+                if (!BotEyes.Carry(world, ref a.E, targets.AsSpan(0, n), out bool stuck)) { Arrows.RemoveAt(k--); continue; }
+                if (a.AntiGravity) a.E.Counter = counter;
+                if (stuck)
+                {
+                    a.Pickup = true; a.Dangerous = false;
+                    if (a.E.Kind == ArrowKind.Bramble) Brambles.Add(new Patch { At = a.E.Pos, Radius = BotSpecials.BrambleRadius, From = Math.Max(0, BotSpecials.BrambleDelay - (flight - f)) });
+                }
+                Arrows[k] = a;
+            }
+        }
+        Own(level, me);
+    }
+
+    /// <summary>What the bot did itself, known at once: what it took is gone, its own arrows are there.</summary>
+    void Own(Level level, Player me)
+    {
+        var at = me.Position; var live = level[GameTags.Arrow];
+        for (int k = 0; k < Arrows.Count; k++)
+        {
+            if (!BotEyes.Mine(at, Arrows[k].E.Pos)) continue;
+            bool there = false;
+            foreach (var e in live) if (e is Arrow a && BotSearch.KindOf(a) == Arrows[k].E.Kind && ArrowPath.Distance(a.Position, Arrows[k].E.Pos) < 8f) { there = true; break; }
+            if (!there) Arrows.RemoveAt(k--);
+        }
+        int seen = Arrows.Count;
+        foreach (var e in live)
+        {
+            if (e is not Arrow a || a.PlayerIndex != me.PlayerIndex || !ArrowPath.Flying(a)) continue;
+            var x = Read(level, a); bool had = false;
+            for (int k = 0; k < seen && !had; k++) had = Arrows[k].E.Flying && Math.Abs(Arrows[k].E.Counter - x.E.Counter) < 0.6f && BotEyes.Same(Arrows[k].E, x.E);
+            if (!had) Arrows.Add(x);
+        }
+        Chests.RemoveAll(c => BotEyes.Mine(at, c) && !Any(level[GameTags.TreasureChest], c, e => e is TreasureChest t && t.State == TreasureChest.States.Closed));
+        Pickups.RemoveAll(c => BotEyes.Mine(at, c) && !Any(level[GameTags.PlayerCollectible], c, e => e is Pickup && e.Collidable));
+    }
+
+    static bool Any(List<Entity> list, Vector2 at, Func<Entity, bool> ok)
+    {
+        foreach (var e in list) if (ok(e) && ArrowPath.Distance(e.Position, at) < 8f) return true;
+        return false;
+    }
+
+    /// <summary>An arrow's path over the next updates of <paramref name="tm"/> frames each, as it is known now.</summary>
+    internal static List<Vector2> Path(Level level, in Flight a, int frames, float tm, List<Vector2>? into = null) =>
+        ArrowPath.Predict(level, a.E.Pos, a.E.Speed, a.E.Counter > 0f || a.AntiGravity, a.E.Counter, a.AntiGravity, frames, tm, into);
+
+    internal int FlyingCount() { int n = 0; foreach (var a in Arrows) if (a.E.Flying && a.E.Drill != 1) n++; return n; }
+}

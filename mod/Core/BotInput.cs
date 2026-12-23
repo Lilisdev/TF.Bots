@@ -277,6 +277,10 @@ public sealed class BotInput : PlayerInput
         if (me.State == Player.PlayerStates.Dodging && lastState != Player.PlayerStates.Dodging) Log("dodging");
         lastState = me.State;
         float tm = Engine.TimeMult > 0f ? Engine.TimeMult : 1f;
+        // A reaction time: everything about the others is read from what this bot knows of them (BotSight).
+        int lag = BotEyes.Frames(Kind.ReactionMs);
+        sight = lag > 0 ? ownSight ??= new BotSight() : null;
+        sight?.Look(level, me, lag); brain.Search.Sight = sight;
 
         // Finish a planned shot: SHOOT released with the aim held (the game shoots on release).
         if (release is Vector2 r) { aim = r; release = null; return; }
@@ -284,10 +288,8 @@ public sealed class BotInput : PlayerInput
         // 1. Danger: the first dangerous arrow that will reach our hitbox.
         int horizon = (int)(40f / tm);
         List<Vector2>? threatPath = null; int threatAt = int.MaxValue;
-        foreach (var entity in level[GameTags.Arrow])
+        foreach (var path in Threats(level, me, horizon, tm))
         {
-            if (entity is not Arrow arrow || !arrow.Dangerous || arrow.CannotHit == me) continue;
-            var path = ArrowPath.Predict(level, arrow, horizon, tm);
             for (int k = 0; k < path.Count && k < threatAt; k++)
                 if (Hits(me.Position, path[k])) { threatAt = k; threatPath = path; break; }
         }
@@ -367,10 +369,8 @@ public sealed class BotInput : PlayerInput
         if (scanClock >= 1f && shotCooldown <= 0f && me.Arrows.HasArrows && !me.Aiming && brain.P.NoShoot < 1f)
         {
             scanClock = 0f;
-            foreach (var entity in level[GameTags.Player])
+            foreach (var enemy in Enemies(level, me))
             {
-                if (entity is not Player enemy || enemy == me || enemy.Dead) continue;
-                if (enemy.Allegiance != Allegiance.Neutral && enemy.Allegiance == me.Allegiance) continue;
                 foreach (var d in Directions)
                 {
                     var shot = ArrowPath.PredictShot(level, Index, me.Position + new Vector2(0f, -1f), (float)Math.Atan2(d.Y, d.X), (int)(70f / tm), tm);
@@ -379,12 +379,12 @@ public sealed class BotInput : PlayerInput
                     for (int k = 0; k < shot.Count; k++)
                     {
                         var p = shot[k];
-                        var at = enemy.Position + enemy.Speed * tm * (k + 1);
+                        var at = enemy.pos + enemy.speed * tm * (k + 1);
                         if (Hits(at, p))
                         {
                             shoot = true; aim = d; release = d;
                             shotCooldown = 30f;
-                            Log($"shot at P{enemy.PlayerIndex + 1} dir {d.X:0.0},{d.Y:0.0} from {me.X:0},{me.Y:0} arrows {me.Arrows.Count} state {me.State} ground {me.OnGround}");
+                            Log($"shot at P{enemy.index + 1} dir {d.X:0.0},{d.Y:0.0} from {me.X:0},{me.Y:0} arrows {me.Arrows.Count} state {me.State} ground {me.OnGround}");
                             return;
                         }
                     }
@@ -393,6 +393,48 @@ public sealed class BotInput : PlayerInput
         }
 
         Steer(level, me, Goal(level, me), tm);
+    }
+
+    BotSight? sight, ownSight;
+
+    /// <summary>The paths of the dangerous arrows that can hit this archer, as far as the bot knows them.</summary>
+    IEnumerable<List<Vector2>> Threats(Level level, Player me, int horizon, float tm)
+    {
+        if (sight != null)
+        {
+            foreach (var a in sight.Arrows) if (a.Dangerous && a.E.Flying && a.CannotHit != me.PlayerIndex) yield return BotSight.Path(level, a, horizon, tm);
+            yield break;
+        }
+        foreach (var entity in level[GameTags.Arrow])
+            if (entity is Arrow arrow && arrow.Dangerous && arrow.CannotHit != me) yield return ArrowPath.Predict(level, arrow, horizon, tm);
+    }
+
+    IEnumerable<(Vector2 pos, Vector2 speed, int index)> Enemies(Level level, Player me)
+    {
+        static bool Foe(Player p, Player me) => p.Allegiance == Allegiance.Neutral || p.Allegiance != me.Allegiance;
+        if (sight != null)
+        {
+            foreach (var o in sight.Others) if (Foe(o.Who, me)) yield return (o.A.Pos, o.A.Speed, o.Index);
+            yield break;
+        }
+        foreach (var entity in level[GameTags.Player])
+            if (entity is Player p && p != me && !p.Dead && Foe(p, me)) yield return (p.Position, p.Speed, p.PlayerIndex);
+    }
+
+    /// <summary>Goal's rules on what a bot with a reaction time knows.</summary>
+    Vector2 SeenGoal(Level level, Player me, BotSight s)
+    {
+        static Vector2? Near(Vector2 from, IEnumerable<Vector2> all)
+        {
+            Vector2? best = null; float d = float.MaxValue;
+            foreach (var p in all) if (ArrowPath.Distance(from, p) is float x && x < d) { d = x; best = p; }
+            return best;
+        }
+        if (!me.Arrows.HasArrows && Near(me.Position, s.Arrows.FindAll(a => a.Pickup).ConvertAll(a => a.E.Pos)) is Vector2 pick) return pick;
+        var foes = new List<Vector2>(); foreach (var e in Enemies(level, me)) foes.Add(e.pos);
+        var foe = Near(me.Position, foes); var things = new List<Vector2>(s.Chests); things.AddRange(s.Pickups);
+        if (Near(me.Position, things) is Vector2 loot && (foe == null || ArrowPath.Distance(me.Position, foe.Value) > 100f)) return loot;
+        return foe ?? new Vector2(160f, me.Y);
     }
 
     // A plan every frame (user, 11/12: "the bots decide at every frame"); the 30-frame forecast
@@ -477,6 +519,7 @@ public sealed class BotInput : PlayerInput
     /// and nearer than the enemy, else the nearest enemy (to get a line on it), else the middle.</summary>
     Vector2 Goal(Level level, Player me)
     {
+        if (sight != null) return SeenGoal(level, me, sight);
         Vector2 goal = new(160f, me.Y);
         if (!me.Arrows.HasArrows && Nearest(level, me.Position, e => e is Arrow a && (a.State == Arrow.ArrowStates.Stuck || a.State == Arrow.ArrowStates.LayingOnGround)) is Entity pick)
             goal = pick.Position;
@@ -683,10 +726,13 @@ internal static class BotDeaths
     static readonly bool fire = Environment.GetEnvironmentVariable("HYPERFOLD_BOT_FIRE") == "1";
 
     internal static int UpdateTick;
+    static bool noteFailed;
 
     static void Postfix(Level __instance)
     {
         UpdateTick++;
+        try { BotSight.Note(__instance); }
+        catch (Exception e) { if (!noteFailed) Console.WriteLine("[Hyperfold] bot sight: " + e); noteFailed = true; }
         if (!AssignBotInput.On) return;
         // HYPERFOLD_BOT_FIRE=1 (tests): every 4 s of play, P1 "shoots" an arrow at the bot from 80 px
         // away, alternating sides, to measure the parry and the dodge.

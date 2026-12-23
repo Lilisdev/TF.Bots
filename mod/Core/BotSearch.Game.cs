@@ -108,10 +108,14 @@ internal sealed partial class BotSearch
         BlastBackPx = BotBlast.GameBackPx;
         if (ModelsBlasts) SetShotBlast(NextShotBlast(me));
         if (ModelsSpecials != 0) SetShotKind(NextShotKind(me));
-        GatherFoes(level);
-        GatherAllies(level);
-        GatherArrows(level);
-        GatherPickups(level);
+        if (Sight != null) GatherSeen(level, Sight);
+        else
+        {
+            GatherFoes(level);
+            GatherAllies(level);
+            GatherArrows(level);
+            GatherPickups(level);
+        }
         Run(prevJump, prevDodge, running, runningClock, goTo);
     }
 
@@ -123,7 +127,7 @@ internal sealed partial class BotSearch
         var start = Snapshot(me);
         if (ModelsWalls) SnapshotWalls(me, ref start);
         Begin(BotWorld.For(level), start);
-        GatherAllies(level);
+        if (Sight != null) SeenAllies(level, Sight); else GatherAllies(level);
         return ReleaseMeetsAlly(shot, clock, prevJump, prevDodge);
     }
 
@@ -263,14 +267,90 @@ internal sealed partial class BotSearch
         foreach (var layer in level.Layers.Values)
             foreach (var piece in layer.GetList<Brambles>())
             {
-                if (piece.Collider == null) continue;
-                bool growing = brambleDelayField?.GetValue(piece) is Alarm delay && delay.Active;
-                // Not collidable and not growing: dying or gone (harmless).
-                if (!growing && !piece.Collidable) continue;
-                int from = growing ? (int)Math.Ceiling(((Alarm)brambleDelayField!.GetValue(piece)!).FramesLeft) - 1 : 0;
-                var c = piece.Collider;
-                AddBramble(new Vector2(c.AbsoluteLeft + c.Width / 2f, c.AbsoluteTop + c.Height / 2f), from, 0f, new Vector2(c.Width / 2f, c.Height / 2f));
+                if (BramblePatch(piece) is BotSight.Patch p) AddBramble(p.At, p.From, 0f, p.Half);
             }
+    }
+
+    /// <summary>One piece of brambles, null when harmless.</summary>
+    internal static BotSight.Patch? BramblePatch(Brambles piece)
+    {
+        if (piece.Collider == null) return null;
+        bool growing = brambleDelayField?.GetValue(piece) is Alarm delay && delay.Active;
+        // Not collidable and not growing: dying or gone (harmless).
+        if (!growing && !piece.Collidable) return null;
+        int from = growing ? (int)Math.Ceiling(((Alarm)brambleDelayField!.GetValue(piece)!).FramesLeft) - 1 : 0;
+        var c = piece.Collider;
+        return new BotSight.Patch { At = new Vector2(c.AbsoluteLeft + c.Width / 2f, c.AbsoluteTop + c.Height / 2f), From = from, Half = new Vector2(c.Width / 2f, c.Height / 2f) };
+    }
+
+    internal static int BouncesOf(Arrow arrow) => arrow is LaserArrow && laserBouncedProp?.GetValue(arrow) is int b ? b : 0;
+
+    // ------------------------------------------------------------ with a reaction time
+    /// <summary>What a bot with a reaction time knows of the level (BotInput sets it before each plan); null: it sees the level itself.</summary>
+    internal BotSight? Sight;
+    readonly int[] seenFoe = new int[MaxFoes];
+
+    void GatherSeen(Level level, BotSight s)
+    {
+        // Enemies nearest first, as GatherFoes.
+        int n = 0;
+        for (int o = 0; o < s.Others.Count; o++)
+        {
+            var x = s.Others[o]; if (!me.IsEnemy(x.Who)) continue;
+            float d = ArrowPath.Distance(me.Position, x.A.Pos); int at = n;
+            while (at > 0 && ArrowPath.Distance(me.Position, s.Others[seenFoe[at - 1]].A.Pos) is float od && (d < od || d == od && x.Index < s.Others[seenFoe[at - 1]].Index)) at--;
+            if (at >= MaxFoes) continue;
+            for (int k = Math.Min(n, MaxFoes - 1); k > at; k--) seenFoe[k] = seenFoe[k - 1];
+            seenFoe[at] = o; if (n < MaxFoes) n++;
+        }
+        for (int f = 0; f < n; f++) { var x = s.Others[seenFoe[f]]; AddFoe(x.A, ModelsBlasts ? x.Blast : BlastKind.None, ModelsSpecials != 0 ? x.Shot : ArrowKind.Normal); }
+        SeenAllies(level, s);
+        int mine = me.PlayerIndex, arrows = 0;
+        uint Others(int owner) { uint w = owner != mine ? 1u : 0u; for (int f = 0; f < foeCount; f++) if (owner != s.Others[seenFoe[f]].Index) w |= 2u << f; return w; }
+        foreach (var a in s.Arrows)
+        {
+            if (a.Pickup) AddPickup(a.E.Pos, false);
+            if (arrows >= MaxArrows) continue;
+            var kind = ModelsSpecials != 0 ? Modelled(a.E.Kind) : ArrowKind.Normal; bool flying = a.E.Flying && (a.E.Drill != 1 || kind == ArrowKind.Drill); int index = -1;
+            if (flying && (a.Dangerous || a.E.Drill == 1))
+            {
+                if (kind == ArrowKind.Normal) BotSight.Path(level, a, H, 1f, pathBuffer);
+                else
+                {
+                    int t = 0;
+                    if (Seeks(kind))
+                    {
+                        if (a.E.Owner != mine) seekBuffer[t++] = me.Position;
+                        foreach (var o in s.Others) if (o.Index != a.E.Owner && t < seekBuffer.Length) seekBuffer[t++] = o.A.Pos;
+                    }
+                    if (BotSpecials.Predict(world, kind, a.E.Pos, a.E.Speed, a.E.Counter, a.E.Bounces, a.E.Drill, 0, a.E.TurnCd, seekBuffer.AsSpan(0, t), H, pathBuffer) && kind == ArrowKind.Bramble)
+                        AddBramble(pathBuffer.Count > 0 ? pathBuffer[^1] : a.E.Pos, pathBuffer.Count + BotSpecials.BrambleDelay, BotSpecials.BrambleRadius);
+                }
+                index = AddArrow(pathBuffer, Others(a.CannotHit), a.E.Kind);
+                if (kind == ArrowKind.Prism) MarkPrism(index);
+                if (Seeks(kind)) AddSeekingArrow(index, kind, a.E.Pos, a.E.Speed, a.E.Counter, 0, a.E.TurnCd, Others(a.E.Owner));
+                arrows++;
+            }
+            if (ModelsBlasts && a.E.Fuse >= 0 && a.E.Fuse < H + LateBlastFrames && a.E.Kind is ArrowKind.Bomb or ArrowKind.SuperBomb && a.E.Fuse >= 0)
+            {
+                var tip = a.E.Pos; var heading = a.E.Flying ? a.E.Speed : a.Heading;
+                if (a.E.Flying)
+                {
+                    var path = BotSight.Path(level, a, a.E.Fuse + 2, 1f, blastPathBuffer);
+                    if (path.Count > 0) { int k = Math.Min(a.E.Fuse, path.Count - 1); tip = path[k]; var prev = k > 0 ? path[k - 1] : a.E.Pos; if (tip != prev) heading = tip - prev; }
+                }
+                AddBlast(BotBlast.Centre(world, tip, heading, BlastBackPx), a.E.Fuse, a.E.Kind == ArrowKind.SuperBomb ? BlastKind.Super : BlastKind.Bomb, index);
+            }
+            if (kind == ArrowKind.Trigger && (flying ? index >= 0 : a.Pickup) && (a.E.Owner == mine || s.Others.Exists(o => o.Index == a.E.Owner))) AddTrigger(flying ? index : -1, a.E.Pos, Others(a.E.Owner));
+        }
+        if ((ModelsSpecials & SpecialBit(ArrowKind.Bramble)) != 0) foreach (var p in s.Brambles) AddBramble(p.At, p.From, p.Radius, p.Half);
+        foreach (var c in s.Chests) AddPickup(c, true);
+    }
+
+    /// <summary>Teammates as seen; what their brains plan is not known to a bot with a reaction time.</summary>
+    void SeenAllies(Level level, BotSight s)
+    {
+        foreach (var x in s.Others) if (!me.IsEnemy(x.Who) && level.Session.CanHurtPlayer(me.PlayerIndex, x.Index)) AddAlly(x.A);
     }
 
     // The bombs' fuses (BombArrow / SuperBombArrow's private explodeAlarm: a Persist alarm of 50
@@ -325,7 +405,7 @@ internal sealed partial class BotSearch
 
     /// <summary>The blast of the arrow <paramref name="p"/> fires next: its quiver's first (the game
     /// shoots ArrowList.UseArrow's Arrows[0]; specials are sorted before normal arrows).</summary>
-    static BlastKind NextShotBlast(Player p) => p.Arrows.Count == 0 ? BlastKind.None : p.Arrows.Arrows[0] switch
+    internal static BlastKind NextShotBlast(Player p) => p.Arrows.Count == 0 ? BlastKind.None : p.Arrows.Arrows[0] switch
     {
         ArrowTypes.Bomb => BlastKind.Bomb, ArrowTypes.SuperBomb => BlastKind.Super, _ => BlastKind.None,
     };

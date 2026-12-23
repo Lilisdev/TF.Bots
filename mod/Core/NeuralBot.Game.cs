@@ -23,7 +23,8 @@ internal sealed class NeuralBot : TF.Bots.IBotBrain
     public NeuralBot() : this(NeuralNet.Shipped) { }
 
     /// <summary>A neural bot playing <paramref name="net"/> (BotRegistry.RegisterNeural: a .tfbot's policy).</summary>
-    public NeuralBot(NeuralNet net) { brain = new NeuralBrain(net); }
+    public NeuralBot(NeuralNet net, int reactionMs = 0) { brain = new NeuralBrain(net); lag = BotEyes.Frames(reactionMs); }
+    readonly int lag; readonly BotSight sight = new();
     readonly NeuralScene scene = new();
     // The 60 Hz frames played since the archer appeared, the fraction of the next one (at TF.EX's 240
     // updates a second, TimeMult 0.25; locally 60/s, TimeMult 1), and the buttons of the frame running.
@@ -73,6 +74,7 @@ internal sealed class NeuralBot : TF.Bots.IBotBrain
         scene.Me = Snapshot(me);
         scene.RoundTime = Math.Min(1f, frame / (float)RoundFrames);
         Span<int> foeIndex = stackalloc int[NeuralScene.MaxFoes];
+        if (lag > 0) { FillSeen(level, me, foeIndex); return Pending(tm); }
         foreach (var e in level[GameTags.Player])
         {
             if (e is not Player p || p == me || p.Dead || !me.IsEnemy(p) || scene.FoeCount >= NeuralScene.MaxFoes) continue;
@@ -95,6 +97,30 @@ internal sealed class NeuralBot : TF.Bots.IBotBrain
                     if (arrow.CannotHit is not Player owner || owner.PlayerIndex != foeIndex[f]) a.HurtsFoes |= 1u << f;
             scene.Arrows.Add(a);
         }
+        return Pending(tm);
+    }
+
+    /// <summary>The others and the arrows as a bot with a reaction time knows them (BotSight).</summary>
+    void FillSeen(Level level, Player me, Span<int> foeIndex)
+    {
+        sight.Look(level, me, lag);
+        foreach (var o in sight.Others)
+        {
+            if (!me.IsEnemy(o.Who) || scene.FoeCount >= NeuralScene.MaxFoes) continue;
+            foeIndex[scene.FoeCount] = o.Index; scene.AddFoe(o.A);
+        }
+        foreach (var x in sight.Arrows)
+        {
+            bool flying = x.E.Flying && x.E.Drill != 1;
+            if (!flying && !x.Pickup) continue;
+            var a = new NeuralArrow { Pos = x.E.Pos, Speed = x.E.Speed, Counter = x.E.Counter, Flying = flying, Mine = x.E.Owner == me.PlayerIndex, HurtsMe = x.Dangerous && x.CannotHit != me.PlayerIndex };
+            if (x.Dangerous) for (int f = 0; f < scene.FoeCount; f++) if (x.CannotHit != foeIndex[f]) a.HurtsFoes |= 1u << f;
+            scene.Arrows.Add(a);
+        }
+    }
+
+    NeuralScene Pending(float tm)
+    {
         // What the bot sees (docs/bot.md, "Real levels, passive players, survival puzzles, latency"): offline the level as it is now, its buttons
         // reaching the archer after the bot ping (BotInput.Late); online the netplay's state of this
         // frame — the other players' archers as predicted from their last inputs until those arrive
