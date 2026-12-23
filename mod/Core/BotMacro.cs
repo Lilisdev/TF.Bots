@@ -162,6 +162,11 @@ internal readonly struct BotMacro
         return a;
     }
 
+    static readonly BotMacro[] acrobat = WithAerial(Aerial.JumpDodge | Aerial.DodgeChain | Aerial.HyperLong),
+        acrobatWalls = WithAerial(Aerial.JumpDodge | Aerial.DodgeChain | Aerial.HyperLong, walls: true);
+    /// <summary>The candidates of BotParams.Acrobat.</summary>
+    public static BotMacro[] Acrobat(bool walls) => walls ? acrobatWalls : acrobat;
+
     /// <summary><see cref="All"/> with the chosen aerial macros after it (last in the order: a
     /// budget cut-off drops them first, ties go to the older moves): JumpDodge up, up-diagonals
     /// and sideways at frames 6 and 12; DodgeChain up and up-diagonals; HyperLong left and right.</summary>

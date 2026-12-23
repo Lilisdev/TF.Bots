@@ -106,6 +106,26 @@ internal sealed class BotParams
     /// miasma's nearest edge, BotEval.MiasmaLook frames after the horizon (docs/bot.md, "Miasma").
     /// Hand-set (not trained): up to 400 at the edge, under a death by far.</summary>
     [BotParamRange(0f, 30f)] public float MiasmaRoom = 10f;
+    /// <summary>Rules of a constrained bot (user, 22/12), all off by default. NoShoot at 1: it never shoots,
+    /// neither from the search nor as a reflex, and comes close whatever its quiver.</summary>
+    [BotParamRange(0f, 1f)] public float NoShoot = 0f;
+    /// <summary>At 1 the search also tries the long hyperdashes, dodge chains and jump dodges.</summary>
+    [BotParamRange(0f, 1f)] public float Acrobat = 0f;
+    /// <summary>Per pixel travelled over the horizon.</summary>
+    [BotParamRange(0f, 10f)] public float Speed = 0f;
+    /// <summary>At 1 it leaves the ground by a hyperdash or a dodge only: no plain jump, and no standing or
+    /// walking either while its dodge is ready.</summary>
+    [BotParamRange(0f, 1f)] public float HyperOnly = 0f;
+    /// <summary>For a hyperdash (out of a dodge into a fast jump) over the horizon.</summary>
+    [BotParamRange(0f, 2000f)] public float Hyper = 0f;
+    /// <summary>Against each frame of the horizon where the archer hardly moves.</summary>
+    [BotParamRange(0f, 100f)] public float Still = 0f;
+    /// <summary>For falling out of the bottom of the arena (back in at the top) over the horizon.</summary>
+    [BotParamRange(0f, 2000f)] public float WrapDown = 0f;
+    /// <summary>Per pixel: comes to the enemy until TauntNear px, then goes away until TauntFar px, and again.</summary>
+    [BotParamRange(0f, 10f)] public float Taunt = 0f;
+    [BotParamRange(10f, 100f)] public float TauntNear = 36f;
+    [BotParamRange(40f, 200f)] public float TauntFar = 120f;
     /// <summary>The search ends its lines where nobody dies with the shipped value network
     /// (BotValueNet.Shipped, docs/bot.md, "NNUE leaf evaluation"), blended with BotEval. Not a
     /// trained weight (Bot.Arena's JSON holds floats only). On since 11/12 (61.5 % / 59.5 % against

@@ -26,6 +26,8 @@ internal static class BotEval
         public int OtherFoes;
         /// <summary>Team games: how much a kill is worth extra because the round drags (BotParams.HurryKill).</summary>
         public float Hurry;
+        /// <summary>BotParams.Taunt: the bot is on its way out, not in.</summary>
+        public bool Leaving;
     }
 
     public static float Score(BotWorld w, BotRun me, int meDie, BotRun? foe, int foeDie, in Context ctx) =>
@@ -42,6 +44,22 @@ internal static class BotEval
         float s = Quiver(P, me.Arrows) + me.Gain * P.Gain;
         if (me.OpenedChest) s += P.Chest;
         if (me.Cooldown) s -= P.Cooldown;
+        if (P.Speed > 0f || P.WrapDown > 0f || P.Hyper > 0f || P.Still > 0f)
+        {
+            float way = 0f; bool wrapped = false, hyper = false; int still = 0;
+            for (int t = 1; t < H; t++)
+            {
+                float step = ArrowPath.Distance(me.Pos[t - 1], me.Pos[t]);
+                way += step;
+                if (step < 0.5f) still++;
+                hyper |= me.Dodging[t - 1] && !me.Dodging[t] && me.Vy[t] < -2f && step > 2.5f;
+                wrapped |= me.Pos[t].Y - me.Pos[t - 1].Y < -BotWorld.Height / 2f;
+            }
+            s += way * P.Speed;
+            if (wrapped) s += P.WrapDown;
+            if (hyper) s += P.Hyper;
+            s -= still * P.Still;
+        }
 
         // Loot when low on arrows: closer is better.
         if (ctx.HasPickup && me.Arrows <= 1)
@@ -91,12 +109,13 @@ internal static class BotEval
             {
                 // The enemy can shoot us along it; we can shoot it (the one with arrows wins).
                 if (foe.Arrows > 0) s -= P.LineThreat * (dist < P.LineNear ? 1f : P.LineFar);
-                if (me.Arrows > 0) s += P.LineChance;
+                if (me.Arrows > 0 && P.NoShoot < 1f) s += P.LineChance;
             }
             // Above the enemy and close: a stomp threat; under it: the reverse.
             if (adx < P.StompDx) s += Math.Clamp(dy, -P.StompClamp, P.StompClamp) * P.StompHeight;
             // Getting closer to an armed enemy without arrows is bad; with arrows, approach.
-            if (me.Arrows > 0) s -= dist * P.Approach;
+            if (P.Taunt > 0f) s += (ctx.Leaving ? Math.Min(dist, P.TauntFar) : -dist) * P.Taunt;
+            if (me.Arrows > 0 || P.NoShoot >= 1f) s -= dist * P.Approach;
             else if (foe.Arrows > 0) s += Math.Min(dist, P.KeepAwayCap) * P.KeepAway;
         }
         return s;
