@@ -21,7 +21,7 @@ Same as v1: a ZIP archive, same entry-name and size rules, `bot.json` first. New
 {
   "format": "tfbot/2",
   "id": "lili.faucon",
-  "name": "CIPHER",
+  "name": "SHIMMER",
   "version": "2a",
   "author": "Lilisdev",
   "license": "MIT",
