@@ -44,6 +44,7 @@ public static class TfBotReader
         ("MiasmaRoom", 0f, 30f),
         ("NoShoot", 0f, 1f), ("Acrobat", 0f, 1f), ("Speed", 0f, 10f), ("HyperOnly", 0f, 1f), ("Hyper", 0f, 2000f), ("Still", 0f, 100f), ("WrapDown", 0f, 2000f),
         ("Taunt", 0f, 10f), ("TauntNear", 10f, 100f), ("TauntFar", 40f, 200f),
+        ("High", 0f, 3f), ("Hole", 0f, 3f), ("Hunt", 0f, 3f), ("HyperFar", 0f, 10f), ("Across", 0f, 600f), ("Tink", 0f, 600f),
     };
 
     /// <summary>The value network's input counts (layouts 1 and 2).</summary>

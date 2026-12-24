@@ -30,7 +30,16 @@ internal static class BotEval
         public float Hurry;
         /// <summary>BotParams.Taunt: the bot is on its way out, not in.</summary>
         public bool Leaving;
+        /// <summary>BotParams.Hole: the bot is not above the enemy, and the arena's bottom is open at the first HoleCount x of Holes.</summary>
+        public bool Below;
+        public int HoleCount;
+        public float[] Holes;
     }
+
+    /// <summary>How far BotParams.High and Hole count.</summary>
+    internal const float HighPx = 80f, HolePx = 200f;
+    /// <summary>Sideways pixels a frame above a running jump's 2.0: a hyperdash.</summary>
+    internal const float HyperPx = 2.05f;
 
     public static float Score(BotWorld w, BotRun me, int meDie, BotRun? foe, int foeDie, in Context ctx) =>
         Score(w, me, meDie, foe, foeDie, ctx, Own(me, ctx));
@@ -46,21 +55,35 @@ internal static class BotEval
         float s = Quiver(P, me.Arrows) + me.Gain * P.Gain;
         if (me.OpenedChest) s += P.Chest;
         if (me.Cooldown) s -= P.Cooldown;
-        if (P.Speed > 0f || P.WrapDown > 0f || P.Hyper > 0f || P.Still > 0f)
+        if (P.Speed > 0f || P.WrapDown > 0f || P.Hyper > 0f || P.Still > 0f || P.HyperFar > 0f)
         {
-            float way = 0f; bool wrapped = false, hyper = false; int still = 0;
+            float way = 0f, far = 0f; bool hyper = false; int still = 0, wraps = 0;
             for (int t = 1; t < H; t++)
             {
                 float step = ArrowPath.Distance(me.Pos[t - 1], me.Pos[t]);
                 way += step;
                 if (step < 0.5f) still++;
                 hyper |= me.Dodging[t - 1] && !me.Dodging[t] && me.Vy[t] < -2f && step > 2.5f;
-                wrapped |= me.Pos[t].Y - me.Pos[t - 1].Y < -BotWorld.Height / 2f;
+                // Back out of the top takes the passage back: the edge is not to be danced on.
+                float dy = me.Pos[t].Y - me.Pos[t - 1].Y;
+                if (dy < -BotWorld.Height / 2f) wraps++; else if (dy > BotWorld.Height / 2f) wraps--;
+                // A hyperdash's way: sideways, faster than any run or jump.
+                float dx = Math.Abs(BotWorld.Delta(me.Pos[t].X - me.Pos[t - 1].X, BotWorld.Width));
+                if (!me.Dodging[t] && dx > HyperPx) far += dx;
             }
             s += way * P.Speed;
-            if (wrapped) s += P.WrapDown;
+            s += wraps * P.WrapDown;
+            s += far * P.HyperFar;
             if (hyper) s += P.Hyper;
             s -= still * P.Still;
+        }
+
+        // The way up through the bottom.
+        if (P.Hole > 0f && ctx.Below && ctx.HoleCount > 0)
+        {
+            float near = HolePx;
+            for (int k = 0; k < ctx.HoleCount; k++) near = Math.Min(near, ArrowPath.Distance(p, new Vector2(ctx.Holes[k], BotWorld.Height)));
+            s -= near * P.Hole;
         }
 
         // Loot when low on arrows: closer is better.
@@ -119,6 +142,8 @@ internal static class BotEval
             }
             // Above the enemy and close: a stomp threat; under it: the reverse.
             if (adx < P.StompDx) s += Math.Clamp(dy, -P.StompClamp, P.StompClamp) * P.StompHeight;
+            if (foe.Arrows == 0) s -= dist * P.Hunt;
+            if (P.High > 0f) s += Math.Clamp(dy, -HighPx, HighPx) * P.High;
             // Getting closer to an armed enemy without arrows is bad; with arrows, approach.
             if (P.Taunt > 0f) s += (ctx.Leaving ? Math.Min(dist, P.TauntFar) : -dist) * P.Taunt;
             if (me.Arrows > 0 || P.NoShoot >= 1f) s -= dist * P.Approach;
