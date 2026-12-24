@@ -1,0 +1,63 @@
+using System;
+using System.Diagnostics;
+using System.Threading;
+
+namespace TF.Bots.Core;
+
+/// <summary>A bot's plan on another core (user, 24/12: "on peut utiliser 1 CPU différent pour les bots"): started when the
+/// game's update is over, it runs while the picture is drawn; the next update waits for what is left of it. The
+/// same plan, bit for bit, as on the game's thread: nothing depends on how long it took.
+/// ?preview=botsync: started at the same moment on the game's own thread. botold: when the archer moves, as before 25/12.
+/// botcheck: made twice and compared.</summary>
+internal sealed class BotWork
+{
+    static readonly string preview = Environment.GetEnvironmentVariable("HYPERFOLD_PREVIEW") ?? "";
+    internal static readonly bool Checks = preview.Contains("botcheck"), Early = !preview.Contains("botold");
+    static bool threads = !preview.Contains("botsync");
+    /// <summary>Off for good once the device refused a thread.</summary>
+    internal static bool Threads => threads;
+
+    readonly Action what;
+    readonly ManualResetEventSlim go = new(false), done = new(true);
+    readonly object gate = new();
+    Exception? failed;
+    bool running;
+    const int IdleMs = 10000;
+
+    internal BotWork(Action what) => this.what = what;
+
+    internal void Start()
+    {
+        failed = null;
+        if (!threads) { what(); return; }
+        lock (gate)
+        {
+            done.Reset(); go.Set();
+            if (running) return;
+            try { new Thread(Loop) { IsBackground = true, Name = "bot" }.Start(); running = true; return; }
+            catch (Exception e) { threads = false; go.Reset(); done.Set(); Console.WriteLine("[Hyperfold] bot: no other thread here, plans on the game's own: " + e.Message); }
+        }
+        what();
+    }
+
+    void Loop()
+    {
+        while (true)
+        {
+            // A bot removed, or its match over: its thread ends, the next plan makes another.
+            if (!go.Wait(IdleMs)) lock (gate) { if (!go.IsSet) { running = false; return; } }
+            go.Reset();
+            try { what(); } catch (Exception e) { failed = e; }
+            done.Set();
+        }
+    }
+
+    /// <summary>Until the plan is over; how long that took, in milliseconds.</summary>
+    internal double Wait()
+    {
+        double ms = 0;
+        if (!done.IsSet) { long from = Stopwatch.GetTimestamp(); done.Wait(); ms = Stopwatch.GetElapsedTime(from).TotalMilliseconds; }
+        if (failed is { } e) { failed = null; throw new InvalidOperationException("the plan failed", e); }
+        return ms;
+    }
+}

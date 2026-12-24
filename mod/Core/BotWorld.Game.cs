@@ -38,6 +38,23 @@ internal sealed partial class BotWorld
         return cached;
     }
 
+    BotWorld? copyOf;
+
+    /// <summary>This world as it is now, for one search alone (its forward model moves <see cref="T"/>, and it may run on
+    /// another thread while the level's own world is read again); <paramref name="into"/>: that search's last copy.</summary>
+    internal BotWorld CopyInto(BotWorld? into)
+    {
+        if (into == null || !ReferenceEquals(into.copyOf, this)) into = new BotWorld(solid, thru) { copyOf = this };
+        into.T = 0; into.moverCount = moverCount; into.HasMiasma = HasMiasma;
+        Array.Copy(moverBox, into.moverBox, moverCount * Horizon * 4);
+        if (HasMiasma)
+        {
+            Array.Copy(miasmaLeft, into.miasmaLeft, MiasmaHorizon); Array.Copy(miasmaRight, into.miasmaRight, MiasmaHorizon);
+            Array.Copy(miasmaDeadly, into.miasmaDeadly, MiasmaHorizon);
+        }
+        return into;
+    }
+
     /// <summary>The level's tiles alone, no dynamic solid (BotPlatform's own copy: For's world
     /// re-reads the movers at each decision).</summary>
     public static BotWorld TilesOf(Level level) => new(level);

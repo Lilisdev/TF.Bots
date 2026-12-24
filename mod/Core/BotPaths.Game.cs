@@ -18,6 +18,17 @@ internal sealed partial class BotPaths
             }
     }
 
+    BotPaths? copyOf;
+
+    /// <summary>The same map with its own working arrays, for one search alone (see BotWorld.CopyInto).</summary>
+    internal BotPaths CopyInto(BotPaths? into)
+    {
+        if (into != null && ReferenceEquals(into.copyOf, this)) return into;
+        var copy = new BotPaths(new bool[W * H], new bool[W * H]) { copyOf = this };
+        System.Array.Copy(solid, copy.solid, W * H); System.Array.Copy(thru, copy.thru, W * H);
+        return copy;
+    }
+
     static BotPaths? cached;
     static Level? cachedFor;
 

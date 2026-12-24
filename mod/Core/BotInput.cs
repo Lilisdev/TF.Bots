@@ -175,9 +175,48 @@ public sealed class BotInput : PlayerInput
         float frame = BotDeaths.UpdateTick;
         if (ReferenceEquals(scene, stampScene) && frame == stampFrame) return cachedState;
         bool newScene = !ReferenceEquals(scene, stampScene);
-        stampScene = scene; stampFrame = frame;
+        stampScene = scene; stampFrame = frame; readTick = BotDeaths.UpdateTick;
+        if (aheadOf != null && ReferenceEquals(aheadOf, scene)) { aheadOf = null; Complete(); cachedState = Late(Pressed(), newScene); return cachedState; }
+        DropAhead();
         cachedState = Late(Decide(), newScene);
         return cachedState;
+    }
+
+    // The next decision, started as soon as an update is over (BotWork): from the same state as online, where the buttons
+    // are asked for before the update. Kept until the game reads it (a pause, a freeze); left when the level changes.
+    Level? aheadOf;
+    int readTick = -1;
+    bool starting, waiting;
+
+    /// <summary>The level's update is over (BotDeaths): the search bots' next decision starts.</summary>
+    internal void Ahead(Level level)
+    {
+        if (!BotWork.Early || !ReferenceEquals(TFGame.Instance?.Scene, level) || BotHost.Replaying()) return;
+        // Only after an update that read the last decision: nothing is thought twice for one frame.
+        if (readTick != BotDeaths.UpdateTick - 1 || CoopBrain.Plays(level) || !TF.Bots.BotRegistry.IsSearch(Kind)) return;
+        DropAhead();
+        starting = true;
+        try { DecideButtons(); } finally { starting = false; }
+        aheadOf = level;
+    }
+
+    void DropAhead() { if (aheadOf == null) return; aheadOf = null; if (waiting) { waiting = false; try { brain.Drop(); } catch (Exception e) { Say(e); } } }
+
+    /// <summary>The buttons of the plan started ahead.</summary>
+    void Complete()
+    {
+        if (!waiting) return;
+        waiting = false;
+        try { Hold(brain.Finish()); }
+        catch (Exception e) { Say(e); brain.Interrupt(); held = null; frameAccum = 0f; }
+    }
+
+    static void Say(Exception e) { if (!failed) Console.WriteLine("[Hyperfold] bot: " + e); failed = true; }
+
+    void Hold(SimInput b)
+    {
+        held = b; heldJump = b.Jump; heldDodge = b.DodgeCheck;
+        moveX = b.MoveX; moveY = b.MoveY; aim = b.Aim; jump = b.Jump; dodge = b.DodgeCheck; shoot = b.Shoot;
     }
 
     // Simulated ping (OPTIONS > BOT PING, user 09/12): the bot's buttons reach its archer that many
@@ -215,7 +254,9 @@ public sealed class BotInput : PlayerInput
         }
     }
 
-    InputState Decide()
+    InputState Decide() { DecideButtons(); return Pressed(); }
+
+    void DecideButtons()
     {
         prevJump = jump; prevShoot = shoot; prevDodge = dodge;
         jump = shoot = dodge = false; moveX = moveY = 0; aim = Vector2.Zero;
@@ -230,13 +271,12 @@ public sealed class BotInput : PlayerInput
         (kind.Search ?? BotSearchSetup.Mod).Apply(brain.Search);
         if (!TF.Bots.BotRegistry.IsSearch(kind))
         {
-            try { if (External(kind)) return Pressed(); }
+            try { if (External(kind)) return; }
             catch (Exception e) { if (!failedExternal) Console.WriteLine($"[Hyperfold] bot {kind.Id}: " + e); failedExternal = true; }
         }
         try { Think(); }
         catch (Exception e) { if (!failed) Console.WriteLine("[Hyperfold] bot: " + e); failed = true; }
         if (!brainUsed) { brain.Interrupt(); held = null; frameAccum = 0f; }
-        return Pressed();
     }
 
     InputState Pressed()
@@ -364,11 +404,11 @@ public sealed class BotInput : PlayerInput
                 // With the bot ping the archer's last buttons are the ring's output, not the brain's last ones.
                 PendingToSearch();
                 bool pj = lateCount > 0 ? lastDue.JumpCheck : heldJump, pd = lateCount > 0 ? lastDue.DodgeCheck : heldDodge;
-                held = brain.Next(level, me, Index, pj, pd, goToStep);
-                heldJump = held.Value.Jump; heldDodge = held.Value.DodgeCheck;
+                if (starting) { brain.Start(level, me, Index, pj, pd, goToStep, BotWork.Threads); waiting = true; return; }
+                Hold(brain.Next(level, me, Index, pj, pd, goToStep));
+                return;
             }
-            var b = held.Value;
-            moveX = b.MoveX; moveY = b.MoveY; aim = b.Aim; jump = b.Jump; dodge = b.DodgeCheck; shoot = b.Shoot;
+            Hold(held.Value);
             return;
         }
         held = null; frameAccum = 0f;
@@ -460,6 +500,7 @@ public sealed class BotInput : PlayerInput
     {
         var inputs = TFGame.PlayerInputs;
         if (inputs == null || index < 0 || index >= inputs.Length || inputs[index] is not BotInput b || !b.brainUsed) return null;
+        b.Complete();   // a teammate's plan is read whole, as when both think in turn
         return (b.brain.Current, b.brain.Clock);
     }
 
@@ -745,6 +786,8 @@ internal static class BotDeaths
         UpdateTick++;
         try { BotSight.Note(__instance); }
         catch (Exception e) { if (!noteFailed) Console.WriteLine("[Hyperfold] bot sight: " + e); noteFailed = true; }
+        if (TFGame.PlayerInputs is { } seats)
+            foreach (var input in seats) (input as BotInput)?.Ahead(__instance);
         if (!AssignBotInput.On) return;
         // HYPERFOLD_BOT_FIRE=1 (tests): every 4 s of play, P1 "shoots" an arrow at the bot from 80 px
         // away, alternating sides, to measure the parry and the dodge.

@@ -96,15 +96,24 @@ internal sealed partial class BotSearch
     Player me = null!;
     readonly Player[] foes = new Player[MaxFoes];
 
-    /// <summary>Searches from the level's current state (see <see cref="Run"/>).</summary>
-    public void Search(Level level, Player me, bool prevJump, bool prevDodge, BotMacro? running, int runningClock, BotMacro? goTo)
+    int preparedNodes;
+    /// <summary>Back to the state <see cref="Prepare"/> left, to run the same search again (tests).</summary>
+    internal void Prepared() => Nodes = preparedNodes;
+
+    BotWorld? ownWorld;
+    BotPaths? ownPaths;
+
+    /// <summary>Reads the level's current state. After it <see cref="Run"/> touches no object of the game and nothing another
+    /// search uses: it may run on another thread.</summary>
+    public void Prepare(Level level, Player me)
     {
         this.me = me;
         var start = Snapshot(me);
         if (ModelsWalls) SnapshotWalls(me, ref start);
-        Begin(BotWorld.For(level), start);
+        Begin(ownWorld = BotWorld.For(level).CopyInto(ownWorld), start);
         if (PlansFromNow) SetPending(ModPending.AsSpan(0, ModPendingCount));
-        Paths = BotPaths.For(level);
+        Paths = ownPaths = BotPaths.For(level).CopyInto(ownPaths);
+        if (P.LeafNet) _ = BotValueNet.Shipped;   // made here once, never by two threads
         BlastBackPx = BotBlast.GameBackPx;
         if (ModelsBlasts) SetShotBlast(NextShotBlast(me));
         if (ModelsSpecials != 0) SetShotKind(NextShotKind(me));
@@ -116,7 +125,7 @@ internal sealed partial class BotSearch
             GatherArrows(level);
             GatherPickups(level);
         }
-        Run(prevJump, prevDodge, running, runningClock, goTo);
+        preparedNodes = Nodes;
     }
 
     /// <summary>The running shot's release checked against the teammates from the level's current
