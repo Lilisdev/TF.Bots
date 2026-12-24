@@ -38,6 +38,7 @@ static class Program
         LiveChecks();
         LearnChecks.Run();
         ShippedChecks();
+        NovaChecks.Run(Check);
         Console.WriteLine($"{checks - failures}/{checks} checks passed");
         return failures == 0 ? 0 : 1;
     }
@@ -458,11 +459,15 @@ static class Program
         var policies = read.Where(f => f.Brain.PolicyNet != null).ToArray();
         var incremental = read.Where(f => f.Brain.ValueNet?.Incremental == true).ToArray();
         // User, 22/12: only the best bot of each algorithm and style is published.
-        Check(read.Select(f => f.Name).OrderBy(n => n, StringComparer.Ordinal).SequenceEqual(new[] { "BERSERK", "ORACLE", "SHIMMER", "SLEDGE", "SWIRL", "SYNAPSE", "WARDEN" }), "one bot per algorithm and style");
+        Check(read.Select(f => f.Name).OrderBy(n => n, StringComparer.Ordinal).SequenceEqual(new[] { "BERSERK", "NOVA", "ORACLE", "SHIMMER", "SLEDGE", "SWIRL", "SYNAPSE", "WARDEN" }), "one bot per algorithm and style");
         Check(policies.Select(f => f.Name).SequenceEqual(new[] { "SYNAPSE" }), "one direct policy");
         Check(incremental.Select(f => f.Name).SequenceEqual(new[] { "SHIMMER" }), "one incremental evaluator");
         Check(read.Where(f => f.Brain.Params.TryGetValue("NoShoot", out var n) && n >= 1f).Select(f => f.Name).OrderBy(n => n, StringComparer.Ordinal).SequenceEqual(new[] { "SLEDGE", "SWIRL" }), "the two bots that never shoot");
-        Check(files.Length == 7 && read.Count == 7 && read.All(f => f.Brain.Known && !f.Learns) && read.Select(f => f.Id).Distinct().Count() == 7,
+        var nova = read.Find(f => f.Id == "lili.nova");
+        Check(nova is { Name: "NOVA", ReactionMs: 0, Modes: TfBotModes.Versus, License: null } && nova.Brain.Kind == TfBotReader.NovaKind
+            && nova.Author == "ebe1kenobi" && nova.Description!.Contains("tf-mod-fortrise-ai-nova"), "NOVA: its author named, no licence claimed, 0 ms, Versus");
+        Check(nova != null && Throws<TfBotException>(() => { var m = TfBotWriter.ManifestOf(nova); m["brain"]!["version"] = 2; TfBotWriter.Pack(m, new Dictionary<string, byte[]>()); }), "a Nova brain of another version is refused");
+        Check(files.Length == 8 && read.Count == 8 && read.All(f => f.Brain.Known && !f.Learns) && read.Select(f => f.Id).Distinct().Count() == 8,
             $"mod/bots: {read.Count} shipped bots read ({string.Join(", ", read.Select(f => $"{f.Name} {f.Version} {f.ShortHash}"))})");
     }
 

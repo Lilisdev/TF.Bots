@@ -21,8 +21,8 @@ public static class TfBotReader
     public const long MaxBytes = 64L << 20;
     public const int MaxEntries = 32, MaxEntryName = 64, MaxId = 48, MaxName = 12, MaxVersion = 6, MaxDescription = 200;
     public const int MaxUrl = 2048;
-    public const string SearchKind = "hyperfold.search", NeuralKind = "hyperfold.neural";
-    public const int SearchVersion = 1, NeuralVersion = 1;
+    public const string SearchKind = "hyperfold.search", NeuralKind = "hyperfold.neural", NovaKind = "ebe1kenobi.nova";
+    public const int SearchVersion = 1, NeuralVersion = 1, NovaVersion = 1;
     /// <summary>Entries a reader ignores (free text for people).</summary>
     public static readonly IReadOnlyList<string> TextEntries = new[] { "README.md", "LICENSE" };
     /// <summary>The special arrows <c>brain.models.specials</c> may name (bombs are <c>blasts</c>).</summary>
@@ -212,10 +212,12 @@ public static class TfBotReader
     {
         string kind = Str(b, "kind", true)!;
         int version = Int(b, "version", true, 0, int.MaxValue)!.Value;
-        bool search = kind == SearchKind, neural = kind == NeuralKind;
+        bool search = kind == SearchKind, neural = kind == NeuralKind, nova = kind == NovaKind;
         // Another kind: listed as "needs a newer TF.Bots", never seated; its fields mean nothing to this reader.
-        if (!search && !neural) return new TfBotBrain { Kind = kind, Version = version, Known = false };
-        if (search && version != SearchVersion || neural && version != NeuralVersion) throw new TfBotException($"brain: {kind} version {version} is not known");
+        if (!search && !neural && !nova) return new TfBotBrain { Kind = kind, Version = version, Known = false };
+        if (search && version != SearchVersion || neural && version != NeuralVersion || nova && version != NovaVersion) throw new TfBotException($"brain: {kind} version {version} is not known");
+        // Nova takes no data: everything it needs is in its code.
+        if (nova) return new TfBotBrain { Kind = kind, Version = version, Known = true };
         if (search)
         {
             var ps = new Dictionary<string, float>(StringComparer.Ordinal);

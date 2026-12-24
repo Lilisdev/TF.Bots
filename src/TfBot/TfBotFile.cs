@@ -39,7 +39,7 @@ public sealed class TfBotBrain
     public string Kind { get; init; } = "";
     public int Version { get; init; }
     /// <summary>A kind and version this reader plays (<see cref="TfBotReader.SearchKind"/>,
-    /// <see cref="TfBotReader.NeuralKind"/>). An unknown kind is listed, never seated; its brain fields are not read.</summary>
+    /// <see cref="TfBotReader.NeuralKind"/>, <see cref="TfBotReader.NovaKind"/>). An unknown kind is listed, never seated; its brain fields are not read.</summary>
     public bool Known { get; init; }
     /// <summary><c>hyperfold.search</c>: the weights given (the others keep the brain's defaults).</summary>
     public IReadOnlyDictionary<string, float> Params { get; init; } = new Dictionary<string, float>();
