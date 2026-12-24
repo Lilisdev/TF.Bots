@@ -47,7 +47,11 @@ internal sealed class EchoBot : TF.Bots.IBotBrain
         if (started && accum < 1f - BotInput.FrameSlack) return current;
         if (!started) draw = new Random(view.Index * 7919 + (int)view.Level.FrameCounter);
         accum = 0f; started = true;
-        if (frame++ % Repeat == 0 && Look(view.Level, view.Me)) current = Pick(net.Forward(act));
+        if (frame++ % Repeat == 0 && Look(view.Level, view.Me))
+        {
+            current = Pick(net.Forward(act));
+            if (Dumps && dumped++ % 15 == 0) Dump(view);
+        }
         return current;
     }
 
@@ -110,6 +114,18 @@ internal sealed class EchoBot : TF.Bots.IBotBrain
         for (int i = 0; i < F; i++) x[i] = Math.Clamp(x[i], -8f, 8f);   // as in training
         x[F] = current.MoveX; x[F + 1] = current.MoveY; x[F + 2] = current.Jump ? 1f : 0f; x[F + 3] = current.Shoot ? 1f : 0f; x[F + 4] = current.Dodge ? 1f : 0f; x[F + 5] = 0f;
         return true;
+    }
+
+    // Tests only (page ?preview=echodump): twice a second, what it saw and chose, to compare with the training's own reading.
+    static readonly bool Dumps = (Environment.GetEnvironmentVariable("HYPERFOLD_PREVIEW") ?? "").Contains("echodump");
+    int dumped;
+
+    void Dump(in TF.Bots.BotView view)
+    {
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        Console.WriteLine($"[Hyperfold] echo sees P{view.Index + 1} level frame {view.Level.FrameCounter.ToString("0.##", inv)}: "
+            + string.Join(" ", Array.ConvertAll(act[0], v => v.ToString("0.####", inv)))
+            + $" chose {current.MoveX} {current.MoveY} {(current.Jump ? 1 : 0)} {(current.Shoot ? 1 : 0)} {(current.Dodge ? 1 : 0)}");
     }
 
     static SimArcher Archer(Player p)
