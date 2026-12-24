@@ -219,7 +219,7 @@ public sealed class BotInput : PlayerInput
     {
         prevJump = jump; prevShoot = shoot; prevDodge = dodge;
         jump = shoot = dodge = false; moveX = moveY = 0; aim = Vector2.Zero;
-        brainUsed = false;
+        brainUsed = false; pressAgain = false;
         // A bot added by another mod (BotRegistry): its brain decides in a match.
         // Quest and Dark World: one bot, whatever the seat was given (user, 22/12: it "cannot be chosen").
         var kind = TFGame.Instance?.Scene is Level l && CoopBrain.Plays(l) ? TF.Bots.BotRegistry.Coop : Kind;
@@ -246,12 +246,14 @@ public sealed class BotInput : PlayerInput
         return new InputState
         {
             MoveX = moveX, MoveY = moveY, AimAxis = aim,
-            JumpCheck = jump, JumpPressed = jump && !prevJump,
+            JumpCheck = jump, JumpPressed = jump && (!prevJump || pressAgain),
             ShootCheck = shoot, ShootPressed = shoot && !prevShoot,
-            DodgeCheck = dodge, DodgePressed = dodge && !prevDodge,
+            DodgeCheck = dodge, DodgePressed = dodge && (!prevDodge || pressAgain),
         };
     }
 
+    /// <summary>JUMP and DODGE held are pressed again this update (NovaBot).</summary>
+    bool pressAgain;
     static bool failed, failedExternal;
     int saidReaction = -1;
     TF.Bots.BotKind? externalKind;
@@ -271,6 +273,7 @@ public sealed class BotInput : PlayerInput
         var b = external.Decide(new TF.Bots.BotView(level, me, Index, Engine.TimeMult > 0f ? Engine.TimeMult : 1f));
         moveX = Math.Sign(b.MoveX); moveY = Math.Sign(b.MoveY); aim = b.Aim;
         jump = b.Jump; shoot = b.Shoot; dodge = b.Dodge;
+        pressAgain = external is NovaBot { NewFrame: true };
         if (externalLog++ % 120 == 0) Console.WriteLine($"[Hyperfold] bot {kind.Id} P{Index + 1}: at {me.X:0},{me.Y:0} move {moveX},{moveY} jump {jump} shoot {shoot} dodge {dodge}");
         return true;
     }
