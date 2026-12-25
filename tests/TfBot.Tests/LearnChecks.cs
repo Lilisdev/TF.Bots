@@ -28,6 +28,7 @@ static class LearnChecks
             Convergence();
             CrashSafety(root);
             Refusals(root);
+            Switches(root);
             KeptFolder();
         }
         finally { try { Directory.Delete(root, true); } catch { } }
@@ -107,6 +108,26 @@ static class LearnChecks
         }
         Check(inRange && moved > 0, $"learn: weights at their bounds with a large gain stay in their ranges (points played and saved θ; θ moved in {moved} of 60 generations)");
         Check(readsBack, "learn: every saved generation is read again by the reader (save_every_games 1: one generation a game)");
+    }
+
+    /// <summary>A bot's rules stay its rules while it learns: in every game played and every generation saved.</summary>
+    static void Switches(string root)
+    {
+        var ps = new Dictionary<string, double>(ThreeWeights) { ["NoShoot"] = 1, ["Acrobat"] = 1, ["HyperOnly"] = 0, ["AdaptiveReplies"] = 4 };
+        var learn = TfBotLearn.Open(Open(Place(root, "switches", ps)), new TfBotSpsaSettings { GamesPerSide = 1, Gain = 1 });
+        bool kept = true, moved = false;
+        string start = Show(learn.ParamsForNextGame());
+        for (int g = 0; g < 20; g++)
+        {
+            var played = learn.ParamsForNextGame();
+            moved |= Show(played) != start;
+            var saved = learn.Report(ResultOf(g))!.Brain.Params;
+            foreach (var p in new[] { played, saved }) kept &= p["NoShoot"] == 1f && p["Acrobat"] == 1f && p["HyperOnly"] == 0f && p["AdaptiveReplies"] == 4f;
+        }
+        Check(kept && moved, "learn: the switches (NoShoot, Acrobat, HyperOnly, AdaptiveReplies) keep the file's value while the other weights move");
+        string only = Place(root, "only-switches", new() { ["NoShoot"] = 1 });
+        bool refused = false; try { TfBotLearn.Open(Open(only)); } catch (InvalidOperationException) { refused = true; }
+        Check(refused, "learn: a file that lists only switches has nothing to learn");
     }
 
     static bool InRange(IReadOnlyDictionary<string, float> ps) =>

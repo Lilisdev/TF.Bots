@@ -28,6 +28,10 @@ public static class TfBotReader
     /// <summary>The special arrows <c>brain.models.specials</c> may name (bombs are <c>blasts</c>).</summary>
     public static readonly IReadOnlyList<string> SpecialArrows = new[] { "laser", "bramble", "drill", "bolt", "toy", "feather", "trigger", "prism" };
 
+    /// <summary>Weights that are switches: the brain only asks whether they reach 1. Never learned, or a bot that
+    /// must not shoot would shoot in the games that try 0.9.</summary>
+    public static readonly IReadOnlyList<string> SwitchParams = new[] { "NoShoot", "Acrobat", "HyperOnly", "AdaptiveReplies" };
+
     /// <summary><c>hyperfold.search</c> version 1's weights: Hyperfold's BotParams fields and their
     /// BotParamRange (Hyperfold's Bot.Arena `test --only tfbot` checks this table against BotParams).</summary>
     public static readonly IReadOnlyList<(string Name, float Min, float Max)> SearchParams = new (string, float, float)[]

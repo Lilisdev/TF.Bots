@@ -162,7 +162,7 @@ public sealed class TfBotLearn
     public const string Algorithm = "spsa";
 
     public TfBotLive Live { get; }
-    /// <summary>The weights learned, ordinal order (those the file lists in brain.params).</summary>
+    /// <summary>The weights learned, ordinal order (those the file lists in brain.params, but the switches: <see cref="TfBotReader.SwitchParams"/>).</summary>
     public IReadOnlyList<string> Names { get; }
     public TfBotSpsa Spsa { get; }
     /// <summary>Games reported since the last save.</summary>
@@ -183,9 +183,9 @@ public sealed class TfBotLearn
         var f = live.Current;
         if (live.Directory == null || !f.Learns) throw new InvalidOperationException($"{f.Id} is not a learning bot");
         if (f.Brain.Kind != TfBotReader.SearchKind) throw new InvalidOperationException($"{f.Id}: brain {f.Brain.Kind} has no weights to learn (hyperfold.search only)");
-        var names = f.Brain.Params.Keys.OrderBy(k => k, StringComparer.Ordinal).ToArray();
+        var names = f.Brain.Params.Keys.Where(k => !TfBotReader.SwitchParams.Contains(k)).OrderBy(k => k, StringComparer.Ordinal).ToArray();
         // The reader does not know the brain's defaults: the weights learned are those the file lists.
-        if (names.Length == 0) throw new InvalidOperationException($"{f.Id} lists no weight in brain.params: nothing to learn");
+        if (names.Length == 0) throw new InvalidOperationException($"{f.Id} lists no weight to learn in brain.params: nothing to learn");
         string how;
         if (f.FileBytes.TryGetValue(StateEntry, out var bytes))
         {
