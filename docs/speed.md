@@ -12,3 +12,16 @@ one enemy, one arrow. 25/12/2026, compiled .NET on a shared server (load about 3
 - The lighter search gives the same plans, bit for bit, on these draws.
 - With the dangers, the plans are the same on tiles alone. They differ with blocks, as meant: shots now stop on them.
 - Not a measure of a phone, nor of the game: there the rest of the game and an interpreter count too.
+
+## Two co-op bots in the real game
+
+`tests/e2e/coop.py`: the first Quest played by two bots, 3,600 updates of the game a run, desktop .NET on a shared server (load 4 to 5), 25/12/2026.
+
+| Plans | mean of an update | 99 % | worst |
+|---|---|---|---|
+| on the game's thread | 0.48, 0.45 ms | 2.88, 2.69 ms | 76, 63 ms |
+| on another core | 0.43, 0.46 ms | 2.60, 3.06 ms | 109, 79 ms |
+
+- Made twice, once on each thread: 1,080 plans, the same each time.
+- No gain can be read here: a plan takes about 1 ms on this machine. It took 10 to 20 ms on a phone, where this has not been measured.
+- The worst updates are not the plans but the first reading of the level (38 to 79 ms, once), still on the game's thread.

@@ -40,6 +40,12 @@ orbs, icicles, coals, a jump pad), player 1 shut in a cell, with two builds of T
 `TFBOTS_BOT_CHECK=1` the mod also says how far from the truth its predictions were (`bot check: decor ...`). Build
 `tests/e2e/Decor` as `Player1`. Not run yet (25/12).
 
+## Two co-op bots
+
+`coop.py` plays the first Quest with two bots (`tests/e2e/Coop`, built as `Player1`): each plan is made again on the game's thread and must be
+the same; then the time of the game's updates, with the plans on the game's thread and on another core. The times are printed, not judged.
+Run on 25/12: 1,080 plans the same. A plan made to depend on its thread fails it.
+
 ## Mutation check
 
 `mutate.py` rebuilds TF.Bots with one injected fault at a time, in a scratch copy, and requires the
