@@ -9,3 +9,4 @@ One file per decision: context, decision, consequences. A decision is changed by
 | [0008](0008-tfbot-v2-portable-code.md) | `.tfbot` v2: the brain is portable, sandboxed WebAssembly code plus its data | Proposed (prototype) | 2026-12-18 |
 | [0009](0009-bots-plan-ahead.md) | Bots plan ahead and choose their own thinking time | Accepted | 2026-12-18 |
 | [0010](0010-local-play-only.md) | TF.Bots is for local play; its server is a separate program | Accepted | 2026-12-25 |
+| [0011](0011-tfbots-server.md) | The TF.Bots server: local matches in, better bots out | Defaults proposed | 2026-12-25 |
