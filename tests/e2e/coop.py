@@ -2,12 +2,18 @@
 """Two co-op bots in the real game (first Quest): the time of the game's updates, plans made on the game's thread or on another.
 
 Usage: coop.py --game DIR --launcher DLL --dotnet DIR --xvfb DIR [--seconds 60] [--rounds 2]
+--one PREVIEW: matches without the check, --repeat times in turn over each --mods NAME=DIR (the built mod's folder, to
+alternate two builds at equal code elsewhere) and each --towers; logs coop-LABEL-NAME-TOWER-N.log. E2E_* variables reach the game (E2E_JIT=1: what was
+compiled during long updates; E2E_STATS=1 E2E_TOWER=quest:N|dark:N: one tower with the game's own lives, its waves,
+deaths by cause and monsters killed, --seconds of game at most).
 Build first: mod, tests/e2e/Player1, tests/e2e/Coop. Exit 0 when a plan made on the other thread is always the one the game's
 own would have made. The times are printed, not judged: they are this machine's, with its load.
 """
 import argparse
+import os
 import re
 import shutil
+import sys
 import tempfile
 from pathlib import Path
 
@@ -27,13 +33,18 @@ def play(args, preview, label):
         for name in ('TfBotsE2E.Coop.dll', 'meta.json'):
             shutil.copy2(COOP / name, mod / name)
         run.settings(work, {'Kind': run.ORACLE, 'Seat3': run.ORACLE, 'SendMatches': False, 'LookForUpdates': False})
-        text = run.run_game(args, work / 'game', work / 'launcher', work / 'game.log', args.limit, {'E2E_COOP': str(args.seconds), 'TFBOTS_PREVIEW': preview})
+        text = run.run_game(args, work / 'game', work / 'launcher', work / 'game.log', args.limit, {**{k: v for k, v in os.environ.items() if k.startswith('E2E_')}, 'E2E_COOP': str(args.seconds), 'TFBOTS_PREVIEW': preview})
         shutil.copy2(work / 'game.log', f'coop-{label}.log')
-        for error in (work / 'launcher').glob('*error*') if '[coop] updates' not in text else []:
-            print(error.read_text(errors='replace')[:1500])
+        for error in [*(work / 'launcher').glob('*rror*'), *(work / 'game').glob('*rror*')] if '[coop] updates' not in text else []:
+            if error.is_file():
+                print(error.read_text(errors='replace')[:1500])
     finally:
         shutil.rmtree(work, ignore_errors=True)
     m = re.search(r'\[coop\] (updates .*)', text)
+    for line in re.findall(r'\[stats\] (?!kill )(.*)', text):
+        print('  ' + line)
+    ended = re.search(r'\[stats\] (end: .*)', text)
+    m = ended if os.environ.get('E2E_STATS') == '1' else m
     print(f'{label}: {m.group(1) if m else "NOT FINISHED, see coop-" + label + ".log"}')
     bots = [tuple(map(float, x)) for x in re.findall(r'worst plan ([\d.]+) ms, the game waited ([\d.]+) ms and read ([\d.]+) ms', text)]
     if bots:
@@ -52,7 +63,24 @@ def main():
     p.add_argument('--seconds', type=int, default=60)
     p.add_argument('--limit', type=int, default=600)
     p.add_argument('--rounds', type=int, default=2)
+    p.add_argument('--one')
+    p.add_argument('--label', default='one')
+    p.add_argument('--repeat', type=int, default=1)
+    p.add_argument('--mods', action='append', help='NAME=DIR, the built TF.Bots folder')
+    p.add_argument('--towers', nargs='+', help='quest:N or dark:N')
     args = p.parse_args()
+    if args.one is not None:
+        builds = [m.split('=', 1) for m in args.mods] if args.mods else [('mod', str(run.RELEASE))]
+        ok = True
+        for n in range(args.repeat):
+            for tower in args.towers or [os.environ.get('E2E_TOWER', 'quest:0')]:
+                # Turned each round, so that neither build is always the first.
+                for name, release in builds[::-1] if n % 2 else builds:
+                    run.RELEASE = Path(release)
+                    os.environ['E2E_TOWER'] = tower
+                    ok = play(args, args.one, f'{args.label}-{name}-{tower.replace(":", "")}-{n + 1}')[1] and ok
+                    sys.stdout.flush()
+        raise SystemExit(0 if ok else 1)
     text, ok = play(args, 'botcheck', 'check')
     checks = re.findall(r'co-op plan check: (\d+) the same, (\d+) different', text)
     print('  plans made twice:', ' / '.join(checks[-1]) if checks else 'none')
