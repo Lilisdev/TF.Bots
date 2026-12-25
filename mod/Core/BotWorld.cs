@@ -53,6 +53,13 @@ internal sealed partial class BotWorld
         BuildPadded();
     }
 
+    /// <summary>The same tiles as <paramref name="from"/>, its grids copied rather than made again.</summary>
+    BotWorld(BotWorld from)
+    {
+        Array.Copy(from.solid, solid, solid.Length); Array.Copy(from.thru, thru, thru.Length);
+        Array.Copy(from.solidPad, solidPad, solidPad.Length); Array.Copy(from.thruPad, thruPad, thruPad.Length); Array.Copy(from.boxPad, boxPad, boxPad.Length);
+    }
+
     // ---------------------------------------------------------------- padded grids
     /// <summary>Tiles of wrap margin on every side of the padded grids: the box queries near the
     /// borders read one flat array without the modulo (the browser interprets every call and
@@ -70,9 +77,11 @@ internal sealed partial class BotWorld
                 solidPad[y * PadW + x] = solid[i]; thruPad[y * PadW + x] = thru[i];
             }
         for (int y = 0; y < PadH; y++)
-            for (int x = 0; x < PadW; x++)
+            for (int x = 0, a = Column(0, y), b; x < PadW; x++, a = b)
             {
-                int a = Column(x, y), b = Column(x + 1, y), bits = 0;
+                b = Column(x + 1, y);
+                int bits = 0;
+                if ((a | b) == 0) { boxPad[y * PadW + x] = 0; continue; }
                 for (int tall = 1; tall <= 3; tall++)
                 {
                     int m = (1 << tall) - 1;
@@ -86,7 +95,8 @@ internal sealed partial class BotWorld
     /// <summary>The solid tiles of three rows from padded tile (x, y) down (bit 0 the first), wrapped past the padding.</summary>
     int Column(int x, int y)
     {
-        int bits = 0;
+        int bits = 0, i = y * PadW + x;
+        if (x < PadW && y + 2 < PadH) return (solidPad[i] ? 1 : 0) | (solidPad[i + PadW] ? 2 : 0) | (solidPad[i + 2 * PadW] ? 4 : 0);
         for (int k = 0; k < 3; k++) if (solid[Wy(y + k - Pad) * W + Wx(x - Pad)]) bits |= 1 << k;
         return bits;
     }
