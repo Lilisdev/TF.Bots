@@ -50,7 +50,8 @@ internal sealed class NeuralBot : TF.Bots.IBotBrain
     {
         float tm = view.TimeMult > 0f ? view.TimeMult : 1f;
         frameAccum += tm;
-        if (!started || frameAccum >= 0.999f)
+        // The game's step is never exactly 1: a little short of a frame is one (BotInput.FrameSlack), or the decision came an update late.
+        if (!started || frameAccum >= 1f - BotInput.FrameSlack)
         {
             if (started) frameAccum = 0f;
             started = true;

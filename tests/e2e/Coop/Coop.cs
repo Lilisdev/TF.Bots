@@ -16,6 +16,8 @@ namespace TfBotsE2E;
 public sealed class CoopMod : Mod
 {
     internal static readonly int Seconds = int.TryParse(Environment.GetEnvironmentVariable("E2E_COOP"), out int n) ? n : 0;
+    /// <summary>E2E_VERSUS=1: a Versus match of the same two seats instead, without end.</summary>
+    internal static readonly bool Versus = Environment.GetEnvironmentVariable("E2E_VERSUS") == "1";
     public CoopMod(IModContent content, IModuleContext context, ILogger logger) : base(content, context, logger)
     {
         if (Seconds <= 0) return;
@@ -35,10 +37,14 @@ static class StartPatch
         begun = true;
         for (int i = 0; i < 4; i++) { TFGame.Players[i] = i is 1 or 2; TFGame.Characters[i] = i; }
         CoopMod.Say("seats: " + string.Join(", ", TFGame.PlayerInputs.Take(3).Select(p => p?.GetType().Name ?? "none")));
-        MainMenu.CurrentMatchSettings = MatchSettings.GetDefaultQuest();
+        MainMenu.CurrentMatchSettings = CoopMod.Versus ? MatchSettings.GetDefaultVersus() : MatchSettings.GetDefaultQuest();
         new Session(MainMenu.CurrentMatchSettings).StartGame();
     }
 }
+
+/// <summary>No winner: rounds go on until enough updates are timed.</summary>
+[HarmonyPatch(typeof(Session), nameof(Session.GetWinner))]
+static class EndlessPatch { static void Postfix(ref int __result) { if (CoopMod.Versus) __result = -1; } }
 
 /// <summary>The whole of the game's update: what a frame waits for.</summary>
 [HarmonyPatch(typeof(TFGame), "Update")]
@@ -53,13 +59,13 @@ static class TimePatch
     [HarmonyPriority(Priority.Last)]
     static void Postfix()
     {
-        if (done || TFGame.Instance?.Scene is not Level { Paused: false, Frozen: false } level || level.Session.RoundLogic is not QuestRoundLogic logic) return;
-        for (int i = 0; i < 4; i++) logic.ExtraLives[i] = 5;
+        if (done || TFGame.Instance?.Scene is not Level { Paused: false, Frozen: false } level) return;
+        if (level.Session.RoundLogic is QuestRoundLogic logic) for (int i = 0; i < 4; i++) logic.ExtraLives[i] = 5; else if (!CoopMod.Versus) return;
         // Only with both of the others alive: a dead bot costs nothing.
         if (level.GetPlayer(1) is not { Dead: false } || level.GetPlayer(2) is not { Dead: false }) return;
         double ms = Stopwatch.GetElapsedTime(from).TotalMilliseconds; took.Add(ms); all++;
         // Where a long one comes from: the game's code compiled on first use, or a collection.
-        if (ms >= 16) CoopMod.Say(FormattableString.Invariant($"long update {all}, frame {(int)level.FrameCounter}: {ms:0.0} ms, of which {System.Runtime.JitInfo.GetCompilationTime(true).TotalMilliseconds - compiled:0.0} compiling; collections {GC.CollectionCount(0) - gc0}/{GC.CollectionCount(1) - gc1}/{GC.CollectionCount(2) - gc2}"));
+        if (ms >= 16) CoopMod.Say(FormattableString.Invariant($"long update {all}, round {level.Session.RoundIndex + 1}{(level.GetPlayer(1).State == Player.PlayerStates.Frozen ? " before the bots move" : "")}, frame {(int)level.FrameCounter}: {ms:0.0} ms, of which {System.Runtime.JitInfo.GetCompilationTime(true).TotalMilliseconds - compiled:0.0} compiling; collections {GC.CollectionCount(0) - gc0}/{GC.CollectionCount(1) - gc1}/{GC.CollectionCount(2) - gc2}"));
         if (level.GetPlayer(1).State != Player.PlayerStates.Frozen) { moving++; worstMoving = Math.Max(worstMoving, ms); }
         if (moving < CoopMod.Seconds * 60) return;
         done = true; took.Sort();

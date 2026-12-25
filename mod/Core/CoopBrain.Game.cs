@@ -39,7 +39,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
     public TF.Bots.BotButtons Decide(in TF.Bots.BotView view)
     {
         accum += view.TimeMult > 0f ? view.TimeMult : 1f;
-        if (!started || accum >= 0.999f)
+        if (!started || accum >= 1f - BotInput.FrameSlack)
         {
             accum = started ? 0f : accum; started = true;
             if (view.Me.State == Player.PlayerStates.Frozen) { if (!warming) Drop(); sent = default; }
@@ -73,7 +73,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
         if (me.State == Player.PlayerStates.Frozen) { if (!thinking) Warm(level, me); return; }
         if (warming) Drop();
         if (thinking) return;
-        if (accum + (Engine.TimeMult > 0f ? Engine.TimeMult : 1f) < 0.999f) return;   // the next update plays no whole frame
+        if (accum + (Engine.TimeMult > 0f ? Engine.TimeMult : 1f) < 1f - BotInput.FrameSlack) return;   // the next update plays no whole frame
         if (!ticked) Tick();
         if (!Due) return;
         Read(level, me);

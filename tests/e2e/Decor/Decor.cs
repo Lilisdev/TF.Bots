@@ -46,7 +46,7 @@ static class WinnerPatch { static void Postfix(ref int __result) { if (!string.I
 [HarmonyPatch(typeof(Level), nameof(Level.Update))]
 static class RoundPatch
 {
-    static Level? seen; static bool over, exited; static float alive;
+    static Level? seen; static bool over, exited; static float alive; static readonly int[] steps = new int[6];
     static void Prefix(Level __instance)
     {
         if (string.IsNullOrEmpty(DecorMod.File_)) return;
@@ -63,8 +63,10 @@ static class RoundPatch
             DecorMod.Say($"round {__instance.Session.RoundIndex + 1}: {__instance[GameTags.Solid].Count - 1} blocks, {__instance[GameTags.PlayerCollider].Count(e => e is Spikeball)} spikeballs");
         }
         if (!over && !__instance.Paused && !__instance.Frozen && bot is { Dead: false } && (__instance.Session.RoundLogic?.RoundStarted ?? false)) alive += Engine.TimeMult;
+        float tm = Engine.TimeMult; steps[tm < .5f ? 0 : tm < .95f ? 1 : tm < .999f ? 2 : tm <= 1.001f ? 3 : tm <= 1.0084f ? 4 : 5]++;
         if (__instance.Session.RoundIndex < DecorMod.Rounds || exited) return;
         exited = true;
+        DecorMod.Say($"steps of the game, in frames: under 0.5 {steps[0]}, to 0.95 {steps[1]}, to 0.999 {steps[2]}, 1 {steps[3]}, to 1.0084 {steps[4]}, more {steps[5]}");
         if (!over) DecorMod.Say($"bot lived: {(int)alive} frames");
         DecorMod.Say("done"); Console.WriteLine("[e2e] exit"); Engine.Instance.Exit();
     }

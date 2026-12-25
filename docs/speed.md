@@ -36,3 +36,21 @@ of 20 s each, in turn, load 3 to 8:
 
 - The level's first two updates still take 28 to 75 ms, bots or not made ready: nobody can move yet.
 - Both changes are compared together, on .NET for desktop. An interpreter compiles nothing: a phone's gain may differ, and is not measured.
+
+## Two of the same bot in Versus, in the real game
+
+`tests/e2e/versus_time.py`: 1,800 updates once the bots move, one match a bot, desktop .NET on a shared server (load 4 to 6), 25/12/2026.
+
+| Bot | median of all updates | 99 % | worst once the bots move |
+|---|---|---|---|
+| NOVA | 0.17 ms | 2.1 ms | 5.2 ms |
+| WARDEN | 0.25 ms | 3.0 ms | 14.0 ms |
+| SLEDGE | 0.22 ms | 3.2 ms | 14.7 ms |
+| SYNAPSE | 0.20 ms | 3.1 ms | 15.3 ms |
+| SHIMMER | 0.26 ms | 2.6 ms | 17.7 ms |
+| BERSERK | 0.24 ms | 2.2 ms | 19.0 ms |
+| SWIRL | 0.26 ms | 3.6 ms | 20.0 ms |
+| ORACLE | 0.24 ms | 2.7 ms | 30.0 ms |
+
+- One match each: the worst ones are single events, mostly code compiled on first use, not a ranking of the bots.
+- A frame lasts 16.7 ms. Not a phone.
