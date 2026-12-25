@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The matches sent to the TF.Bots server: base library and the .tfbot reader only, no game. -->
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable><LangVersion>latest</LangVersion></PropertyGroup>
+  <ItemGroup><ProjectReference Include="../TfBot/TfBot.csproj" /></ItemGroup>
+</Project>
