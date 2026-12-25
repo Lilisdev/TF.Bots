@@ -23,13 +23,28 @@ The host enforces memory (64 MiB) and time, and allows no import beyond the ABI.
 - The same file gives the same decisions in training and in the game.
 - Cost: a WebAssembly runtime in TF.Bots. Decision time must be measured before any shipped bot moves to it.
 
-## Runtimes looked at (25/12/2026; read from their packages and pages, nothing run)
+## Runtimes looked at (25/12/2026)
 
 | Runtime | Runs on | Size | Speed |
 |---|---|---|---|
-| Wasmtime for .NET 51.0.2 | Windows, Linux, macOS (x64, arm64); **its package holds nothing for Android or a browser** | a native library a platform, 17 to 30 MB (7 to 10 MB zipped) | compiled to native code; not measured here |
-| WACS 0.18.1 (C# alone, Apache 2.0) | wherever .NET runs | small, no native library | an interpreter; its author gives about 64 times more for its translation to .NET code, which needs run-time code generation; not measured here |
+| Wasmtime for .NET 51.0.2 | Windows, Linux, macOS (x64, arm64); **its package holds nothing for Android or a browser** | a native library a platform, 17 to 30 MB (7 to 10 MB zipped) | compiled to native code; measured below |
+| WACS 0.18.1 (C# alone, Apache 2.0) | wherever .NET runs | small, no native library | an interpreter; its author gives about 64 times more for its translation to .NET code, which needs run-time code generation; both measured below |
 
-So Wasmtime alone would leave phones without v2 bots, and an interpreter is unlikely to carry a search there: ORACLE's plan already takes 10 ms
-or more on a phone as .NET code. Before any host is written, one brain is to be timed on both, on a desktop and on a phone. Until then v1 stays the
-format of every shipped bot.
+### Timed (`tools/wasm-bench`, .NET 10, the development server, 200 alternating rounds, medians)
+
+Two made-up pieces of work, not a real bot: a pass of a network of SYNAPSE's size, and 48 bodies moved 60 steps on tiles. Scalar code, no SIMD.
+All five gave the same results bit for bit.
+
+| | Network | Moves on tiles | Ready the first time |
+|---|---|---|---|
+| .NET code, as today | 0.045 ms | 0.038 ms | 3 ms |
+| Wasmtime 51.0.2 | 0.051 ms (1.1 times) | 0.043 ms (1.1) | 33 ms |
+| WACS 0.18.1, translated to .NET code | 0.065 ms (1.4) | 0.046 ms (1.2) | 104 ms |
+| WACS, fast interpreter | 7.1 ms (157) | 3.9 ms (101) | 69 ms |
+| WACS, interpreter | 14.8 ms (328) | 4.5 ms (117) | 202 ms |
+
+- **An interpreter is out** for a search: about 100 times slower.
+- **The translation to .NET code is the one to try on a phone**: close to .NET here, and no native library to ship for each platform. It needs a
+  .NET that can generate code while running; that was not checked on Android nor in a browser.
+- Still unknown: a whole bot (many small calls to the host, larger code to compile), a phone, and how a runaway brain is stopped with the translated
+  code. Until these are answered no host is written, and v1 stays the format of every shipped bot.

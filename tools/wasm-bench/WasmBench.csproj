@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Times the same work as .NET code and as WebAssembly on each runtime (docs/adr/0008). A measuring tool: the mod does not use these packages. -->
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization><AllowUnsafeBlocks>true</AllowUnsafeBlocks></PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Wasmtime" Version="51.0.2" />
+    <PackageReference Include="WACS" Version="0.18.1" />
+    <PackageReference Include="WACS.Transpiler.Lib" Version="0.16.2" />
+    <PackageReference Include="WACS.ComponentModel.Parser" Version="0.2.2" />
+    <EmbeddedResource Include="kernels.wat" LogicalName="kernels.wat" />
+  </ItemGroup>
+</Project>
