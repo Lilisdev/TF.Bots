@@ -22,7 +22,7 @@ MUTANTS = [
     (F, ': s.Team == 255', ': true', 'a team outside a team match'),
     (F, 'm.Scores.Length == 4 && Plays(m, m.Winner)', 'm.Scores.Length == 4', 'a winner who does not play'),
     (F, 'Plays(m, i) ? m.Scores[i] <= m.Scores[m.Winner] : m.Scores[i] == 0', 'Plays(m, i) || m.Scores[i] == 0', 'a winner with a lower score'),
-    (F, 'Must(m.Rounds.Any(r => r.Winner == m.Winner), "a winner without a round won");', '', 'who won no round'),
+    (F, 'Must(m.Mode == MatchMode.HeadHunters || m.Rounds.Any(r => r.Winner == m.Winner), "a winner without a round won");', '', 'who won no round'),
     (F, 'Must(m.Seats.Any(s => s.Kind != SeatKind.Human), "no bot in the match");', '', 'without a bot'),
     (F, 'Must(s.BotId == "" && s.BotVersion == "" && s.BotIdentity == "", "a name on a seat that is not a published bot");', '', 'can carry no name'),
     (M, 'hashes.Contains(hash) || ids.Contains(id)', 'hashes.Contains(hash)', 'under the same id'),

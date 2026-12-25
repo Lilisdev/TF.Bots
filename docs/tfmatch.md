@@ -7,7 +7,7 @@ server would refuse. gzip around little-endian bytes; texts are a length byte th
 | Part | Bytes |
 |---|---|
 | Magic | `TFMATCH1` |
-| Match | random id (16), day (days since 0001-01-01, 4), TF.Bots version (text, 16 at most), mode (0 last man standing, 1 headhunters, 2 team deathmatch), number of seats (2 to 4) |
+| Match | random id (16), day (days since 0001-01-01, 4), TF.Bots version (text, 16 at most), mode (0 last man standing, 1 headhunters, 2 team deathmatch), whether some variant was on (0 or 1), number of seats (2 to 4) |
 | Each seat | index 0 to 3 in order; team (0 or 1, 255 without teams); kind: 0 a person, 1 a published bot, 2 another bot. A published bot adds its id, version and identity hash (32). Any bot adds its reaction time in ms (2) |
 | Number of rounds | 2 bytes, 1 to 200 |
 | Each round | tiles 32 x 24, a bit each, row by row (96); the score index that won, or -1; number of updates (2); buttons; snapshots |

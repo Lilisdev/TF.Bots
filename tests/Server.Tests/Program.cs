@@ -44,18 +44,20 @@ static partial class Checks
             && r.Rounds[0].Snapshots[5].Archers.SequenceEqual(m.Rounds[0].Snapshots[5].Archers) && r.Rounds[0].Snapshots[5].Arrows.SequenceEqual(m.Rounds[0].Snapshots[5].Arrows), "so are its buttons, archers and arrows");
         Check(TfMatchFile.Read(Match(mode: MatchMode.TeamDeathmatch).ToBytes()).Winner == 1, "a team match reads");
 
-        bool cut = true; for (int n = 0; n < b.Length; n++) try { TfMatchFile.Read(b[..n]); cut = false; } catch (TfMatchException) { } catch { cut = false; } catch (Exception) { cut = false; }
+        bool cut = true;
+        for (int n = 0; n < b.Length; n++) { try { TfMatchFile.Read(b[..n]); cut = false; } catch (TfMatchException) { } catch (Exception) { cut = false; } }
         Check(cut, "cut anywhere, it is refused");
         int odd = 0; var rng = new Random(1);
         for (int k = 0; k < 20000; k++) { var c = (byte[])b.Clone(); for (int j = rng.Next(1, 4); j > 0; j--) c[rng.Next(c.Length)] = (byte)rng.Next(256); try { TfMatchFile.Read(c); } catch (TfMatchException) { } catch { odd++; } }
         Check(odd == 0, $"20,000 damaged copies: read or refused, never another failure ({odd})");
         Refused("a byte after the end", [.. b, 0], "after the end");
         Refused("another file", "PK not a match at all"u8.ToArray(), "not tfmatch/1");
-        int seats = 8 + 16 + 4 + 1 + 5 + 1;   // magic, id, day, "0.3.0", mode
+        int seats = 8 + 16 + 4 + 1 + 5 + 1 + 1;   // magic, id, day, "0.3.0", mode, variants
         Check(b[seats] == 2, "the offsets used below are the right ones");
         Refused("9 seats", With(b, seats, 9), "9 seats");
-        Refused("an unknown mode", With(b, seats - 1, 7), "mode");
-        Refused("a control character in a text", With(b, seats - 3, 7), "characters");
+        Refused("an unknown mode", With(b, seats - 2, 7), "mode");
+        Refused("a control character in a text", With(b, seats - 4, 7), "characters");
+        Refused("variants neither on nor off", With(b, seats - 1, 2), "variants");
         Refused("seats out of order", With(b, seats + 4, 0), "out of order");
         Refused("a team outside a team match", With(b, seats + 2, 1), "team");
         Refused("a winner who does not play", With(b, b.Length - 9, 1), "nobody");

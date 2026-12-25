@@ -11,6 +11,8 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>TF.Bots</AssemblyName>
     <RootNamespace>TF.Bots</RootNamespace>
+    <!-- The same as meta.json's (tests/TfBot.Tests checks it). -->
+    <Version>0.3.0</Version>
     <TowerFallRefs Condition="'$(TowerFallRefs)' == ''">$(MSBuildThisFileDirectory)../.refs/towerfall</TowerFallRefs>
   </PropertyGroup>
   <ItemGroup>

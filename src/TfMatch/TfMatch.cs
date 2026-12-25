@@ -53,6 +53,8 @@ public sealed class TfMatchFile
     public DateOnly Day { get; init; }
     public string ModVersion { get; init; } = "";
     public MatchMode Mode { get; init; }
+    /// <summary>Some variant was on: not the ordinary game.</summary>
+    public bool Variants { get; init; }
     public IReadOnlyList<MatchSeat> Seats { get; init; } = [];
     public List<MatchRound> Rounds { get; init; } = new();
     /// <summary>The score index that won (a seat, or a team), and each one's score.</summary>
@@ -68,7 +70,7 @@ public sealed class TfMatchFile
         using var ms = new MemoryStream();
         using (var w = new BinaryWriter(ms, Encoding.ASCII, true))
         {
-            w.Write(Magic); w.Write(Id.ToByteArray()); w.Write(Day.DayNumber); Text(w, ModVersion); w.Write((byte)Mode); w.Write((byte)Seats.Count);
+            w.Write(Magic); w.Write(Id.ToByteArray()); w.Write(Day.DayNumber); Text(w, ModVersion); w.Write((byte)Mode); w.Write(Variants); w.Write((byte)Seats.Count);
             foreach (var s in Seats)
             {
                 w.Write(s.Index); w.Write(s.Team); w.Write((byte)s.Kind);
@@ -140,7 +142,8 @@ public sealed class TfMatchFile
         var id = new Guid(r.Bytes(16));
         int day = r.Int();
         if (day < 0 || day > DateOnly.MaxValue.DayNumber) throw new TfMatchException("day");
-        string version = r.Text(16); var mode = (MatchMode)r.Byte(); int count = r.Byte();
+        string version = r.Text(16); var mode = (MatchMode)r.Byte(); byte variants = r.Byte(); int count = r.Byte();
+        if (variants > 1) throw new TfMatchException("variants");
         if (count is < 2 or > 4) throw new TfMatchException($"{count} seats");
         var seats = new MatchSeat[count];
         for (int i = 0; i < count; i++)
@@ -152,7 +155,7 @@ public sealed class TfMatchFile
         }
         int rounds = (ushort)r.Short();
         if (rounds is < 1 or > MaxRounds) throw new TfMatchException($"{rounds} rounds");
-        var file = new TfMatchFile { Id = id, Day = DateOnly.FromDayNumber(day), ModVersion = version, Mode = mode, Seats = seats };
+        var file = new TfMatchFile { Id = id, Day = DateOnly.FromDayNumber(day), ModVersion = version, Mode = mode, Variants = variants == 1, Seats = seats };
         for (int k = 0; k < rounds; k++)
         {
             var round = new MatchRound { Solid = r.Bytes(TileBytes).ToArray(), Winner = (sbyte)r.Byte() };
@@ -238,7 +241,8 @@ public sealed class TfMatchFile
         }
         Must(m.Scores.Length == 4 && Plays(m, m.Winner), "a match won by nobody who plays");
         for (int i = 0; i < 4; i++) Must(Plays(m, i) ? m.Scores[i] <= m.Scores[m.Winner] : m.Scores[i] == 0, "scores against the winner");
-        Must(m.Rounds.Any(r => r.Winner == m.Winner), "a winner without a round won");
+        // Headhunters may win on points without a round to themselves.
+        Must(m.Mode == MatchMode.HeadHunters || m.Rounds.Any(r => r.Winner == m.Winner), "a winner without a round won");
     }
 
     static bool Plays(TfMatchFile m, int score) => score >= 0 && m.Seats.Any(s => (m.Mode == MatchMode.TeamDeathmatch ? s.Team : s.Index) == score);
