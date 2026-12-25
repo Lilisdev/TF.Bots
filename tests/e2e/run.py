@@ -138,7 +138,10 @@ def run_game(args, game, launcher, log, seconds, extra=None, end='[e2e] exit', d
                     out.write(f'\n[harness] nothing said for {silence} s: stopped\n')
                     break
                 if size > MOST_LOG:
-                    text = Path(log).read_text(errors='replace')[-600:]
+                    # Its end only: read whole, it takes the memory this guard is here to save.
+                    with open(log, 'rb') as f:
+                        f.seek(-600, os.SEEK_END)
+                        text = f.read(600).decode(errors='replace')
                     raise SystemExit('ERROR: the game repeats itself for ever, the last lines:\n' + text)
                 if end in Path(log).read_text(errors='replace'):
                     time.sleep(3)
