@@ -69,3 +69,19 @@ Reaction time: blocks and dangers are read as they are now, as blocks always wer
   in the same checks; `dotnet run --project tests/BotCore.Tests -- anymap 2000 [ECHO.hfnn]` for more draws, and ECHO's own network).
 - In the game: `TFBOTS_BOT_CHECK=1` compares each prediction with the truth 20 frames later (`bot check: decor ...`);
   `tests/e2e/decor.py` counts the deaths in a level full of dangers, before and after.
+
+## Match variants
+
+What the versus bots know of the variants that change the rules. Written from the game's code; none of the new lines was run in the game yet.
+
+| Variant | Bots |
+|---|---|
+| No Dodging | plan without a dodge, for them and their enemies |
+| Cursed Dodges | never dodge (a dodge that catches nothing kills); expect their enemies to |
+| Super Dodging, Encumbrance, Slippery Floors, No Slipping | move by them |
+| Cursed Bows | do not draw an empty bow |
+| Exploding Corpses, Trigger Corpses, Return As Ghosts | the table above; a dead bot flies its own ghost |
+| Anti-Gravity Arrows, No Seeking Arrows | known (docs/things.md) |
+| Wings, boots, shields, quivers, starting arrows | read from the archer |
+| Double Jumping, Super Seeking Arrows, Infinite Lasers, Drills and Brambles, Clumsy Archers | **not known**: planned as without them |
+| Start Invisible, Stealth Archers, Always Dark | they see everything all the same |

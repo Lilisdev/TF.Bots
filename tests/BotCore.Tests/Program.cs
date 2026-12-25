@@ -257,6 +257,15 @@ static partial class Program
         w = Room(); w.AddFloor(BotWorld.Floor.Ice, 0f, 160f, 230f);
         float Slides(float x) { var s = Standing(x); s.Speed.X = 1.5f; for (int t = 0; t < 20; t++) BotSim.Step(w, ref s, default, out _); return s.Pos.X - x; }
         Check(Slides(50) > 25f && Slides(200) < 8f, $"ice: letting go does not stop ({Slides(50):0.0} px, {Slides(200):0.0} on a floor)");
+        // The variants an archer carries with it.
+        float Slips(float x, sbyte floors) { var s = Standing(x) with { Floors = floors }; s.Speed.X = 1.5f; for (int t = 0; t < 20; t++) BotSim.Step(w, ref s, default, out _); return s.Pos.X - x; }
+        Check(Slips(50, -1) < 8f && Slips(200, 1) > 25f, "variants: no floor slips, every floor slips");
+        w = Room();
+        float Dodges(SimArcher s) { float x = s.Pos.X; for (int t = 0; t < 10; t++) BotSim.Step(w, ref s, new SimInput { DodgePressed = t == 0, DodgeCheck = true, Aim = new Vector2(1, 0) }, out _); return s.Pos.X - x; }
+        float plain = Dodges(Standing(100)), far = Dodges(Standing(100) with { FarDodge = true }), none = Dodges(Standing(100) with { NoDodge = true, DodgeCooldown = true });
+        Check(Is(far / plain, 1.8f, 0.1f) && none == 0f, $"variants: a dodge that goes further, none at all ({plain:0} px, {far:0}, {none:0})");
+        float Weighs(int arrows, bool heavy) { var s = Standing(100) with { Arrows = arrows, Heavy = heavy }; for (int t = 0; t < 30; t++) BotSim.Step(w, ref s, new SimInput { MoveX = 1 }, out _); return s.Speed.X; }
+        Check(Is(Weighs(4, true), 1f) && Is(Weighs(4, false), 1.5f) && Is(Weighs(0, true), 1.5f), "variants: arrows weigh");
         w = Room(); w.AddFloor(BotWorld.Floor.Mud, 0f, 160f, 230f);
         float Runs(float x) { var s = Standing(x); for (int t = 0; t < 30; t++) BotSim.Step(w, ref s, new SimInput { MoveX = 1 }, out _); return s.Pos.X - x; }
         Check(Is(Runs(50) / Runs(200), 0.42f, 0.05f), $"mud: slower ({Runs(50):0.0} px, {Runs(200):0.0} on a floor)");

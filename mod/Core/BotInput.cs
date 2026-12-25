@@ -306,6 +306,12 @@ public sealed class BotInput : PlayerInput
     InputState Pressed()
     {
         // One line a press, whatever decided it (search, reflex or network): the tests count them.
+        if (TFGame.Instance?.Scene is Level { Session.MatchSettings.Variants: { } rules } ruled && ruled.GetPlayer(Index) is { Dead: false } archer)
+        {
+            // A cursed dodge that catches nothing kills, and so does a cursed bow with no arrow.
+            if (dodge && BotSearch.NoDodge(rules, Index)) dodge = false;
+            if (shoot && !archer.Aiming && !archer.Arrows.HasArrows && rules.CursedBows[Index]) shoot = false;
+        }
         if (shoot && !prevShoot) Console.WriteLine($"[TF.Bots] bot P{Index + 1} presses SHOOT");
         var buttons = new InputState
         {
