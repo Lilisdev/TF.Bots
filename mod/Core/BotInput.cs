@@ -593,7 +593,11 @@ public sealed class BotInput : PlayerInput
             float foeD = foe == null ? float.MaxValue : ArrowPath.Distance(me.Position, foe.Position);
             // A closed chest or a pickup (shield, wings, arrows…) near us and nearer than the enemy.
             var loot = NearestTagged(level, me.Position, e => (e is TreasureChest c && c.State == TreasureChest.States.Closed) || (e is Pickup && e.Collidable), GameTags.TreasureChest, GameTags.PlayerCollectible);
-            if (BotStrategy.Contest && foe != null && loot is TreasureChest) loot = ContestedChest(level, me, foe) ?? loot;
+            if (BotStrategy.Contest && foe != null && loot is TreasureChest && ContestedChest(level, me, foe) is { } raced && raced != loot)
+            {
+                if (raced != lastLoot) Log($"races for the chest at {raced.X:0},{raced.Y:0}, not the nearest at {loot.X:0},{loot.Y:0}");
+                loot = raced;
+            }
             // User 13/12 ("does not go for chests"): 200 px, was 120, and a chest always beats a farther
             // enemy (the arrows, wings or shield it holds are what the round turns on).
             // User 13/12: a chest (or a pickup) is a secondary objective and its distance does not matter:
@@ -693,13 +697,22 @@ public sealed class BotInput : PlayerInput
         return true;
     }
 
+    static BotPaths? timed;
+
     /// <summary>The chest worth racing for (BotChests), null when the map knows no way to one.</summary>
     static Entity? ContestedChest(Level level, Player me, Entity foe)
     {
         var chests = new List<Entity>(); foreach (var e in level[GameTags.TreasureChest]) if (e is TreasureChest { State: TreasureChest.States.Closed }) chests.Add(e);
         if (chests.Count < 2) return null;
         var at = chests.ConvertAll(e => e.Position).ToArray(); var all = new bool[at.Length]; Array.Fill(all, true);
-        int pick = BotStrategy.Contested(BotPaths.For(level).Info, me.Position, foe.Position, at, all, at.Length);
+        var paths = BotPaths.For(level); long began = System.Diagnostics.Stopwatch.GetTimestamp();
+        var map = paths.Info;   // made on first use: the cost to know before this trial is kept
+        if (!ReferenceEquals(timed, paths))
+        {
+            timed = paths;
+            Console.WriteLine($"[Hyperfold] bot map: {map.Cells.Length} cells, travel times ready in {System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds:0.0} ms");
+        }
+        int pick = BotStrategy.Contested(map, me.Position, foe.Position, at, all, at.Length);
         return pick < 0 ? null : chests[pick];
     }
 
