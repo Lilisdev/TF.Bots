@@ -50,7 +50,7 @@ static partial class Program
             var wrong = AnyMap.Run(int.Parse(args[1]), 100000); wrong.AddRange(AnyMap.Neural(int.Parse(args[1]), 100000)); wrong.AddRange(AnyMap.Echo(int.Parse(args[1]), 100000, args.Length > 2 ? NeuralNet.Read(System.IO.File.OpenRead(args[2])) : null)); wrong.AddRange(AnyMap.Nova(int.Parse(args[1]) / 10, 100000)); foreach (var l in wrong) Console.WriteLine(l);
             Console.WriteLine($"{wrong.Count} failures"); return wrong.Count == 0 ? 0 : 1;
         }
-        Blocks(); Motions(); Dangers(); Floors(); Rafts(); Choices(); Things(); Unknown(); DangerChecks.Run(Check); RouteChecks.Run(Check); EchoChecks.Run(Check);
+        Blocks(); Motions(); Dangers(); Floors(); Rafts(); Choices(); Things(); Unknown(); DangerChecks.Run(Check); RouteChecks.Run(Check); EchoChecks.Run(Check); CostChecks.Run(Check);
         Console.WriteLine($"{checks - failures}/{checks} checks passed");
         return failures == 0 ? 0 : 1;
     }

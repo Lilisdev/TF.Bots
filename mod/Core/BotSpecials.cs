@@ -30,7 +30,15 @@ internal static class BotSpecials
     public const int BrambleGrowth = 20, BrambleDelay = 8 + BrambleGrowth, BrambleLife = 600, LaserBounces = 8;
     public const float BrambleRadius = 28f;
     /// <summary>Any arrow's homing (Arrow.UpdateSeeking), a bolt's first frames without a sharp turn, and how a drill goes through a wall.</summary>
-    internal const float HomeRadius = 70f, HomeCone = 0.6981317f, HomeTurn = MathF.PI / 90f, LaserTurn = MathF.PI / 180f, DrillStart = 0.3f, DrillMax = 3f, DrillGain = 0.05f;
+    internal const float HomeRadius = 70f, BoltRadius = 160f, DrillStart = 0.3f, DrillMax = 3f, DrillGain = 0.05f;
+    /// <summary>An angle an arrow turns by, its sine and cosine worked out once: a plan asks for them thousands of times.</summary>
+    readonly struct Turn { public readonly float Cos, Sin; public Turn(float angle) { Cos = MathF.Cos(angle); Sin = MathF.Sin(angle); } }
+    static readonly Turn HomeTurn = new(MathF.PI / 90f), LaserTurn = new(MathF.PI / 180f), FeatherTurn = new(MathF.PI / 60f);
+    /// <summary>Cosines of the angles an arrow sees within: any arrow's 40 degrees, a bolt's 30, and 24 for its sharp turn.</summary>
+    static readonly float HomeCone = MathF.Cos(0.6981317f), BoltCone = MathF.Cos(MathF.PI / 6f), SnapCone = MathF.Cos(MathF.PI * 2f / 15f);
+
+    /// <summary>How near an archer must be for an arrow of this kind to turn to it at all.</summary>
+    internal static float SeekReach(ArrowKind kind) => kind == ArrowKind.Bolt ? BoltRadius : HomeRadius;
     internal const int BoltFirstTurn = 6, DrillAfter = 15;
 
     /// <summary>A shot of kind <paramref name="k"/> along <paramref name="dir"/> (unit): its speed.</summary>
@@ -48,7 +56,7 @@ internal static class BotSpecials
         {
             case ArrowKind.Laser:
             {
-                if (AnyWithin(pos, targets, HomeRadius)) Seek(w, pos, ref speed, targets, HomeRadius, HomeCone, LaserTurn, 5f);
+                Seek(w, pos, ref speed, targets, HomeRadius, HomeCone, LaserTurn, 5f);
                 var nx = new Vector2(BotWorld.WrapX(pos.X + speed.X), pos.Y);
                 if (Solid(w, nx)) { speed.X = -speed.X; if (++bounces >= LaserBounces) return false; nx = pos; }
                 var ny = new Vector2(nx.X, BotWorld.WrapY(nx.Y + speed.Y));
@@ -60,15 +68,15 @@ internal static class BotSpecials
             {
                 float sp = 4f;
                 // No target within the snap's 160 px: neither turn can happen (only the cooldown runs).
-                if (!AnyWithin(pos, targets, 160f)) { if (turnCd > 0) turnCd--; return StraightStep(w, ref pos, speed); }
-                if (Seek(w, pos, ref speed, targets, 80f, MathF.PI / 6f, MathF.PI / 180f, sp)) { }
+                if (!AnyWithin(pos, targets, BoltRadius)) { if (turnCd > 0) turnCd--; return StraightStep(w, ref pos, speed); }
+                if (Seek(w, pos, ref speed, targets, 80f, BoltCone, LaserTurn, sp)) { }
                 else if (turnCd > 0) turnCd--;
                 else if (Snap(w, pos, ref speed, targets, sp, true) || Snap(w, pos, ref speed, targets, sp, false)) turnCd = 5;
                 return StraightStep(w, ref pos, speed);
             }
             case ArrowKind.Feather:
             {
-                if (AnyWithin(pos, targets, 70f)) Seek(w, pos, ref speed, targets, 70f, 0.6981317f, MathF.PI / 60f, 6f);
+                Seek(w, pos, ref speed, targets, HomeRadius, HomeCone, FeatherTurn, 6f);
                 float len = speed.Length();
                 var perp = len > 0f ? new Vector2(-speed.Y / len, speed.X / len) : default;
                 float wiggle = MathF.Sin(age * 2f * MathF.PI / 30f) * 0.4f;
@@ -82,12 +90,12 @@ internal static class BotSpecials
                     float l = speed.Length();
                     if (l <= 0f) return false;
                     if (l < DrillMax) { float faster = Math.Min(l + DrillGain, DrillMax); speed *= faster / l; l = faster; }
-                    if (AnyWithin(pos, targets, HomeRadius)) Seek(w, pos, ref speed, targets, HomeRadius, HomeCone, HomeTurn, l, through: true);
+                    Seek(w, pos, ref speed, targets, HomeRadius, HomeCone, HomeTurn, l, through: true);
                     pos = new Vector2(BotWorld.WrapX(pos.X + speed.X), BotWorld.WrapY(pos.Y + speed.Y));
                     if (!w.SolidBox(pos.X - 3f, pos.Y - 3f, pos.X + 3f, pos.Y + 3f)) { drill = 2; speed *= 4f / l; counter = DrillAfter; }
                     return true;
                 }
-                if (counter > 0f && AnyWithin(pos, targets, HomeRadius)) Seek(w, pos, ref speed, targets, HomeRadius, HomeCone, HomeTurn, 4f, through: drill == 0);
+                if (counter > 0f) Seek(w, pos, ref speed, targets, HomeRadius, HomeCone, HomeTurn, 4f, through: drill == 0);
                 if (BotSim.ArrowStep(w, ref pos, ref speed, ref counter)) return true;
                 if (drill != 0) return false;
                 // Up to the wall, then into it.
@@ -98,7 +106,7 @@ internal static class BotSpecials
                 return gone > 0f;
             }
             default:
-                if (counter > 0f && AnyWithin(pos, targets, HomeRadius)) Seek(w, pos, ref speed, targets, HomeRadius, HomeCone, HomeTurn, 4f);
+                if (counter > 0f) Seek(w, pos, ref speed, targets, HomeRadius, HomeCone, HomeTurn, 4f);
                 return BotSim.ArrowStep(w, ref pos, ref speed, ref counter);
         }
     }
@@ -152,7 +160,11 @@ internal static class BotSpecials
 
     static bool AnyWithin(Vector2 pos, ReadOnlySpan<Vector2> targets, float radius)
     {
-        foreach (var t in targets) if (Rel(pos, t).Length() <= radius) return true;
+        foreach (var t in targets)
+        {
+            var d = Rel(pos, t);
+            if (Math.Abs(d.X) <= radius && Math.Abs(d.Y) <= radius && d.Length() <= radius) return true;
+        }
         return false;
     }
 
@@ -170,27 +182,33 @@ internal static class BotSpecials
     }
 
     /// <summary>Turns <paramref name="speed"/> toward the target nearest to its heading (Arrow.FindSeekTarget) among those it sees
-    /// within <paramref name="radius"/> and <paramref name="cone"/>, by at most <paramref name="turn"/> (straight at it
+    /// within <paramref name="radius"/> and the cone of <paramref name="cosCone"/>, by at most <paramref name="turn"/> (straight at it
     /// when within the turn); a drill arrow sees <paramref name="through"/> the solids. Angles by dot and cross products, no atan2: the search flies a
     /// seeking shot again in every pair.</summary>
-    static bool Seek(BotWorld w, Vector2 pos, ref Vector2 speed, ReadOnlySpan<Vector2> targets, float radius, float cone, float turn, float sp, bool through = false)
+    static bool Seek(BotWorld w, Vector2 pos, ref Vector2 speed, ReadOnlySpan<Vector2> targets, float radius, float cosCone, Turn turn, float sp, bool through = false)
     {
-        float len = speed.Length();
-        if (len <= 0f) return false;
-        var u = speed / len;
-        float cosCone = MathF.Cos(cone), best = float.MaxValue, bestCos = 0f, bestCross = 0f; var bestD = default(Vector2);
+        // Most often nobody is near: said before anything is divided.
+        var u = default(Vector2); bool any = false;
+        float best = float.MaxValue, bestCos = 0f, bestCross = 0f; var bestD = default(Vector2);
         foreach (var t in targets)
         {
             var d = Rel(pos, t);
+            if (Math.Abs(d.X) > radius || Math.Abs(d.Y) > radius) continue;
             float dist = d.Length();
-            if (dist > radius || dist <= 0f) continue;
+            if (!(dist <= radius) || dist <= 0f) continue;
+            if (!any)
+            {
+                float len = speed.Length();
+                if (len <= 0f) return false;
+                u = speed / len; any = true;
+            }
             float c = (u.X * d.X + u.Y * d.Y) / dist;
             if (c < cosCone || (best < float.MaxValue && c <= bestCos) || (!through && !Sees(w, pos, d, dist))) continue;
             best = dist; bestCos = c; bestCross = u.X * d.Y - u.Y * d.X; bestD = d;
         }
         if (best == float.MaxValue) return false;
-        if (bestCos >= MathF.Cos(turn)) { speed = bestD * (sp / best); return true; }
-        float s = bestCross >= 0f ? MathF.Sin(turn) : -MathF.Sin(turn), co = MathF.Cos(turn);
+        if (bestCos >= turn.Cos) { speed = bestD * (sp / best); return true; }
+        float s = bestCross >= 0f ? turn.Sin : -turn.Sin, co = turn.Cos;
         speed = new Vector2(u.X * co - u.Y * s, u.X * s + u.Y * co) * sp;
         return true;
     }
@@ -202,12 +220,11 @@ internal static class BotSpecials
         float len = speed.Length();
         if (len <= 0f) return false;
         var u = plus ? new Vector2(-speed.Y / len, speed.X / len) : new Vector2(speed.Y / len, -speed.X / len);
-        float cosMax = MathF.Cos(MathF.PI * 2f / 15f);
         foreach (var t in targets)
         {
             var d = Rel(pos, t);
             float dist = d.Length();
-            if (dist > 160f || dist < 10f || (u.X * d.X + u.Y * d.Y) / dist < cosMax || !Sees(w, pos, d, dist)) continue;
+            if (dist > BoltRadius || dist < 10f || (u.X * d.X + u.Y * d.Y) / dist < SnapCone || !Sees(w, pos, d, dist)) continue;
             speed = d * (sp / dist);
             return true;
         }

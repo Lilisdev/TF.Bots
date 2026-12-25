@@ -17,8 +17,10 @@ internal sealed class BotBoxes
 
     float[] box = new float[16 * Horizon * 4];
     int[] source = new int[16];
-    /// <summary>The tiles some box touches at some frame: most questions end there, however many boxes there are.</summary>
-    readonly bool[] near = new bool[PadW * PadH];
+    /// <summary>Per tile, the boxes that touch it at some frame (bit m; the last bit: <see cref="Last"/> and all after): most
+    /// questions end there, however many boxes there are, and the others look at those boxes alone.</summary>
+    readonly ulong[] near = new ulong[PadW * PadH];
+    const int Last = 63;
 
     /// <summary>Boxes, the copies across a border included.</summary>
     public int Count { get; private set; }
@@ -59,6 +61,7 @@ internal sealed class BotBoxes
     {
         if (Count == source.Length) { Array.Resize(ref source, Count * 2); Array.Resize(ref box, box.Length * 2); }
         source[Count] = of;
+        ulong bit = 1ul << Math.Min(Count, Last);
         int i = Count * Horizon * 4;
         for (int k = 0; k < Horizon; k++, i += 4)
         {
@@ -68,33 +71,50 @@ internal sealed class BotBoxes
             int x0 = Math.Max(-Pad, Cell(box[i])), x1 = Math.Min(BotWorld.W + Pad - 1, Cell(box[i + 2]));
             int y0 = Math.Max(-Pad, Cell(box[i + 1])), y1 = Math.Min(BotWorld.H + Pad - 1, Cell(box[i + 3]));
             for (int y = y0; y <= y1; y++)
-                for (int x = x0; x <= x1; x++) near[(y + Pad) * PadW + x + Pad] = true;
+                for (int x = x0; x <= x1; x++) near[(y + Pad) * PadW + x + Pad] |= bit;
         }
         Count++;
     }
 
     static int Cell(float v) { float q = v / BotWorld.Cell; int c = (int)q; return q < c ? c - 1 : c; }
 
-    /// <summary>False: no box comes to these pixels at any frame.</summary>
-    public bool Near(float x0, float y0, float x1, float y1)
+    /// <summary>The boxes that may come to these pixels at some frame, as bits for <see cref="Next"/>; 0: none does.</summary>
+    public ulong Near(float x0, float y0, float x1, float y1)
     {
         int tx0 = Cell(x0), tx1 = Cell(x1), ty0 = Cell(y0), ty1 = Cell(y1);
-        if (tx0 < -Pad || tx1 >= BotWorld.W + Pad || ty0 < -Pad || ty1 >= BotWorld.H + Pad) return true;
-        var n = near;
+        if (tx0 < -Pad || tx1 >= BotWorld.W + Pad || ty0 < -Pad || ty1 >= BotWorld.H + Pad) return ulong.MaxValue;
+        var n = near; ulong some = 0;
         for (int ty = ty0; ty <= ty1; ty++)
         {
             int row = (ty + Pad) * PadW + Pad;
-            for (int tx = tx0; tx <= tx1; tx++) if (n[row + tx]) return true;
+            for (int tx = tx0; tx <= tx1; tx++) some |= n[row + tx];
         }
-        return false;
+        return some;
     }
 
-    /// <summary>The first box from <paramref name="from"/> on that overlaps these pixels at frame <paramref name="t"/>; -1: none.</summary>
-    public int Hit(float x0, float y0, float x1, float y1, int t, int from = 0)
+    /// <summary>The first box from <paramref name="from"/> on among <paramref name="some"/> (<see cref="Near"/>'s); -1: none.</summary>
+    public int Next(ulong some, int from = 0)
+    {
+        if (from < Last)
+        {
+            some &= ulong.MaxValue << from;
+            if (some == 0) return -1;
+            from = System.Numerics.BitOperations.TrailingZeroCount(some);
+        }
+        else if (some >> Last == 0) return -1;
+        return from < Count ? from : -1;
+    }
+
+    /// <summary>The first box from <paramref name="from"/> on, of those <paramref name="some"/> says are near, that overlaps these
+    /// pixels at frame <paramref name="t"/>; -1: none.</summary>
+    public int Hit(ulong some, float x0, float y0, float x1, float y1, int t, int from = 0)
     {
         var b = box;
-        for (int m = from, i = (from * Horizon + t) * 4; m < Count; m++, i += Horizon * 4)
+        for (int m = Next(some, from); m >= 0; m = Next(some, m + 1))
+        {
+            int i = (m * Horizon + t) * 4;
             if (x0 < b[i + 2] && x1 > b[i] && y0 < b[i + 3] && y1 > b[i + 1]) return m;
+        }
         return -1;
     }
 

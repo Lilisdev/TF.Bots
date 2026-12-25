@@ -88,9 +88,11 @@ internal sealed partial class BotHazards
     {
         if (GhostTarget >= 0 && GhostTarget == seat && Ghost(a, ref met)) return true;
         float x0 = a.Pos.X - 4f, x1 = a.Pos.X + 4f, y0 = a.Pos.Y + (a.Ducking ? 2f : -6f), y1 = a.Pos.Y + 8f;
-        if (Boxes.Count == 0 || !Boxes.Near(x0 - Near, y0 - Near, x1 + Near, y1 + Near)) return false;
+        if (Boxes.Count == 0) return false;
+        ulong some = Boxes.Near(x0 - Near, y0 - Near, x1 + Near, y1 + Near);
+        if (some == 0) return false;
         t = Math.Min(t, BotBoxes.Horizon - 1);
-        for (int m = Boxes.Hit(x0 - Near, y0 - Near, x1 + Near, y1 + Near, t); m >= 0; m = Boxes.Hit(x0 - Near, y0 - Near, x1 + Near, y1 + Near, t, m + 1))
+        for (int m = Boxes.Hit(some, x0 - Near, y0 - Near, x1 + Near, y1 + Near, t); m >= 0; m = Boxes.Hit(some, x0 - Near, y0 - Near, x1 + Near, y1 + Near, t, m + 1))
         {
             if (Spares(m, seat)) continue;
             var what = KindOf(m);
