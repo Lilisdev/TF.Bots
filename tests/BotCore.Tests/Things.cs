@@ -96,6 +96,10 @@ static partial class Program
         Prism(new BotMacro(BotMacro.Kind.Idle), out var idle); Prism(new BotMacro(BotMacro.Kind.Dodge, -1, 0), out var dodge);
         Check(idle.DeathAt < 12, $"prism: it kills who stands there (frame {idle.DeathAt})");
         Check(dodge.DeathAt == BotSearch.H && dodge.Gain == 0 && dodge.End.CageLeft > 60, $"prism: who catches it in a dodge lives, in a cage, no arrow richer ({dodge.End.CageLeft} frames left)");
+        var still = Standing(140) with { Dodging = true, DodgeEnd = 18, Speed = new Vector2(5f, 0f), Held = BotSim.CatchHold, Grace = 0 }; float from = still.Pos.X; var held = Room();
+        for (int t = 0; t < 10; t++) BotSim.Step(held, ref still, default, out _);
+        float stayed = still.Pos.X; BotSim.Step(held, ref still, default, out _);
+        Check(Is(stayed, from) && still.Pos.X > from + 0.5f, $"a dodge that catches an arrow hangs there 10 frames ({stayed - from:0.0} px, then {still.Pos.X - stayed:0.0})");
         var a = Standing(140); BotSim.Cage(ref a); var w = Room();
         for (int t = 0; t < 60; t++) BotSim.Step(w, ref a, new SimInput { MoveX = 1 }, out _);
         Check(Is(a.Pos.X, 151f), $"prism: its captive does not leave the cage (x {a.Pos.X})");
@@ -117,6 +121,12 @@ static partial class Program
             }
             Check(Is(Falls(true, false).Speed.Y, 0.8f) && Is(Falls(false, false).Speed.Y, 2.8f), $"wings: JUMP held glides (walls {walls}: {Falls(true, false).Speed.Y}, {Falls(false, false).Speed.Y} without)");
             Check(Falls(true, true).Pos.Y < Falls(true, false).Pos.Y - 20f && Is(Falls(false, true).Pos.Y, Falls(false, false).Pos.Y), $"wings: a jump in the air is a flap (walls {walls}: {Falls(true, true).Pos.Y:0} px, {Falls(true, false).Pos.Y:0} gliding)");
+        }
+        foreach (bool walls in new[] { false, true })
+        {
+            var a = Standing(140, 226f) with { Speed = new Vector2(1.5f, 2.8f), OnGround = false, Grace = 0, Walls = walls }; var w = Room(); int t = 0;
+            for (; t < 5 && !a.OnGround; t++) BotSim.Step(w, ref a, new SimInput { MoveX = 1 }, out _);
+            Check(a.OnGround && Is(a.Speed.X, 0.6f, 0.02f), $"landing: a full fall leaves 40 % of the sideways speed (walls {walls}: {a.Speed.X:0.00} of 1.5)");
         }
         var by = Wall(16, 0, 1, 24); var slide = new SimArcher { Pos = new Vector2(155, 60), Facing = 1, Walls = true }; var fly = slide with { Wings = true };
         for (int t = 0; t < 30; t++) { BotSim.Step(by, ref slide, new SimInput { MoveX = 1 }, out _); BotSim.Step(by, ref fly, new SimInput { MoveX = 1 }, out _); }

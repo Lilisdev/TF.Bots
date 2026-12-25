@@ -26,7 +26,7 @@ public sealed class ThingsMod : Mod
     {
         if (Rounds <= 0) return;
         context.Harmony.PatchAll(typeof(ThingsMod).Assembly);
-        Say($"ready, {Rounds} rounds, {Levels.Length} levels");
+        Say($"ready, {Rounds} rounds, {Levels.Length} levels"); StepPatch.Watch();
     }
     internal static void Say(string line) => Console.WriteLine("[things] " + line);
     internal static T? Turn<T>(T[] of, int round) => of.Length == 0 ? default : of[round % of.Length];
@@ -45,6 +45,35 @@ static class StartPatch
         MainMenu.CurrentMatchSettings = MatchSettings.GetDefaultVersus();
         new Session(MainMenu.CurrentMatchSettings).StartGame();
     }
+}
+
+/// <summary>A game drawn without a graphics card steps by uneven parts of a frame, and most plans want whole ones: every update is
+/// one frame here, as soon as the machine is ready for it, and one in eight is drawn.</summary>
+[HarmonyPatch(typeof(TFGame), "Update")]
+static class StepPatch
+{
+    static int updates;
+    internal static volatile string At = "before the first update"; static long since = Environment.TickCount64;
+    internal static void Mark(string at) { At = at; System.Threading.Volatile.Write(ref since, Environment.TickCount64); }
+
+    /// <summary>Says where the game was when its updates stopped, and that it still runs when nothing else is said.</summary>
+    internal static void Watch()
+    {
+        var t = new System.Threading.Thread(() =>
+        {
+            bool said = false;
+            while (true)
+            {
+                System.Threading.Thread.Sleep(5000); long still = Environment.TickCount64 - System.Threading.Volatile.Read(ref since);
+                if (still < 20000) { said = false; continue; }
+                if (!said) { said = true; ThingsMod.Say($"STUCK for {still / 1000} s: {At}, update {updates}; memory {GC.GetTotalMemory(false) >> 20} MB, load {System.IO.File.ReadAllText("/proc/loadavg").Trim()}"); }
+            }
+        }) { IsBackground = true };
+        t.Start();
+    }
+
+    static void Prefix(ref GameTime __0) { __0 = new GameTime(__0.TotalGameTime, TimeSpan.FromTicks(166667)); Mark("in an update"); }
+    static void Postfix() { Mark("between two updates"); if (updates % 3600 == 3599) ThingsMod.Say($"still running, update {updates + 1}, {TFGame.Instance.Scene?.GetType().Name}, frozen {(TFGame.Instance.Scene as Level)?.Frozen}, round started {(TFGame.Instance.Scene as Level)?.Session.RoundLogic?.RoundStarted}"); updates++; if (TFGame.Instance.Scene is Level && updates % 8 != 0) TFGame.Instance.SuppressDraw(); }
 }
 
 [HarmonyPatch(typeof(Session), nameof(Session.GetWinner))]
@@ -70,8 +99,10 @@ static class RoundPatch
     static Level? seen; static readonly Seat[] seats = { new(), new() }; static float frames; static int round; static bool exited, told = true;
     static Seat? Of(int player) => player is 1 or 2 ? seats[player - 1] : null;
 
+    static void Postfix() => StepPatch.Mark("after the level's update");
     static void Prefix(Level __instance)
     {
+        StepPatch.Mark("in the level's update");
         if (exited) return;
         if (!ReferenceEquals(seen, __instance))
         {
@@ -112,6 +143,13 @@ static class RoundPatch
     internal static void Shot(int player) { if (Of(player) is { } s) s.Shot++; }
     internal static void Set(int player, int many) { if (Of(player) is { } s) { s.Set++; ThingsMod.Say($"detonation by seat {player + 1}, {many} arrow(s)"); } }
     internal static void Died(int player, string how) { if (Of(player) is { End: "alive" } s) s.End = how; }
+}
+
+[HarmonyPatch(typeof(Player), nameof(Player.Update))]
+static class WherePatch
+{
+    static void Prefix(Player __instance) => StepPatch.Mark($"in archer {__instance.PlayerIndex + 1}'s update");
+    static void Postfix(Player __instance) => StepPatch.Mark($"after archer {__instance.PlayerIndex + 1}'s update");
 }
 
 [HarmonyPatch(typeof(Player), "ShootArrow")]

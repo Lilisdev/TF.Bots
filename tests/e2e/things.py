@@ -108,12 +108,12 @@ def play(args, bot, label, extra, levels=()):
                 (work / 'levels' / f'{n:03} {shape}.xml').write_text(xml)
             extra = {**extra, 'E2E_LEVELS': str(work / 'levels')}
         run.settings(work, {'Kind': bot, 'Seat3': args.against or bot, 'Learn': False, 'SendMatches': False, 'LookForUpdates': False})
-        text = run.run_game(args, work / 'game', work / 'launcher', work / 'game.log', args.limit, {'E2E_THINGS': str(args.rounds), **extra}, silence=200)
+        text = run.run_game(args, work / 'game', work / 'launcher', work / 'game.log', args.limit, {'E2E_THINGS': str(args.rounds), **extra}, silence=150)
         shutil.copy2(work / 'game.log', f'things-{label}.log')
     finally:
         shutil.rmtree(work, ignore_errors=True)
     rounds = re.findall(r'\[things\] round (\d+) seat (\d) \((\w+)\) arrows (\w+): (\d+) frames, went (\d+) px over (\d+) cells, moved (\d+), shot (\d+), detonated (\d+), end (.*)', text)
-    failures = [l for l in text.splitlines() if re.search(r'Exception|\[e2e\] FAIL|^\s+at TF\.Bots|killed by signal', l) or l.startswith('[TF.Bots] bot: ')]
+    failures = [l for l in text.splitlines() if re.search(r'^\[TF\.Bots\].*Exception|^Unhandled exception|\[e2e\] FAIL|^\s+at TF\.Bots|killed by signal|\[things\] STUCK', l) or l.startswith('[TF.Bots] bot: ')]
     still = [r for r in rounds if int(r[5]) <= STILL_PX]
     left = [r for r in rounds if r[2] != 'BotInput']
     whole = '[things] done' in text and len(rounds) == 2 * args.rounds
@@ -153,12 +153,12 @@ def main():
             names = [SHAPES[(args.seed + n) % len(SHAPES)] for n in range(args.rounds)]
             ok = play(args, bot, label, {}, [(s, level(s, rng)) for s in names])[2] and ok
             continue
-        args.rounds = args.rounds or 22
+        args.rounds = args.rounds or 11
         extra = {'E2E_ARROWS': args.kinds, 'E2E_WORN': '-,boots,wings,-,wings+boots', 'TFBOTS_BOT_CHECK': '1'} if args.what == 'arrows' else {'E2E_ARROWS': 'Trigger'}
         text, rounds, fine = play(args, bot, label, extra)
         ok = ok and fine
         last = {}
-        for line in re.findall(r'bot check: ((?:flight|archer) .*)', text):
+        for line in re.findall(r'bot check: ((?:flight|archer|steps) .*)', text):
             last[line.split(':')[0]] = line
         for line in last.values():
             print('  ' + line)

@@ -73,6 +73,8 @@ MUTANTS = [
     ('BotSim.cs', 'if (a.Boots) run *= BootsRun;', '', 'speed boots'),
     ('BotSim.cs', 'a.Wings && input.Jump && vy >= GlideFrom ? GlideFall : MaxFall', 'MaxFall', 'JUMP held glides'),
     ('BotSim.cs', 'a.Speed.Y = FlapSpeed; a.CanVarJump = true; a.Flap = 1f;', '', 'is a flap'),
+    ('BotSim.cs', 'if (a.Speed.Y > 0f) a.Speed.X *= 1f - LandLoss * a.Speed.Y / MaxFall;', '', 'landing: a full fall'),
+    ('BotSim.cs', 'if (a.Held > 0) a.Held--; else Move', 'Move', 'hangs there 10 frames'),
     ('BotSim.cs', 'if (walls != null && !a.Wings && moveX', 'if (walls != null && moveX', 'no sliding down'),
     ('BotHazards.cs', 'if (frame >= BotBoxes.Horizon) return;', '', 'later than the bots look'),
     ('NeuralGuard.cs', 'best < H && steps < MaxSteps; n++) best', 'best < H; n++) best', 'SYNAPSE among moving balls'),

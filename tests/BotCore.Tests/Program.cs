@@ -36,7 +36,7 @@ static partial class Program
         }
         if (args.Length > 2 && args[0] == "guard")
         {
-            foreach (int cap in new[] { 2000, 4000, 8000, 1000000 })
+            foreach (int cap in args.Length > 3 ? new[] { int.Parse(args[3]) } : new[] { 2000, 4000, 8000, 1000000 })
                 foreach (int ping in new[] { 0, 6 })
                 {
                     NeuralGuard.MaxSteps = cap; int n = int.Parse(args[1]), seed = int.Parse(args[2]);
@@ -257,8 +257,8 @@ static partial class Program
         Check(wrong.Count == 0, $"any map: a plan for every shipped search bot on drawn levels of {AnyMap.Shapes.Length} shapes ({wrong.Count} failures)");
         foreach (int ping in new[] { 0, 6 })
         {
-            Guard.Result blind = Guard.Play(60, 1, false, false, ping), sees = Guard.Play(60, 1, true, false, ping);
-            Check(blind.Deaths >= 20 && sees.Deaths * 4 <= blind.Deaths && sees.WorstSteps <= NeuralGuard.MaxSteps + BotBoxes.Horizon, $"SYNAPSE among moving balls, buttons {ping} frames late: dies {sees.Deaths} times in 60, {blind.Deaths} without the guard ({sees.Guarded} decisions changed, {sees.Frames} frames, slowest {sees.WorstMs:0.0} ms)");
+            Guard.Result blind = Guard.Play(400, 1, false, false, ping), sees = Guard.Play(400, 1, true, false, ping);
+            Check(blind.Deaths >= 20 && sees.Deaths * 4 <= blind.Deaths && sees.WorstSteps <= NeuralGuard.MaxSteps + BotBoxes.Horizon, $"SYNAPSE among moving balls, buttons {ping} frames late: dies {sees.Deaths} times in 400, {blind.Deaths} without the guard ({sees.Guarded} decisions changed, {sees.Frames} frames, slowest {sees.WorstMs:0.0} ms)");
         }
         Guard.Result none = Guard.Play(5, 1, false, true), far = Guard.Play(5, 1, true, true);
         Check(none.Buttons == far.Buttons && far.Guarded == 0, "SYNAPSE plays the same buttons when no danger is near");
