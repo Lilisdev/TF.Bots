@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Two bots against each other in the real game, without drawing: is A stronger than B?
+
+A pair is one level and one draw played twice, the seats exchanged; the number of pairs is chosen before, never "until it looks good".
+The answer is A's score (win 1, draw 1/2) with its 95 % interval over the pairs. Exit 0: the whole interval is above 50 %.
+
+Usage: duel.py --a FILE.tfbot --b FILE.tfbot --pairs 100 --game DIR --launcher DLL --dotnet DIR --xvfb DIR [--seed 1] [--jobs 1] [--out FILE.json]
+Build first: mod, tools/duel/Duel. Run it inside a network namespace, as tests/e2e/README.md says.
+"""
+import argparse
+import json
+import math
+import re
+import shutil
+import sys
+import tempfile
+import zipfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / 'tests/e2e'))
+import run  # noqa: E402
+
+DUEL = REPO / 'tools/duel/Duel/bin/Release/net10.0'
+
+
+def renamed(src, dst, bot_id, params=None):
+    """The same bot under another id, so that two versions of one bot can meet."""
+    with zipfile.ZipFile(src) as z:
+        entries = {n: z.read(n) for n in z.namelist()}
+    m = json.loads(entries['bot.json'])
+    m['id'] = bot_id
+    m.pop('learning', None)
+    m.pop('lineage', None)
+    m['modes'] = ['versus']
+    if params:
+        m['brain'].setdefault('params', {}).update(params)
+    entries['bot.json'] = json.dumps(m).encode()
+    with zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) as z:
+        for n, b in entries.items():
+            z.writestr(n, b)
+
+
+def params(text):
+    return {k: float(v) for k, v in (p.split('=') for p in text.split(','))} if text else None
+
+
+def part(args, first, pairs, number):
+    work = Path(tempfile.mkdtemp(prefix='tfbots-duel-'))
+    try:
+        (work / 'game').mkdir()
+        run.copy_game(args.game.resolve(), work / 'game')
+        shutil.rmtree(work / 'game/Mods/TfBotsE2E.Player1', ignore_errors=True)
+        mod = work / 'game/Mods/TfBotsDuel'
+        mod.mkdir()
+        for name in ('TfBotsDuel.dll', 'meta.json'):
+            shutil.copy2(DUEL / name, mod / name)
+        (work / 'game/Bots').mkdir()
+        renamed(args.a, work / 'game/Bots/a.tfbot', 'duel.a', params(args.params_a))
+        renamed(args.b, work / 'game/Bots/b.tfbot', 'duel.b', params(args.params_b))
+        shutil.copytree(Path(args.launcher).resolve().parent, work / 'launcher', ignore=shutil.ignore_patterns('Saves', 'Mods'))
+        order = f'duel.a,duel.b,{first},{pairs},{args.seed},{args.reaction_a},{args.reaction_b}'
+        text = run.run_game(args, work / 'game', work / 'launcher', work / 'game.log', args.seconds,
+                            {'TFBOTS_DUEL': order, 'TFBOTS_PREVIEW': ','.join(filter(None, ['botsync', args.preview]))}, end='[duel] done', display=91 + number)
+        if args.log:
+            shutil.copy2(work / 'game.log', f'{args.log}.{number}')
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    if '[duel] FAIL' in text or 'No supported FNA3D' in text or '[duel] ' not in text:
+        raise SystemExit('ERROR: ' + '\n'.join([l for l in text.splitlines() if '[duel]' in l][-3:] or text.splitlines()[-5:]))
+    return re.findall(r'\[duel\] round (\d+) ([01]) (a|b|draw) (\d+) (\S+) (\d+)', text)
+
+
+def judge(rounds):
+    pairs = {}
+    for pair, side, who, *_ in rounds:
+        pairs.setdefault(int(pair), {})[int(side)] = {'a': 1.0, 'b': 0.0, 'draw': 0.5}[who]
+    scores = [(p[0] + p[1]) / 2 for p in pairs.values() if len(p) == 2]
+    n = len(scores)
+    if n < 2:
+        raise SystemExit('ERROR: not enough pairs')
+    mean = sum(scores) / n
+    # Never narrower than one more win and one more loss would make it: ten wins out of ten prove less than they seem.
+    more = [*scores, 1.0, 0.0]
+    m = sum(more) / len(more)
+    half = 1.96 * math.sqrt(sum((s - m) ** 2 for s in more) / (len(more) - 1) / len(more))
+    return n, mean, max(0.0, m - half), min(1.0, m + half)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument('--a', type=Path, required=True)
+    p.add_argument('--b', type=Path, required=True)
+    p.add_argument('--params-a', default='', help='weights changed in A: Name=value,Name=value')
+    p.add_argument('--params-b', default='')
+    p.add_argument('--reaction-a', type=int, default=-1, help="milliseconds; -1: the bot's own")
+    p.add_argument('--reaction-b', type=int, default=-1)
+    p.add_argument('--preview', default='', help='words added to TFBOTS_PREVIEW, for both')
+    p.add_argument('--pairs', type=int, required=True)
+    p.add_argument('--seed', type=int, default=1)
+    p.add_argument('--jobs', type=int, default=1)
+    p.add_argument('--seconds', type=int, default=7200, help='at most')
+    p.add_argument('--game', type=Path, required=True)
+    p.add_argument('--launcher', required=True)
+    p.add_argument('--dotnet', required=True)
+    p.add_argument('--xvfb', required=True)
+    p.add_argument('--log', help='keep the game logs under this name')
+    p.add_argument('--out', type=Path)
+    args = p.parse_args()
+    size = math.ceil(args.pairs / args.jobs)
+    parts = [(k * size, min(size, args.pairs - k * size), k) for k in range(args.jobs) if k * size < args.pairs]
+    with ThreadPoolExecutor(len(parts)) as pool:
+        rounds = [r for got in pool.map(lambda x: part(args, *x), parts) for r in got]
+    n, mean, low, high = judge(rounds)
+    wins = sum(r[2] == 'a' for r in rounds), sum(r[2] == 'draw' for r in rounds), sum(r[2] == 'b' for r in rounds)
+    print(f'{n} pairs: A {wins[0]} won, {wins[1]} drawn, {wins[2]} lost; score {100 * mean:.1f} %, 95 % interval {100 * low:.1f} to {100 * high:.1f}; {sum(int(r[3]) for r in rounds) / len(rounds) / 60:.1f} s a round')
+    result = {'pairs': n, 'asked': args.pairs, 'score': mean, 'low': low, 'high': high, 'seed': args.seed, 'rounds': rounds}
+    if args.out:
+        args.out.write_text(json.dumps(result))
+    if n < args.pairs:
+        print(f'UNFINISHED: {args.pairs} pairs were asked')
+        sys.exit(2)
+    print('A is stronger' if low > 0.5 else 'B is stronger' if high < 0.5 else 'not proven either way')
+    sys.exit(0 if low > 0.5 else 1)
+
+
+if __name__ == '__main__':
+    main()

@@ -80,13 +80,13 @@ def settings(work, data):
     path.write_text(json.dumps(data))
 
 
-def run_game(args, game, launcher, log, seconds, extra=None):
+def run_game(args, game, launcher, log, seconds, extra=None, end='[e2e] exit', display=91):
     """One game start; returns the log text. Kills the game and the display at the end."""
     # The software renderer's drivers come from the toolchain, for the game and for the display.
     gl = {'LIBGL_DRIVERS_PATH': f'{args.xvfb}/root/usr/lib/x86_64-linux-gnu/dri'}
     env = {
         'PATH': '/usr/bin:/bin', 'HOME': str(launcher.parent),
-        'E2E_PLAYER1': '1', 'DISPLAY': ':91', 'XAUTHORITY': '/dev/null', 'SDL_AUDIODRIVER': 'dummy',
+        'E2E_PLAYER1': '1', 'DISPLAY': f':{display}', 'XAUTHORITY': '/dev/null', 'SDL_AUDIODRIVER': 'dummy',
         'DOTNET_ROOT': args.dotnet, 'DOTNET_ROLL_FORWARD': 'Major', 'DOTNET_SYSTEM_GLOBALIZATION_INVARIANT': '1',
         'LD_LIBRARY_PATH': f'{game}:{args.xvfb}/root/usr/lib/x86_64-linux-gnu', 'FNA3D_FORCE_DRIVER': 'OpenGL', **gl, 'LIBGL_ALWAYS_SOFTWARE': '1',
         **(extra or {}),
@@ -98,24 +98,24 @@ def run_game(args, game, launcher, log, seconds, extra=None):
         (xdir / 'xkbbin').symlink_to(Path(args.xvfb) / 'xkbbin')
     xkb = [] if Path('/usr/share/X11/xkb').is_dir() else ['-xkbdir', f'{args.xvfb}/root/usr/share/X11/xkb']
     xlog = open(xdir / 'xvfb.log', 'w')
-    xvfb = subprocess.Popen([f'{args.xvfb}/Xvfb-local', ':91', *xkb, '-nolock', '-screen', '0', '640x480x24', '-nolisten', 'tcp', '-ac'],
+    xvfb = subprocess.Popen([f'{args.xvfb}/Xvfb-local', f':{display}', *xkb, '-nolock', '-screen', '0', '640x480x24', '-nolisten', 'tcp', '-ac'],
                             cwd=xdir, env={'LD_LIBRARY_PATH': f'{args.xvfb}/root/usr/lib/x86_64-linux-gnu', **gl},
                             stdout=xlog, stderr=subprocess.STDOUT, start_new_session=True)
     for _ in range(30):
-        if Path('/tmp/.X11-unix/X91').exists() or xvfb.poll() is not None:
+        if Path(f'/tmp/.X11-unix/X{display}').exists() or xvfb.poll() is not None:
             break
         time.sleep(0.2)
-    if xvfb.poll() is not None or not Path('/tmp/.X11-unix/X91').exists():
+    if xvfb.poll() is not None or not Path(f'/tmp/.X11-unix/X{display}').exists():
         raise RuntimeError('the virtual display did not start: ' + (xdir / 'xvfb.log').read_text()[-400:])
     with open(log, 'w') as out:
         proc = subprocess.Popen(['nice', '-n', '19', f'{args.dotnet}/dotnet', str(launcher / Path(args.launcher).name), str(game), str(game / 'TowerFall.exe'),
                                  str(game / 'TowerFall.Patch.dll'), '--run'],
                                 cwd=launcher, env=env, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
-        end = time.time() + seconds
+        limit = time.time() + seconds
         try:
-            while time.time() < end and proc.poll() is None:
+            while time.time() < limit and proc.poll() is None:
                 time.sleep(2)
-                if '[e2e] exit' in Path(log).read_text(errors='replace'):
+                if end in Path(log).read_text(errors='replace'):
                     time.sleep(3)
                     break
         finally:
