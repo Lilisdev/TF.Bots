@@ -22,3 +22,14 @@ The host enforces memory (64 MiB) and time, and allows no import beyond the ABI.
 - A new kind of bot ships as one file, without a new TF.Bots.
 - The same file gives the same decisions in training and in the game.
 - Cost: a WebAssembly runtime in TF.Bots. Decision time must be measured before any shipped bot moves to it.
+
+## Runtimes looked at (25/12/2026; read from their packages and pages, nothing run)
+
+| Runtime | Runs on | Size | Speed |
+|---|---|---|---|
+| Wasmtime for .NET 51.0.2 | Windows, Linux, macOS (x64, arm64); **its package holds nothing for Android or a browser** | a native library a platform, 17 to 30 MB (7 to 10 MB zipped) | compiled to native code; not measured here |
+| WACS 0.18.1 (C# alone, Apache 2.0) | wherever .NET runs | small, no native library | an interpreter; its author gives about 64 times more for its translation to .NET code, which needs run-time code generation; not measured here |
+
+So Wasmtime alone would leave phones without v2 bots, and an interpreter is unlikely to carry a search there: ORACLE's plan already takes 10 ms
+or more on a phone as .NET code. Before any host is written, one brain is to be timed on both, on a desktop and on a phone. Until then v1 stays the
+format of every shipped bot.

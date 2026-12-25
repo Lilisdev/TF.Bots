@@ -117,7 +117,8 @@ The map view is the same for every tower, known or new ([ADR 0004](adr/0004-bots
 
 | Host | Runtime | Status |
 |---|---|---|
-| TF.Bots (FortRise, .NET desktop) | Wasmtime for .NET | to do |
+| TF.Bots (FortRise, .NET desktop) | Wasmtime for .NET, or WACS (ADR 0008) | to do, after timing both |
+| TF.Bots on a phone | none that is known to be fast enough | open |
 
 ## Versioning
 
