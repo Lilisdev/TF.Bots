@@ -149,6 +149,7 @@ public sealed class BotInput : PlayerInput
 
     public override InputState GetState()
     {
+        if (BotReplay.Watching && TFGame.Instance?.Scene is Level) { DropAhead(); return BotReplay.Recorded(Index); }
         // Online (a lobby bot, LobbyBots): as TF.EX does for a local controller, the bot's buttons
         // are this device's input for its seat, and the game plays the synced input of the frame.
         if (BotHost.InMatch())
@@ -191,7 +192,7 @@ public sealed class BotInput : PlayerInput
     /// <summary>The level's update is over (BotDeaths): the search bots' next decision starts.</summary>
     internal void Ahead(Level level)
     {
-        if (!BotWork.Early || !ReferenceEquals(TFGame.Instance?.Scene, level) || BotHost.Replaying()) return;
+        if (!BotWork.Early || !ReferenceEquals(TFGame.Instance?.Scene, level) || BotHost.Replaying() || BotReplay.Watching) return;
         // Only after an update that read the last decision: nothing is thought twice for one frame.
         if (readTick != BotDeaths.UpdateTick - 1 || CoopBrain.Plays(level) || !TF.Bots.BotRegistry.IsSearch(Kind)) return;
         DropAhead();
@@ -823,6 +824,8 @@ internal static class BotDeaths
     internal static int UpdateTick;
     static bool noteFailed;
 
+    // Last: TF.Replay records the buttons of the update just played in its own postfix, before UpdateTick moves on to the next ones.
+    [HarmonyPriority(Priority.Last)]
     static void Postfix(Level __instance)
     {
         UpdateTick++;
