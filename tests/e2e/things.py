@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Two bots in the real game, with arrows and worn items given to them, or on levels nobody made.
 
-Usage: things.py {arrows,triggers,maps,duel,bodies,ghosts} --game DIR --launcher DLL --dotnet DIR --xvfb DIR [--bots ID,ID] [--rounds N] [--seed N]
+Usage: things.py {arrows,triggers,maps,duel,bodies,ghosts,variants} --game DIR --launcher DLL --dotnet DIR --xvfb DIR [--bots ID,ID] [--rounds N] [--seed N]
   arrows    every kind of arrow, boots and wings: how far the bots' own rules are from the game (TFBOTS_BOT_CHECK=1)
   triggers  six trigger arrows each: detonations, and whom they kill
   maps      a drawn level a round (the shapes of tests/BotCore.Tests/AnyMap.cs, a way dug between the archers, loose decor)
@@ -9,6 +9,7 @@ Usage: things.py {arrows,triggers,maps,duel,bodies,ghosts} --game DIR --launcher
             judged by the rounds only one of them survived, and only if both halves were played to the end without a failure
   bodies    bodies that blow up (a variant): the winners their victim's body kills, foreseen and not, 100 rounds of each
   ghosts    dead archers come back as ghosts (a variant), the same way
+  variants  a match for each variant that changes the archers' rules: how they die; exit 1 if a bot fails, or dies of a curse
 Build first: mod, tests/e2e/Player1, tests/e2e/Things. Exit 0 when every match ends, no bot reports a failure, leaves its seat or
 stays where it was a whole round. The strength of the bots is not judged.
 """
@@ -183,9 +184,25 @@ def bodies(args):
     raise SystemExit(0 if ok else 1)
 
 
+RULES = ['NoDodging', 'CursedDodges', 'CursedBows', 'SuperDodging', 'SlipperyFloors', 'NoSlipping', 'Encumbrance']
+
+
+def variants(args):
+    """Fixed before the first match: every variant on in its match, all its rounds played, no bot failing, none dead of a curse."""
+    args.rounds, bad = args.rounds or 10, []
+    for name in RULES:
+        text, rounds, whole = play(args, args.bots or run.ORACLE, f'variant-{name}', {'E2E_VARIANTS': name})
+        cursed = sum(r[10].startswith('Curse') for r in rounds)
+        if not whole or f'[things] variant {name}: True' not in text or cursed:
+            bad.append(name)
+        print(f'  {name}: {cursed} dead of a curse')
+    print('variants:', 'all right' if not bad else 'NOT RIGHT: ' + ', '.join(bad))
+    raise SystemExit(1 if bad else 0)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('what', choices=['arrows', 'triggers', 'maps', 'duel', 'bodies', 'ghosts'])
+    p.add_argument('what', choices=['arrows', 'triggers', 'maps', 'duel', 'bodies', 'ghosts', 'variants'])
     for name in ('launcher', 'dotnet', 'xvfb'):
         p.add_argument('--' + name, required=True)
     p.add_argument('--game', type=Path, required=True)
@@ -198,6 +215,8 @@ def main():
     p.add_argument('--hz', type=int, default=60, help='the screen pretended')
     p.add_argument('--kinds', default=','.join(KINDS))
     args = p.parse_args()
+    if args.what == 'variants':
+        variants(args)
     if args.what in ('bodies', 'ghosts'):
         bodies(args)
     if args.what == 'duel':
