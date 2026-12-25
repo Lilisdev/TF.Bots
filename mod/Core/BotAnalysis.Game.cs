@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using Monocle;
 using TowerFall;
@@ -12,6 +13,8 @@ namespace TF.Bots;
 public readonly record struct ArcherDanger(float Risk, int ArrowIn, int ShotIn, int StompIn, int MiasmaIn, int TrappedReactions, bool CanDodge)
 {
     public const int Never = BotDanger.None;
+    /// <summary>Frames until a moving block crushes it if it lets go of the buttons. Not counted in Risk.</summary>
+    public int CrushIn { get; init; } = Never;
 }
 
 /// <summary>One of the eight shots an archer could release now at another. HitIn: frames until it hits a target
@@ -49,7 +52,7 @@ public sealed class ItemRoute
 
 /// <summary>An item seen as a race. Takes: the chance (0..1) that a human there
 /// takes it within two seconds, wanting it or not (not the success rate of a bot that goes for it). First:
-/// if one of the two takes it soon, the chance that it is this archer rather than its nearest enemy.</summary>
+/// if one of the two takes it soon, the chance that it is this archer rather than the enemy it is least likely to beat to it.</summary>
 public readonly record struct ItemChance(ItemRoute Route, float Takes, float First);
 
 /// <summary>Analyses any bot can read about any archer, itself or an enemy (user, 22/12). They propose nothing
@@ -65,6 +68,8 @@ public static class BotAnalysis
     {
         public SimArcher From; public Vector2[] Items = Array.Empty<Vector2>(); public bool[] Chest = Array.Empty<bool>(); public int[][] To = Array.Empty<int[]>();
         public int[] Frames = Array.Empty<int>(), Script = Array.Empty<int>(); public int Next, At; public bool Running;
+        /// <summary>The level as it was when this question started, its moving blocks with it.</summary>
+        public BotWorld? Live;
         public IReadOnlyList<ItemRoute> Answer = Array.Empty<ItemRoute>(); public int AnsweredAt = int.MinValue / 2, Worked = -1;
     }
 
@@ -84,7 +89,7 @@ public static class BotAnalysis
         for (int i = 0; i < dangers.Length; i++) dangers[i].frame = int.MinValue / 2;
     }
 
-    /// <summary>What threatens this archer now, from the arrows, the nearest enemy and the miasma.
+    /// <summary>What threatens this archer now, from the arrows, every enemy, the miasma and the moving blocks.
     /// <paramref name="maxAge"/>: an answer up to that many frames old will do (it is the costly analysis: with
     /// 3, an archer is worked out one frame in four), at a price: 10 frames old it is clearly less right (docs/analyses.md).</summary>
     public static ArcherDanger Danger(Level l, Player archer, int maxAge = 0)
@@ -93,7 +98,8 @@ public static class BotAnalysis
         int now = Now(l), who = archer.PlayerIndex & 7;
         int old = now - dangers[who].frame;
         if (old >= 0 && old <= maxAge) return dangers[who].danger;
-        var world = BotWorld.For(l); var foe = Nearest(l, archer);
+        var world = BotWorld.For(l); var foes = new List<SimArcher>(); var shots = new List<ArrowKind>();
+        foreach (var e in l[GameTags.Player]) if (e is Player p && p != archer && !p.Dead && archer.IsEnemy(p)) { foes.Add(BotSearch.SnapshotFull(p)); shots.Add(BotSearch.NextShotKind(p)); }
         var arrows = new List<BotDanger.Arrow>();
         foreach (var e in l[GameTags.Arrow])
         {
@@ -104,9 +110,8 @@ public static class BotAnalysis
         }
         var brambles = new List<Vector2>();
         foreach (var e in l[GameTags.PlayerCollider]) if (e is Brambles b && b.Collidable) brambles.Add(b.Position);
-        var r = BotDanger.Of(world, BotSearch.SnapshotFull(archer), foe != null, foe != null ? BotSearch.SnapshotFull(foe) : default,
-            System.Runtime.InteropServices.CollectionsMarshal.AsSpan(arrows), System.Runtime.InteropServices.CollectionsMarshal.AsSpan(brambles), foe != null ? BotSearch.NextShotKind(foe) : ArrowKind.Normal);
-        dangers[who] = (now, new ArcherDanger(r.Risk, r.ArrowIn, r.ShotIn, r.StompIn, r.MiasmaIn, r.Trapped, !r.NoDodge));
+        var r = BotDanger.OfAll(world, BotSearch.SnapshotFull(archer), CollectionsMarshal.AsSpan(foes), CollectionsMarshal.AsSpan(shots), CollectionsMarshal.AsSpan(arrows), CollectionsMarshal.AsSpan(brambles));
+        dangers[who] = (now, new ArcherDanger(r.Risk, r.ArrowIn, r.ShotIn, r.StompIn, r.MiasmaIn, r.Trapped, !r.NoDodge) { CrushIn = r.CrushIn });
         return dangers[who].danger;
     }
 
@@ -129,7 +134,8 @@ public static class BotAnalysis
 
     /// <summary>The fastest ways found from this archer to every closed chest and arrow on the ground. Worked out
     /// over several frames: empty at first, on a level not seen before only the ways of about a second, then renewed about twice a second while it is asked for
-    /// (<paramref name="age"/>: frames since the archer was where these ways start). Moving blocks are not seen.</summary>
+    /// (<paramref name="age"/>: frames since the archer was where these ways start). Moving blocks count
+    /// only until the archer is on a tile's ground: a lift is seen, a shut gate is not (docs/analyses.md).</summary>
     public static IReadOnlyList<ItemRoute> Routes(Level l, Player archer, out int age)
     {
         Enter(l);
@@ -153,31 +159,27 @@ public static class BotAnalysis
         return q.Answer;
     }
 
-    /// <summary>The items of <see cref="Routes"/> with the archer's chances, against its nearest enemy (whose ways
-    /// are worked out too). An item the enemy's ways do not list yet counts as out of its reach.</summary>
+    /// <summary>The items of <see cref="Routes"/> with the archer's chances, each against the enemy it is least likely to beat
+    /// to that item (every enemy's ways are worked out too). An item the enemy's ways do not list yet counts as out of its reach.</summary>
     public static ItemChance[] Chances(Level l, Player archer, out int age)
     {
-        var mine = Routes(l, archer, out age); var foe = Nearest(l, archer); int foeAge = 0;
-        var theirs = foe == null ? Array.Empty<ItemRoute>() : Routes(l, foe, out foeAge);
-        age = Math.Max(age, foeAge);
+        var mine = Routes(l, archer, out age); var foes = new List<Player>(); var theirs = new List<IReadOnlyList<ItemRoute>>();
+        foreach (var e in l[GameTags.Player])
+            if (e is Player p && p != archer && !p.Dead && archer.IsEnemy(p)) { foes.Add(p); theirs.Add(Routes(l, p, out int foeAge)); age = Math.Max(age, foeAge); }
         var all = new ItemChance[mine.Count]; if (all.Length == 0) return all;
-        float risk = Danger(l, archer).Risk;
+        float risk = Danger(l, archer).Risk; Span<int> frames = stackalloc int[foes.Count]; Span<float> far = stackalloc float[foes.Count];
         for (int k = 0; k < all.Length; k++)
         {
-            var i = mine[k]; int other = BotRoutes.Far;
-            foreach (var x in theirs) if (x.Chest == i.Chest && x.Position == i.Position) { other = x.Frames; break; }
-            float d = ArrowPath.Distance(archer.Position, i.Position), e = foe == null ? BotRace.NoFoe : ArrowPath.Distance(foe.Position, i.Position);
-            all[k] = new ItemChance(i, BotRace.Takes(i.Chest, i.Frames, other, d, e, risk, archer.Arrows.Count), BotRace.First(i.Chest, i.Frames, other, d, e));
+            var i = mine[k]; float d = ArrowPath.Distance(archer.Position, i.Position);
+            for (int f = 0; f < foes.Count; f++)
+            {
+                frames[f] = BotRoutes.Far; far[f] = ArrowPath.Distance(foes[f].Position, i.Position);
+                foreach (var x in theirs[f]) if (x.Chest == i.Chest && x.Position == i.Position) { frames[f] = x.Frames; break; }
+            }
+            int rival = BotRace.Rival(i.Chest, i.Frames, d, frames, far); int other = rival < 0 ? BotRoutes.Far : frames[rival]; float away = rival < 0 ? BotRace.NoFoe : far[rival];
+            all[k] = new ItemChance(i, BotRace.Takes(i.Chest, i.Frames, other, d, away, risk, archer.Arrows.Count), BotRace.First(i.Chest, i.Frames, other, d, away));
         }
         return all;
-    }
-
-    static Player? Nearest(Level l, Player archer)
-    {
-        Player? foe = null; float near = float.MaxValue;
-        foreach (var e in l[GameTags.Player])
-            if (e is Player p && p != archer && !p.Dead && archer.IsEnemy(p) && ArrowPath.Distance(archer.Position, p.Position) is float d && d < near) { near = d; foe = p; }
-        return foe;
     }
 
     static void Begin(Level l, Player archer, Question q, int now)
@@ -195,12 +197,13 @@ public static class BotAnalysis
         }
         q.Frames = new int[items.Count]; q.Script = new int[items.Count]; Array.Fill(q.Frames, BotRoutes.Far); Array.Fill(q.Script, -1);
         for (int k = 0; k < items.Count; k++) if (BotRoutes.Touching(q.From.Pos, items[k], chest[k])) q.Frames[k] = 0;
+        q.Live = BotWorld.For(l).CopyInto(q.Live);
         q.Next = 0; q.At = now; q.Running = true;
     }
 
     static void Work(Question q)
     {
-        q.Next = q.Items.Length == 0 ? BotRoutes.ScriptCount : routes!.Try(q.From, q.Items, q.Chest, q.To, q.Frames, q.Script, q.Next, RouteSteps);
+        q.Next = q.Items.Length == 0 ? BotRoutes.ScriptCount : routes!.Try(q.From, q.Items, q.Chest, q.To, q.Frames, q.Script, q.Next, RouteSteps, q.Live);
         if (q.Next < BotRoutes.ScriptCount) return;
         var answer = new ItemRoute[q.Items.Length];
         for (int k = 0; k < answer.Length; k++) answer[k] = new ItemRoute { Position = q.Items[k], Chest = q.Chest[k], Frames = q.Frames[k], Script = q.Script[k] };

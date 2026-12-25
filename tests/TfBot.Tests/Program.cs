@@ -199,7 +199,9 @@ static class Program
         // The manifest.
         Refused("bot.json not JSON", () => TfBotReader.Read(Zip(("bot.json", Encoding.UTF8.GetBytes("{nope")))), "not UTF-8 JSON");
         Refused("a duplicate key", () => TfBotReader.Read(Zip(("bot.json", Encoding.UTF8.GetBytes("{\"format\":\"tfbot/1\",\"format\":\"tfbot/1\"}")))), "twice");
-        Refused("format tfbot/2", () => TfBotReader.Read(With(m => m["format"] = "tfbot/2")), "format");
+        Refused("format tfbot/2", () => TfBotReader.Read(With(m => m["format"] = "tfbot/2")), "needs a newer TF.Bots");
+        Refused("format tfbot/0", () => TfBotReader.Read(With(m => m["format"] = "tfbot/0")), "format is not");
+        Refused("format tfbot/-2", () => TfBotReader.Read(With(m => m["format"] = "tfbot/-2")), "format is not");
         Refused("no format", () => TfBotReader.Read(With(m => m.Remove("format"))), "format");
         Refused("an upper-case id", () => TfBotReader.Read(With(m => m["id"] = "Lili.Oracle")), "id");
         Refused("an id without author", () => TfBotReader.Read(With(m => m["id"] = "oracle")), "id");

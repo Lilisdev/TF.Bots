@@ -9,7 +9,7 @@ namespace TF.Bots.Core;
 /// <summary>The level's dangers for a network that has no input for them (SYNAPSE, ECHO: docs/decor.md). It only speaks when the
 /// network's own buttons leave no way out: held for the decision, then whatever simple move follows, the archer dies of the
 /// level. The decision then becomes the one the network likes best among those that live (else that live longest). SHOOT stays
-/// the network's. Without a danger in the level nothing is read and nothing changes.</summary>
+/// the network's, as is any choice after the dodge (ECHO's aim). Without a danger in the level nothing is read and nothing changes.</summary>
 internal static class NeuralGuard
 {
     const int H = BotBoxes.Horizon;
@@ -48,7 +48,7 @@ internal static class NeuralGuard
         if (best >= H) return false;
         bool changed = false;
         Span<int> c = stackalloc int[NeuralBrain.Heads], keep = stackalloc int[NeuralBrain.Heads];
-        choice.CopyTo(keep); c[3] = choice[3];
+        choice[..NeuralBrain.Heads].CopyTo(keep); c[3] = choice[3];
         Span<float> likes = stackalloc float[36];
         for (int k = 0; k < 36; k++) likes[k] = logits[k % 3] + logits[3 + k / 3 % 3] + logits[6 + k / 9 % 2] + logits[10 + k / 18];
         // The network's favourites first: the first that lives through is the one.
@@ -88,7 +88,7 @@ internal static class NeuralGuard
     {
         // The network presses only when it decides: nothing may be counted on in between.
         int apart = Math.Max(repeat, 4 / repeat * repeat), pending = s.Pending.Count, waits = 0;
-        var trunk = new Run { Dies = H, Me = s.Me, Met = h.Start(), Jump = s.PrevJump, Dodge = s.PrevDodge };
+        var trunk = new Run { Dies = H, Me = s.Body ?? s.Me, Met = h.Start(), Jump = s.PrevJump, Dodge = s.PrevDodge };
         Span<Run> at = stackalloc Run[MostWaits];
         for (int wait = 0; wait <= LongestWait && waits < MostWaits; wait += apart)
         {
@@ -135,7 +135,7 @@ internal static class NeuralGuard
                 if (own < repeat && hands.Aim is { } aim) i.Aim = aim;
                 if (own < hands.Held || (choice[4] == 1 && own < hands.Hold)) i.DodgeCheck = true;
             }
-            i.JumpPressed = i.Jump && !run.Jump; i.DodgePressed = i.DodgeCheck && !run.Dodge; run.Jump = i.Jump; run.Dodge = i.DodgeCheck;
+            i.JumpPressed = i.Jump && !run.Jump; i.DodgePressed = i.DodgeCheck && (!run.Dodge || own == 0 && hands.Held > 0 && choice[4] == 1); run.Jump = i.Jump; run.Dodge = i.DodgeCheck;
             w.T = t; steps++;
             if (w.HasMovers && w.RiddenBy(run.Me.Pos.X - 4f, run.Me.Pos.X + 4f, run.Me.Pos.Y + 8f, t, out var carried) >= 0) run.Me.Pos += carried;
             if (w.HasMovers) w.T = t + 1;

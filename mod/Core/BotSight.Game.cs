@@ -12,7 +12,7 @@ namespace TF.Bots.Core;
 internal sealed class BotSight
 {
     internal struct Archer { public Player Who; public int Index; public SimArcher A; public BlastKind Blast; public ArrowKind Shot; }
-    internal struct Flight { public BotEyes.Arrow E; public int CannotHit; public bool Dangerous, Pickup, AntiGravity; public Vector2 Heading; }
+    internal struct Flight { public BotEyes.Arrow E; public int CannotHit; public bool Dangerous, Pickup, AntiGravity, Homes; public Vector2 Heading; }
     internal struct Patch { public Vector2 At, Half; public int From; public float Radius; }
 
     sealed class Record
@@ -57,7 +57,7 @@ internal sealed class BotSight
         foreach (var layer in level.Layers.Values)
             foreach (var piece in layer.GetList<Brambles>())
                 if (BotSearch.BramblePatch(piece) is Patch patch) r.Brambles.Add(patch);
-        foreach (var e in level[GameTags.TreasureChest]) if (e is TreasureChest c && c.State == TreasureChest.States.Closed) r.Chests.Add(c.Position);
+        foreach (var e in level[GameTags.TreasureChest]) if (BotLootGame.Closed(e)) r.Chests.Add(e.Position);
         foreach (var e in level[GameTags.PlayerCollectible]) if (e is Pickup && e.Collidable) r.Pickups.Add(e.Position);
     }
 
@@ -69,10 +69,10 @@ internal sealed class BotSight
             E = new BotEyes.Arrow
             {
                 Pos = a.Position, Speed = a.Speed, Counter = ArrowPath.ShootingCounter(a), Kind = kind, Flying = ArrowPath.Flying(a) || drilling, Owner = a.PlayerIndex,
-                Fuse = BotSearch.FuseLeft(a), Bounces = BotSearch.BouncesOf(a), Drill = kind != ArrowKind.Drill ? 0 : drilling ? 1 : a.HasDrilled ? 2 : 0,
+                Fuse = BotSearch.FuseLeft(a), Bounces = BotSearch.BouncesOf(a), Drill = BotSearch.DrillOf(a), TurnCd = BotSearch.TurnOf(a),
             },
             Heading = new Vector2((float)Math.Cos(a.Direction), (float)Math.Sin(a.Direction)),
-            CannotHit = a.CannotHit is Player p ? p.PlayerIndex : -1, Dangerous = a.Dangerous, Pickup = a.State is Arrow.ArrowStates.Stuck or Arrow.ArrowStates.LayingOnGround,
+            CannotHit = a.CannotHit is Player p ? p.PlayerIndex : -1, Dangerous = a.Dangerous && a is not ToyArrow, Homes = BotSearch.Homes(level, a), Pickup = BotLootGame.Lies(a),
             AntiGravity = a.PlayerIndex >= 0 && level.Session.MatchSettings.Variants.AntiGravityArrows[a.PlayerIndex],
         };
     }
@@ -111,14 +111,14 @@ internal sealed class BotSight
             for (int k = 0; k < Arrows.Count; k++)
             {
                 var a = Arrows[k]; float counter = a.E.Counter; int n = 0;
-                if (a.E.Owner != me.PlayerIndex) targets[n++] = me.Position;
-                foreach (var o in Others) if (o.Index != a.E.Owner && n < targets.Length) targets[n++] = o.A.Pos;
+                if (a.Homes && a.E.Owner != me.PlayerIndex) targets[n++] = me.Position;
+                if (a.Homes) foreach (var o in Others) if (o.Index != a.E.Owner && n < targets.Length) targets[n++] = o.A.Pos;
                 if (a.AntiGravity && a.E.Flying) a.E.Counter = 25f;
                 if (!BotEyes.Carry(world, ref a.E, targets.AsSpan(0, n), out bool stuck)) { Arrows.RemoveAt(k--); continue; }
                 if (a.AntiGravity) a.E.Counter = counter;
                 if (stuck)
                 {
-                    a.Pickup = true; a.Dangerous = false;
+                    a.Pickup = a.E.Fuse < 0 && a.E.Kind != ArrowKind.Bramble; a.Dangerous = false;
                     if (a.E.Kind == ArrowKind.Bramble) Brambles.Add(new Patch { At = a.E.Pos, Radius = BotSpecials.BrambleRadius, From = Math.Max(0, BotSpecials.BrambleDelay - (flight - f)) });
                 }
                 Arrows[k] = a;
@@ -148,6 +148,8 @@ internal sealed class BotSight
         }
         Chests.RemoveAll(c => BotEyes.Mine(at, c) && !Any(level[GameTags.TreasureChest], c, e => e is TreasureChest t && t.State == TreasureChest.States.Closed));
         Pickups.RemoveAll(c => BotEyes.Mine(at, c) && !Any(level[GameTags.PlayerCollectible], c, e => e is Pickup && e.Collidable));
+        // What it has already stays where it is.
+        Pickups.RemoveAll(c => Any(level[GameTags.PlayerCollectible], c, e => e is Pickup) && !Any(level[GameTags.PlayerCollectible], c, e => BotLootGame.Takes(e, me)));
     }
 
     static bool Any(List<Entity> list, Vector2 at, Func<Entity, bool> ok)

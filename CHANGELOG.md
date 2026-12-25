@@ -6,6 +6,7 @@
 - Without such a mod, TF.Bots no longer steps aside by itself when a network mod is installed: leave "Player 2 bot" on OFF there.
 - `.tfbot`: the brain kinds are written `tfbots.search`, `tfbots.neural` and `tfbots.echo`. The former names `hyperfold.*` are read for ever, as the same brains. **A TF.Bots before 0.3.0 does not know the new names**: write the former ones in a file meant for both. `TfBotReader.SearchKind` and the other constants hold the new names, and `Brain.Kind` always gives them.
 - The ids of the built-in bots in `BotRegistry` do not change.
+- `BotAnalysis.Danger` looks at every enemy, not only the nearest, and follows the moving blocks; `ArcherDanger.CrushIn` is new, nothing else in it changes. `Chances` weighs every enemy too.
 - Environment variables for tests begin with `TFBOTS_`, log lines with `[TF.Bots]`.
 - Options: a bot for each of the seats 2, 3 and 4, their reaction time (each bot's own, 0, 50 or 100 ms), and whether learning bots learn. The former "Player 2 bot" choice is kept.
 - The bots that search (ORACLE, WARDEN, BERSERK, SLEDGE, SWIRL, SHIMMER) foresee the level's dangers, every moving block and the floors: [docs/decor.md](docs/decor.md).
@@ -13,3 +14,5 @@
 - The co-op bot thinks on another core and gets ready while the archers cannot move; it makes the same plans. Whether the game's longest updates are shorter is not settled: 6 to 13 ms instead of 58 to 122 in five short matches each on a desktop, but 68 and 85 ms in two longer ones ([docs/speed.md](docs/speed.md)). Not measured on a phone.
 - Every bot sets off its own trigger arrows when an enemy is in the blast and neither it nor a teammate is. Not tried in the game yet.
 - Written, waiting for a server to be opened: sending local matches (asked once, no by default) and bot updates (signed, accepted by the player, the former version one option away).
+- Arrows, chests and items: what each bot sees of them is written down in [docs/things.md](docs/things.md). The searching bots now know that a prism arrow kills (they thought it harmless), that every arrow homes a little, how speed boots and wings move an archer. Bots no longer wait on an item the game will not give them, and see the bomb that comes out of a chest.
+- The searching bots think at any screen rate. At 75, 90, 100, 144 or 165 Hz they played by an older, simpler steering. Not tried in the game yet.

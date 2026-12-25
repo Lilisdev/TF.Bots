@@ -45,20 +45,20 @@ Reaction time: blocks and dangers are read as they are now, as blocks always wer
   next saves the archer, the choice it likes best among those that live is played instead. SHOOT is never touched; without a danger
   coming, the buttons are the network's. At most about 4,000 simulated frames a decision, one decision every 4 frames.
   In the model only, 300 drawn rooms of 10 s with three balls (`dotnet run --project tests/BotCore.Tests -- guard 300 500000`):
-  31 deaths instead of 222; with buttons 6 frames late, 33 instead of 214. Enemy arrows are not in that test. Those numbers are
-  SYNAPSE's: ECHO needs the game, only its aim and its held dodge are checked, and ECHO has not been tried against dangers.
-  In the game (`tests/e2e/decor.py --bot lili.nn-shaper`, 41 rounds each): 14.4 deaths of the level a minute without the guard,
-  5.1 with it. With the decision taken on time (`BotInput.FrameSlack`): 5.2, then 4.1 a minute, not proven (p 0.19).
-- Much of what still dies in the model is the cap on simulated frames: 50 deaths with a cap of 2,000, 31 with 4,000, 23 with
-  8,000 (buttons 6 frames late, without a cap: 15). The guard now simulates once the frames its tries share, and skips buttons
-  that leave the archer where others already did, so the same cap reaches further. Those counts were taken before this change;
-  the change itself has not been compiled, measured or run in the game.
+  21 deaths instead of 221; with buttons 6 frames late, 42 instead of 226. In 1,000 other rooms (seed 1): 75 for 740, 131 for 708. Enemy arrows are not in that test. Those numbers are SYNAPSE's: for ECHO only its
+  aim, its held dodge and that it answers on any drawn level are checked. In the real game, SYNAPSE over 41 rounds with the guard and 41 without: 5.1 deaths a minute by the level instead of 14.4
+  (chance under 0.001). It still dies in almost every round, mostly on spike balls. ECHO's guard has not been measured in the game.
+- Much of what still dies in the model is the cap on simulated frames (300 rooms, before the change below): 50 deaths with a cap of 2,000, 31 with
+  4,000, 23 with 8,000; buttons 6 frames late, 61, 33, 22, and 15 without a cap. The guard now simulates once the frames its tries share, and skips
+  buttons that leave the archer where others already did, so the same cap reaches further. In the game it now also knows walls (slide, wall jump,
+  ledge): it foresaw a plain fall there. `TFBOTS_PREVIEW=guardflat`: without them. Neither change has been measured or run in the game.
 
 - The co-op brain (Quest, Dark World) plays its moves against the same dangers and moving blocks as the search. Built only: it reads the
   game itself, so nothing but the real game can check it.
 - `BotTriggers`: no brain has an output for the button that sets off trigger arrows, so the mod presses it for every bot: when an enemy is in
   a blast now and a frame later, and neither the bot nor a teammate it can hurt is even pushed. In a dodge SHOOT sets them off too: held
-  back when the bot stands beside one. Not with a host's match or a button delay. Not run in the game.
+  back when the bot stands beside one. Not with a host's match or a button delay. In the game (25/12, ORACLE against itself, 13 rounds with
+  trigger arrows): 19 detonations, 11 enemies killed by them, no shooter by its own.
 
 - An enemy's trigger arrows are not avoided: two ways of foreseeing them were tried in the model (`dotnet run --project tests/BotCore.Tests --
   triggers 500 100000`), ORACLE against itself, 1,000 rounds each: 51.8 % +- 4.7, then 49.2 % +- 5.4 of the decided ones. Neither is on.
@@ -66,7 +66,8 @@ Reaction time: blocks and dangers are read as they are now, as blocks always wer
 ## Checks
 
 - Without the game: `dotnet run --project tests/BotCore.Tests`; `mutate.py` beside it breaks the core one line at a time.
-- Drawn levels nobody made (empty, full, no floor, crowds): every shipped bot but ECHO and the co-op one must answer (`AnyMap.cs`,
-  in the same checks; `dotnet run --project tests/BotCore.Tests -- anymap 2000` for more draws).
+- Drawn levels nobody made (empty, full, no floor, crowds): every shipped bot but the co-op one must answer, and ECHO past its
+  reading of the game, on a network with drawn weights (`AnyMap.cs`,
+  in the same checks; `dotnet run --project tests/BotCore.Tests -- anymap 2000 [ECHO.hfnn]` for more draws, and ECHO's own network).
 - In the game: `TFBOTS_BOT_CHECK=1` compares each prediction with the truth 20 frames later (`bot check: decor ...`);
   `tests/e2e/decor.py` counts the deaths in a level full of dangers, before and after.

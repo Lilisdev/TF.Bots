@@ -80,9 +80,11 @@ internal sealed class NovaBot : TF.Bots.IBotBrain
             bool lit = BotSearch.FuseLeft(a) >= 0;
             // A stuck plain arrow is scenery (a pickup); a stuck bomb with a fuse is still a threat.
             if (flying || lit) w.AddThreat(kind, a.Position, flying ? a.Speed : Vector2.Zero);
-            else if (a.State is Arrow.ArrowStates.Stuck or Arrow.ArrowStates.LayingOnGround && kind is not (ArrowKind.Bolt or ArrowKind.Laser or ArrowKind.Bramble))
+            else if (BotLootGame.Lies(a) && kind is not (ArrowKind.Bolt or ArrowKind.Laser or ArrowKind.Bramble))
                 w.LooseArrows.Add(a.Position);
         }
+        // The bomb out of a chest: a lit one, whoever lit it.
+        foreach (var e in level[GameTags.LightSource]) if (e is BombPickup) w.AddThreat(ArrowKind.Bomb, e.Position, Vector2.Zero);
 
         w.Enemies.Clear(); w.ArmedEnemies.Clear();
         foreach (var e in level[GameTags.Player])

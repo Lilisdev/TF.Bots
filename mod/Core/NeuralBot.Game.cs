@@ -77,7 +77,7 @@ internal sealed class NeuralBot : TF.Bots.IBotBrain
     SimArcher expected; bool expects;
     void Record(in TF.Bots.BotView view, float tm, int t)
     {
-        var me = view.Me; var a = Snapshot(me); var ring = Rings[view.Index];
+        var me = view.Me; var a = flat ? Snapshot(me) : BotSearch.SnapshotFull(me); var ring = Rings[view.Index];
         if (ring.Count > 40) ring.RemoveAt(0);
         var inv = System.Globalization.CultureInfo.InvariantCulture;
         var h = new BotHazards(); h.Read(view.Level, BotWorld.For(view.Level), null);
@@ -93,6 +93,9 @@ internal sealed class NeuralBot : TF.Bots.IBotBrain
         expected = a; BotSim.Step(w, ref expected, i, out _); expects = true;
     }
 
+    /// <summary>Trials only (TFBOTS_PREVIEW=guardflat): the guard without the archer's walls, as before.</summary>
+    static readonly bool flat = (Environment.GetEnvironmentVariable("TFBOTS_PREVIEW") ?? "").Contains("guardflat");
+
     NeuralScene Fill(in TF.Bots.BotView view, float tm)
     {
         var level = view.Level; var me = view.Me;
@@ -101,8 +104,8 @@ internal sealed class NeuralBot : TF.Bots.IBotBrain
         scene.Paths = BotPaths.For(level);
         scene.Me = Snapshot(me);
         // The level's dangers, seen at once as the blocks are (docs/decor.md).
-        dangers.Read(level, scene.World, null);
-        scene.Hazards = dangers; scene.Seat = me.PlayerIndex;
+        dangers.Read(level, scene.World, null, true);
+        scene.Hazards = dangers; scene.Seat = me.PlayerIndex; if (!flat) scene.Body = BotSearch.SnapshotFull(me);
         scene.RoundTime = Math.Min(1f, frame / (float)RoundFrames);
         Span<int> foeIndex = stackalloc int[NeuralScene.MaxFoes];
         if (lag > 0) { FillSeen(level, me, foeIndex); return Pending(tm); }
@@ -116,7 +119,7 @@ internal sealed class NeuralBot : TF.Bots.IBotBrain
         {
             if (e is not Arrow arrow) continue;
             bool flying = ArrowPath.Flying(arrow);
-            if (!flying && arrow.State != Arrow.ArrowStates.Stuck && arrow.State != Arrow.ArrowStates.LayingOnGround) continue;
+            if (!flying && !BotLootGame.Lies(arrow)) continue;
             var a = new NeuralArrow
             {
                 Pos = arrow.Position, Speed = arrow.Speed, Counter = ArrowPath.ShootingCounter(arrow), Flying = flying,

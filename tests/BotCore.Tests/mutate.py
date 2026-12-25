@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Breaks the core one line at a time, in a scratch copy: BotCore.Tests must fail each time, by a check of its own (a build error
-or a crash does not count). Usage: mutate.py [command that runs dotnet, default: dotnet]"""
+or a crash does not count). Usage: mutate.py [command that runs dotnet, default: dotnet]; MUTANTS=text: only those of that file or check."""
+import os
 import shutil
 import subprocess
 import sys
@@ -8,6 +9,7 @@ import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+ONLY = os.environ.get('MUTANTS', '')
 DOTNET = sys.argv[1:] or ['dotnet']
 C = 'mod/Core/'
 # file, line, replacement, the check that must fail (part of its text)
@@ -36,10 +38,25 @@ MUTANTS = [
     ('NeuralBrain.cs', 'if (FoeCount < MaxFoes) Foes', 'Foes', 'the policy network gives buttons'),
     ('Nova.cs', 'world.Enemies.Count > 0 ? Nearest(state, world.Enemies) : new Vector2(state.X, state.Y)', 'Nearest(state, world.Enemies)', 'NOVA gives buttons'),
     ('NeuralGuard.cs', 'hands.Aim is { } aim) i.Aim = aim;', 'hands.Aim is { } aim) i.Aim = -aim;', 'goes where it aims'),
+    ('NeuralGuard.cs', ' || own == 0 && hands.Held > 0 && choice[4] == 1', '', 'the dodge is pressed anew'),
     ('NeuralGuard.cs', 'own < hands.Held || ', '', 'still held is not a new dodge'),
     ('BotTriggers.cs', 'return !Hurts(w, blasts, friends);', 'return true;', 'not with the bot beside them'),
     ('BotTriggers.cs', ' || BotBlast.Pushes(w, blast, next, false, a.Ducking)', '', 'rushing into the blast'),
     ('BotTriggers.cs', ' && BotBlast.Kills(w, blast, next, false, a.Ducking)', '', 'already leaving'),
+    ('BotDanger.cs', 'w.T = t;\n                // A seeking', '// A seeking', 'for the second arrow too'),
+    ('BotDanger.cs', '        w.T = t + 1;\n    }', '    }', 'carries the archer over'),
+    ('EchoMind.cs', 'draw ??= new Random(seed)', 'draw = new Random(seed)', 'draws of its own'),
+    ('EchoMind.cs', 'x[i] = Math.Clamp(x[i], -8f, 8f);', 'x[i] = 1f / x[i] - 1f / x[i];', 'ECHO gives buttons'),
+    ('NeuralGuard.cs', 'choice[..NeuralBrain.Heads].CopyTo(keep)', 'choice.CopyTo(keep)', 'ECHO gives buttons'),
+    ('EchoHands.cs', 'undrawn = 0; return false;', 'return true;', 'lost in a dodge is let go'),
+    ('EchoHands.cs', ' || aiming)', ')', 'a drawn bow stays drawn'),
+    ('EchoHands.cs', 'again = chosen && left > 0;', 'again = false;', 'cuts the first short'),
+    ('BotRoutes.cs', 'if (t < BotBoxes.Horizon - 1) BotDanger.Ride(world, ref a, t);', '', 'a lift takes'),
+    ('BotRoutes.cs', 'var world = live ?? this.world;', 'var world = this.world;', 'a lift takes'),
+    ('BotRoutes.cs', '        world.T = keep;\n        return Scripts.Length;', '        return Scripts.Length;', 'the frame is put back'),
+    ('BotRace.cs', 'if (first < least)', 'if (rival < 0)', 'race: the enemy that gets there first'),
+    ('BotDanger.cs', '>= 0) a.Pos += carried;', '>= 0) { }', 'carries the archer over'),
+    ('BotDanger.cs', 'd.ShotIn = Math.Min(d.ShotIn, o.ShotIn); ', '', 'second enemy'),
     ('NeuralGuard.cs', 'if (best >= H) return false;', 'return false;', 'SYNAPSE among moving balls'),
     ('NeuralGuard.cs', 'if (lives <= best) continue;', 'if (lives >= best) continue;', 'SYNAPSE among moving balls'),
     ('NeuralGuard.cs', 'if (NeuralMask.Masked(mask, 2, c[2]) || NeuralMask.Masked(mask, 4, c[4])) continue;', '', 'a masked button stays unpressed'),
@@ -48,11 +65,46 @@ MUTANTS = [
     ('NeuralGuard.cs', 'own < 0 ? s.Pending[t] : ', '', 'buttons 6 frames late'),
     ('NeuralGuard.cs', 'n < Next.Length && best < H && steps < MaxSteps', 'n < Next.Length && best < H', 'SYNAPSE among moving balls'),
     ('NeuralGuard.cs', 'if (Same(tried[k], trunk)) return -1;', 'if (tried[k].T == trunk.T) return -1;', 'SYNAPSE among moving balls'),
+    ('NeuralGuard.cs', 's.Body ?? s.Me', 's.Me', 'the archer with its walls'),
     ('NeuralGuard.cs', 'var run = at[w];', 'var run = still;', 'SYNAPSE among moving balls'),
+    ('BotFrames.cs', 'since = Math.Max(0f, since - 1f);', 'since = 0f;', 'on a 144 Hz screen'),
+    ('BotFrames.cs', 'if (step >= 1f - Slack) { since = 0f; return true; }', '', 'nothing piles up'),
+    ('BotFrames.cs', 'if (since < 1f - Slack)', 'if (since < 1f)', 'a little short of a frame'),
+    ('BotLoot.cs', 'LootKind.Shield => !shield, ', '', 'a second shield'),
+    ('BotLoot.cs', 'LootKind.Wings => !wings, ', '', 'second wings'),
+    ('BotLoot.cs', 'LootKind.Boots => !boots, ', '', 'second boots'),
+    ('BotLoot.cs', 'LootKind.Arrows => room, ', '', 'arrows want room'),
+    ('BotLoot.cs', '=> !lit, ', '=> true, ', 'a lit bomb arrow'),
+    ('BotLoot.cs', 'ArrowKind.Bramble => !used, ', '', 'among its brambles'),
+    ('BotLoot.cs', 'ArrowKind.Trigger => !armed, ', '', 'still armed'),
+    ('BotLoot.cs', '(unpacking ? BombFuse : 0)', '0', '30 frames to come out'),
+    ('BotHazards.cs', 'k >= frame - 1 ? blastAt', 'true ? blastAt', 'a bomb kills who is near when'),
+    ('BotSpecials.cs', 'HomeTurn = MathF.PI / 90f', 'HomeTurn = 0f', 'a Normal arrow turns 2 degrees'),
+    ('BotSpecials.cs', 'targets, HomeRadius, HomeCone, LaserTurn, 5f)', 'targets, HomeRadius, HomeCone, HomeTurn, 5f)', 'a laser turns 1 degree'),
+    ('BotSpecials.cs', 'if (c < cosCone || ', 'if (', 'more than 40 degrees off'),
+    ('BotSpecials.cs', '|| (!through && !Sees(w, pos, d, dist))) continue;', ') continue;', 'toward one behind a wall'),
+    ('BotSpecials.cs', 'if (d.Y > 0f && w.ThruCrossed(x, x + 1f, y - d.Y / n, y, out _)) return false;', '', 'below a jump-through'),
+    ('BotSpecials.cs', '|| !Sees(w, pos, d, dist)) continue;\n            speed = d', ') continue;\n            speed = d', 'toward one it does not see'),
+    ('BotSpecials.cs', 'drill = 1; speed *= DrillStart;', 'drill = 1;', 'a drill goes slowly'),
+    ('BotSearch.cs', 'if (!Homing || !Reaches(k, counter, who, kind)) return;', 'return;', 'an arrow that homes kills'),
+    ('BotSearch.cs', 'best = far; to = d / l;', '', 'goes straight at it'),
+    ('BotSearch.cs', 'if (!PrismKills && (prismArrows', 'if ((prismArrows', 'prism: it kills'),
+    ('BotSearch.cs', 'if (PrismKills && (prismArrows & (1u << k)) != 0) BotSim.Cage(ref a); else ', '', 'prism: who catches it'),
+    ('BotSim.cs', 'if (a.CageLeft > 0) Caged(ref a);', '', 'does not leave the cage'),
+    ('BotSim.cs', 'a.CageLeft--;', '', 'until it breaks'),
+    ('BotSim.cs', 'if (a.Boots) run *= BootsRun;', '', 'speed boots'),
+    ('BotSim.cs', 'a.Wings && input.Jump && vy >= GlideFrom ? GlideFall : MaxFall', 'MaxFall', 'JUMP held glides'),
+    ('BotSim.cs', 'a.Speed.Y = FlapSpeed; a.CanVarJump = true; a.Flap = 1f;', '', 'is a flap'),
+    ('BotSim.cs', 'if (a.Speed.Y > 0f) a.Speed.X *= 1f - LandLoss * a.Speed.Y / MaxFall;', '', 'landing: a full fall'),
+    ('BotSim.cs', 'if (a.Held > 0) a.Held--; else Move', 'Move', 'hangs there 10 frames'),
+    ('BotSim.cs', 'if (walls != null && !a.Wings && moveX', 'if (walls != null && moveX', 'no sliding down'),
+    ('BotHazards.cs', 'if (frame >= BotBoxes.Horizon) return;', '', 'later than the bots look'),
 ]
 
 
 def main():
+    global MUTANTS
+    MUTANTS = [m for m in MUTANTS if ONLY in m[0] + m[3]]
     survivors = 0
     with tempfile.TemporaryDirectory(prefix='botcore-mutants-') as tmp:
         copy = Path(tmp) / 'repo'

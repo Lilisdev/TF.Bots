@@ -7,10 +7,11 @@ using TF.Bots.Core;
 namespace BotCore.Tests;
 
 /// <summary>ORACLE against itself in the bots' own model, both with trigger arrows (set off by BotTriggers' rule), one of them
-/// foreseeing the enemy's (ModelsSpecials with Trigger) or not. The model, not the game: a hint before a duel in the real game.</summary>
+/// foreseeing the enemy's (ModelsSpecials with Trigger) or not. The model, not the game: a hint before a duel in the real game.
+/// Also ("arrows"): with the arrows of a kind flying as the game's do (homing, aim lock, a prism's cage), one of the two knowing it or not.</summary>
 static class TriggerDuel
 {
-    sealed class Flying { public Vector2 Pos, Speed; public float Counter; public int Owner; public ArrowKind Kind; public bool Stuck, Live = true; }
+    sealed class Flying { public Vector2 Pos, Speed; public float Counter; public int Owner, Bounces, Drill, TurnCd, Age; public ArrowKind Kind; public bool Stuck, Live = true; }
 
     sealed class Side
     {
@@ -24,13 +25,17 @@ static class TriggerDuel
         BotMacro.Kind.Idle => 0, _ => 1,
     };
 
+    /// <summary>The "arrows" duel: the kind in the quivers (null: the "triggers" duel, straight arrows).</summary>
+    static ArrowKind? real;
+
     static BotSearch Oracle(TfBot.TfBotFile bot, bool foresees)
     {
         var s = new BotSearch { PlansFromNow = true }; var net = bot.Brain.ValueNet;
         BotSearchSetup.From(new TF.Bots.SearchBotSpec {
             Params = bot.Brain.Params, ValueNet = net != null ? bot.FileBytes[net.File] : null, ValueWeight = net?.Weight ?? 0f, ValueScale = net?.Scale ?? 1f, ValueTopK = net?.TopK ?? 0,
             ValueIncremental = net?.Incremental ?? false, Walls = bot.Brain.Models?.Walls, Blasts = bot.Brain.Models?.Blasts, Specials = bot.Brain.Models?.Specials }).Apply(s);
-        if (foresees) s.ModelsSpecials |= BotSearch.SpecialBit(ArrowKind.Trigger);
+        if (real != null) s.Homing = s.PrismKills = foresees;
+        else if (foresees) s.ModelsSpecials |= BotSearch.SpecialBit(ArrowKind.Trigger);
         return s;
     }
 
@@ -48,9 +53,11 @@ static class TriggerDuel
                 if (a.Stuck) s.AddPickup(a.Pos, false);
                 else
                 {
-                    path.Clear(); var p = a.Pos; var v = a.Speed; float c = a.Counter;
-                    for (int t = 0; t < BotSearch.H && BotSim.ArrowStep(w, ref p, ref v, ref c); t++) path.Add(p);
-                    index = s.AddArrow(path, who, a.Kind);
+                    path.Clear(); var p = a.Pos; var v = a.Speed; float c = a.Counter; var kind = s.Modelled(a.Kind);
+                    if (kind == ArrowKind.Normal) for (int t = 0; t < BotSearch.H && BotSim.ArrowStep(w, ref p, ref v, ref c); t++) path.Add(p);
+                    else BotSpecials.Predict(w, kind, p, v, c, a.Bounces, a.Drill, a.Age, a.TurnCd, new[] { a.Owner != seat ? me.A.Pos : foe.A.Pos }, BotSearch.H, path);
+                    index = s.AddArrow(path, who, a.Kind); if (kind == ArrowKind.Prism) s.MarkPrism(index);
+                    if (real != null) s.AddSeekingArrow(index, kind, a.Pos, a.Speed, a.Counter, a.Age, a.TurnCd, who, a.Bounces, a.Drill);
                 }
                 if (a.Kind == ArrowKind.Trigger && a.Live && (a.Stuck || index >= 0)) s.AddTrigger(index, a.Pos, who);
             }
@@ -74,21 +81,27 @@ static class TriggerDuel
         {
             Vector2 p; do p = new Vector2((k == 0 ? 10 : 170) + r.Next(140), 30 + r.Next(180)); while (w.SolidBox(p.X - 4f, p.Y - 6f, p.X + 4f, p.Y + 8f));
             side[k] = new Side { S = brains[k], A = new SimArcher { Pos = p, Facing = k == 0 ? 1 : -1, Walls = true } };
-            side[k].Quiver.AddRange(new[] { ArrowKind.Trigger, ArrowKind.Trigger, ArrowKind.Normal, ArrowKind.Normal });
+            side[k].Quiver.AddRange(real is { } all ? new[] { all, all, all } : new[] { ArrowKind.Trigger, ArrowKind.Trigger, ArrowKind.Normal, ArrowKind.Normal });
         }
         for (int f = 0; f < 1200; f++)
         {
             var i = new SimInput[2];
             for (int k = 0; k < 2; k++) { side[k].A.Arrows = side[k].Quiver.Count; i[k] = Think(w, paths, side[k], side[1 - k], k, arrows); }
             // The arrows first, then the archers.
-            foreach (var a in arrows) if (!a.Stuck) { w.T = 0; if (!BotSim.ArrowStep(w, ref a.Pos, ref a.Speed, ref a.Counter)) a.Stuck = true; }
+            foreach (var a in arrows)
+            {
+                if (a.Stuck) continue;
+                w.T = 0; a.Age++;
+                if (real != null ? !BotSpecials.Fly(w, a.Kind, ref a.Pos, ref a.Speed, ref a.Counter, ref a.Bounces, ref a.Drill, a.Age, new[] { side[1 - a.Owner].A.Pos }, ref a.TurnCd) : !BotSim.ArrowStep(w, ref a.Pos, ref a.Speed, ref a.Counter)) a.Stuck = true;
+            }
             for (int k = 0; k < 2; k++)
             {
                 w.T = 0; bool shot = BotSim.Step(w, ref side[k].A, i[k], out var from); ref var me = ref side[k].A;
                 me.Pos = new Vector2(BotWorld.WrapX(me.Pos.X), BotWorld.WrapY(me.Pos.Y));
                 if (!shot || side[k].Quiver.Count == 0) continue;
                 var dir = i[k].Aim == Vector2.Zero ? new Vector2(me.Facing, 0f) : BotSim.EightWay(i[k].Aim);
-                arrows.Add(new Flying { Pos = from + new Vector2(0f, -1f), Speed = dir * 4f, Counter = 25f, Owner = k, Kind = side[k].Quiver[0] }); side[k].Quiver.RemoveAt(0);
+                if (real != null) dir = Lock(w, dir, from + new Vector2(0f, -1f), side[1 - k].A.Pos);
+                arrows.Add(new Flying { Pos = from + new Vector2(0f, -1f), Speed = BotSpecials.ShotSpeed(real ?? ArrowKind.Normal, dir), Counter = 25f, TurnCd = real == ArrowKind.Bolt ? BotSpecials.BoltFirstTurn : 0, Owner = k, Kind = side[k].Quiver[0] }); side[k].Quiver.RemoveAt(0);
             }
             for (int n = arrows.Count - 1; n >= 0; n--)
             {
@@ -97,7 +110,7 @@ static class TriggerDuel
                 {
                     ref var me = ref side[k].A; float dx = Math.Abs(BotWorld.Delta(me.Pos.X - a.Pos.X, BotWorld.Width)), dy = BotWorld.Delta(a.Pos.Y - me.Pos.Y, BotWorld.Height);
                     bool take = a.Stuck ? !me.Dodging && dx <= 12f && dy >= -15f && dy <= 17f : a.Owner != k && me.Dodging && BotSim.ArrowHits(me.Pos, a.Pos);
-                    if (take) { side[k].Quiver.Add(a.Kind); arrows.RemoveAt(n); break; }
+                    if (take) { if (real == ArrowKind.Prism && !a.Stuck) BotSim.Cage(ref me); else side[k].Quiver.Add(a.Kind); arrows.RemoveAt(n); break; }
                     if (!a.Stuck && a.Owner != k && BotSim.ArrowHits(me.Pos, a.Pos)) { side[k].Dead = true; how = "arrow"; }
                 }
             }
@@ -118,9 +131,19 @@ static class TriggerDuel
         return -1;
     }
 
-    /// <summary>Pairs of rounds on the same level, seats exchanged.</summary>
-    internal static void Run(int pairs, int seed, bool a, bool b)
+    /// <summary>Player.FindAutoLockAngle, the referee's own.</summary>
+    static Vector2 Lock(BotWorld w, Vector2 dir, Vector2 from, Vector2 foe)
     {
+        var d = new Vector2(BotWorld.Delta(foe.X - from.X, BotWorld.Width), BotWorld.Delta(foe.Y - from.Y, BotWorld.Height)); float l = d.Length();
+        if (l <= 0f || l > 36f || (d.X * dir.X + d.Y * dir.Y) / l < Math.Cos(Math.PI * 13 / 36)) return dir;
+        for (float s = 4f; s < l; s += 4f) if (w.SolidAt(BotWorld.WrapX(from.X + d.X * s / l), BotWorld.WrapY(from.Y + d.Y * s / l))) return dir;
+        return d / l;
+    }
+
+    /// <summary>Pairs of rounds on the same level, seats exchanged.</summary>
+    internal static void Run(int pairs, int seed, bool a, bool b, ArrowKind? kind = null)
+    {
+        real = kind;
         var bot = AnyMap.Shipped().Single(x => x.Name == "ORACLE"); BotSearch sa = Oracle(bot, a), sb = Oracle(bot, b);
         int won = 0, lost = 0, drawn = 0; var by = new SortedDictionary<string, int>();
         for (int n = 0; n < pairs; n++)
@@ -132,6 +155,6 @@ static class TriggerDuel
                 string key = (mine ? "A by " : "B by ") + how; by[key] = by.GetValueOrDefault(key) + 1;
             }
         double p = won / (double)Math.Max(1, won + lost), e = 1.96 * Math.Sqrt(p * (1 - p) / Math.Max(1, won + lost));
-        Console.WriteLine($"triggers A {(a ? "foresees" : "blind")} B {(b ? "foresees" : "blind")}: A wins {won}, B {lost}, drawn {drawn}: {100 * p:0.0} % +- {100 * e:0.0} ({string.Join(", ", by.Select(x => $"{x.Key} {x.Value}"))})");
+        Console.WriteLine($"{(kind is { } k ? k + " arrows" : "triggers")} A {(a ? "foresees" : "blind")} B {(b ? "foresees" : "blind")}: A wins {won}, B {lost}, drawn {drawn}: {100 * p:0.0} % +- {100 * e:0.0} ({string.Join(", ", by.Select(x => $"{x.Key} {x.Value}"))})");
     }
 }

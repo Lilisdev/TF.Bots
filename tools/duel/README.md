@@ -6,7 +6,11 @@ frame, nothing drawn. About 7 s a round on our small server (25/12/2026), one pr
 - A **pair** is one level and one draw, played twice with the seats exchanged. The levels are drawn among all the Versus ones.
 - The number of pairs is fixed before. A is called stronger only if the whole 95 % interval of its score is above 50 %.
 - `--params-a Name=value` changes weights, `--reaction-a 50` the reaction time, `--preview chestrace` a trial of both.
-- Plans are made on the game's own thread (`botsync`): the result does not depend on how fast the machine is.
+- Plans are made on the game's own thread (`botsync`): a slow machine does not make a bot late.
+- **A round is not reproduced.** The same ten pairs played twice (25/12/2026, ORACLE against NOVA) had the same levels, but none of the 20 rounds went
+  the same way: 18 won, then 19. Why is not known. So the seed fixes the levels, not the rounds, and playing a pair again is a new draw.
+- `--keep DIR --minutes 10` plays a long duel in several runs: each part is kept, the same command again goes on, no score is told before the end.
+  Parts of another build, other weights or other draws are refused. Checks: `python3 tools/duel/duel_test.py`.
 - A round longer than three minutes is a draw; one that does not start stops the duel with an error.
 
 Not the same as a match at home: no human, one round at a time (the first round's chests), two players, no variant.
@@ -16,3 +20,8 @@ Not the same as a match at home: no human, one round at a time (the first round'
 `elo.py ORACLE:NOVA:d1.json "ORACLE 50 ms:NOVA:d2.json" ...` turns finished duels into a table, NOVA (0 ms) held at 1000. It takes duels of the
 real game only, refuses an unfinished one or a bot no duel links to NOVA, and gives a 95 % interval. Checks: `python3 tools/duel/elo_test.py`.
 No table is published yet: the duels against NOVA are not played. The Elo is that of these duels (two bots, one round at a time), not of a match against people.
+
+## Style
+
+`style.py DUEL.json RECORDS` tells what each bot did in a duel played with `--record RECORDS --out DUEL.json`: time near the middle, chests opened,
+arrows picked up, distance from the other. Checks: `python3 tools/duel/style_test.py`.

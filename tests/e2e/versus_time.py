@@ -9,6 +9,7 @@ import argparse
 import re
 import shutil
 import tempfile
+from collections import Counter
 from pathlib import Path
 
 import coop
@@ -25,7 +26,10 @@ def play(args, bot):
         mod.mkdir()
         for name in ('TfBotsE2E.Coop.dll', 'meta.json'):
             shutil.copy2(coop.COOP / name, mod / name)
-        run.settings(work, {'Kind': bot, 'Seat3': bot, 'Learn': False, 'SendMatches': False, 'LookForUpdates': False})
+        for file in args.file:
+            (work / 'game/Bots').mkdir(exist_ok=True)
+            shutil.copy2(file, work / 'game/Bots' / file.name)
+        run.settings(work, {'Kind': bot, 'Seat3': args.foe or bot, 'Learn': False, 'SendMatches': False, 'LookForUpdates': False})
         text = run.run_game(args, work / 'game', work / 'launcher', work / 'game.log', args.limit, {'E2E_COOP': str(args.seconds), 'E2E_VERSUS': '1', 'TFBOTS_PREVIEW': args.preview}, silence=150)
         shutil.copy2(work / 'game.log', f'versus-{bot}.log')
     finally:
@@ -35,6 +39,9 @@ def play(args, bot):
     for line in re.findall(r'\[coop\] (long update .*)', text)[:12]:
         if 'before the bots move' not in line:
             print('  ' + line)
+    ends = Counter(re.findall(r'echo aim P2 ended: (\w+)', text))
+    if ends:
+        print(f'  presses of SHOOT {len(re.findall("bot P2 presses SHOOT", text))}, aims ended by {dict(ends)}')
     for line in [l for l in text.splitlines() if l.startswith('[TF.Bots] bot: ') or '[e2e] FAIL' in l][:3]:
         print('  ' + line[:300])
     return bool(m)
@@ -48,7 +55,9 @@ def main():
     p.add_argument('--seconds', type=int, default=30)
     p.add_argument('--limit', type=int, default=600)
     p.add_argument('--bots', default=','.join(run.shipped_ids()))
-    p.add_argument('--preview', default='')
+    p.add_argument('--foe', help='the other seat (default: the same bot)')
+    p.add_argument('--file', type=Path, action='append', default=[], help='a .tfbot put in the game\'s Bots folder')
+    p.add_argument('--preview', default='', help='echodump: also what became of the first seat\'s aims, for ECHO')
     args = p.parse_args()
     raise SystemExit(0 if all([play(args, bot) for bot in args.bots.split(',')]) else 1)
 

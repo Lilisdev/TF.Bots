@@ -14,18 +14,24 @@ internal enum ArrowKind { Normal, Bomb, SuperBomb, Laser, Bramble, Drill, Bolt, 
 /// forwards to them; its header lists what is modelled and approximated) and the search
 /// (BotSearch.ModelsSpecials), as BotBlast shares the bombs' blasts:
 /// - Laser: 5 px a frame, no gravity, bounces off solid tiles (per axis) <see cref="LaserBounces"/> times, then sticks.
-/// - Drill: a normal arrow that goes through the first solid it meets (3 px a frame inside it).
+/// - Drill: a normal arrow that goes through the first solid it meets: 1.2 px a frame there, 0.05 more each frame up to 3, then
+///   out at 4 px a frame for 15 frames before gravity.
 /// - Bramble: flies as a normal arrow; where it sticks, a patch (a diamond of <see cref="BrambleRadius"/>
 ///   px around that point) from <see cref="BrambleDelay"/> frames on, deadly to any archer not dodging.
 /// - Bolt: 4 px a frame, no gravity; turns toward an archer within 80 px and 30° by 1° a frame, and
 ///   snaps 90° toward one within 160 px and 24° of the turned direction (then every 5 frames).
 /// - Feather: 6 px a frame, no gravity, turns toward an archer within 70 px and 40° by 3° a frame,
 ///   and wiggles sideways (0.4 px × a 30-frame sine).
-/// Every other kind flies as a normal arrow (BotSim.ArrowStep).</summary>
+/// Every other kind flies as a normal arrow (BotSim.ArrowStep). And every arrow homes: before gravity takes it, it turns toward
+/// an archer it sees within 70 px and 40 degrees by 2 degrees a frame (a laser by 1), whoever shot it not included.</summary>
 internal static class BotSpecials
 {
-    public const int BrambleDelay = 8, BrambleLife = 600, LaserBounces = 8;
+    /// <summary>From where an arrow sticks to where it hurts: 8 frames of delay at the least, then 20 of growing.</summary>
+    public const int BrambleGrowth = 20, BrambleDelay = 8 + BrambleGrowth, BrambleLife = 600, LaserBounces = 8;
     public const float BrambleRadius = 28f;
+    /// <summary>Any arrow's homing (Arrow.UpdateSeeking), a bolt's first frames without a sharp turn, and how a drill goes through a wall.</summary>
+    internal const float HomeRadius = 70f, HomeCone = 0.6981317f, HomeTurn = MathF.PI / 90f, LaserTurn = MathF.PI / 180f, DrillStart = 0.3f, DrillMax = 3f, DrillGain = 0.05f;
+    internal const int BoltFirstTurn = 6, DrillAfter = 15;
 
     /// <summary>A shot of kind <paramref name="k"/> along <paramref name="dir"/> (unit): its speed.</summary>
     public static Vector2 ShotSpeed(ArrowKind k, Vector2 dir) => dir * (k switch { ArrowKind.Laser => 5f, ArrowKind.Feather => 6f, _ => 4f });
@@ -42,6 +48,7 @@ internal static class BotSpecials
         {
             case ArrowKind.Laser:
             {
+                if (AnyWithin(pos, targets, HomeRadius)) Seek(w, pos, ref speed, targets, HomeRadius, HomeCone, LaserTurn, 5f);
                 var nx = new Vector2(BotWorld.WrapX(pos.X + speed.X), pos.Y);
                 if (Solid(w, nx)) { speed.X = -speed.X; if (++bounces >= LaserBounces) return false; nx = pos; }
                 var ny = new Vector2(nx.X, BotWorld.WrapY(nx.Y + speed.Y));
@@ -54,14 +61,14 @@ internal static class BotSpecials
                 float sp = 4f;
                 // No target within the snap's 160 px: neither turn can happen (only the cooldown runs).
                 if (!AnyWithin(pos, targets, 160f)) { if (turnCd > 0) turnCd--; return StraightStep(w, ref pos, speed); }
-                if (Seek(pos, ref speed, targets, 80f, MathF.PI / 6f, MathF.PI / 180f, sp)) { }
+                if (Seek(w, pos, ref speed, targets, 80f, MathF.PI / 6f, MathF.PI / 180f, sp)) { }
                 else if (turnCd > 0) turnCd--;
-                else if (Snap(pos, ref speed, targets, sp, true) || Snap(pos, ref speed, targets, sp, false)) turnCd = 5;
+                else if (Snap(w, pos, ref speed, targets, sp, true) || Snap(w, pos, ref speed, targets, sp, false)) turnCd = 5;
                 return StraightStep(w, ref pos, speed);
             }
             case ArrowKind.Feather:
             {
-                if (AnyWithin(pos, targets, 70f)) Seek(pos, ref speed, targets, 70f, 0.6981317f, MathF.PI / 60f, 6f);
+                if (AnyWithin(pos, targets, 70f)) Seek(w, pos, ref speed, targets, 70f, 0.6981317f, MathF.PI / 60f, 6f);
                 float len = speed.Length();
                 var perp = len > 0f ? new Vector2(-speed.Y / len, speed.X / len) : default;
                 float wiggle = MathF.Sin(age * 2f * MathF.PI / 30f) * 0.4f;
@@ -71,19 +78,27 @@ internal static class BotSpecials
             {
                 if (drill == 1)
                 {
-                    // Inside a solid: 3 px a frame along its flight until out of it.
+                    // Inside a solid, along its flight until its 6 x 6 box is out of it.
                     float l = speed.Length();
-                    var d = l > 0f ? speed * (3f / l) : default;
-                    pos = new Vector2(BotWorld.WrapX(pos.X + d.X), BotWorld.WrapY(pos.Y + d.Y));
-                    if (!Solid(w, pos)) drill = 2;
+                    if (l <= 0f) return false;
+                    if (l < DrillMax) { float faster = Math.Min(l + DrillGain, DrillMax); speed *= faster / l; l = faster; }
+                    if (AnyWithin(pos, targets, HomeRadius)) Seek(w, pos, ref speed, targets, HomeRadius, HomeCone, HomeTurn, l, through: true);
+                    pos = new Vector2(BotWorld.WrapX(pos.X + speed.X), BotWorld.WrapY(pos.Y + speed.Y));
+                    if (!w.SolidBox(pos.X - 3f, pos.Y - 3f, pos.X + 3f, pos.Y + 3f)) { drill = 2; speed *= 4f / l; counter = DrillAfter; }
                     return true;
                 }
-                var keep = pos; var ks = speed; float kc = counter;
+                if (counter > 0f && AnyWithin(pos, targets, HomeRadius)) Seek(w, pos, ref speed, targets, HomeRadius, HomeCone, HomeTurn, 4f, through: drill == 0);
                 if (BotSim.ArrowStep(w, ref pos, ref speed, ref counter)) return true;
-                if (drill == 0 && counter > 0f) { drill = 1; pos = keep; speed = ks; counter = kc; return Fly(w, kind, ref pos, ref speed, ref counter, ref bounces, ref drill, age, targets, ref turnCd); }
-                return false;
+                if (drill != 0) return false;
+                // Up to the wall, then into it.
+                float gone = speed.Length();
+                var one = gone > 0f ? speed / gone : default;
+                for (int k = 0; k < (int)gone && !Solid(w, new Vector2(BotWorld.WrapX(pos.X + one.X), BotWorld.WrapY(pos.Y + one.Y))); k++) pos = new Vector2(BotWorld.WrapX(pos.X + one.X), BotWorld.WrapY(pos.Y + one.Y));
+                drill = 1; speed *= DrillStart;
+                return gone > 0f;
             }
             default:
+                if (counter > 0f && AnyWithin(pos, targets, HomeRadius)) Seek(w, pos, ref speed, targets, HomeRadius, HomeCone, HomeTurn, 4f);
                 return BotSim.ArrowStep(w, ref pos, ref speed, ref counter);
         }
     }
@@ -141,11 +156,24 @@ internal static class BotSpecials
         return false;
     }
 
-    /// <summary>Turns <paramref name="speed"/> toward the nearest target within <paramref name="radius"/>
-    /// and <paramref name="cone"/> of its heading, by at most <paramref name="turn"/> (straight at it
-    /// when within the turn). Angles by dot and cross products, no atan2: the search flies a
+    /// <summary>No solid on the way to a target <paramref name="d"/> away, sampled every 5 px (nor a jump-through when it is below).</summary>
+    static bool Sees(BotWorld w, Vector2 from, Vector2 d, float dist)
+    {
+        int n = Math.Max(1, (int)(dist / 5f));
+        for (int i = 1; i <= n; i++)
+        {
+            float x = BotWorld.WrapX(from.X + d.X * i / n), y = BotWorld.WrapY(from.Y + d.Y * i / n);
+            if (i < n && w.SolidAt(x, y)) return false;
+            if (d.Y > 0f && w.ThruCrossed(x, x + 1f, y - d.Y / n, y, out _)) return false;
+        }
+        return true;
+    }
+
+    /// <summary>Turns <paramref name="speed"/> toward the target nearest to its heading (Arrow.FindSeekTarget) among those it sees
+    /// within <paramref name="radius"/> and <paramref name="cone"/>, by at most <paramref name="turn"/> (straight at it
+    /// when within the turn); a drill arrow sees <paramref name="through"/> the solids. Angles by dot and cross products, no atan2: the search flies a
     /// seeking shot again in every pair.</summary>
-    static bool Seek(Vector2 pos, ref Vector2 speed, ReadOnlySpan<Vector2> targets, float radius, float cone, float turn, float sp)
+    static bool Seek(BotWorld w, Vector2 pos, ref Vector2 speed, ReadOnlySpan<Vector2> targets, float radius, float cone, float turn, float sp, bool through = false)
     {
         float len = speed.Length();
         if (len <= 0f) return false;
@@ -155,9 +183,9 @@ internal static class BotSpecials
         {
             var d = Rel(pos, t);
             float dist = d.Length();
-            if (dist > radius || dist <= 0f || dist >= best) continue;
+            if (dist > radius || dist <= 0f) continue;
             float c = (u.X * d.X + u.Y * d.Y) / dist;
-            if (c < cosCone) continue;
+            if (c < cosCone || (best < float.MaxValue && c <= bestCos) || (!through && !Sees(w, pos, d, dist))) continue;
             best = dist; bestCos = c; bestCross = u.X * d.Y - u.Y * d.X; bestD = d;
         }
         if (best == float.MaxValue) return false;
@@ -168,8 +196,8 @@ internal static class BotSpecials
     }
 
     /// <summary>Snaps <paramref name="speed"/> straight at the first target within 160 px and 24° of
-    /// its heading turned 90° one way (<paramref name="plus"/>: +90°, y down) or the other.</summary>
-    static bool Snap(Vector2 pos, ref Vector2 speed, ReadOnlySpan<Vector2> targets, float sp, bool plus)
+    /// its heading turned 90° one way, 10 px away at least and in sight (<paramref name="plus"/>: +90°, y down) or the other.</summary>
+    static bool Snap(BotWorld w, Vector2 pos, ref Vector2 speed, ReadOnlySpan<Vector2> targets, float sp, bool plus)
     {
         float len = speed.Length();
         if (len <= 0f) return false;
@@ -179,7 +207,7 @@ internal static class BotSpecials
         {
             var d = Rel(pos, t);
             float dist = d.Length();
-            if (dist > 160f || dist <= 0f || (u.X * d.X + u.Y * d.Y) / dist < cosMax) continue;
+            if (dist > 160f || dist < 10f || (u.X * d.X + u.Y * d.Y) / dist < cosMax || !Sees(w, pos, d, dist)) continue;
             speed = d * (sp / dist);
             return true;
         }

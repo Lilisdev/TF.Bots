@@ -54,11 +54,14 @@ internal sealed class NeuralScene
     /// <summary>The level's dangers (null: none read) and the archer's seat: no input of the network, only NeuralGuard's.</summary>
     public BotHazards? Hazards;
     public int Seat = -1;
+    /// <summary>The archer with its walls (slide, wall jump, ledge) for NeuralGuard: <see cref="Me"/> goes without them, as in training.
+    /// Null: <see cref="Me"/>.</summary>
+    public SimArcher? Body;
 
     public void Clear()
     {
         FoeCount = 0; Arrows.Clear(); Pending.Clear(); PrevJump = PrevDodge = false;
-        Task = 0; Array.Clear(TaskBlock); Blast = false; Hazards = null; Seat = -1;
+        Task = 0; Array.Clear(TaskBlock); Blast = false; Hazards = null; Seat = -1; Body = null;
     }
 
     public void AddFoe(in SimArcher foe) { if (FoeCount < MaxFoes) Foes[FoeCount++] = foe; }
