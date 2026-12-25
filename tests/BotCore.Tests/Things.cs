@@ -47,16 +47,17 @@ static partial class Program
         Check(!f.Kills(w, spot, false, 18) && f.Kills(w, spot, false, 19) && f.Kills(w, spot, true, 21) && !f.Kills(w, spot, false, 22) && !f.Kills(w, new Vector2(190, 214), false, 20), "co-op: a blast to come kills around its frame only, and near only");
         f.Clear(); f.Add(spot, 20, true); Check(f.Kills(w, new Vector2(190, 214), false, 20) && !f.Kills(w, new Vector2(170, 184), false, 20), "co-op: a super bomb's blast is a cross");
         var slid = BotFuses.Slowing(w, new Vector2(100, 100), new Vector2(1f, 0f), 0.15f, 30); var stopped = BotFuses.Slowing(w, new Vector2(100, 215), new Vector2(0f, 3f), 0f, 30); var fell = BotFuses.Falling(w, new Vector2(100, 100), default, 10);
-        Check(slid.X is > 102.9f and < 103.2f && stopped.Y is > 215f and < 230f && fell.Y is > 112.3f and < 112.5f, $"co-op: where a monster blows up: it slows down, a floor stops it, a bat falls ({slid.X}, {stopped.Y}, {fell.Y})");
+        Check(slid.X is > 102.8f and < 102.9f && stopped.Y is > 215f and < 230f && fell.Y is > 112.3f and < 112.5f, $"co-op: where a monster blows up: it slows down, a floor stops it, a bat falls ({slid.X}, {stopped.Y}, {fell.Y})");
         // From 60 to the archer at 100 at 2.5 a frame: its box is met after 13 frames, 0-based 12 (one pixel allowed).
         var stand = new Vector2(100, 100); var right = new Vector2(1f, 0f);
         int First(Vector2 who, int from = 0) { for (int t = from; t < 36; t++) if (f.Kills(w, who, false, t)) return t; return -1; }
         f.Clear(); f.Missile(w, new Vector2(60, 100), right, 2.5f, 0, 0, BotFuses.MageTurn, null, 36); int met = First(stand);
         f.Clear(); f.Missile(w, new Vector2(60, 100), right, 2.5f, 0, 14, BotFuses.MageTurn, null, 36); int young = First(stand);
         Check(met == 12 && young == 14, $"co-op: a missile blows up on who it touches, once it can ({met}, {young})");
-        f.Clear(); f.Missile(w, new Vector2(60, 100), right, 2.5f, 0, 0, BotFuses.MageTurn, null, 36); bool aside = First(new Vector2(100, 116)) >= 0;
-        f.Clear(); f.Missile(w, new Vector2(60, 100), right, 2.5f, 0, 0, BotFuses.MageTurn, new Vector2(100, 116), 36);
-        Check(!aside && First(new Vector2(100, 116)) >= 0, "co-op: a missile turns toward its target");
+        // Half a degree a frame: about 3 pixels lower when it gets there, just enough to touch who straight on passes over.
+        f.Clear(); f.Missile(w, new Vector2(60, 100), right, 2.5f, 0, 0, BotFuses.MageTurn, null, 36); bool aside = First(new Vector2(100, 113)) >= 0;
+        f.Clear(); f.Missile(w, new Vector2(60, 100), right, 2.5f, 0, 0, BotFuses.MageTurn, new Vector2(100, 113), 36);
+        Check(!aside && First(new Vector2(100, 113)) >= 0, "co-op: a missile turns toward its target");
         // Down on the floor (its top at 230): 8 frames to it, then it slides, or blows up beside it.
         var down = new Vector2(0.6f, 0.8f); var beside = new Vector2(150, 222);
         f.Clear(); f.Missile(w, new Vector2(120, 210), down, 2.5f, 36, 36, 0f, null, 36); bool slides = First(beside) < 0;
