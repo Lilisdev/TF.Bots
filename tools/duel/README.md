@@ -11,6 +11,8 @@ frame, nothing drawn. About 7 s a round on our small server (25/12/2026), one pr
   the same way: 18 won, then 19. Why is not known. So the seed fixes the levels, not the rounds, and playing a pair again is a new draw.
 - `--keep DIR --minutes 10` plays a long duel in several runs: each part is kept, the same command again goes on, no score is told before the end.
   Parts of another build, other weights or other draws are refused. Checks: `python3 tools/duel/duel_test.py`.
+- `--learn` (with `--keep`): A learns the weights its file lists, from round to round and part to part, as a learning bot does at home; its score is
+  then that of a bot still trying things. To know what it gained, play `KEEP/LAST.live/duel.a/current.tfbot` against the file it began as, on other draws.
 - A round longer than three minutes is a draw; one that does not start stops the duel with an error.
 
 Not the same as a match at home: no human, one round at a time (the first round's chests), two players, no variant.

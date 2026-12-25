@@ -30,8 +30,8 @@ import run  # noqa: E402
 DUEL = REPO / 'tools/duel/Duel/bin/Release/net10.0'
 
 
-def renamed(src, dst, bot_id, params=None):
-    """The same bot under another id, so that two versions of one bot can meet."""
+def renamed(src, dst, bot_id, params=None, learns=False):
+    """The same bot under another id, so that two versions of one bot can meet. It keeps what it is unless it learns."""
     with zipfile.ZipFile(src) as z:
         entries = {n: z.read(n) for n in z.namelist()}
     m = json.loads(entries['bot.json'])
@@ -41,6 +41,8 @@ def renamed(src, dst, bot_id, params=None):
     m['modes'] = ['versus']
     if params:
         m['brain'].setdefault('params', {}).update(params)
+    if learns:
+        m['learning'] = {'mode': 'online', 'save_every_games': 1, 'keep_every': 1000000}
     entries['bot.json'] = json.dumps(m).encode()
     with zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) as z:
         for n, b in entries.items():
@@ -79,7 +81,11 @@ def play(args, first, pairs, number):
         for name in ('TfBotsDuel.dll', 'meta.json'):
             shutil.copy2(DUEL / name, mod / name)
         (work / 'game/Bots').mkdir()
-        renamed(args.a, work / 'game/Bots/a.tfbot', 'duel.a', params(args.params_a))
+        renamed(args.a, work / 'game/Bots/a.tfbot', 'duel.a', params(args.params_a), args.learn)
+        # What it learned before this part; a part played again starts from there too, never from half a part.
+        before, live = args.keep and args.keep / f'{first - args.part}.live', work / 'game/Bots/.live'
+        if args.learn and first:
+            shutil.copytree(before, live)
         renamed(args.b, work / 'game/Bots/b.tfbot', 'duel.b', params(args.params_b))
         shutil.copytree(Path(args.launcher).resolve().parent, work / 'launcher', ignore=shutil.ignore_patterns('Saves', 'Mods'))
         order = f'duel.a,duel.b,{first},{pairs},{args.seed},{args.reaction_a},{args.reaction_b}'
@@ -87,12 +93,19 @@ def play(args, first, pairs, number):
                             {**({'TFBOTS_RECORD': str(args.record.resolve())} if args.record else {}), 'TFBOTS_DUEL': order, 'TFBOTS_PREVIEW': ','.join(filter(None, ['botsync', args.preview]))}, end='[duel] done', display=100 + number, silence=120)
         if args.log:
             shutil.copy2(work / 'game.log', f'{args.log}.{number}')
+        if args.learn and '[duel] done' in text and (live / 'duel.a/current.tfbot').is_file():
+            args.keep.mkdir(parents=True, exist_ok=True)
+            after = args.keep / f'{first}.live'
+            shutil.rmtree(after, ignore_errors=True)
+            shutil.copytree(live, after)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     if '[harness] the game was killed by signal 9' in text or ('[harness] nothing said' in text and '[duel] round' not in text):
         return None
     if '[harness] nothing said' in text or '[duel] FAIL' in text or 'No supported FNA3D' in text or '[duel] ' not in text:
         raise SystemExit('ERROR: ' + '\n'.join([l for l in text.splitlines() if '[duel]' in l][-3:] or text.splitlines()[-5:]))
+    if args.learn and not (args.keep / f'{first}.live').is_dir():
+        raise SystemExit('ERROR: A learned nothing in this part')
     return (re.findall(r'\[duel\] round (\d+) ([01]) (a|b|draw) (\d+) (\S+) (\d+)', text),
             re.findall(r'\[duel\] death (\d+) ([01]) (a|b) (\w+) (a|b|-) (\d+)', text))
 
@@ -117,7 +130,7 @@ def order(args):
     """What the rounds depend on. A part kept from another duel, or from another build, is never mixed in."""
     def sha(path):
         return hashlib.sha256(Path(path).read_bytes()).hexdigest()
-    return {'a': sha(args.a), 'b': sha(args.b), 'params': [args.params_a, args.params_b], 'reaction': [args.reaction_a, args.reaction_b], 'preview': args.preview,
+    return {'a': sha(args.a), 'b': sha(args.b), 'params': [args.params_a, args.params_b], 'reaction': [args.reaction_a, args.reaction_b], 'preview': args.preview, 'learn': args.learn,
             'pairs': args.pairs, 'part': args.part, 'seed': args.seed, 'mod': sha(run.RELEASE / 'TF.Bots.dll'), 'tool': sha(DUEL / 'TfBotsDuel.dll')}
 
 
@@ -164,9 +177,12 @@ def main():
     p.add_argument('--out', type=Path)
     p.add_argument('--keep', type=Path, help='a folder that keeps each part played: the same command again goes on from there')
     p.add_argument('--minutes', type=float, default=0, help='with --keep: start no part after that long; exit 4 when some are left, without telling any score')
+    p.add_argument('--learn', action='store_true', help='A learns its params from round to round (docs/tfbot.md); with --keep and one job. What it learned: KEEP/LAST.live/duel.a/current.tfbot')
     args = p.parse_args()
     if args.minutes and not args.keep:
         p.error('--minutes needs --keep')
+    if args.learn and (not args.keep or args.jobs != 1):
+        p.error('--learn needs --keep and one job: each part goes on from what the one before learned')
     args.began, args.order = time.time(), order(args)
     parts = [(k, min(args.part, args.pairs - k), n) for n, k in enumerate(range(0, args.pairs, args.part))]
     with ThreadPoolExecutor(args.jobs) as pool:
@@ -180,6 +196,11 @@ def main():
         print(f'  {who.upper()} died of {cause} by {"the level" if by == "-" else "itself" if by == who else by.upper()}: {times}')
     wins = sum(r[2] == 'a' for r in rounds), sum(r[2] == 'draw' for r in rounds), sum(r[2] == 'b' for r in rounds)
     print(f'{n} pairs: A {wins[0]} won, {wins[1]} drawn, {wins[2]} lost; score {100 * mean:.1f} %, 95 % interval {100 * low:.1f} to {100 * high:.1f}; {sum(int(r[3]) for r in rounds) / len(rounds) / 60:.1f} s a round')
+    if args.learn:
+        now = args.keep / f'{parts[-1][0]}.live/duel.a/current.tfbot'
+        with zipfile.ZipFile(now) as z:
+            m = json.loads(z.read('bot.json'))
+        print(f'A learned from {m["lineage"]["games"]} rounds: ' + ', '.join(f'{k} {v:g}' for k, v in sorted(m['brain']['params'].items())) + f'  ({now})')
     result = {'pairs': n, 'asked': args.pairs, 'score': mean, 'low': low, 'high': high, 'seed': args.seed, 'rounds': rounds, 'deaths': deaths}
     if args.out:
         args.out.write_text(json.dumps(result))
