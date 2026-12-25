@@ -13,14 +13,18 @@ static class EchoChecks
         var h = new EchoHands(); bool held = false, aiming = false; int drawn = -1;
         for (int t = 0; t < 10 && drawn < 0; t++)
         {
-            bool now = h.Shoot(true, held, aiming);
+            bool now = h.Shoot(true, held, aiming, 0.99);
             if (now && !held && t >= 3) { aiming = true; drawn = t; }
             held = now;
         }
         check(drawn is >= 3 and <= 6, $"ECHO: a SHOOT lost in a dodge is let go and pressed again (drawn at {drawn})");
-        h = default; bool kept = true; for (int t = 0; t < 20; t++) kept &= h.Shoot(true, t > 0, t > 0);
+        h = default; bool kept = true; for (int t = 0; t < 20; t++) kept &= h.Shoot(true, t > 0, t > 0, EchoHands.LetGo);
         check(kept, "ECHO: a drawn bow stays drawn as long as it is chosen");
-        check(!h.Shoot(false, true, true), "ECHO: letting go shoots at once");
+        check(!h.Shoot(false, true, true, 0.99), "ECHO: letting go shoots at once");
+        // A network that always answers "held": the aims last as the recorded player's did (half of them 2 frames, nine in ten 4 at most).
+        var r = new Random(1); int aims = 4000, decisions = 0; h = default;
+        for (int n = 0; n < aims; n++) { h.Shoot(true, false, false, r.NextDouble()); do decisions++; while (h.Shoot(true, true, true, r.NextDouble())); }
+        check(h.Shoot(true, false, false, 0) && decisions / (double)aims is > 2.1 and < 2.4, $"ECHO: a drawn bow is let go as often as the player's ({decisions / (double)aims:0.00} decisions an aim)");
         // The recorded player's usual dodge: pressed, pressed again two frames later, held ten frames in all.
         h = default; bool one = h.Dodge(true, 2, out bool first), two = h.Dodge(true, 2, out bool second); int rows = 2; bool more = false;
         while (h.Dodge(false, 2, out bool again)) { rows++; more |= again; }

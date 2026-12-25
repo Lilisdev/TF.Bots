@@ -61,7 +61,7 @@ internal sealed class EchoMind
     {
         var b = Pick(net.Forward(act), scene);
         b.DodgeCheck = hands.Dodge(b.DodgeCheck, Repeat, out dodgeAgain);
-        b.Shoot = hands.Shoot(b.Shoot, current.Shoot, aiming);
+        b.Shoot = hands.Shoot(b.Shoot, current.Shoot, aiming, draw!.NextDouble());
         return current = b;
     }
 
