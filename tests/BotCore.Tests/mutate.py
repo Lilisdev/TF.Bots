@@ -21,6 +21,8 @@ MUTANTS = [
     ('BotMotion.cs', 'float t = !up ? 20f * MathF.Cbrt(done)', 'float t = !up ? 20f * done', 'its time read'),
     ('BotMotion.cs', 'ground ? 0.2f : 0.02f', '0.02f', 'on the ground slides and stops'),
     ('BotMotion.cs', 'at.X + speed.X + 4f, at.Y + 8f)) speed.X = 0f; else ', 'at.X + speed.X + 4f, at.Y + 8f)) { } ', 'against a wall'),
+    ('BotHazards.cs', 'y1 - a.Speed.Y - head <= 6f', 'y1 - a.Speed.Y - head <= -60f', 'who lands on it kills it'),
+    ('BotGhost.cs', 'far[n] = far[c] + 1', 'far[n] = 1', 'flies round a wall'),
     ('BotMotion.cs', 'angle = dir > 0 ?', 'angle = dir < 0 ?', 'spikeball: from the top'),
     ('BotHazards.cs', 'if (what == HazardKind.Explosive || !a.Dodging) return true;', 'if (!a.Dodging) return true;', 'an exploding ball'),
     ('BotHazards.cs', 'if (Spares(m, seat)) continue;', '', 'spares one seat'),

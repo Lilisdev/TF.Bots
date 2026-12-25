@@ -45,6 +45,8 @@ static class StartPatch
         MainMenu.CurrentMatchSettings = MatchSettings.GetDefaultVersus();
         // E2E_BODIES=1: every body blows up a second after the death.
         if (Environment.GetEnvironmentVariable("E2E_BODIES") == "1") { MainMenu.CurrentMatchSettings.Variants.ExplodingCorpses.Value = true; ThingsMod.Say("bodies blow up: " + MainMenu.CurrentMatchSettings.Variants.ExplodingCorpses[1]); }
+        // E2E_GHOSTS=1: dead archers come back as ghosts.
+        if (Environment.GetEnvironmentVariable("E2E_GHOSTS") == "1") { MainMenu.CurrentMatchSettings.Variants.ReturnAsGhosts.Value = true; ThingsMod.Say("ghosts: " + MainMenu.CurrentMatchSettings.Variants.ReturnAsGhosts[1]); }
         new Session(MainMenu.CurrentMatchSettings).StartGame();
     }
 }

@@ -111,6 +111,22 @@ internal static class BotMotion
         return k;
     }
 
+    /// <summary>A ghost that keeps the way it goes: a dash slows to its fastest flight, a wall stops it (box 8 by 8).</summary>
+    public static void Drift(BotWorld w, Vector2 at, Vector2 speed, Span<Vector2> path)
+    {
+        const float Fastest = 2.8f;
+        int keep = w.T;
+        for (int k = 0; k < path.Length; k++)
+        {
+            w.T = Math.Min(k, BotBoxes.Horizon - 1);
+            float fast = speed.Length(); if (fast > Fastest) speed *= Math.Max(Fastest, fast - 0.4f) / fast;
+            if (w.SolidBox(at.X + speed.X - 4f, at.Y - 4f, at.X + speed.X + 4f, at.Y + 4f)) speed.X = 0f; else at.X = BotWorld.WrapX(at.X + speed.X);
+            if (w.SolidBox(at.X - 4f, at.Y + speed.Y - 4f, at.X + 4f, at.Y + speed.Y + 4f)) speed.Y = 0f; else at.Y = BotWorld.WrapY(at.Y + speed.Y);
+            path[k] = at;
+        }
+        w.T = keep;
+    }
+
     /// <summary>Where a body is after <paramref name="frames"/> frames: it slides, slows down and falls (its box 8 by 8, from its position
     /// down). The slip off a ledge and off another body are left out: a few pixels.</summary>
     public static Vector2 Body(BotWorld w, Vector2 at, Vector2 speed, int frames)

@@ -30,6 +30,9 @@ internal sealed partial class BotHazards
     static Level? shakingIn;
 
     static readonly System.Reflection.FieldInfo? bodyLit = AccessTools.Field(typeof(PlayerCorpse), "explodingCounter");
+    static readonly FieldInfo? ghostDelay = Of(typeof(PlayerGhost), "killDelayCounter");
+    /// <summary>Trials only (TFBOTS_PREVIEW=ghostblind): dead archers come back as ghosts not feared, as before.</summary>
+    static readonly bool GhostBlind = (Environment.GetEnvironmentVariable("TFBOTS_PREVIEW") ?? "").Contains("ghostblind");
     /// <summary>Trials only (TFBOTS_PREVIEW=bodyblind): bodies that blow up not foreseen, as before.</summary>
     static readonly bool BodyBlind = (Environment.GetEnvironmentVariable("TFBOTS_PREVIEW") ?? "").Contains("bodyblind");
 
@@ -98,6 +101,15 @@ internal sealed partial class BotHazards
                     Add(HazardKind.Deadly, path, l, t, r, b, Safe(level, body.KillerIndex));
                     break;
                 case ChaliceGhost ghost: Ghost(level, ghost); break;
+                // Not while it appears (it touches nobody), nor for its first half second (it only pushes).
+                case PlayerGhost ghost when !GhostBlind && ghost.State is 1 or 2:
+                {
+                    int wait = (int)MathF.Ceiling(Get(ghostDelay, ghost, null as Counter)?.Value ?? 0f); if (wait >= path.Length) break;
+                    BotMotion.Drift(world, ghost.Position, ghost.Speed, path);
+                    for (int k = 0; k < wait; k++) path[k] = new Vector2(ghost.X, -1000f);
+                    Add(HazardKind.Ghost, path, l, t, r, b, Friends(level, ghost));
+                    break;
+                }
             }
         }
         foreach (var e in level[GameTags.LightSource])
@@ -117,6 +129,14 @@ internal sealed partial class BotHazards
                     if (blasts != null) blasts(where, left); else AddBomb(where, left);
                 }
         if (bombs && blasts == null) foreach (var e in level[GameTags.Arrow]) if (e is Arrow a && BotSearch.FuseLeft(a) is >= 0 and < BotBoxes.Horizon) AddBomb(BotSearch.BlastOf(level, world, a), BotSearch.FuseLeft(a));
+    }
+
+    /// <summary>The seats of a ghost's own team: it pushes them, whatever the friendly fire.</summary>
+    static uint Friends(Level level, PlayerGhost ghost)
+    {
+        uint safe = 0;
+        if (ghost.Allegiance != Allegiance.Neutral) foreach (var e in level[GameTags.Player]) if (e is Player p && p.Allegiance == ghost.Allegiance) safe |= 1u << p.PlayerIndex;
+        return safe;
     }
 
     /// <summary>The seats the owner of a danger cannot hurt (no friendly fire).</summary>

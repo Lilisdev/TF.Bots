@@ -20,6 +20,8 @@ internal enum HazardKind : byte
     FallingIcicle,
     /// <summary>A hanging orb: the archer bounces off it, once (the orb falls).</summary>
     Orb,
+    /// <summary>A dead archer come back as a ghost (a variant): kills as the first, but the archer that lands on it kills it and bounces.</summary>
+    Ghost,
 }
 
 /// <summary>The dangers of a level over the horizon, frame t being where a thing is when the archer has made its move t + 1.
@@ -106,6 +108,19 @@ internal sealed partial class BotHazards
                 if (a.Speed.Y >= 0f && y1 - a.Speed.Y <= top + 10f) a.Pos.Y += Math.Clamp(top - y1, -4f, 4f);
                 BotSim.Bounce(ref a, moveX);
                 return false;
+            }
+            if (what == HazardKind.Ghost)
+            {
+                int g = Boxes.SourceOf(m);
+                if (g < 64 && (met.Dropped >> g & 1ul) != 0) continue;
+                // Enemy.PlayerBounceCheck: from above, by where the ghost was before it moved.
+                float head = Boxes.Top(m, Math.Max(0, t - 1));
+                if (y1 - a.Speed.Y - head <= 6f)
+                {
+                    if (g < 64) met.Dropped |= 1ul << g;
+                    a.Pos.Y += Math.Clamp(Boxes.Top(m, t) - y1, -4f, 4f); BotSim.Bounce(ref a, moveX);
+                    return false;
+                }
             }
             if (what == HazardKind.FallingOrb && a.Pos.Y <= Boxes.Top(m, t) + 6f) continue;
             if (what == HazardKind.FallingIcicle && Boxes.Bottom(m, Math.Max(0, t - 1)) >= a.Pos.Y - a.Speed.Y - 2f) continue;
