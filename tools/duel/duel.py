@@ -9,6 +9,7 @@ Build first: mod, tools/duel/Duel. Run it inside a network namespace, as tests/e
 """
 import argparse
 import fcntl
+import hashlib
 import json
 import math
 import os
@@ -57,10 +58,11 @@ def part(args, first, pairs, number):
         with open(args.lock or os.devnull, 'a') as turn:
             if args.lock:
                 fcntl.flock(turn, fcntl.LOCK_EX)
-            rounds = play(args, first, pairs, number)
-        if rounds is not None:
+            played = play(args, first, pairs, number)
+        if played is not None:
+            rounds, deaths = played
             print(f'pairs {first} to {first + pairs - 1}: {sum(r[2] == "a" for r in rounds)} won, {sum(r[2] == "b" for r in rounds)} lost', flush=True)
-            return rounds
+            return {'rounds': rounds, 'deaths': deaths}
         print(f'pairs {first} to {first + pairs - 1}: lost to the machine, played again', flush=True)
         time.sleep(30)
     raise SystemExit('ERROR: the game does not live long enough here')
@@ -91,8 +93,8 @@ def play(args, first, pairs, number):
         return None
     if '[harness] nothing said' in text or '[duel] FAIL' in text or 'No supported FNA3D' in text or '[duel] ' not in text:
         raise SystemExit('ERROR: ' + '\n'.join([l for l in text.splitlines() if '[duel]' in l][-3:] or text.splitlines()[-5:]))
-    args.deaths.extend(re.findall(r'\[duel\] death (\d+) ([01]) (a|b) (\w+) (a|b|-) (\d+)', text))
-    return re.findall(r'\[duel\] round (\d+) ([01]) (a|b|draw) (\d+) (\S+) (\d+)', text)
+    return (re.findall(r'\[duel\] round (\d+) ([01]) (a|b|draw) (\d+) (\S+) (\d+)', text),
+            re.findall(r'\[duel\] death (\d+) ([01]) (a|b) (\w+) (a|b|-) (\d+)', text))
 
 
 def judge(rounds):
@@ -109,6 +111,33 @@ def judge(rounds):
     m = sum(more) / len(more)
     half = 1.96 * math.sqrt(sum((s - m) ** 2 for s in more) / (len(more) - 1) / len(more))
     return n, mean, max(0.0, m - half), min(1.0, m + half)
+
+
+def order(args):
+    """What the rounds depend on. A part kept from another duel, or from another build, is never mixed in."""
+    def sha(path):
+        return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    return {'a': sha(args.a), 'b': sha(args.b), 'params': [args.params_a, args.params_b], 'reaction': [args.reaction_a, args.reaction_b], 'preview': args.preview,
+            'pairs': args.pairs, 'part': args.part, 'seed': args.seed, 'mod': sha(run.RELEASE / 'TF.Bots.dll'), 'tool': sha(DUEL / 'TfBotsDuel.dll')}
+
+
+def kept(args, first, pairs, number):
+    """The part from the disk if it was played before, else played now and kept; None: no time left to start it."""
+    file = args.keep / f'{first}.json' if args.keep else None
+    if file and file.is_file():
+        d = json.loads(file.read_text())
+        if d['order'] != args.order:
+            raise SystemExit(f'ERROR: {file} is from another duel or another build: choose another folder')
+    else:
+        if args.minutes and time.time() - args.began > args.minutes * 60:
+            return None
+        d = {'order': args.order, **part(args, first, pairs, number)}
+        if file:
+            args.keep.mkdir(parents=True, exist_ok=True)
+            new = file.with_suffix('.new')
+            new.write_text(json.dumps(d))
+            new.replace(file)
+    return d
 
 
 def main():
@@ -133,17 +162,25 @@ def main():
     p.add_argument('--log', help='keep the game logs under this name')
     p.add_argument('--record', type=Path, help='write each round won as a match (tfmatch) in this folder')
     p.add_argument('--out', type=Path)
+    p.add_argument('--keep', type=Path, help='a folder that keeps each part played: the same command again goes on from there')
+    p.add_argument('--minutes', type=float, default=0, help='with --keep: start no part after that long; exit 4 when some are left, without telling any score')
     args = p.parse_args()
-    args.deaths = []
+    if args.minutes and not args.keep:
+        p.error('--minutes needs --keep')
+    args.began, args.order = time.time(), order(args)
     parts = [(k, min(args.part, args.pairs - k), n) for n, k in enumerate(range(0, args.pairs, args.part))]
     with ThreadPoolExecutor(args.jobs) as pool:
-        rounds = [r for got in pool.map(lambda x: part(args, *x), parts) for r in got]
+        got = list(pool.map(lambda x: kept(args, *x), parts))
+    if None in got:
+        print(f'{len(got) - got.count(None)} of {len(got)} parts played: the same command again for the others')
+        sys.exit(4)
+    rounds, deaths = [r for d in got for r in d['rounds']], [x for d in got for x in d['deaths']]
     n, mean, low, high = judge(rounds)
-    for (who, cause, by), times in Counter((d[2], d[3], d[4]) for d in args.deaths).most_common():
+    for (who, cause, by), times in Counter((d[2], d[3], d[4]) for d in deaths).most_common():
         print(f'  {who.upper()} died of {cause} by {"the level" if by == "-" else "itself" if by == who else by.upper()}: {times}')
     wins = sum(r[2] == 'a' for r in rounds), sum(r[2] == 'draw' for r in rounds), sum(r[2] == 'b' for r in rounds)
     print(f'{n} pairs: A {wins[0]} won, {wins[1]} drawn, {wins[2]} lost; score {100 * mean:.1f} %, 95 % interval {100 * low:.1f} to {100 * high:.1f}; {sum(int(r[3]) for r in rounds) / len(rounds) / 60:.1f} s a round')
-    result = {'pairs': n, 'asked': args.pairs, 'score': mean, 'low': low, 'high': high, 'seed': args.seed, 'rounds': rounds, 'deaths': args.deaths}
+    result = {'pairs': n, 'asked': args.pairs, 'score': mean, 'low': low, 'high': high, 'seed': args.seed, 'rounds': rounds, 'deaths': deaths}
     if args.out:
         args.out.write_text(json.dumps(result))
     if n < args.pairs:

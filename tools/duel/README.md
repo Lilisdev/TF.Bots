@@ -9,6 +9,8 @@ frame, nothing drawn. About 7 s a round on our small server (25/12/2026), one pr
 - Plans are made on the game's own thread (`botsync`): a slow machine does not make a bot late.
 - **A round is not reproduced.** The same ten pairs played twice (25/12/2026, ORACLE against NOVA) had the same levels, but none of the 20 rounds went
   the same way: 18 won, then 19. Why is not known. So the seed fixes the levels, not the rounds, and playing a pair again is a new draw.
+- `--keep DIR --minutes 10` plays a long duel in several runs: each part is kept, the same command again goes on, no score is told before the end.
+  Parts of another build, other weights or other draws are refused. Checks: `python3 tools/duel/duel_test.py`.
 - A round longer than three minutes is a draw; one that does not start stops the duel with an error.
 
 Not the same as a match at home: no human, one round at a time (the first round's chests), two players, no variant.
