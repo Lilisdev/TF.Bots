@@ -14,3 +14,20 @@ the chance that the enemy dies, and that the archer dies, within the next second
 Foreseeing better is not playing better: only the duel decides.
 
 Checks: `dotnet run --project tests/Training.Tests`, `python3 tests/Training.Tests/improve_test.py`.
+
+## Learning at home, from one player's matches
+
+A `.tfbot` may also learn its search weights by itself ([tfbot.md](tfbot.md), "Learning the search weights"). **No shipped bot does.** What to expect of it,
+from a model only (25/12/2026: made-up bots whose strength falls with the distance to their best weights, 1,000 draws each; not the game):
+
+| Weights learned | Shipped this far under its best | Mean change after 48 / 200 / 1,000 matches | Weaker than shipped after 200 |
+|---|---|---|---|
+| 2 | 30 Elo | +6 / +12 / +21 | 17 % |
+| 2 | 150 Elo | +36 / +87 / +135 | 2 % |
+| 5 | 30 Elo | 0 / -1 / +6 | 46 % |
+| 5 | 150 Elo | +12 / +37 / +88 | 11 % |
+
+- A bot already well tuned gains next to nothing in the matches one person plays, and may lose a little. Few weights, badly tuned, is where it helps.
+- A guard was modelled too: half of the matches with the shipped weights, the learned ones kept only when they score clearly better. The bot is then weaker in 0 to 4 %
+  of the draws after 200 matches, but nearly all the gain is gone too (+0 to +11). It is not written in the mod.
+- So the way to better bots is the server's: many players' matches, then a duel.
