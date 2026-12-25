@@ -165,6 +165,22 @@ def play(args, bot, label, extra, levels=()):
     return text, rounds, whole and not failures and not still and not left
 
 
+# Trips that say whether what was announced is right: the others were cut short by something else (item gone or moved, round over, slowed down).
+JUDGED = ('arrived', 'too long', 'no plan')
+
+
+def right(trips):
+    """Trips (announced, planned, taken, off, new plans, end) -> how many say something, how many came in the frames announced (6 more or a
+    tenth), and the 95 % interval of that share (Wilson's)."""
+    some = [t for t in trips if t[5] in JUDGED]
+    n, k = len(some), sum(t[5] == 'arrived' and t[2] - t[0] <= max(6, t[0] / 10) for t in some)
+    if not n:
+        return 0, 0, 0., 1.
+    z, share = 1.96, k / n
+    middle, half = (share + z * z / 2 / n) / (1 + z * z / n), z * math.sqrt(share * (1 - share) / n + z * z / 4 / n / n) / (1 + z * z / n)
+    return n, k, middle - half, middle + half
+
+
 def routes(args):
     args.rounds = args.rounds or 2 * len(SHAPES)
     rng = random.Random(f'routes {args.seed}')
@@ -180,6 +196,8 @@ def routes(args):
             trips[shape].append((int(m[2]), int(m[3]), int(m[4]), float(m[5]), int(m[6]), m[7]))
     everything = [t for v in trips.values() for t in v]
     for name, some in [*sorted(trips.items()), ('all', everything)]:
+        n, k, low, high = right(some)
+        print(f'  {name}: {k} of {n} came in time ({100 * low:.0f} to {100 * high:.0f} %), {sum(t[5] in JUDGED[1:] for t in some)} never came, {len(some) - n} cut short')
         came = [t for t in some if t[5] == 'arrived']
         late = sorted(t[2] - t[0] for t in came)
         if not came:
@@ -189,6 +207,9 @@ def routes(args):
         print(f'  {name}: {len(some)} trips, {len(came)} arrived; taken minus announced: half {late[len(late) // 2]} frames, one in ten over {late[len(late) * 9 // 10]}; '
               f'{near} within 6 frames or a tenth; {sum(t[4] > 0 for t in came)} lost their way and found another')
     print('  ends:', dict(ends))
+    # Fixed before the first match: right if the interval is above 80 % over 100 trips at least, wrong if it is under; the shapes are only shown.
+    n, k, low, high = right(everything)
+    print('  announced frames:', 'not enough trips' if n < 100 else 'RIGHT' if low > .8 else 'WRONG' if high < .8 else 'not settled')
     whole = '[things] done' in text and not re.search(r'^\[TF\.Bots\].*Exception', text, re.M)
     print('PLAYED' if whole and everything else 'FAIL')
     raise SystemExit(0 if whole and everything else 1)
