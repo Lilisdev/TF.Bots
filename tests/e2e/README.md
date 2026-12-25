@@ -24,6 +24,7 @@ ORACLE is the bot under test: it ships with TF.Bots, so the test needs no extra 
 | `options` | the page of TF.Bots walked with the pad: another bot, 50 ms, no learning | the page shows and saves the choices, the match obeys them |
 | `server-yes` | the real server on this machine, a newer ORACLE published; player 1 says yes | the update is installed, the match played with it is on the server |
 | `server-no` | the same; player 1 says no | nothing leaves, nothing waits, nothing is installed |
+| `trained-bot` | only with `--trained DIR --trained-key FILE`: what `training/improve.py` published after a duel won | that bot is offered, installed and played; the training reads the match |
 | `removed-file` | the player's file removed between two starts | the bot falls back to the shipped copy at the next start |
 
 ## Requirements
