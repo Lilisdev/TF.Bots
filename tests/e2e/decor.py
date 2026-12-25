@@ -5,7 +5,7 @@ The level is made here (nothing of TowerFall's in it), as TowerFall's editor wri
 a sensor block (the blocks after the 16th were not seen), 4 spikeballs, 2 exploding orbs, 2 icicles, hot coals, a jump pad.
 Player 1 is shut in a cell, so a death of player 2 is the level's doing, its own arrow's, or the miasma's.
 
-Usage: decor.py --game DIR --launcher DLL --dotnet DIR --xvfb DIR --before DIR [--rounds 40] [--bot lili.oracle]
+Usage: decor.py --game DIR --launcher DLL --dotnet DIR --xvfb DIR {--before DIR | --before-preview echoblind} [--rounds 40] [--bot lili.oracle] [--file BOT.tfbot]
   --before  the TF.Bots build to compare with: a folder with its TF.Bots.dll and meta.json
 Build first, as README.md says: mod, tests/e2e/Player1, tests/e2e/Decor. Exit 0 when the level kills less often after, by more
 than chance (one-sided, 5 %).
@@ -62,7 +62,7 @@ def level():
             '<Entities>' + ''.join(out) + '</Entities></level>')
 
 
-def play(args, build, label):
+def play(args, build, label, preview=''):
     work = Path(tempfile.mkdtemp(prefix=f'tfbots-decor-{label}-'))
     try:
         run.RELEASE = build
@@ -74,9 +74,12 @@ def play(args, build, label):
         for name in ('TfBotsE2E.Decor.dll', 'meta.json'):
             shutil.copy2(DECOR / name, mod / name)
         (work / 'level.xml').write_text(level())
+        for file in args.file:
+            (work / 'game/Bots').mkdir(exist_ok=True)
+            shutil.copy2(file, work / 'game/Bots' / file.name)
         run.settings(work, {'Kind': args.bot})
         text = run.run_game(args, work / 'game', work / 'launcher', work / 'game.log', args.seconds,
-                            {'E2E_DECOR': str(work / 'level.xml'), 'E2E_ROUNDS': str(args.rounds), 'TFBOTS_BOT_CHECK': '1'})
+                            {'E2E_DECOR': str(work / 'level.xml'), 'E2E_ROUNDS': str(args.rounds), 'TFBOTS_BOT_CHECK': '1', 'TFBOTS_PREVIEW': preview})
         shutil.copy2(work / 'game.log', f'decor-{label}.log')
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -103,13 +106,17 @@ def main():
     p.add_argument('--launcher', required=True)
     p.add_argument('--dotnet', required=True)
     p.add_argument('--xvfb', required=True)
-    p.add_argument('--before', type=Path, required=True)
+    p.add_argument('--before', type=Path, help='default: this build')
+    p.add_argument('--before-preview', default='', help='TFBOTS_PREVIEW for the "before" half: echoblind, ECHO without its guard')
+    p.add_argument('--file', type=Path, action='append', default=[], help='a .tfbot put in the game\'s Bots folder')
     p.add_argument('--rounds', type=int, default=40)
     p.add_argument('--seconds', type=int, default=3000, help='at most, for each of the two')
     p.add_argument('--bot', default=run.ORACLE)
     args = p.parse_args()
     after = run.RELEASE
-    b, tb = play(args, args.before.resolve(), 'before')
+    if not args.before and not args.before_preview:
+        p.error('--before or --before-preview: the two halves would be the same')
+    b, tb = play(args, args.before.resolve() if args.before else after, 'before', args.before_preview)
     a, ta = play(args, after, 'after')
     if a + b == 0:
         raise SystemExit('nothing proved: the level killed nobody')
