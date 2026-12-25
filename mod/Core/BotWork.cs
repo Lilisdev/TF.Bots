@@ -52,6 +52,8 @@ internal sealed class BotWork
         }
     }
 
+    internal bool Done => done.IsSet;
+
     /// <summary>Until the plan is over; how long that took, in milliseconds.</summary>
     internal double Wait()
     {

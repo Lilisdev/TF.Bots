@@ -12,6 +12,10 @@ internal sealed partial class BotBrain
     bool started; uint seed; int seat;
     (bool jump, bool dodge, BotMacro? running, int clock, BotMacro? goTo) asked;
     double waitedMs, worstWaitMs;
+    // Where a slow plan's time goes, written for each one of 25 ms or more: reading the level, the other thread's start, the
+    // search, and the collections meanwhile.
+    const double SlowMs = 25;
+    long askedAt; double readMs, wokeMs; int askedFrame, askedRound, gc0, gc1, gc2;
 
     /// <summary>Buttons for this frame. <paramref name="goTo"/> gives the path-finder's step
     /// toward the bot's goal (a bonus in the search, not an order); called only when planning.</summary>
@@ -24,19 +28,40 @@ internal sealed partial class BotBrain
     /// <summary>Reads the level and starts the plan if one is due; <paramref name="ahead"/>: on the bots' thread.</summary>
     public void Start(Level level, Player me, int index, bool prevJump, bool prevDodge, Func<BotMacro?> goTo, bool ahead)
     {
+        if (warming) { Drop(); warming = false; warmed = 0; Interrupt(); }
         // A plan is due, or a teammate stepped into the running shot's line before its release (BotSearch.AllyReplan).
         if (!PlanDue(search.Sight?.FlyingCount() ?? ArrowSignature(level)) && !(ReleaseNext && search.ReleaseMeetsAlly(level, me, prevJump, prevDodge, Current, Clock))) return;
+        askedAt = System.Diagnostics.Stopwatch.GetTimestamp(); askedFrame = (int)level.FrameCounter; askedRound = level.Session?.RoundIndex ?? 0;
+        gc0 = GC.CollectionCount(0); gc1 = GC.CollectionCount(1); gc2 = GC.CollectionCount(2);
         search.Prepare(level, me);
         asked = (prevJump, prevDodge, Clock > 0 && Clock < RunningFor(Current) ? Current : null, Clock, goTo());
         seed = Seed(level, me, index, search.Sight); seat = index; started = true;
+        readMs = Ms(askedAt); askedAt = System.Diagnostics.Stopwatch.GetTimestamp();
         if (ahead) (work ??= new BotWork(Run)).Start(); else Run();
     }
 
     BotWork? work;
+    bool warming; int warmed;
+
+    /// <summary>The archer is frozen (a round's start, a prism): its buttons do nothing, so nothing waits for a plan. The
+    /// first ones are slow (up to 141 ms, 25/12): a few are made meanwhile on the other thread, and thrown away.</summary>
+    public void Warm(Level level, Player me, int index, Func<BotMacro?> goTo)
+    {
+        if (!warming) { Drop(); warming = true; warmed = 0; }
+        if (warmed >= 3 || started && work is { Done: false }) return;
+        Drop(); warmed++;
+        search.Prepare(level, me);
+        asked = (false, false, null, 0, goTo());
+        seat = index; started = true;
+        (work ??= new BotWork(Run)).Start();
+    }
+
+    static double Ms(long from) => System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds;
 
     void Run()
     {
         // The clock is only measured for the log line; it never changes a decision.
+        wokeMs = Ms(askedAt);
         watch.Restart();
         search.Run(asked.jump, asked.dodge, asked.running, asked.clock, asked.goTo);
         watch.Stop();
@@ -48,6 +73,8 @@ internal sealed partial class BotBrain
         if (started)
         {
             waitedMs = work?.Wait() ?? 0; started = false; worstWaitMs = Math.Max(worstWaitMs, waitedMs);
+            double planMs = watch.Elapsed.TotalMilliseconds;
+            if (LogPlans && (waitedMs >= SlowMs || planMs >= SlowMs || readMs >= SlowMs)) Console.WriteLine(FormattableString.Invariant($"[Hyperfold] bot slow plan P{seat + 1}: round {askedRound + 1} frame {askedFrame}, game waited {waitedMs:0.0} ms, read {readMs:0.0} ms, started after {wokeMs:0.0} ms, search {planMs:0.0} ms, nodes {search.Nodes}, collections {GC.CollectionCount(0) - gc0}/{GC.CollectionCount(1) - gc1}/{GC.CollectionCount(2) - gc2}"));
             if (BotWork.Checks) CheckAgain();
             bool says = LogPlans && sinceLog >= 60;
             Pick(seed, seat);
