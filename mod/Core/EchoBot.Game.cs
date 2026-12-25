@@ -23,7 +23,10 @@ internal sealed class EchoBot : TF.Bots.IBotBrain
     readonly List<ValueArrow> arrows = new();
     readonly List<ValueHazard> bombs = new(), brambles = new();
     Random draw = new(1);
-    int lag, frame;
+    int lag, frame, dodgeLeft;
+    /// <summary>The choice "dodge" is a press; the recorded players then hold the button (half of them 10 frames or more), and the
+    /// network learned with that button seen held.</summary>
+    internal const int DodgeHold = 10;
     float accum;
     bool started;
     TF.Bots.BotButtons current;
@@ -39,7 +42,7 @@ internal sealed class EchoBot : TF.Bots.IBotBrain
     /// <summary>Set by the seat that plays it.</summary>
     internal int ReactionMs { set => lag = BotEyes.Frames(value); }
 
-    public void Reset() { frame = 0; accum = 0f; started = false; current = default; }
+    public void Reset() { frame = 0; accum = 0f; started = false; current = default; dodgeLeft = 0; aimedWith = -1; }
 
     public TF.Bots.BotButtons Decide(in TF.Bots.BotView view)
     {
@@ -49,10 +52,19 @@ internal sealed class EchoBot : TF.Bots.IBotBrain
         accum = 0f; started = true;
         if (frame++ % Repeat == 0 && Look(view.Level, view.Me))
         {
-            current = Pick(net.Forward(act));
+            current = Hold(Pick(net.Forward(act)), ref dodgeLeft);
             if (Dumps && dumped++ % 15 == 0) Dump(view);
         }
+        if (Dumps) Follow(view);
         return current;
+    }
+
+    /// <summary>A chosen dodge stays held <see cref="DodgeHold"/> frames.</summary>
+    internal static TF.Bots.BotButtons Hold(TF.Bots.BotButtons b, ref int left)
+    {
+        if (left > 0) { left -= Repeat; b.Dodge = true; }
+        else if (b.Dodge) left = DodgeHold - Repeat;
+        return b;
     }
 
     /// <summary>The network's inputs from the level; false without an enemy (the buttons stay).</summary>
@@ -118,7 +130,17 @@ internal sealed class EchoBot : TF.Bots.IBotBrain
 
     // Tests only (page ?preview=echodump): twice a second, what it saw and chose, to compare with the training's own reading.
     static readonly bool Dumps = (Environment.GetEnvironmentVariable("HYPERFOLD_PREVIEW") ?? "").Contains("echodump");
-    int dumped;
+    int dumped, aimedWith = -1;
+
+    /// <summary>What became of each aim: an arrow less is a shot, else what the archer was doing.</summary>
+    void Follow(in TF.Bots.BotView view)
+    {
+        int n = view.Me.Arrows.Count;
+        if (view.Me.Aiming) { if (aimedWith < 0) aimedWith = n; return; }
+        if (aimedWith < 0) return;
+        Console.WriteLine($"[Hyperfold] echo aim P{view.Index + 1} ended: {(n < aimedWith ? "shot" : view.Me.State.ToString())}");
+        aimedWith = -1;
+    }
 
     void Dump(in TF.Bots.BotView view)
     {
