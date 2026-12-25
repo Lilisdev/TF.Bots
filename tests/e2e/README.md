@@ -39,7 +39,9 @@ presses buttons (as a pad would) and reports the score through the log. It does 
 `decor.py` plays ORACLE alone in a level made by the script (crushers after the 16th block, a sensor block, spikeballs, exploding
 orbs, icicles, coals, a jump pad), player 1 shut in a cell, with two builds of TF.Bots: deaths by cause, before and after. With
 `TFBOTS_BOT_CHECK=1` the mod also says how far from the truth its predictions were (`bot check: decor ...`). Build
-`tests/e2e/Decor` as `Player1`. Not run yet (25/12).
+`tests/e2e/Decor` as `Player1`. A long trial is split: each run holds the game 10 minutes at most (`--seconds`, per build),
+`--out` keeps its counts, `--first` alternates the order, `--sum` adds them up with the probability. Without `--before` only
+this build plays, and SYNAPSE's frames before each death are logged (`trace ...`).
 
 ## Two co-op bots
 

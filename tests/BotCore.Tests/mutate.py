@@ -46,7 +46,9 @@ MUTANTS = [
     ('NeuralGuard.cs', 'c[3] = choice[3];', 'c[3] = 0;', 'never the shot'),
     ('NeuralGuard.cs', 't, s.Seat, i.MoveX', 't, -1, i.MoveX', 'spares this seat'),
     ('NeuralGuard.cs', 'own < 0 ? s.Pending[t] : ', '', 'buttons 6 frames late'),
-    ('NeuralGuard.cs', 'best < H && steps < MaxSteps; n++) best', 'best < H; n++) best', 'SYNAPSE among moving balls'),
+    ('NeuralGuard.cs', 'n < Next.Length && best < H && steps < MaxSteps', 'n < Next.Length && best < H', 'SYNAPSE among moving balls'),
+    ('NeuralGuard.cs', 'if (Same(tried[k], trunk)) return -1;', 'if (tried[k].T == trunk.T) return -1;', 'SYNAPSE among moving balls'),
+    ('NeuralGuard.cs', 'var run = at[w];', 'var run = still;', 'SYNAPSE among moving balls'),
 ]
 
 

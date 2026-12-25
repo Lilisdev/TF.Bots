@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.InteropServices;
 #if !HF_ARENA
 using Microsoft.Xna.Framework;
 #endif
@@ -19,6 +20,8 @@ internal static class NeuralGuard
     [ThreadStatic] static int steps;
     /// <summary>What the last decision cost.</summary>
     internal static int Steps => steps;
+    /// <summary>The last decision's frames lived by the network's buttons and by those played (H: all of them), for the traces.</summary>
+    [ThreadStatic] internal static int OwnLives, BestLives;
     /// <summary>What may follow the decision: stay, run, jump on the spot or to a side, dodge to a side or up.</summary>
     static readonly (int X, int Y, bool Jump, bool Dodge)[] Next =
     {
@@ -35,9 +38,13 @@ internal static class NeuralGuard
     public static bool Apply(NeuralScene s, Span<int> choice, ReadOnlySpan<float> logits, int mask, int repeat, Vector2? aim = null, int hold = 1, int held = 0)
     {
         var own = new Hands(aim, hold, held); var other = new Hands(null, hold, held);
+        OwnLives = BestLives = H;
         if (s.Hazards is not { } h || !(h.Any || h.GhostTarget >= 0)) return false;
         steps = 0;
-        int best = Lives(s, h, choice, repeat, own);
+        // Where the tried buttons left the archer; not used when a dodge is held past the decision (ECHO's): two decisions then differ beyond their own frames.
+        Span<Run> tried = stackalloc Run[37]; int count = 0;
+        int best = Lives(s, h, choice, repeat, own, tried, ref count);
+        OwnLives = BestLives = best;
         if (best >= H) return false;
         bool changed = false;
         Span<int> c = stackalloc int[NeuralBrain.Heads], keep = stackalloc int[NeuralBrain.Heads];
@@ -52,36 +59,75 @@ internal static class NeuralGuard
             likes[k] = float.NegativeInfinity;
             c[0] = k % 3; c[1] = k / 3 % 3; c[2] = k / 9 % 2; c[4] = k / 18;
             if (NeuralMask.Masked(mask, 2, c[2]) || NeuralMask.Masked(mask, 4, c[4])) continue;
-            int lives = Lives(s, h, c, repeat, other);
+            if (hold > repeat) count = 0;
+            int lives = Lives(s, h, c, repeat, other, tried, ref count);
             if (lives <= best) continue;
             best = lives; changed = true; c.CopyTo(keep);
         }
+        BestLives = best;
         if (changed) keep.CopyTo(choice);
         return changed;
     }
 
-    /// <summary>The frames the archer lives after these buttons, with the best thing that may follow (H: all of them).</summary>
-    static int Lives(NeuralScene s, BotHazards h, ReadOnlySpan<int> choice, int repeat, in Hands hands)
+    /// <summary>A run stopped on its way: the frames played (or the one it died at), the archer, the buttons it held last.</summary>
+    struct Run
     {
-        int best, still = best = Run(s, h, choice, repeat, hands, Next[0], 0);
+        public int T, Dies;
+        public SimArcher Me;
+        public BotHazards.Met Met;
+        public bool Jump, Dodge;
+    }
+
+    /// <summary>The waits a move may follow: 0, then one a decision (4 frames at least) up to <see cref="LongestWait"/>.</summary>
+    const int MostWaits = LongestWait / 4 + 1;
+
+    /// <summary>The frames the archer lives after these buttons, with the best thing that may follow (H: all of them).
+    /// Standing still is run once and every other move branches off it: the frames they share are simulated once. Buttons
+    /// that leave the archer where buttons already tried left it (<paramref name="tried"/>) can do no better: -1.</summary>
+    static int Lives(NeuralScene s, BotHazards h, ReadOnlySpan<int> choice, int repeat, in Hands hands, Span<Run> tried, ref int count)
+    {
         // The network presses only when it decides: nothing may be counted on in between.
-        for (int wait = 0; wait <= LongestWait; wait += Math.Max(repeat, 4 / repeat * repeat))
+        int apart = Math.Max(repeat, 4 / repeat * repeat), pending = s.Pending.Count, waits = 0;
+        var trunk = new Run { Dies = H, Me = s.Me, Met = h.Start(), Jump = s.PrevJump, Dodge = s.PrevDodge };
+        Span<Run> at = stackalloc Run[MostWaits];
+        for (int wait = 0; wait <= LongestWait && waits < MostWaits; wait += apart)
         {
+            Play(s, h, ref trunk, pending + repeat + wait, choice, repeat, hands, repeat + wait, Next[0]);
+            if (wait == 0)
+            {
+                for (int k = 0; k < count; k++) if (Same(tried[k], trunk)) return -1;
+                if (count < tried.Length) tried[count++] = trunk;
+            }
             // Standing still kills it before this wait is over: so does any longer one.
-            if (best >= H || (wait > 0 && still <= s.Pending.Count + repeat + wait)) break;
-            for (int n = 1; n < Next.Length && best < H && steps < MaxSteps; n++) best = Math.Max(best, Run(s, h, choice, repeat, hands, Next[n], wait));
+            if (trunk.Dies < H || trunk.T >= H) break;
+            at[waits++] = trunk;
         }
+        var still = trunk;
+        Play(s, h, ref still, H, choice, repeat, hands, H, Next[0]);
+        int best = still.Dies;
+        for (int w = 0; w < waits; w++)
+            for (int n = 1; n < Next.Length && best < H && steps < MaxSteps; n++)
+            {
+                var run = at[w];
+                Play(s, h, ref run, H, choice, repeat, hands, repeat + w * apart, Next[n]);
+                best = Math.Max(best, run.Dies);
+            }
         return best;
     }
 
-    static int Run(NeuralScene s, BotHazards h, ReadOnlySpan<int> choice, int repeat, in Hands hands, (int X, int Y, bool Jump, bool Dodge) next, int wait)
+    /// <summary>Two runs that stopped in the same state.</summary>
+    static bool Same(in Run a, in Run b) => a.T == b.T && a.Dies == b.Dies && a.Jump == b.Jump && a.Dodge == b.Dodge
+        && Bytes(a.Me).SequenceEqual(Bytes(b.Me)) && Bytes(a.Met).SequenceEqual(Bytes(b.Met));
+    static ReadOnlySpan<byte> Bytes<T>(in T value) where T : unmanaged => MemoryMarshal.AsBytes(new ReadOnlySpan<T>(in value));
+
+    /// <summary>Plays <paramref name="run"/> on to frame <paramref name="until"/> (H at most): the buttons already sent, then
+    /// the decision's, nothing, and <paramref name="next"/> from its own frame <paramref name="then"/> on.</summary>
+    static void Play(NeuralScene s, BotHazards h, ref Run run, int until, ReadOnlySpan<int> choice, int repeat, in Hands hands, int then, (int X, int Y, bool Jump, bool Dodge) next)
     {
-        int then = repeat + wait;
-        var w = s.World; var a = s.Me; bool pj = s.PrevJump, pd = s.PrevDodge; var met = h.Start();
-        int pending = s.Pending.Count, dies = H;
-        for (int t = 0; t < H && dies == H; t++)
+        var w = s.World; int pending = s.Pending.Count;
+        for (; run.T < until && run.T < H && run.Dies == H; run.T++)
         {
-            int own = t - pending;
+            int t = run.T, own = t - pending;
             var i = own < 0 ? s.Pending[t] : own < repeat ? NeuralBrain.Input(choice, own) : own < then ? default
                 : new SimInput { MoveX = next.X, MoveY = next.Y, Aim = new Vector2(next.X, next.Y), Jump = next.Jump, DodgeCheck = next.Dodge && own == then };
             if (own >= 0)
@@ -89,14 +135,13 @@ internal static class NeuralGuard
                 if (own < repeat && hands.Aim is { } aim) i.Aim = aim;
                 if (own < hands.Held || (choice[4] == 1 && own < hands.Hold)) i.DodgeCheck = true;
             }
-            i.JumpPressed = i.Jump && !pj; i.DodgePressed = i.DodgeCheck && !pd; pj = i.Jump; pd = i.DodgeCheck;
+            i.JumpPressed = i.Jump && !run.Jump; i.DodgePressed = i.DodgeCheck && !run.Dodge; run.Jump = i.Jump; run.Dodge = i.DodgeCheck;
             w.T = t; steps++;
-            if (w.HasMovers && w.RiddenBy(a.Pos.X - 4f, a.Pos.X + 4f, a.Pos.Y + 8f, t, out var carried) >= 0) a.Pos += carried;
+            if (w.HasMovers && w.RiddenBy(run.Me.Pos.X - 4f, run.Me.Pos.X + 4f, run.Me.Pos.Y + 8f, t, out var carried) >= 0) run.Me.Pos += carried;
             if (w.HasMovers) w.T = t + 1;
-            BotSim.Step(w, ref a, i, out _);
-            if (h.Meet(ref a, t, s.Seat, i.MoveX, ref met) || (met.BlastAt > 0 && t == met.BlastAt && BotBlast.Kills(w, met.Blast, a.Pos, false, a.Ducking))) dies = t;
+            BotSim.Step(w, ref run.Me, i, out _);
+            if (h.Meet(ref run.Me, t, s.Seat, i.MoveX, ref run.Met) || (run.Met.BlastAt > 0 && t == run.Met.BlastAt && BotBlast.Kills(w, run.Met.Blast, run.Me.Pos, false, run.Me.Ducking))) run.Dies = t;
         }
         w.T = 0;
-        return dies;
     }
 }

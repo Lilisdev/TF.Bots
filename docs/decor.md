@@ -45,8 +45,14 @@ Reaction time: blocks and dangers are read as they are now, as blocks always wer
   next saves the archer, the choice it likes best among those that live is played instead. SHOOT is never touched; without a danger
   coming, the buttons are the network's. At most about 4,000 simulated frames a decision, one decision every 4 frames.
   In the model only, 300 drawn rooms of 10 s with three balls (`dotnet run --project tests/BotCore.Tests -- guard 300 500000`):
-  31 deaths instead of 222; with buttons 6 frames late, 33 instead of 214. Enemy arrows are not in that test. Those numbers are SYNAPSE's: ECHO needs the game, only its
-  aim and its held dodge are checked. Not run in the game.
+  31 deaths instead of 222; with buttons 6 frames late, 33 instead of 214. Enemy arrows are not in that test. Those numbers are
+  SYNAPSE's: ECHO needs the game, only its aim and its held dodge are checked, and ECHO has not been tried against dangers.
+  In the game (`tests/e2e/decor.py --bot lili.nn-shaper`, 41 rounds each): 14.4 deaths of the level a minute without the guard,
+  5.1 with it. With the decision taken on time (`BotInput.FrameSlack`): 5.2, then 4.1 a minute, not proven (p 0.19).
+- Much of what still dies in the model is the cap on simulated frames: 50 deaths with a cap of 2,000, 31 with 4,000, 23 with
+  8,000 (buttons 6 frames late, without a cap: 15). The guard now simulates once the frames its tries share, and skips buttons
+  that leave the archer where others already did, so the same cap reaches further. Those counts were taken before this change;
+  the change itself has not been compiled, measured or run in the game.
 
 - The co-op brain (Quest, Dark World) plays its moves against the same dangers and moving blocks as the search. Built only: it reads the
   game itself, so nothing but the real game can check it.

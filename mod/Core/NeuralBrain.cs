@@ -626,6 +626,7 @@ internal sealed class NeuralBrain
 
     /// <summary>Decisions changed because they ran into a danger of the level (<see cref="NeuralGuard"/>).</summary>
     public int Guarded { get; private set; }
+    public string? Trace;
     public int Repeat => net.Repeat;
     /// <summary>The last decision's logits and observation.</summary>
     public ReadOnlySpan<float> LastLogits => act[^1];
@@ -671,7 +672,15 @@ internal sealed class NeuralBrain
             for (int j = 1; j < HeadSizes[h]; j++) if (!NeuralMask.Masked(mask, h, j) && logits[o + j] > logits[o + pick]) pick = j;
             choice[h] = pick;
         }
-        if (NeuralGuard.Apply(scene, choice, logits, mask, Repeat)) Guarded++;
+        Span<int> was = stackalloc int[Heads]; choice.AsSpan().CopyTo(was);
+        bool did = NeuralGuard.Apply(scene, choice, logits, mask, Repeat); if (did) Guarded++;
+        if (Trace != null)
+        {
+            int own = NeuralGuard.OwnLives, best = NeuralGuard.BestLives, used = own >= BotBoxes.Horizon && !did ? 0 : NeuralGuard.Steps, cap = NeuralGuard.MaxSteps;
+            int free = best;
+            if (best < BotBoxes.Horizon) { NeuralGuard.MaxSteps = 1000000; NeuralGuard.Apply(scene, was, logits, mask, Repeat); free = NeuralGuard.BestLives; NeuralGuard.MaxSteps = cap; }
+            Trace = $"own {own} best {best} free {free} steps {used} changed {(did ? 1 : 0)}";
+        }
         Array.Copy(Last, 0, Last, Heads, Last.Length - Heads);
         Array.Copy(choice, Last, Heads);
         var input = Input(choice, 0);
