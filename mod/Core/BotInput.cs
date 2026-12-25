@@ -399,6 +399,12 @@ public sealed class BotInput : PlayerInput
             // (a press is a press on the first step only, as for a player holding a button).
             // TowerFall's variable step (Engine: IsFixedTimeStep false) gives TimeMult 0.98-1.008 in
             // the browser and on desktop, never exactly 1: up to 5 % short of a whole frame still plans.
+            if (me.State == Player.PlayerStates.Frozen && BotWork.Early && BotWork.Threads)
+            {
+                if (starting) brain.Warm(level, me, Index, goToStep);
+                Hold(default); frameAccum = 1f;   // a plan on the first free frame
+                return;
+            }
             frameAccum += tm;
             if (frameAccum >= 1f - FrameSlack || held == null)
             {
