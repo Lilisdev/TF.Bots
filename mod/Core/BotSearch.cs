@@ -1174,6 +1174,7 @@ internal sealed partial class BotSearch
         {
             if (run.Frozen(t))
             {
+                world.T = t;
                 // Frozen: no move and no shot; its own shot flies on.
                 if (shotFlying) { pairFrames++; shotFlying = shotKind == ArrowKind.Normal ? BotSim.ArrowStep(world, ref shotPos, ref shotSpeed, ref shotCounter) : BotSpecials.Fly(world, shotKind, ref shotPos, ref shotSpeed, ref shotCounter, ref shotBounces, ref shotDrill, t - run.ShotAt, seek, ref shotTurnCd); }
                 runShot[t] = shotPos; runShotAlive[t] = shotFlying;
