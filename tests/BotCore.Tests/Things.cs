@@ -73,6 +73,8 @@ static partial class Program
         f.Clear(); f.ReaperBomb(w, stand, default, 10, 36); int soon = First(new Vector2(125, 100));
         f.Clear(); f.ReaperBomb(w, stand, new Vector2(0.032f * 5, 0f), -1, 36); int later = First(new Vector2(125, 100)); bool touched = First(stand) == 0;
         Check(soon is >= 9 and <= 10 && later is >= 23 and <= 26 && touched, $"co-op: the Reaper's bomb goes off 20 frames after it stopped, or when touched ({soon}, {later}, {touched})");
+        f.Clear(); bool none = !f.AnyZone && f.Inside(stand) == 0f; f.Around(stand, 30f);
+        Check(none && f.AnyZone && f.Count == 0 && f.Inside(stand) is > 76f and < 78f && f.Inside(new Vector2(170, 100)) is > 6f and < 8f && f.Inside(new Vector2(180, 100)) == 0f && !f.Kills(w, stand, false, 5), "co-op: around a dying boss the bot is pushed away, not told it dies");
         h.Clear(); h.AddBomb(new Vector2(140, 214), BotBoxes.Horizon + 5);
         Check(!h.Any, "a bomb that goes off later than the bots look is not there yet");
     }
