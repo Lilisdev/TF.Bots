@@ -76,8 +76,9 @@ static class StepPatch
     static void Postfix() { Mark("between two updates"); if (updates % 3600 == 3599) ThingsMod.Say($"still running, update {updates + 1}, {TFGame.Instance.Scene?.GetType().Name}, frozen {(TFGame.Instance.Scene as Level)?.Frozen}, round started {(TFGame.Instance.Scene as Level)?.Session.RoundLogic?.RoundStarted}"); updates++; if (TFGame.Instance.Scene is Level && updates % 8 != 0) TFGame.Instance.SuppressDraw(); }
 }
 
+/// <summary>No winner, and no score: at the goal the game would go to overtime and leave the others out of the next round.</summary>
 [HarmonyPatch(typeof(Session), nameof(Session.GetWinner))]
-static class EndlessPatch { static void Postfix(ref int __result) => __result = -1; }
+static class EndlessPatch { static void Postfix(Session __instance, ref int __result) { __result = -1; Array.Clear(__instance.Scores); } }
 
 [HarmonyPatch(typeof(VersusLevelSystem), nameof(VersusLevelSystem.GetNextRoundLevel))]
 static class OwnLevelPatch

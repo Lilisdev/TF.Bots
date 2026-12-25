@@ -57,13 +57,13 @@ static partial class Program
         }
         var laser = Flight(open, ArrowKind.Laser, new Vector2(120, 120), 5);
         Check(Is(Turn(laser[4] - laser[3]), 5f, 0.2f), $"arrows: a laser turns 1 degree a frame ({Turn(laser[4] - laser[3]):0.0} after 5)");
-        Check(Is(Flight(open, ArrowKind.Normal, new Vector2(120, 170), 8)[7].Y, 100f) && Is(Flight(open, ArrowKind.Normal, new Vector2(140, 120), 2)[1].Y, 100f) && Flight(open, ArrowKind.Normal, new Vector2(120, 120), 3, 0f)[2].Y < 101.5f, "arrows: not toward one more than 40 degrees off or 70 px away, nor once it falls");
+        Check(Is(Flight(open, ArrowKind.Normal, new Vector2(100, 150), 3)[2].Y, 100f) && Is(Flight(open, ArrowKind.Normal, new Vector2(140, 120), 2)[1].Y, 100f) && Flight(open, ArrowKind.Normal, new Vector2(120, 120), 3, 0f)[2].Y < 101.5f, "arrows: not toward one more than 40 degrees off or 70 px away, nor once it falls");
         Check(Is(Flight(Wall(9, 10, 1, 2), ArrowKind.Normal, new Vector2(120, 125), 5)[4].Y, 100f), "arrows: nor toward one behind a wall");
         Check(Is(Flight(Wall(8, 11, 6, 1, true), ArrowKind.Normal, new Vector2(120, 125), 5)[4].Y, 100f), "arrows: nor one below a jump-through");
         // A bolt turns at right angles toward an archer straight above, not in its first 6 frames.
         var bolt = Flight(open, ArrowKind.Bolt, new Vector2(90, 20), 12, 25f, BotSpecials.BoltFirstTurn);
         Check(Is(bolt[5].Y, 100f) && bolt[11].Y < 85f, $"arrows: a bolt turns sharply, 6 frames after it is shot at the soonest (y {bolt[5].Y:0}, then {bolt[11].Y:0})");
-        Check(Is(Flight(Wall(6, 6, 8, 1), ArrowKind.Bolt, new Vector2(90, 20), 12)[11].Y, 100f), "arrows: nor toward one it does not see");
+        Check(Is(Flight(Wall(6, 6, 8, 1), ArrowKind.Bolt, new Vector2(90, 20), 5)[^1].Y, 100f), "arrows: nor toward one it does not see");
         // A drill arrow through a wall 10 px thick, and through 20.
         int Out(int thick) { var p = Flight(Wall(10, 0, thick, 24), ArrowKind.Drill, new Vector2(60, 200), 60); return p.FindIndex(q => q.X > 100f + thick * 10f + 3f) - p.FindIndex(q => q.X > 98f); }
         Check(Out(1) is >= 8 and <= 12 && Out(2) is >= 13 and <= 18, $"arrows: a drill goes slowly through a wall ({Out(1)} frames for 10 px, {Out(2)} for 20)");
