@@ -103,6 +103,10 @@ public static class TfBotReader
         return buffer;
     }
 
+    /// <summary>"tfbot/" and a whole number above this reader's: a file from a later TF.Bots, not a broken one.</summary>
+    static bool NewerFormat(string format) =>
+        format.StartsWith("tfbot/", StringComparison.Ordinal) && int.TryParse(format.AsSpan(6), NumberStyles.None, CultureInfo.InvariantCulture, out int n) && n > 1;
+
     static TfBotFile Parse(byte[] manifest, Dictionary<string, byte[]> data, string? source)
     {
         JsonDocument doc;
@@ -115,7 +119,9 @@ public static class TfBotReader
         using (doc)
         {
             var root = Obj(doc.RootElement, "bot.json");
-            if (Str(root, "format", true) != Format) throw new TfBotException($"format is not \"{Format}\"");
+            string format = Str(root, "format", true)!;
+            if (NewerFormat(format)) throw new TfBotException($"format \"{format}\": needs a newer TF.Bots");
+            if (format != Format) throw new TfBotException($"format is not \"{Format}\"");
             // Anonymous files are separate per manifest, never an update to another author's bot.
             string fingerprint = Sha256(manifest).Substring(7, 24);
             string id = Str(root, "id", false) ?? "import." + fingerprint;

@@ -20,12 +20,12 @@ Same as v1: a ZIP archive, same entry-name and size rules, `bot.json` first. New
 ```json
 {
   "format": "tfbot/2",
-  "id": "lili.faucon",
-  "name": "SHIMMER",
+  "id": "lili.example",
+  "name": "EXAMPLE",
   "version": "2a",
   "author": "Lilisdev",
   "license": "MIT",
-  "description": "ORACLE's search with the Faucon value network.",
+  "description": "A search with its own value network.",
   "modes": ["versus", "coop"],
   "brain": {
     "abi": "tfbot-abi/1",
@@ -121,4 +121,4 @@ The map view is the same for every tower, known or new ([ADR 0004](adr/0004-bots
 
 ## Versioning
 
-`format` changes only for a container or manifest change that old readers would misread; `abi` and `view` are versioned separately. A reader refuses what it does not know and lists the bot as "needs a newer TF.Bots".
+`format` changes only for a container or manifest change that old readers would misread; `abi` and `view` are versioned separately. A reader refuses what it does not know and says that the file needs a newer TF.Bots; today's TF.Bots says so of a `tfbot/2` file.
