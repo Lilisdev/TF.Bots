@@ -68,6 +68,8 @@ public static class BotAnalysis
     {
         public SimArcher From; public Vector2[] Items = Array.Empty<Vector2>(); public bool[] Chest = Array.Empty<bool>(); public int[][] To = Array.Empty<int[]>();
         public int[] Frames = Array.Empty<int>(), Script = Array.Empty<int>(); public int Next, At; public bool Running;
+        /// <summary>The level as it was when this question started, its moving blocks with it.</summary>
+        public BotWorld? Live;
         public IReadOnlyList<ItemRoute> Answer = Array.Empty<ItemRoute>(); public int AnsweredAt = int.MinValue / 2, Worked = -1;
     }
 
@@ -132,7 +134,8 @@ public static class BotAnalysis
 
     /// <summary>The fastest ways found from this archer to every closed chest and arrow on the ground. Worked out
     /// over several frames: empty at first, on a level not seen before only the ways of about a second, then renewed about twice a second while it is asked for
-    /// (<paramref name="age"/>: frames since the archer was where these ways start). Moving blocks are not seen.</summary>
+    /// (<paramref name="age"/>: frames since the archer was where these ways start). Moving blocks count
+    /// only until the archer is on a tile's ground: a lift is seen, a shut gate is not (docs/analyses.md).</summary>
     public static IReadOnlyList<ItemRoute> Routes(Level l, Player archer, out int age)
     {
         Enter(l);
@@ -194,12 +197,13 @@ public static class BotAnalysis
         }
         q.Frames = new int[items.Count]; q.Script = new int[items.Count]; Array.Fill(q.Frames, BotRoutes.Far); Array.Fill(q.Script, -1);
         for (int k = 0; k < items.Count; k++) if (BotRoutes.Touching(q.From.Pos, items[k], chest[k])) q.Frames[k] = 0;
+        q.Live = BotWorld.For(l).CopyInto(q.Live);
         q.Next = 0; q.At = now; q.Running = true;
     }
 
     static void Work(Question q)
     {
-        q.Next = q.Items.Length == 0 ? BotRoutes.ScriptCount : routes!.Try(q.From, q.Items, q.Chest, q.To, q.Frames, q.Script, q.Next, RouteSteps);
+        q.Next = q.Items.Length == 0 ? BotRoutes.ScriptCount : routes!.Try(q.From, q.Items, q.Chest, q.To, q.Frames, q.Script, q.Next, RouteSteps, q.Live);
         if (q.Next < BotRoutes.ScriptCount) return;
         var answer = new ItemRoute[q.Items.Length];
         for (int k = 0; k < answer.Length; k++) answer[k] = new ItemRoute { Position = q.Items[k], Chest = q.Chest[k], Frames = q.Frames[k], Script = q.Script[k] };

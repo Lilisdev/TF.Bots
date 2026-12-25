@@ -15,7 +15,7 @@ static class DangerChecks
         return new BotWorld(solid, new bool[768]);
     }
 
-    static Vector2[] Path(Vector2 from, Vector2 speed) { var p = new Vector2[BotBoxes.Horizon]; BotMotion.Constant(from, speed, p); return p; }
+    internal static Vector2[] Path(Vector2 from, Vector2 speed) { var p = new Vector2[BotBoxes.Horizon]; BotMotion.Constant(from, speed, p); return p; }
 
     internal static void Run(Action<bool, string> check)
     {

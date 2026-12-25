@@ -12,7 +12,9 @@ namespace TF.Bots.Core;
 /// Once per level: from every standing cell, scripts of buttons (walks, jumps, wall jumps and ledge
 /// climbs, drops, dodges, hyperdashes) run through BotSim; kept are the frames to every other cell and to
 /// every place an item could be. Per question: the same scripts from the archer's exact state, then two
-/// table reads. Tiles only: moving blocks, enemies and arrows are not seen here.</summary>
+/// table reads. The tables know the tiles only. Given the moving blocks, <see cref="Try"/> plays the first script
+/// among them (a lift carries, a block stops it), but from the first frame on the ground the tables give the rest: a shut gate
+/// further on is not seen. Enemies and arrows are not seen here.</summary>
 internal sealed class BotRoutes
 {
     internal const int Far = 999;
@@ -258,16 +260,19 @@ internal sealed class BotRoutes
     }
 
     /// <summary>The scripts from <paramref name="first"/> on, about <paramref name="steps"/> simulated frames of
-    /// them, improving <paramref name="frames"/>; the next script to try (<see cref="ScriptCount"/>: done).</summary>
-    internal int Try(in SimArcher archer, ReadOnlySpan<Vector2> items, ReadOnlySpan<bool> chest, int[][] to, Span<int> frames, Span<int> script, int first, int steps)
+    /// them, improving <paramref name="frames"/>; the next script to try (<see cref="ScriptCount"/>: done).
+    /// <paramref name="live"/>: the same level with its moving blocks, frame 0 being the archer's; its <c>T</c> is put back.</summary>
+    internal int Try(in SimArcher archer, ReadOnlySpan<Vector2> items, ReadOnlySpan<bool> chest, int[][] to, Span<int> frames, Span<int> script, int first, int steps, BotWorld? live = null)
     {
+        var world = live ?? this.world; bool moving = world.HasMovers; int keep = world.T;
+        if (moving) world.T = 0;
         // Left out: dodges while the dodge cools down (during a dodge the press cancels it: kept), drops
         // off solid ground. Jumps in the air stay: a wall jump, or the press buffered until the landing
         // (leaving them out cost 1.5 points of accuracy on human matches, 22/12).
         bool thru = archer.OnGround && world.OnThru(archer.Pos.X - 4f, archer.Pos.X + 4f, archer.Pos.Y + 8f);
         for (int s = first; s < Scripts.Length; s++)
         {
-            if (steps <= 0) return s;
+            if (steps <= 0) { world.T = keep; return s; }
             ref readonly var script_ = ref Scripts[s];
             if (script_.Kind == Dodge && archer.DodgeCooldown && !archer.Dodging) continue;
             if (script_.Kind == Drop && !thru) continue;
@@ -278,7 +283,13 @@ internal sealed class BotRoutes
             for (int t = 0; t < Depth && t + 1 < worst; t++)
             {
                 steps--;
+                if (moving)
+                {
+                    world.T = Math.Min(t, BotBoxes.Horizon - 1);
+                    if (t < BotBoxes.Horizon - 1) BotDanger.Ride(world, ref a, t);
+                }
                 BotSim.Step(world, ref a, Buttons(script_, t, ref pj, ref pd), out _);
+                if (moving && world.MoverBox(a.Pos.X - 3f, a.Pos.Y - 5f, a.Pos.X + 3f, a.Pos.Y + 7f, world.T)) break;   // caught by a block: no way
                 int cell = a.OnGround && !a.Dodging ? CellOf(a.Pos) : -1;
                 for (int k = 0; k < items.Length; k++)
                 {
@@ -290,6 +301,7 @@ internal sealed class BotRoutes
                 else if (cell >= 0 && t >= acted && (air || script_.Kind == Dodge)) break;
             }
         }
+        world.T = keep;
         return Scripts.Length;
     }
 

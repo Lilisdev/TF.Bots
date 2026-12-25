@@ -58,7 +58,7 @@ internal struct BotDanger
     }
 
     /// <summary>A moving block the archer stands on takes it along; the box queries then answer for where the blocks will be.</summary>
-    static void Ride(BotWorld w, ref SimArcher a, int t)
+    internal static void Ride(BotWorld w, ref SimArcher a, int t)
     {
         if (!w.HasMovers) return;
         if (t < BotBoxes.Horizon - 1 && w.RiddenBy(a.Pos.X - 4f, a.Pos.X + 4f, a.Pos.Y + 8f, t, out var carried) >= 0) a.Pos += carried;
