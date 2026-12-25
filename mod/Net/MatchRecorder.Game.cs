@@ -14,6 +14,8 @@ namespace TF.Bots;
 /// and a server exists; it reads the level after each update and changes nothing.</summary>
 internal static class MatchRecorder
 {
+    /// <summary>For our own tools: matches are written in this folder and nothing is sent.</summary>
+    static readonly string? Folder = Environment.GetEnvironmentVariable("TFBOTS_RECORD") is { Length: > 0 } f ? f : null;
     static readonly AccessTools.FieldRef<Player, InputState> used = AccessTools.FieldRefAccess<Player, InputState>("input");
     static Session? session; static Level? level; static TfMatchFile? match; static MatchRound? round;
     static int[] scores = new int[4]; static bool spoilt; static int total;
@@ -21,7 +23,7 @@ internal static class MatchRecorder
     internal static void Enter(Level now)
     {
         level = null; round = null;
-        if (now.Session is not { } s || !Online.Allowed || BotHost.InMatch() || ModeOf(s.MatchSettings.Mode) is not { } mode) return;
+        if (now.Session is not { } s || !(Online.Allowed || Folder != null) || BotHost.InMatch() || ModeOf(s.MatchSettings.Mode) is not { } mode) return;
         if (!ReferenceEquals(s, session)) { session = s; match = null; total = 0; spoilt = s.RoundIndex != 0; }
         if (spoilt) return;
         var seats = Seats(s, mode);
@@ -34,7 +36,10 @@ internal static class MatchRecorder
         round = new MatchRound(); level = now; Array.Copy(s.Scores, scores, 4);
         var tiles = BotWorld.TilesOf(now);
         for (int y = 0; y < TfMatchFile.Height; y++) for (int x = 0; x < TfMatchFile.Width; x++)
-            if (tiles.SolidTile(x, y)) round.Solid[(y * TfMatchFile.Width + x) / 8] |= (byte)(1 << (x & 7));
+        {
+            int at = (y * TfMatchFile.Width + x) / 8; byte bit = (byte)(1 << (x & 7));
+            if (tiles.SolidTile(x, y)) round.Solid[at] |= bit; else if (tiles.ThruTile(x, y)) round.Thru[at] |= bit;
+        }
     }
 
     static void Spoil() { spoilt = true; match = null; round = null; level = null; }
@@ -70,15 +75,20 @@ internal static class MatchRecorder
             var b = used(p);
             buttons[i] = new((sbyte)Math.Sign(b.MoveX), (sbyte)Math.Sign(b.MoveY), b.JumpCheck, b.ShootCheck || b.AltShootCheck, b.DodgeCheck, p.Aiming, p.Aiming ? Turn(p.AimDirection) : (byte)0);
             if (archers != null) archers[i] = new(true, Eighths(p.X), Eighths(p.Y), Speed(p.Speed.X), Speed(p.Speed.Y), (byte)Math.Clamp((int)p.State, 0, TfMatchFile.States - 1), (byte)Math.Min(p.Arrows.Count, 255),
-                Kind(p.Arrows.HasArrows ? (int)p.Arrows.Arrows[0] : 0), p.Facing == Facing.Right, p.HasShield, p.OnGround);
+                Kind(p.Arrows.HasArrows ? (int)p.Arrows.Arrows[0] : 0), p.Facing == Facing.Right, p.HasShield, p.OnGround, BotSearch.dodgeCooldownRef(p), (byte)Math.Clamp(p.State == Player.PlayerStates.Dodging ? 0 : BotSearch.CooldownLeft(p), 0, 255));
         }
         round.Buttons.Add(buttons);
         if (archers == null) return;
         var arrows = new List<MatchArrow>();
         foreach (var e in now[GameTags.Arrow])
             if (e is Arrow a && ArrowPath.Flying(a) && arrows.Count < TfMatchFile.MaxArrows)
-                arrows.Add(new(Kind((int)a.ArrowType), a.PlayerIndex is >= 0 and < 4 ? (byte)a.PlayerIndex : (byte)255, Eighths(a.X), Eighths(a.Y), Speed(a.Speed.X), Speed(a.Speed.Y)));
-        round.Snapshots.Add(new(archers, arrows.ToArray()));
+                arrows.Add(new(Kind((int)a.ArrowType), a.PlayerIndex is >= 0 and < 4 ? (byte)a.PlayerIndex : (byte)255, Eighths(a.X), Eighths(a.Y), Speed(a.Speed.X), Speed(a.Speed.Y), BotSearch.FuseLeft(a) is >= 0 and int fuse ? (byte)Math.Min(fuse, 254) : (byte)255));
+        var items = new List<MatchItem>();
+        foreach (var e in now[GameTags.TreasureChest]) if (e is TreasureChest { State: TreasureChest.States.Closed } && items.Count < TfMatchFile.MaxItems) items.Add(new(true, Eighths(e.X), Eighths(e.Y)));
+        foreach (var e in now[GameTags.Arrow]) if (e is Arrow { State: Arrow.ArrowStates.Stuck or Arrow.ArrowStates.LayingOnGround } && items.Count < TfMatchFile.MaxItems) items.Add(new(false, Eighths(e.X), Eighths(e.Y)));
+        var m = now.Layers[0].GetFirst<Miasma>();
+        static short Wide(float percent) => (short)Math.Clamp(BotMiasma.Width(percent), 0f, 320f);
+        round.Snapshots.Add(new(archers, arrows.ToArray(), items.ToArray(), m == null ? default : new(m.Collidable, Wide(m.Percent + m.SideWeight), Wide(m.Percent - m.SideWeight))));
     }
 
     internal static void Exit(Level now)
@@ -94,7 +104,9 @@ internal static class MatchRecorder
         if (winner < 0) { if (match.Rounds.Count >= TfMatchFile.MaxRounds) Spoil(); return; }
         match.Winner = (sbyte)winner; for (int i = 0; i < 4 && i < s.Scores.Length; i++) match.Scores[i] = (short)s.Scores[i];
         var done = match; Spoil();
-        Online.Finished(done);
+        if (Folder == null) { Online.Finished(done); return; }
+        System.IO.Directory.CreateDirectory(Folder);
+        System.IO.File.WriteAllBytes(System.IO.Path.Combine(Folder, done.Id.ToString("N") + ".tfmatch"), TfMatchFile.Close(done.ToBytes()));
     }
 
     static short Eighths(float v) => (short)Math.Clamp(Math.Round(v * 8f), short.MinValue, short.MaxValue);

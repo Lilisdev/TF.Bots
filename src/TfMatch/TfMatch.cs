@@ -22,14 +22,20 @@ public sealed record MatchSeat(byte Index, byte Team, SeatKind Kind, string BotI
 public readonly record struct MatchButtons(sbyte MoveX, sbyte MoveY, bool Jump, bool Shoot, bool Dodge, bool Aiming, byte Aim);
 
 /// <summary>An archer every <see cref="TfMatchFile.Every"/> updates: positions in 8ths of a pixel, speeds in 256ths of a pixel an update.</summary>
-public readonly record struct MatchArcher(bool Alive, short X, short Y, short SpeedX, short SpeedY, byte State, byte Arrows, byte NextArrow, bool FacesRight, bool Shield, bool OnGround);
-public readonly record struct MatchArrow(byte Type, byte Owner, short X, short Y, short SpeedX, short SpeedY);
-public sealed record MatchSnapshot(MatchArcher[] Archers, MatchArrow[] Arrows);
+public readonly record struct MatchArcher(bool Alive, short X, short Y, short SpeedX, short SpeedY, byte State, byte Arrows, byte NextArrow, bool FacesRight, bool Shield, bool OnGround, bool DodgeResting = false, byte DodgeRest = 0);
+public readonly record struct MatchArrow(byte Type, byte Owner, short X, short Y, short SpeedX, short SpeedY, byte Fuse = 255);
+/// <summary>A closed chest or an arrow to pick up.</summary>
+public readonly record struct MatchItem(bool Chest, short X, short Y);
+/// <summary>The miasma's width from each side, in pixels, and whether it kills.</summary>
+public readonly record struct MatchMiasma(bool Deadly, short Left, short Right);
+public sealed record MatchSnapshot(MatchArcher[] Archers, MatchArrow[] Arrows, MatchItem[] Items, MatchMiasma Miasma = default);
 
 public sealed class MatchRound
 {
     /// <summary>What is solid, 32 x 24 tiles, row by row, one bit each.</summary>
     public byte[] Solid { get; init; } = new byte[TfMatchFile.TileBytes];
+    /// <summary>What an archer stands on but goes through from below, as <see cref="Solid"/>.</summary>
+    public byte[] Thru { get; init; } = new byte[TfMatchFile.TileBytes];
     /// <summary>The score index that won the round (a seat, or 0/1 for a team), or -1.</summary>
     public sbyte Winner { get; set; } = -1;
     /// <summary>By update, then by seat in <see cref="TfMatchFile.Seats"/>' order.</summary>
@@ -43,7 +49,7 @@ public sealed class MatchRound
 public sealed class TfMatchFile
 {
     public const string Format = "tfmatch/1";
-    public const int MaxSent = 2 << 20, MaxOpened = 24 << 20, MaxRounds = 200, MaxUpdates = 36000, MaxTotalUpdates = 360000, MaxArrows = 64, Every = 4,
+    public const int MaxSent = 2 << 20, MaxOpened = 24 << 20, MaxRounds = 200, MaxUpdates = 36000, MaxTotalUpdates = 360000, MaxArrows = 64, MaxItems = 64, Every = 4,
         Width = 32, Height = 24, TileBytes = Width * Height / 8, MaxReactionMs = 500, States = 32, ArrowKinds = 32;
     static readonly byte[] Magic = "TFMATCH1"u8.ToArray();
 
@@ -80,7 +86,7 @@ public sealed class TfMatchFile
             w.Write((ushort)Rounds.Count);
             foreach (var r in Rounds)
             {
-                w.Write(r.Solid); w.Write(r.Winner); w.Write((ushort)r.Buttons.Count);
+                w.Write(r.Solid); w.Write(r.Thru); w.Write(r.Winner); w.Write((ushort)r.Buttons.Count);
                 foreach (var frame in r.Buttons)
                     foreach (var b in frame)
                     {
@@ -91,11 +97,14 @@ public sealed class TfMatchFile
                 {
                     foreach (var a in s.Archers)
                     {
-                        w.Write((byte)((a.Alive ? 1 : 0) | (a.FacesRight ? 2 : 0) | (a.Shield ? 4 : 0) | (a.OnGround ? 8 : 0)));
-                        w.Write(a.X); w.Write(a.Y); w.Write(a.SpeedX); w.Write(a.SpeedY); w.Write(a.State); w.Write(a.Arrows); w.Write(a.NextArrow);
+                        w.Write((byte)((a.Alive ? 1 : 0) | (a.FacesRight ? 2 : 0) | (a.Shield ? 4 : 0) | (a.OnGround ? 8 : 0) | (a.DodgeResting ? 16 : 0)));
+                        w.Write(a.X); w.Write(a.Y); w.Write(a.SpeedX); w.Write(a.SpeedY); w.Write(a.State); w.Write(a.Arrows); w.Write(a.NextArrow); w.Write(a.DodgeRest);
                     }
                     w.Write((byte)s.Arrows.Length);
-                    foreach (var a in s.Arrows) { w.Write(a.Type); w.Write(a.Owner); w.Write(a.X); w.Write(a.Y); w.Write(a.SpeedX); w.Write(a.SpeedY); }
+                    foreach (var a in s.Arrows) { w.Write(a.Type); w.Write(a.Owner); w.Write(a.X); w.Write(a.Y); w.Write(a.SpeedX); w.Write(a.SpeedY); w.Write(a.Fuse); }
+                    w.Write((byte)s.Items.Length);
+                    foreach (var i in s.Items) { w.Write(i.Chest); w.Write(i.X); w.Write(i.Y); }
+                    w.Write(s.Miasma.Deadly); w.Write(s.Miasma.Left); w.Write(s.Miasma.Right);
                 }
             }
             w.Write(Winner); foreach (short s in Scores) w.Write(s);
@@ -142,8 +151,7 @@ public sealed class TfMatchFile
         var id = new Guid(r.Bytes(16));
         int day = r.Int();
         if (day < 0 || day > DateOnly.MaxValue.DayNumber) throw new TfMatchException("day");
-        string version = r.Text(16); var mode = (MatchMode)r.Byte(); byte variants = r.Byte(); int count = r.Byte();
-        if (variants > 1) throw new TfMatchException("variants");
+        string version = r.Text(16); var mode = (MatchMode)r.Byte(); bool variants = r.Flag(); int count = r.Byte();
         if (count is < 2 or > 4) throw new TfMatchException($"{count} seats");
         var seats = new MatchSeat[count];
         for (int i = 0; i < count; i++)
@@ -155,10 +163,10 @@ public sealed class TfMatchFile
         }
         int rounds = (ushort)r.Short();
         if (rounds is < 1 or > MaxRounds) throw new TfMatchException($"{rounds} rounds");
-        var file = new TfMatchFile { Id = id, Day = DateOnly.FromDayNumber(day), ModVersion = version, Mode = mode, Variants = variants == 1, Seats = seats };
+        var file = new TfMatchFile { Id = id, Day = DateOnly.FromDayNumber(day), ModVersion = version, Mode = mode, Variants = variants, Seats = seats };
         for (int k = 0; k < rounds; k++)
         {
-            var round = new MatchRound { Solid = r.Bytes(TileBytes).ToArray(), Winner = (sbyte)r.Byte() };
+            var round = new MatchRound { Solid = r.Bytes(TileBytes).ToArray(), Thru = r.Bytes(TileBytes).ToArray(), Winner = (sbyte)r.Byte() };
             int updates = (ushort)r.Short();
             if (updates is < 1 or > MaxUpdates) throw new TfMatchException($"round {k + 1}: {updates} updates");
             r.Need((long)updates * count * 2);
@@ -180,14 +188,18 @@ public sealed class TfMatchFile
                 for (int i = 0; i < count; i++)
                 {
                     byte f = r.Byte();
-                    if (f > 15) throw new TfMatchException($"round {k + 1}: archer flags");
-                    archers[i] = new MatchArcher((f & 1) != 0, r.Short(), r.Short(), r.Short(), r.Short(), r.Byte(), r.Byte(), r.Byte(), (f & 2) != 0, (f & 4) != 0, (f & 8) != 0);
+                    if (f > 31) throw new TfMatchException($"round {k + 1}: archer flags");
+                    archers[i] = new MatchArcher((f & 1) != 0, r.Short(), r.Short(), r.Short(), r.Short(), r.Byte(), r.Byte(), r.Byte(), (f & 2) != 0, (f & 4) != 0, (f & 8) != 0, (f & 16) != 0, r.Byte());
                 }
                 int n = r.Byte();
                 if (n > MaxArrows) throw new TfMatchException($"round {k + 1}: {n} arrows");
                 var arrows = new MatchArrow[n];
-                for (int i = 0; i < n; i++) arrows[i] = new MatchArrow(r.Byte(), r.Byte(), r.Short(), r.Short(), r.Short(), r.Short());
-                round.Snapshots.Add(new MatchSnapshot(archers, arrows));
+                for (int i = 0; i < n; i++) arrows[i] = new MatchArrow(r.Byte(), r.Byte(), r.Short(), r.Short(), r.Short(), r.Short(), r.Byte());
+                int m = r.Byte();
+                if (m > MaxItems) throw new TfMatchException($"round {k + 1}: {m} items");
+                var items = new MatchItem[m];
+                for (int i = 0; i < m; i++) items[i] = new MatchItem(r.Flag(), r.Short(), r.Short());
+                round.Snapshots.Add(new MatchSnapshot(archers, arrows, items, new MatchMiasma(r.Flag(), r.Short(), r.Short())));
             }
             file.Rounds.Add(round);
         }
@@ -223,7 +235,7 @@ public sealed class TfMatchFile
         long total = 0;
         foreach (var r in m.Rounds)
         {
-            Must(r.Solid.Length == TileBytes, "tiles");
+            Must(r.Solid.Length == TileBytes && r.Thru.Length == TileBytes, "tiles");
             Must(r.Buttons.Count is >= 1 and <= MaxUpdates && r.Snapshots.Count == (r.Buttons.Count + Every - 1) / Every, "updates");
             Must((total += r.Buttons.Count) <= MaxTotalUpdates, "a match too long");
             Must(r.Winner == -1 || Plays(m, r.Winner), "a round won by nobody who plays");
@@ -234,7 +246,8 @@ public sealed class TfMatchFile
             }
             foreach (var s in r.Snapshots)
             {
-                Must(s.Archers.Length == m.Seats.Count && s.Arrows.Length <= MaxArrows, "a snapshot's size");
+                Must(s.Archers.Length == m.Seats.Count && s.Arrows.Length <= MaxArrows && s.Items.Length <= MaxItems, "a snapshot's size");
+                Must(s.Miasma.Left is >= 0 and <= 320 && s.Miasma.Right is >= 0 and <= 320, "miasma");
                 foreach (var a in s.Archers) Must(a.State < States && a.NextArrow < ArrowKinds, "archer");
                 foreach (var a in s.Arrows) Must(a.Type < ArrowKinds && (a.Owner < 4 || a.Owner == 255), "arrow");
             }
@@ -254,6 +267,7 @@ public sealed class TfMatchFile
         public void Need(long n) { if (n > b.Length - at) throw new TfMatchException("cut short"); }
         public ReadOnlySpan<byte> Bytes(int n) { Need(n); at += n; return b.AsSpan(at - n, n); }
         public byte Byte() => Bytes(1)[0];
+        public bool Flag() => Byte() switch { 0 => false, 1 => true, _ => throw new TfMatchException("a flag neither 0 nor 1") };
         public short Short() => BitConverter.ToInt16(Bytes(2));
         public int Int() => BitConverter.ToInt32(Bytes(4));
         public string Text(int max)
