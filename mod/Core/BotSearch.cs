@@ -58,6 +58,10 @@ internal sealed class BotRun
     public int Tinks;
     public bool Across;
     public bool Frozen(int t) => t >= FrozenFrom && t < FrozenTo;
+    /// <summary>What another shot from the same start needs of this run (BotSearch.AimedAgain): the frame it dies of anything
+    /// but blasts, the arrows it caught, the nodes and pair frames of its body alone, where it faced at the release.</summary>
+    public int BodyDeathAt, BodyNodes, BodyPairFrames, ShotFacing;
+    public uint Caught;
 }
 
 /// <summary>The bot's search brain (docs/bot.md, "Search brain"): depth 2 like chess, over a
@@ -450,7 +454,7 @@ internal sealed partial class BotSearch
             ctx.Strategy = Strategy;
         }
 
-        CandCount = 0; pairFrames = 0; planStamp++;
+        CandCount = 0; pairFrames = 0; planStamp++; myFirstShot = foeFirstShot = null;
         if (running is BotMacro r && runningClock > 0) AddCand(r, runningClock);
         // The navigation's step next (scored before a budget cut-off), then the fixed order.
         bool navFirst = !Legacy && goTo is BotMacro nav && (nav.What != BotMacro.Kind.Shoot || shoots);
@@ -634,12 +638,14 @@ internal sealed partial class BotSearch
     internal void KillChances(BotMacro[] moves, bool prevJump, bool prevDodge, bool[] killsSome, bool[] killsAll, int[] worstDeath)
     {
         int replyCount = foeCount > 0 ? Replies.Length : 0;
+        foeFirstShot = null;
         for (int k = 0; k < replyCount; k++)
             Simulate(foeStart[0], false, false, Replies[k], 0, theirs[k], false, 0);
         float unused = 0f;
         for (int c = 0; c < moves.Length && c < MaxCand; c++)
         {
             var run = mine[c];
+            myFirstShot = null;
             Simulate(meStart, prevJump, prevDodge, moves[c], 0, run, true);
             bool some = false, all = replyCount > 0;
             int worst = run.DeathAt;
@@ -1120,6 +1126,16 @@ internal sealed partial class BotSearch
     /// already flying arrows, pickups. <paramref name="foe"/> is the enemy's slot (arrows it can be hurt by).</summary>
     void Simulate(SimArcher a, bool prevJump, bool prevDodge, BotMacro m, int offset, BotRun run, bool isMe, int foe = 0)
     {
+        // Shots differ by their aim alone: the first one's archer serves the others, only their arrow is flown (not with
+        // brambles: SpecialHazards then lets an archer meet its own arrow).
+        bool aims = m.What == BotMacro.Kind.Shoot && offset == 0 && foe == 0 && brambleCount == 0 && !Legacy && (isMe ? meShotKind == ArrowKind.Normal && P.Tink <= 0f && P.Across <= 0f : foeShotKind[0] == ArrowKind.Normal);
+        if (aims)
+        {
+            ref BotRun? first = ref (isMe ? ref myFirstShot : ref foeFirstShot);
+            if (first != null) { AimedAgain(first, m, run, isMe); return; }
+            first = run;
+        }
+        int nodes0 = Nodes, pairFrames0 = pairFrames, shotNodes = 0, shotPairFrames = 0;
         run.ShotAt = -1; run.DeathAt = H; run.Gain = 0; run.OpenedChest = false; run.WallShot = false; run.ShotBlast = BlastKind.None; run.BrambleAt = H; run.ShotCaughtAt = H; run.ShotKind = ArrowKind.Normal; run.AllyHitAt = H; run.Tinks = 0; run.Across = false;
         var shotBlast = !ModelsBlasts ? BlastKind.None : isMe ? meShot : foeShot[foe];
         Vector2 shotPos = default, shotSpeed = default, shotStart = default; float shotCounter = 0f; bool shotFlying = false;
@@ -1163,7 +1179,7 @@ internal sealed partial class BotSearch
             if (run.Frozen(t))
             {
                 // Frozen: no move and no shot; its own shot flies on.
-                if (shotFlying) { pairFrames++; shotFlying = shotKind == ArrowKind.Normal ? BotSim.ArrowStep(world, ref shotPos, ref shotSpeed, ref shotCounter) : BotSpecials.Fly(world, shotKind, ref shotPos, ref shotSpeed, ref shotCounter, ref shotBounces, ref shotDrill, t - run.ShotAt, seek, ref shotTurnCd); }
+                if (shotFlying) { pairFrames++; shotPairFrames++; shotFlying = shotKind == ArrowKind.Normal ? BotSim.ArrowStep(world, ref shotPos, ref shotSpeed, ref shotCounter) : BotSpecials.Fly(world, shotKind, ref shotPos, ref shotSpeed, ref shotCounter, ref shotBounces, ref shotDrill, t - run.ShotAt, seek, ref shotTurnCd); }
                 runShot[t] = shotPos; runShotAlive[t] = shotFlying;
                 runPos[t] = a.Pos; runVy[t] = 0f; runDodging[t] = false; runDucking[t] = false;
                 if (run.DeathAt == H && miasma && world.InMiasma(a.Pos.X, t)) run.DeathAt = t;
@@ -1182,7 +1198,7 @@ internal sealed partial class BotSearch
                 // A special shot's step: one or two tile lookups, a pair frame's cost (as a bomb shot
                 // followed past the horizon); it flies on where a normal arrow sticks (a laser bounces
                 // 8 times), so counted as a node it took a fifth more nodes a plan.
-                if (shotKind == ArrowKind.Normal) { Nodes++; shotFlying = BotSim.ArrowStep(world, ref shotPos, ref shotSpeed, ref shotCounter); }
+                if (shotKind == ArrowKind.Normal) { Nodes++; shotNodes++; shotFlying = BotSim.ArrowStep(world, ref shotPos, ref shotSpeed, ref shotCounter); }
                 else { pairFrames++; shotFlying = BotSpecials.Fly(world, shotKind, ref shotPos, ref shotSpeed, ref shotCounter, ref shotBounces, ref shotDrill, t - run.ShotAt, seek, ref shotTurnCd); }
                 if (!shotFlying && IsWallShot(shotStart, shotPos, shotCounter)) { run.WallShot = true; run.WallAt = shotPos; }
                 if (!shotFlying && shotKind == ArrowKind.Bramble) { run.BrambleAt = t + BotSpecials.BrambleDelay; run.BrambleCentre = shotPos; }
@@ -1203,7 +1219,7 @@ internal sealed partial class BotSearch
                 run.ShotAt = t;
                 var dir = input.Aim == Vector2.Zero ? new Vector2(a.Facing, 0f) : BotSim.EightWay(input.Aim);
                 shotPos = shotStart = shotFrom + new Vector2(0f, -1f); shotSpeed = shotKind == ArrowKind.Normal ? dir * 4f : BotSpecials.ShotSpeed(shotKind, dir); shotCounter = 25f; shotFlying = true;
-                run.ShotBlast = shotBlast; run.ShotKind = shotKind; run.ShotFrom = shotStart; run.ShotSpeed0 = shotSpeed;
+                run.ShotBlast = shotBlast; run.ShotKind = shotKind; run.ShotFrom = shotStart; run.ShotSpeed0 = shotSpeed; run.ShotFacing = a.Facing;
                 if (isMe && P.Across > 0f) run.Across = InHyper(a) && Math.Abs(a.Speed.X * dir.X + a.Speed.Y * dir.Y) <= 0.5f * (float)Math.Sqrt(a.Speed.X * a.Speed.X + a.Speed.Y * a.Speed.Y);
                 run.ValueKind = shotBlast == BlastKind.Bomb ? ArrowKind.Bomb : shotBlast == BlastKind.Super ? ArrowKind.SuperBomb : isMe ? meShotRaw : foeShotRaw[foe];
             }
@@ -1273,6 +1289,7 @@ internal sealed partial class BotSearch
             }
         }
         run.Arrows = a.Arrows; run.Cooldown = a.DodgeCooldown; run.End = a;
+        run.BodyDeathAt = run.DeathAt; run.Caught = caught; run.BodyNodes = Nodes - nodes0 - shotNodes; run.BodyPairFrames = pairFrames - pairFrames0 - shotPairFrames;
         if (ModelsBlasts) RunBlasts(run, caught, shotPos, shotSpeed, shotCounter, shotFlying);
         // A laser still flying at the horizon may come back at its archer soon after (it bounces 8
         // times at 5 px a frame): followed LateLaserFrames more, through the archer's last place
@@ -1296,6 +1313,49 @@ internal sealed partial class BotSearch
         }
         run.MinX = lo; run.MaxX = hi;
         if (run.ShotAt >= 0) for (int t = H - 1; t >= run.ShotAt; t--) if (runShotAlive[t]) { run.ShotEnd = t + 1; break; }
+        Nodes += pairFrames / PairFramesPerNode; pairFrames %= PairFramesPerNode;
+    }
+
+    /// <summary>This plan's first shot of the bot's and of the nearest enemy's (null: none simulated yet).</summary>
+    BotRun? myFirstShot, foeFirstShot;
+
+    /// <summary>The shot <paramref name="m"/> from the start of <paramref name="first"/>, another shot of a normal arrow (or a
+    /// bomb, which flies like one): the same archer frame by frame, as aiming only turns the arrow, so that arrow alone is
+    /// flown. The same run and the same nodes as <see cref="Simulate"/>'s.</summary>
+    void AimedAgain(BotRun first, BotMacro m, BotRun run, bool isMe)
+    {
+        Array.Copy(first.Pos, run.Pos, H); Array.Copy(first.Vy, run.Vy, H); Array.Copy(first.Dodging, run.Dodging, H); Array.Copy(first.Ducking, run.Ducking, H);
+        run.ShotAt = first.ShotAt; run.DeathAt = first.BodyDeathAt; run.Gain = first.Gain; run.OpenedChest = first.OpenedChest; run.WallShot = false; run.BrambleAt = H; run.ShotCaughtAt = H;
+        run.ShotKind = ArrowKind.Normal; run.AllyHitAt = H; run.Tinks = 0; run.Across = false; run.FrozenFrom = first.FrozenFrom; run.FrozenTo = first.FrozenTo;
+        run.ShotBlast = first.ShotBlast; run.ValueKind = first.ValueKind; run.ShotFrom = first.ShotFrom;
+        run.Arrows = first.Arrows; run.Cooldown = first.Cooldown; run.End = first.End; run.MinX = first.MinX; run.MaxX = first.MaxX;
+        Nodes += first.BodyNodes; pairFrames += first.BodyPairFrames;
+        Vector2 pos = default, speed = default; float counter = 0f; bool flying = false;
+        int at = run.ShotAt;
+        run.ShotEnd = at + 1;
+        if (at >= 0)
+        {
+            // The release is this macro's, or one of the buttons already sent (the same for every shot).
+            var aim = !isMe ? m.Input(at).Aim : at < pendingCount ? pending[at].Aim : m.Input(at - pendingCount).Aim;
+            var dir = aim == Vector2.Zero ? new Vector2(first.ShotFacing, 0f) : BotSim.EightWay(aim);
+            pos = run.ShotFrom; speed = dir * 4f; counter = 25f; flying = true; run.ShotSpeed0 = speed;
+            Vector2[] shot = run.Shot; bool[] alive = run.ShotAlive;
+            for (int t = 0; t < at; t++) { shot[t] = default; alive[t] = false; }
+            shot[at] = pos; alive[at] = false;
+            for (int t = at + 1; t < H; t++)
+            {
+                if (flying)
+                {
+                    bool frozen = run.Frozen(t);
+                    if (frozen) pairFrames++; else Nodes++;
+                    flying = BotSim.ArrowStep(world, ref pos, ref speed, ref counter);
+                    if (flying) run.ShotEnd = t + 1;
+                    else if (!frozen && IsWallShot(run.ShotFrom, pos, counter)) { run.WallShot = true; run.WallAt = pos; }
+                }
+                shot[t] = pos; alive[t] = flying;
+            }
+        }
+        if (ModelsBlasts) RunBlasts(run, first.Caught, pos, speed, counter, flying);
         Nodes += pairFrames / PairFramesPerNode; pairFrames %= PairFramesPerNode;
     }
 
@@ -1475,6 +1535,7 @@ internal sealed partial class BotSearch
     {
         if (allyCount == 0) return false;
         var run = mine[0];
+        myFirstShot = null;
         Simulate(meStart, prevJump, prevDodge, shot, clock, run, true);
         for (int a = 0; a < allyCount; a++) SimulateAlly(allyStart[a], allies[a], AllyPlan ? allyPlan[a] : null, allyPlanFrom[a]);
         StopAtAllies(run);
