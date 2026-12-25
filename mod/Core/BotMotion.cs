@@ -111,6 +111,49 @@ internal static class BotMotion
         return k;
     }
 
+    /// <summary>A ghost that keeps the way it goes: a dash slows to its fastest flight, a wall stops it (box 8 by 8).</summary>
+    public static void Drift(BotWorld w, Vector2 at, Vector2 speed, Span<Vector2> path)
+    {
+        const float Fastest = 2.8f;
+        int keep = w.T;
+        for (int k = 0; k < path.Length; k++)
+        {
+            w.T = Math.Min(k, BotBoxes.Horizon - 1);
+            float fast = speed.Length(); if (fast > Fastest) speed *= Math.Max(Fastest, fast - 0.4f) / fast;
+            if (w.SolidBox(at.X + speed.X - 4f, at.Y - 4f, at.X + speed.X + 4f, at.Y + 4f)) speed.X = 0f; else at.X = BotWorld.WrapX(at.X + speed.X);
+            if (w.SolidBox(at.X - 4f, at.Y + speed.Y - 4f, at.X + 4f, at.Y + speed.Y + 4f)) speed.Y = 0f; else at.Y = BotWorld.WrapY(at.Y + speed.Y);
+            path[k] = at;
+        }
+        w.T = keep;
+    }
+
+    /// <summary>Where a body is after <paramref name="frames"/> frames: it slides, slows down and falls (its box 8 by 8, from its position
+    /// down). The slip off a ledge and off another body are left out: a few pixels.</summary>
+    public static Vector2 Body(BotWorld w, Vector2 at, Vector2 speed, int frames)
+    {
+        int keep = w.T;
+        for (int k = 0; k < frames; k++)
+        {
+            w.T = Math.Min(k, BotBoxes.Horizon - 1);
+            bool ground = Below(at.Y + 1f, out _);
+            speed.X = Slow(speed.X, ground ? 0.2f : 0.02f);
+            if (!ground) speed.Y = Math.Min(speed.Y + (Math.Abs(speed.Y) < 0.5f ? 0.15f : 0.3f), 2.8f);
+            if (w.SolidBox(at.X + speed.X - 4f, at.Y, at.X + speed.X + 4f, at.Y + 8f)) speed.X = 0f; else at.X = BotWorld.WrapX(at.X + speed.X);
+            if (ground && speed.Y >= 0f) { speed.Y = 0f; continue; }
+            // A pixel at a time: it lands on the floor, not above it.
+            for (float left = Math.Abs(speed.Y); left > 0f; left -= 1f)
+            {
+                float y = at.Y + Math.Sign(speed.Y) * Math.Min(1f, left);
+                if (speed.Y > 0f ? Below(y, out _) : w.SolidBox(at.X - 4f, y, at.X + 4f, y + 8f)) { speed.Y = 0f; break; }
+                at.Y = BotWorld.WrapY(y);
+            }
+        }
+        w.T = keep; return at;
+
+        bool Below(float y, out float top) { top = 0f; return w.SolidBox(at.X - 4f, y, at.X + 4f, y + 8f) || w.ThruCrossed(at.X - 4f, at.X + 4f, at.Y + 8f, y + 8f, out top); }
+        static float Slow(float v, float by) => v > 0f ? Math.Max(0f, v - by) : Math.Min(0f, v + by);
+    }
+
     /// <summary>One side of the lava: 0.35 px a frame to where it is going.</summary>
     public static float LavaStep(float at, float target) => at < target ? Math.Min(at + 0.35f, target) : Math.Max(at - 0.35f, target);
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Two bots in the real game, with arrows and worn items given to them, or on levels nobody made.
 
-Usage: things.py {arrows,triggers,maps,coop,duel,routes} --game DIR --launcher DLL --dotnet DIR --xvfb DIR [--bots ID,ID] [--rounds N] [--seed N]
+Usage: things.py {arrows,triggers,maps,coop,duel,routes,bodies,ghosts,variants} --game DIR --launcher DLL --dotnet DIR --xvfb DIR [--bots ID,ID] [--rounds N] [--seed N]
   arrows    every kind of arrow, boots and wings: how far the bots' own rules are from the game (TFBOTS_BOT_CHECK=1)
   triggers  six trigger arrows each: detonations, and whom they kill
   maps      a drawn level a round (the shapes of tests/BotCore.Tests/AnyMap.cs, a way dug between the archers, loose decor)
@@ -9,6 +9,9 @@ Usage: things.py {arrows,triggers,maps,coop,duel,routes} --game DIR --launcher D
   duel      ORACLE knowing how the arrows of --kinds fly against ORACLE as it was before (TFBOTS_PREVIEW=oldarrows), half on each seat;
             judged by the rounds only one of them survived, and only if both halves were played to the end without a failure
   routes    on drawn levels, archers that fetch items by the ways BotAnalysis announces: frames announced and frames taken, by shape
+  bodies    bodies that blow up (a variant): the winners their victim's body kills, foreseen and not, 100 rounds of each
+  ghosts    dead archers come back as ghosts (a variant), the same way
+  variants  a match for each variant that changes the archers' rules: how they die; exit 1 if a bot fails, or dies of a curse
 Build first: mod, tests/e2e/Player1, tests/e2e/Things. Exit 0 when every match ends, no bot reports a failure, leaves its seat or
 stays where it was a whole round. The strength of the bots is not judged.
 """
@@ -215,9 +218,53 @@ def routes(args):
     raise SystemExit(0 if whole and everything else 1)
 
 
+def bodies(args):
+    """Bodies that blow up, or dead archers back as ghosts (variants): the winners their victim kills so, foreseen and not, in turn, plain arrows."""
+    blind, extra, said, how = {'bodies': ('bodyblind', 'E2E_BODIES', '[things] bodies blow up: True', 'blast'), 'ghosts': ('ghostblind', 'E2E_GHOSTS', '[things] ghosts: True', 'Enemy')}[args.what]
+    # Fixed before the first match: proven if fewer winners die of it, one-sided, under 5 % by chance (Fisher), every round played.
+    args.rounds, counts, ok = args.rounds or 25, {}, True
+    off = collections.defaultdict(list)
+    for part in range(4):
+        for word in (('', blind), (blind, ''))[part % 2]:
+            text, rounds, whole = play(args, args.bots or run.ORACLE, f'{args.what}-{word or "seen"}-{part}', {extra: '1', 'E2E_ARROWS': 'Normal', 'TFBOTS_BOT_CHECK': '1', 'TFBOTS_PREVIEW': word})
+            ok = ok and whole and said in text
+            for left, px, late in re.findall(r'bot check: body (\d+) frames ahead: ([\d.]+) px away, (-?\d+) frames late', text):
+                off[int(left)].append((float(px), int(late)))
+            both = collections.defaultdict(list)
+            for r in rounds:
+                both[r[0]].append(r)
+            killed = sum(any(re.fullmatch(rf'{how} by seat {o[1]}', r[10]) for r, o in ((p[0], p[1]), (p[1], p[0]))) for p in both.values() if len(p) == 2)
+            won = sum(any(r[10] != 'alive' for r in p) for p in both.values())
+            a, n = counts.get(word, (0, 0))
+            counts[word] = a + killed, n + won
+    for left, seen in sorted(off.items()):
+        px = sorted(p for p, _ in seen)
+        print(f'  {left} frames before: {len(px)} bodies, {px[len(px) // 2]:.0f} px off (median), {px[len(px) * 9 // 10]:.0f} (nine in ten), {px[-1]:.0f} at worst; late by {min(l for _, l in seen)} to {max(l for _, l in seen)} frames')
+    (a, n), (b, m) = counts[''], counts[blind]
+    chance = sum(math.comb(n, k) * math.comb(m, a + b - k) for k in range(max(0, a + b - m), a + 1)) / math.comb(n + m, a + b)
+    print(f'winners killed by their victim ({args.what}): {a} of {n} rounds foreseen, {b} of {m} not; by chance {chance:.4f} ->', 'NOT FINISHED' if not ok else 'nothing to prove' if not b else 'PROVEN' if chance < .05 else 'not proven')
+    raise SystemExit(0 if ok else 1)
+
+
+RULES = ['NoDodging', 'CursedDodges', 'CursedBows', 'SuperDodging', 'SlipperyFloors', 'NoSlipping', 'Encumbrance', 'DoubleJumping', 'SuperSeekingArrows']
+
+
+def variants(args):
+    """Fixed before the first match: every variant on in its match, all its rounds played, no bot failing, none dead of a curse."""
+    args.rounds, bad = args.rounds or 10, []
+    for name in RULES:
+        text, rounds, whole = play(args, args.bots or run.ORACLE, f'variant-{name}', {'E2E_VARIANTS': name})
+        cursed = sum(r[10].startswith('Curse') for r in rounds)
+        if not whole or f'[things] variant {name}: True' not in text or cursed:
+            bad.append(name)
+        print(f'  {name}: {cursed} dead of a curse')
+    print('variants:', 'all right' if not bad else 'NOT RIGHT: ' + ', '.join(bad))
+    raise SystemExit(1 if bad else 0)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('what', choices=['arrows', 'triggers', 'maps', 'coop', 'duel', 'routes'])
+    p.add_argument('what', choices=['arrows', 'triggers', 'maps', 'coop', 'duel', 'routes', 'bodies', 'ghosts', 'variants'])
     for name in ('launcher', 'dotnet', 'xvfb'):
         p.add_argument('--' + name, required=True)
     p.add_argument('--game', type=Path, required=True)
@@ -233,6 +280,10 @@ def main():
     args = p.parse_args()
     if args.what == 'routes':
         routes(args)
+    if args.what == 'variants':
+        variants(args)
+    if args.what in ('bodies', 'ghosts'):
+        bodies(args)
     if args.what == 'duel':
         args.rounds = args.rounds or 15
         won = collections.Counter()

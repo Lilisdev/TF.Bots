@@ -32,7 +32,9 @@ internal static class BotSpecials
     /// <summary>Any arrow's homing (Arrow.UpdateSeeking), a bolt's first frames without a sharp turn, and how a drill goes through a wall.</summary>
     internal const float HomeRadius = 70f, BoltRadius = 160f, DrillStart = 0.3f, DrillMax = 3f, DrillGain = 0.05f;
     /// <summary>An angle an arrow turns by, its sine and cosine worked out once: a plan asks for them thousands of times.</summary>
-    readonly struct Turn { public readonly float Cos, Sin; public Turn(float angle) { Cos = MathF.Cos(angle); Sin = MathF.Sin(angle); } }
+    readonly struct Turn { public readonly float Cos, Sin; public Turn(float angle) { Cos = MathF.Cos(angle); Sin = MathF.Sin(angle); }
+        Turn(float cos, float sin) { Cos = cos; Sin = sin; }
+        public Turn Twice() => new(Cos * Cos - Sin * Sin, 2f * Sin * Cos); }
     static readonly Turn HomeTurn = new(MathF.PI / 90f), LaserTurn = new(MathF.PI / 180f), FeatherTurn = new(MathF.PI / 60f);
     /// <summary>Cosines of the angles an arrow sees within: any arrow's 40 degrees, a bolt's 30, and 24 for its sharp turn.</summary>
     static readonly float HomeCone = MathF.Cos(0.6981317f), BoltCone = MathF.Cos(MathF.PI / 6f), SnapCone = MathF.Cos(MathF.PI * 2f / 15f);
@@ -207,6 +209,7 @@ internal static class BotSpecials
             best = dist; bestCos = c; bestCross = u.X * d.Y - u.Y * d.X; bestD = d;
         }
         if (best == float.MaxValue) return false;
+        if (w.SeekTurn > 1f) turn = turn.Twice();
         if (bestCos >= turn.Cos) { speed = bestD * (sp / best); return true; }
         float s = bestCross >= 0f ? turn.Sin : -turn.Sin, co = turn.Cos;
         speed = new Vector2(u.X * co - u.Y * s, u.X * s + u.Y * co) * sp;

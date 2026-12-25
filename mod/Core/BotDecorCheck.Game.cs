@@ -33,8 +33,28 @@ internal static class BotDecorCheck
         foreach (var e in level[GameTags.LightSource]) if (e is Lava { Collidable: true }) yield return e;
     }
 
+    /// <summary>Where a body that blows up was said to be, 50, 30 and 10 frames before.</summary>
+    static readonly Dictionary<PlayerCorpse, List<(int left, float at, Microsoft.Xna.Framework.Vector2 where)>> bodies = new();
+    static void Bodies(Level level)
+    {
+        if (!ReferenceEquals(of, level)) bodies.Clear();
+        foreach (var e in level[GameTags.Corpse])
+            if (e is PlayerCorpse body && BotHazards.BodyBlast(level, BotWorld.For(level), body, out var where) is (50 or 30 or 10) and var left)
+            {
+                if (!bodies.TryGetValue(body, out var said)) bodies[body] = said = new();
+                said.Add((left, level.FrameCounter, where));
+            }
+    }
+    internal static void Exploded(PlayerCorpse body)
+    {
+        if (!on || body.Level is not { } level || !bodies.Remove(body, out var said)) return;
+        foreach (var (left, at, where) in said)
+            Console.WriteLine(FormattableString.Invariant($"[TF.Bots] bot check: body {left} frames ahead: {WrapMath.WrapDistance(where, body.Position):0.0} px away, {level.FrameCounter - at - left:0} frames late"));
+    }
+
     static void Run(Level level)
     {
+        Bodies(level);
         if (level.Paused || level.Frozen || Engine.TimeMult != 1f || !ReferenceEquals(of, level)) { of = level; pending = false; if (level.Paused || level.Frozen || Engine.TimeMult != 1f) return; }
         float since = level.FrameCounter - readAt;
         if (pending && since == After) { Compare(level); pending = false; }
@@ -84,4 +104,10 @@ internal static class BotGuardDeath
         for (int k = Math.Max(0, ring.Count - 30); k < ring.Count; k++) Console.WriteLine("[TF.Bots] trace " + ring[k]);
         ring.Clear();
     }
+}
+
+[HarmonyPatch(typeof(PlayerCorpse), "Explode")]
+internal static class BotBodyCheck
+{
+    static void Prefix(PlayerCorpse __instance) => BotDecorCheck.Exploded(__instance);
 }

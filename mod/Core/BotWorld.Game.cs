@@ -53,6 +53,8 @@ internal sealed partial class BotWorld
     {
         if (cachedFor != level || cached == null) { cached = new BotWorld(level); cachedFor = level; known.Clear(); }
         cached.T = 0;
+        // Per archer in the game; one for all here, the variant is rarely given to one alone.
+        cached.SeekTurn = level.Session?.MatchSettings?.Variants?.SuperSeekingArrows is { } seeking && (seeking[0] || seeking[1] || seeking[2] || seeking[3]) ? 2f : 1f;
         cached.ReadMovers(level);
         cached.ReadFloors(level);
         cached.ReadMiasma(level);
@@ -70,7 +72,7 @@ internal sealed partial class BotWorld
     internal BotWorld CopyInto(BotWorld? into)
     {
         if (into == null || !ReferenceEquals(into.copyOf, this)) into = new BotWorld(this) { copyOf = this };
-        into.T = 0; into.HasPads = HasPads; into.HasMiasma = HasMiasma;
+        into.T = 0; into.SeekTurn = SeekTurn; into.HasPads = HasPads; into.HasMiasma = HasMiasma;
         movers.CopyTo(into.movers); rafts.CopyTo(into.rafts); into.blocked = blocked; into.rafted = rafted;
         if (HasFloors || into.HasFloors) { Array.Copy(floors, into.floors, floors.Length); into.HasFloors = HasFloors; }
         if (HasMiasma)

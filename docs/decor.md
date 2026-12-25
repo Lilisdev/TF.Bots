@@ -15,7 +15,7 @@ inputs fixed when they were trained: they have no input for a danger, only the b
 | Jump pad | 88/42 | a jump at 4.3 instead of 3.2 | a plain block | yes | a block |
 | Spikeball | 3/3 | kills; throws a dodging archer | no | yes, its circle | yes (16 frames ahead) |
 | Exploding spikeball | (one of the 3) | kills a dodging archer too | no | yes; not the blast on others | yes |
-| Orb 29/10, exploding orb 17/6 | | hanging: bounces who touches it, then falls and kills under it; the exploding one blasts | no | yes: bounce, fall, blast | falling: yes; hanging: no |
+| Orb 29/10, exploding orb 17/6 | | hanging: bounces who touches it, then falls and kills under it; the exploding one blasts | no | yes: bounce, fall, blast | falling: yes, and its blast; hanging: no |
 | Icicle | 32/12 | touched, falls 15 frames later and kills under it | no | yes once touched; not that touching it drops it on others | yes |
 | Lava (orb, variant) | | kills at the borders (15 px); throws a dodging archer | no | yes | yes |
 | Hot coals | 16/10 | throw up at 2.24 (2.88 with JUMP) | no | yes | no |
@@ -24,7 +24,9 @@ inputs fixed when they were trained: they have no input for a danger, only the b
 | Ghost platform | 8/3 | a jump-through that sinks 2 px | where it is | the same | no |
 | Brambles, miasma | | kill | yes | the same | miasma |
 | A body covered in brambles | | kills | no | yes | yes |
+| A body that blows up (Exploding Corpses, Trigger Corpses) | slides and falls; a second after the death, or 40 frames of a button held by the dead archer | its blast kills, a dodge or not | no | yes, not run in the game | yes, as a lit bomb there; not run in the game |
 | Chalice's ghost (editor) | | follows an archer and kills | no | yes, turning after the run's archer | where it is |
+| A dead archer's ghost (Return As Ghosts) | | flies where its player wants, kills who touches it, dies under who lands on it | no | yes, going on straight; not run in the game | where it will be going on straight; not run in the game |
 | Tornado (Dark World's Birdman; mods) | | kills | no | yes, at the speed it was seen to have | yes |
 | Snow, big mushroom, bones, lantern, chain, water drop, cobweb, fake wall, banner | | nothing (a lantern falls; it hurts nobody) | - | - | - |
 
@@ -77,3 +79,20 @@ Reaction time: blocks and dangers are read as they are now, as blocks always wer
   in the same checks; `dotnet run --project tests/BotCore.Tests -- anymap 2000 [ECHO.hfnn]` for more draws, and ECHO's own network).
 - In the game: `TFBOTS_BOT_CHECK=1` compares each prediction with the truth 20 frames later (`bot check: decor ...`);
   `tests/e2e/decor.py` counts the deaths in a level full of dangers, before and after.
+
+## Match variants
+
+What the versus bots know of the variants that change the rules. Written from the game's code; none of the new lines was run in the game yet.
+
+| Variant | Bots |
+|---|---|
+| No Dodging | plan without a dodge, for them and their enemies |
+| Cursed Dodges | never dodge (a dodge that catches nothing kills); expect their enemies to |
+| Super Dodging, Encumbrance, Slippery Floors, No Slipping | move by them |
+| Cursed Bows | do not draw an empty bow |
+| Exploding Corpses, Trigger Corpses, Return As Ghosts | the table above; a dead bot flies its own ghost |
+| Anti-Gravity Arrows, No Seeking Arrows | known (docs/things.md) |
+| Wings, boots, shields, quivers, starting arrows | read from the archer |
+| Double Jumping, Super Seeking Arrows | move and foresee arrows by them; no plan is made of a second jump |
+| Infinite Lasers, Drills and Brambles, Clumsy Archers | **not known**: planned as without them |
+| Start Invisible, Stealth Archers, Always Dark | they see everything all the same |
