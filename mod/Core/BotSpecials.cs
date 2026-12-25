@@ -84,7 +84,7 @@ internal static class BotSpecials
                     if (l < DrillMax) { float faster = Math.Min(l + DrillGain, DrillMax); speed *= faster / l; l = faster; }
                     if (AnyWithin(pos, targets, HomeRadius)) Seek(w, pos, ref speed, targets, HomeRadius, HomeCone, HomeTurn, l, through: true);
                     pos = new Vector2(BotWorld.WrapX(pos.X + speed.X), BotWorld.WrapY(pos.Y + speed.Y));
-                    if (!w.SolidBox(pos.X - 3f, pos.Y - 3f, pos.X + 3f, pos.Y + 3f)) { drill = 2; speed *= 4f / l; counter = DrillAfter; }
+                    if (!w.SolidBox(pos.X - 3f, pos.Y - 3f, pos.X + 3f, pos.Y + 3f)) { drill = w.DrillsOn ? 0 : 2; speed *= 4f / l; counter = DrillAfter; }
                     return true;
                 }
                 if (counter > 0f && AnyWithin(pos, targets, HomeRadius)) Seek(w, pos, ref speed, targets, HomeRadius, HomeCone, HomeTurn, 4f, through: drill == 0);
