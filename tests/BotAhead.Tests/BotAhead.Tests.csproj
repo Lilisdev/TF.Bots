@@ -12,7 +12,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Xna.cs;Program.cs" />
-    <Compile Include="$(Core)/ArrowPath.cs;$(Core)/BotBlast.cs;$(Core)/BotBrain.cs;$(Core)/BotBrain.Ahead.cs;$(Core)/BotChests.cs;$(Core)/BotEval.cs;$(Core)/BotMacro.cs;$(Core)/BotParams.cs;$(Core)/BotPaths.cs;$(Core)/BotSearch.cs;$(Core)/BotSim.cs;$(Core)/BotSpecials.cs;$(Core)/BotStrategy.cs;$(Core)/BotValue.cs;$(Core)/BotWork.cs;$(Core)/BotWorld.cs;$(Core)/NeuralNet.cs" LinkBase="Core" />
+    <Compile Include="$(Core)/ArrowPath.cs;$(Core)/BotBlast.cs;$(Core)/BotBrain.cs;$(Core)/BotBrain.Ahead.cs;$(Core)/BotBoxes.cs;$(Core)/BotMotion.cs;$(Core)/BotHazards.cs;$(Core)/BotChests.cs;$(Core)/BotEval.cs;$(Core)/BotMacro.cs;$(Core)/BotParams.cs;$(Core)/BotPaths.cs;$(Core)/BotSearch.cs;$(Core)/BotSim.cs;$(Core)/BotSpecials.cs;$(Core)/BotStrategy.cs;$(Core)/BotValue.cs;$(Core)/BotWork.cs;$(Core)/BotWorld.cs;$(Core)/NeuralNet.cs" LinkBase="Core" />
     <EmbeddedResource Include="$(Core)/BotValue.bin" LogicalName="TF.Bots.Core.BotValue.bin" />
   </ItemGroup>
 </Project>
