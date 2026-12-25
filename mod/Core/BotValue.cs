@@ -363,24 +363,28 @@ internal sealed class BotValueNet
         if (Kernel == ValueKernel.Vector128)
         {
             ref float accRef = ref acc[accAt];
-            for (int i = 0; i < count; i++)
+            int i = 0;
+            while (i < count)
             {
-                float v = x[i];
-                if (v == 0f) continue;
-                ref float wRef = ref w[(at + i) * hidden];
-                if (v == 1f)
+                // The next four inputs that are not zero, in one pass: each sum still takes them one after the other.
+                int n = 0, i0 = 0, i1 = 0, i2 = 0, i3 = 0;
+                for (; i < count && n < 4; i++) if (x[i] != 0f) { if (n == 0) i0 = i; else if (n == 1) i1 = i; else if (n == 2) i2 = i; else i3 = i; n++; }
+                if (n == 4)
                 {
-                    // w × 1 is w: the same floats, no multiply.
+                    ref float w0 = ref w[(at + i0) * hidden], w1 = ref w[(at + i1) * hidden], w2 = ref w[(at + i2) * hidden], w3 = ref w[(at + i3) * hidden];
+                    Vector128<float> v0 = Vector128.Create(x[i0]), v1 = Vector128.Create(x[i1]), v2 = Vector128.Create(x[i2]), v3 = Vector128.Create(x[i3]);
                     for (int j = 0; j < hidden; j += 4)
-                        Vector128.Add(Vector128.LoadUnsafe(ref accRef, (nuint)j), Vector128.LoadUnsafe(ref wRef, (nuint)j)).StoreUnsafe(ref accRef, (nuint)j);
+                    {
+                        var sum = Vector128.Add(Vector128.LoadUnsafe(ref accRef, (nuint)j), Vector128.Multiply(Vector128.LoadUnsafe(ref w0, (nuint)j), v0));
+                        sum = Vector128.Add(sum, Vector128.Multiply(Vector128.LoadUnsafe(ref w1, (nuint)j), v1));
+                        sum = Vector128.Add(sum, Vector128.Multiply(Vector128.LoadUnsafe(ref w2, (nuint)j), v2));
+                        Vector128.Add(sum, Vector128.Multiply(Vector128.LoadUnsafe(ref w3, (nuint)j), v3)).StoreUnsafe(ref accRef, (nuint)j);
+                    }
                     continue;
                 }
-                var vv = Vector128.Create(v);
-                for (int j = 0; j < hidden; j += 4)
-                {
-                    var p = Vector128.Multiply(Vector128.LoadUnsafe(ref wRef, (nuint)j), vv);
-                    Vector128.Add(Vector128.LoadUnsafe(ref accRef, (nuint)j), p).StoreUnsafe(ref accRef, (nuint)j);
-                }
+                if (n > 0) AddRow(w, (at + i0) * hidden, x[i0], acc, accAt, hidden);
+                if (n > 1) AddRow(w, (at + i1) * hidden, x[i1], acc, accAt, hidden);
+                if (n > 2) AddRow(w, (at + i2) * hidden, x[i2], acc, accAt, hidden);
             }
             return;
         }
@@ -429,6 +433,15 @@ internal sealed class BotValueNet
             }
             for (; j < accAt + hidden; j++) acc[j] += w[row + j] * v;
         }
+    }
+
+    /// <summary>One input's row of weights × <paramref name="v"/> into <paramref name="acc"/>, four units a step.</summary>
+    static void AddRow(float[] w, int row, float v, float[] acc, int accAt, int hidden)
+    {
+        ref float accRef = ref acc[accAt], wRef = ref w[row];
+        var vv = Vector128.Create(v);
+        for (int j = 0; j < hidden; j += 4)
+            Vector128.Add(Vector128.LoadUnsafe(ref accRef, (nuint)j), Vector128.Multiply(Vector128.LoadUnsafe(ref wRef, (nuint)j), vv)).StoreUnsafe(ref accRef, (nuint)j);
     }
 
     /// <summary>Both archers' accumulators added into <paramref name="acc"/> (the enemy's from <paramref name="foeAt"/>).</summary>
@@ -544,7 +557,22 @@ internal sealed class BotValueNet
 #endif
             {
                 for (int k = 0; k < nout; k += 4) Vector128<float>.Zero.StoreUnsafe(ref zRef, (nuint)k);
-                for (int n = 0; n < nz; n++)
+                // Four active units a pass, each sum still taking them one after the other.
+                int four = nz & ~3;
+                for (int n = 0; n < four; n += 4)
+                {
+                    int a = on[n], b2 = on[n + 1], c = on[n + 2], d = on[n + 3];
+                    Vector128<float> ha = Vector128.Create(h[a]), hb = Vector128.Create(h[b2]), hc = Vector128.Create(h[c]), hd = Vector128.Create(h[d]);
+                    a *= nout; b2 *= nout; c *= nout; d *= nout;
+                    for (int k = 0; k < nout; k += 4)
+                    {
+                        var z = Vector128.Add(Vector128.LoadUnsafe(ref zRef, (nuint)k), Vector128.Multiply(Vector128.LoadUnsafe(ref wRef, (nuint)(a + k)), ha));
+                        z = Vector128.Add(z, Vector128.Multiply(Vector128.LoadUnsafe(ref wRef, (nuint)(b2 + k)), hb));
+                        z = Vector128.Add(z, Vector128.Multiply(Vector128.LoadUnsafe(ref wRef, (nuint)(c + k)), hc));
+                        Vector128.Add(z, Vector128.Multiply(Vector128.LoadUnsafe(ref wRef, (nuint)(d + k)), hd)).StoreUnsafe(ref zRef, (nuint)k);
+                    }
+                }
+                for (int n = four; n < nz; n++)
                 {
                     int i = on[n];
                     var hv = Vector128.Create(h[i]);
