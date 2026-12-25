@@ -52,7 +52,8 @@ Reaction time: blocks and dangers are read as they are now, as blocks always wer
   game itself, so nothing but the real game can check it.
 - `BotTriggers`: no brain has an output for the button that sets off trigger arrows, so the mod presses it for every bot: when an enemy is in
   a blast now and a frame later, and neither the bot nor a teammate it can hurt is even pushed. In a dodge SHOOT sets them off too: held
-  back when the bot stands beside one. Not with a host's match or a button delay. Not run in the game.
+  back when the bot stands beside one. Not with a host's match or a button delay. In the game (25/12, ORACLE against itself, 13 rounds with
+  trigger arrows): 19 detonations, 11 enemies killed by them, no shooter by its own.
 
 - An enemy's trigger arrows are not avoided: two ways of foreseeing them were tried in the model (`dotnet run --project tests/BotCore.Tests --
   triggers 500 100000`), ORACLE against itself, 1,000 rounds each: 51.8 % +- 4.7, then 49.2 % +- 5.4 of the decided ones. Neither is on.
