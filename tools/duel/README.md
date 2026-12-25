@@ -10,3 +10,9 @@ frame, nothing drawn. About 7 s a round on our small server (25/12/2026), one pr
 - A round longer than three minutes is a draw; one that does not start stops the duel with an error.
 
 Not the same as a match at home: no human, one round at a time (the first round's chests), two players, no variant.
+
+## Elo
+
+`elo.py ORACLE:NOVA:d1.json "ORACLE 50 ms:NOVA:d2.json" ...` turns finished duels into a table, NOVA (0 ms) held at 1000. It takes duels of the
+real game only, refuses an unfinished one or a bot no duel links to NOVA, and gives a 95 % interval. Checks: `python3 tools/duel/elo_test.py`.
+No table is published yet: the duels against NOVA are not played. The Elo is that of these duels (two bots, one round at a time), not of a match against people.
