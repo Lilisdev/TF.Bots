@@ -45,6 +45,13 @@ internal struct SimArcher
     public bool AutoBounce;
     /// <summary>1 less the game's slipperyControl: 1 on ice, 0.1 less each frame in the air, 0 on any other floor.</summary>
     public float Slip;
+    /// <summary>Speed boots (runs and picks up speed 1.4 times as fast) and wings: no wall slide or wall jump; a jump in the air is a
+    /// flap, after which it weighs less for a while (<see cref="Flap"/>: 1 less the game's flapGravity), and JUMP held glides.</summary>
+    public bool Boots, Wings;
+    public float Flap;
+    /// <summary>In the cage of a prism arrow it caught, for <see cref="CageLeft"/> more frames, around <see cref="CageAt"/>.</summary>
+    public int CageLeft;
+    public Vector2 CageAt;
 }
 
 /// <summary>The bot's forward model of TowerFall at 60 steps per second (one step = one game
@@ -69,6 +76,10 @@ internal static class BotSim
     internal const float PadJumpSpeed = -4.3f;
     const float CoalsJump = -2.8799999f, CoalsBounce = -2.24f, MudRun = 0.6f, MudFriction = 0.1f, MudDodge = 0.4f, IceGrip = 0.35f;
     // Walls (Player.cs: WALLSTICK_START/ADD/MAX_FALL, WallJump's speeds, autoMove frames).
+    // Speed boots and wings (Player.MaxRunSpeed, WingsJump, NormalUpdate), a prism's cage (40 x 40, its sides 5 px).
+    const float BootsRun = 1.4f, FlapSpeed = -1.4f, GlideFall = 0.8f, GlideFrom = -1f, WingFriction = 0.2f;
+    internal const int CageTime = 120;
+    const float CageX = 11f, CageUp = 9f, CageDown = 7f;
     const float WallStickStart = 0.5f, WallStickAdd = 0.01f, WallStickMaxFall = 1.6f, WallJumpHSpeed = 2f;
     internal const int JumpBufferTime = 6, WallJumpAutoMove = 12, LedgeJumpAutoMove = 6, LedgeReleaseGrace = 12, DodgeWallJumpLimit = 12;
     internal const int DodgeTime = 20, DodgeStallTime = 5, DodgeCooldownTime = 25, DodgeGrace = 12, JumpGrace = 6;
@@ -85,6 +96,25 @@ internal static class BotSim
     /// released a shot this frame (the caller spawns the arrow at <paramref name="shotFrom"/>,
     /// the archer's position before this frame's move, as the game shoots before moving).</summary>
     public static bool Step(BotWorld w, ref SimArcher a, in SimInput input, out Vector2 shotFrom)
+    {
+        bool shot = Free(w, ref a, input, out shotFrom);
+        if (a.CageLeft > 0) Caged(ref a);
+        return shot;
+    }
+
+    /// <summary>The cage's inside is 30 x 30: only its captive cannot leave it.</summary>
+    static void Caged(ref SimArcher a)
+    {
+        a.CageLeft--;
+        float dx = BotWorld.Delta(a.Pos.X - a.CageAt.X, BotWorld.Width), dy = BotWorld.Delta(a.Pos.Y - a.CageAt.Y, BotWorld.Height);
+        if (Math.Abs(dx) > CageX) { a.Pos.X = BotWorld.WrapX(a.CageAt.X + Math.Sign(dx) * CageX); a.Speed.X = 0f; }
+        if (dy < -CageUp) { a.Pos.Y = BotWorld.WrapY(a.CageAt.Y - CageUp); a.Speed.Y = Math.Max(0f, a.Speed.Y); }
+        else if (dy >= CageDown) { a.Pos.Y = BotWorld.WrapY(a.CageAt.Y + CageDown); if (a.Speed.Y >= 0f) { a.Speed.Y = 0f; a.OnGround = true; } }
+    }
+
+    internal static void Cage(ref SimArcher a) { a.CageAt = a.Pos; a.CageLeft = CageTime; }
+
+    static bool Free(BotWorld w, ref SimArcher a, in SimInput input, out Vector2 shotFrom)
     {
         var floor = w.HasFloors ? Stand(w, ref a) : BotWorld.Floor.Plain;
         if (w.HasPads && a.OnGround) a.Pad = w.OnPad(a.Pos.X - 4f, a.Pos.X + 4f, a.Pos.Y + 8f);
@@ -103,6 +133,7 @@ internal static class BotSim
                     a.Pos.Y += 3f; // drop through the jump-through
                 else Jump(ref a, input);
             }
+            else if (input.JumpPressed && a.Wings) Flap(ref a);
             // The game shoots on SHOOT's release (aiming while held).
             if (input.Shoot && a.Arrows > 0) a.Aiming = true;
             else if (a.Aiming) { a.Aiming = false; shot = true; a.Arrows--; }
@@ -176,6 +207,7 @@ internal static class BotSim
                         a.Pos.Y += 3f;
                     else Jump(ref a, input, raw.MoveX == a.GraceLedgeDir ? a.GraceLedgeDir : 0);
                 }
+                else if (a.Wings) Flap(ref a);
                 else if (CanWallJump(w, a.Pos, -1)) WallJump(ref a, 1);
                 else if (CanWallJump(w, a.Pos, 1)) WallJump(ref a, -1);
             }
@@ -237,6 +269,12 @@ internal static class BotSim
         if (!CanGrabLedge(w, a.Pos, (int)a.Pos.Y - 2, a.Facing)) a.Ledge = false;
     }
 
+    /// <summary>Player.WingsJump.</summary>
+    static void Flap(ref SimArcher a)
+    {
+        a.Grace = 0; a.JumpBuffer = 0; a.AutoBounce = false; a.Speed.Y = FlapSpeed; a.CanVarJump = true; a.Flap = 1f; a.OnGround = false;
+    }
+
     static void WallJump(ref SimArcher a, int dir)
     {
         a.Grace = 0; a.JumpBuffer = 0; a.AutoBounce = false;
@@ -276,9 +314,11 @@ internal static class BotSim
         // Ice (slow to start, no slowing down when it lets go) and mud.
         bool mud = (floor & BotWorld.Floor.Mud) != 0;
         float grip = a.Slip > 0f ? IceGrip + (1f - IceGrip) * (1f - a.Slip) : 1f, run = mud ? MudRun : MaxRun;
+        if (a.Boots) run *= BootsRun;
+        if (ground) a.Flap = 0f;
         if (mud ? moveX != signX || aiming : (aiming && ground) || (!aiming && a.Slip <= 0f && moveX != signX))
         {
-            float step = mud && moveX != signX ? MudFriction : (ground ? Friction : AirFriction) * grip;
+            float step = mud && moveX != signX ? MudFriction : (ground ? Friction : a.Wings && Math.Abs(vx) <= run ? WingFriction : AirFriction) * grip;
             if (vx < 0f) { vx += step; if (vx > 0f) vx = 0f; } else { vx -= step; if (vx < 0f) vx = 0f; }
             signX = vx > 0f ? 1 : vx < 0f ? -1 : 0;
         }
@@ -286,7 +326,7 @@ internal static class BotSim
         {
             a.Facing = moveX;
             float target = run * moveX;
-            float step = Math.Abs(vx) > run && signX == moveX ? 0.03f : (ground ? RunAccel : AirRunAccel) * (a.DodgeCooldown ? 0.8f : 1f) * grip;
+            float step = Math.Abs(vx) > run && signX == moveX ? 0.03f : (ground ? RunAccel : AirRunAccel) * (a.DodgeCooldown ? 0.8f : 1f) * (a.Boots ? BootsRun : 1f) * grip;
             if (vx < target) { vx += step; if (vx > target) vx = target; } else { vx -= step; if (vx < target) vx = target; }
         }
         a.Speed.X = vx;
@@ -295,9 +335,10 @@ internal static class BotSim
             float vy = a.Speed.Y;
             if (a.AutoBounce && vy > 0f) a.AutoBounce = false;
             float g = vy <= 1f && (input.Jump || a.AutoBounce) && a.CanVarJump ? Gravity / 2f : Gravity;
-            float target = input.MoveY == 1 && vy > 0f ? FastFall : MaxFall;
+            float target = input.MoveY == 1 && vy > 0f ? FastFall : a.Wings && input.Jump && vy >= GlideFrom ? GlideFall : MaxFall;
+            if (a.Flap > 0f) { a.Flap = Math.Max(0f, a.Flap - (a.Flap > 0.5f ? 0.012f : 0.048f)); g *= 1f - a.Flap; }
             // Wall slide (Player.CanWallSlide): the fall capped by the wall stick, which grows.
-            if (walls != null && moveX != 0 && !aiming && input.MoveY != 1 && CanWallJump(walls, a.Pos, moveX))
+            if (walls != null && !a.Wings && moveX != 0 && !aiming && input.MoveY != 1 && CanWallJump(walls, a.Pos, moveX))
             {
                 target = WallStickStart + a.WallStick;
                 a.WallStick = Math.Min(a.WallStick + WallStickAdd, WallStickMaxFall - WallStickStart);
