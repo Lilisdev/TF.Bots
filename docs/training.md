@@ -34,3 +34,15 @@ from a model only (25/12/2026: made-up bots whose strength falls with the distan
 - A guard was modelled too: half of the matches with the shipped weights, the learned ones kept only when they score clearly better. The bot is then weaker in 0 to 4 %
   of the draws after 200 matches, but nearly all the gain is gone too (+0 to +11). It is not written in the mod.
 - So the way to better bots is the server's: many players' matches, then a duel.
+
+## Two styles by settings alone, tried and not shipped (25/12)
+
+ORACLE with other `Strat*` weights against ORACLE, 40 pairs each in the real game (seeds 61 to 64), the rules fixed beforehand:
+
+| Style | Weights | Score | 95 % interval | What had to show | A against B |
+|---|---|---|---|---|---|
+| Centre | `StratPull` 3, `StratCentre` 1 | 43.8 % | 34.6 to 53.5 | time near the middle of the screen | 15.7 % against 19.6 (difference -13.6 to +5.7) |
+| Thief | `StratPull` 3, `StratChest` 1, `StratArrow` 1 | 48.8 % | 38.8 to 58.8 | chests or arrows a minute | 3.1 against 2.9 (-1.5 to +2.0); 3.8 against 4.3 (-2.5 to +1.5) |
+
+Neither style shows, so neither is shipped. A likely reason for the first, not checked: `StratCentre` goes to the cell quickest to reach from the others
+(`BotMapInfo.Centre`), not to the middle of the screen that was measured.
