@@ -1286,9 +1286,9 @@ internal sealed partial class BotSearch
             }
         }
         run.Arrows = a.Arrows; run.Cooldown = a.DodgeCooldown; run.End = a;
-        if (ModelsBlasts) RunBlasts(run, caught, shotPos, shotSpeed, shotCounter, shotFlying);
         // The exploding orb it dropped.
         if (met.BlastAt > 0 && run.DeathAt == H && BlastCatches(met.Blast, met.BlastAt, false, run)) run.DeathAt = Math.Min(met.BlastAt, H - 1);
+        if (ModelsBlasts) RunBlasts(run, caught, shotPos, shotSpeed, shotCounter, shotFlying);
         // A laser still flying at the horizon may come back at its archer soon after (it bounces 8
         // times at 5 px a frame): followed LateLaserFrames more, through the archer's last place
         // (not dodging there), it is a death at the horizon's last frame.
