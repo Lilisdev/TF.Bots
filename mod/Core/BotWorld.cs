@@ -7,8 +7,8 @@ namespace TF.Bots.Core;
 
 /// <summary>The level's walls for the bot's forward model (BotSim): solid and jump-through 10 px
 /// tiles (32 × 24, the arena wraps), read once per level from the game's own colliders. Tile
-/// precision is enough for TowerFall's tile-made arenas; moving platforms and crumbling blocks are
-/// seen as they were when the level started (approximation, docs/bot.md).</summary>
+/// precision is enough for TowerFall's tile-made arenas; every other solid is a box read again at each
+/// decision (AddMover), jump-through platforms are seen where they were when the level started.</summary>
 /// <summary>TowerFall's Versus miasma as the bot models it (re-derived from the game's behaviour,
 /// docs/bot.md, "Miasma"): it appears after <see cref="VersusAppearsAfter"/> frames of a round,
 /// kills from <see cref="DeadlyAfter"/> frames after that, and covers both side borders by
@@ -72,51 +72,50 @@ internal sealed partial class BotWorld
     }
 
     // ---------------------------------------------------------------- dynamic solids
-    internal const int MaxMovers = 16, Horizon = 32;
     /// <summary>The frame of the forward model (0 = now) the box queries answer for.</summary>
     internal int T;
-    int moverCount;
-    // Each dynamic solid's box (left, top, right, bottom) at each frame of the horizon.
-    readonly float[,] moverBox = new float[MaxMovers * Horizon, 4];
+    readonly BotBoxes movers = new();
+    const int Block = 0, JumpPad = 1;
 
-    /// <summary>Replaces the dynamic solids (none for a map with tiles only).</summary>
-    internal void ClearMovers() => moverCount = 0;
+    /// <summary>No dynamic solid any more (a map with tiles only).</summary>
+    internal void ClearMovers() { movers.Clear(); HasPads = false; }
 
-    static bool Overlap(float ax0, float ay0, float ax1, float ay1, float bx0, float by0, float bx1, float by1) =>
-        ax0 < bx1 && ax1 > bx0 && ay0 < by1 && ay1 > by0;
-
-    /// <summary>A dynamic solid overlaps the box at frame <paramref name="t"/> (no wrap: blocks
-    /// stay inside the arena).</summary>
-    public bool MoverBox(float x0, float y0, float x1, float y1, int t)
+    /// <summary>A dynamic solid at <paramref name="at"/>[t] at each frame of the horizon, its sides from there
+    /// (<see cref="BotBoxes.Add"/>). <paramref name="pad"/>: a jump from it goes higher (BotSim.PadJumpSpeed).</summary>
+    internal void AddMover(ReadOnlySpan<Vector2> at, float l, float t, float r, float b, bool pad = false)
     {
-        t = Math.Clamp(t, 0, Horizon - 1);
-        for (int m = 0; m < moverCount; m++)
-        {
-            int i = m * Horizon + t;
-            if (Overlap(x0, y0, x1, y1, moverBox[i, 0], moverBox[i, 1], moverBox[i, 2], moverBox[i, 3])) return true;
-        }
-        return false;
+        movers.Add(at, l, t, r, b, pad ? JumpPad : Block);
+        HasPads |= pad;
     }
+
+    /// <summary>A dynamic solid overlaps the box at frame <paramref name="t"/>.</summary>
+    public bool MoverBox(float x0, float y0, float x1, float y1, int t) =>
+        movers.Count > 0 && movers.Near(x0, y0, x1, y1) && movers.Hit(x0, y0, x1, y1, Math.Clamp(t, 0, BotBoxes.Horizon - 1)) >= 0;
 
     /// <summary>The dynamic solid the box stands on at frame t (its top at the box's bottom),
     /// and how far it moves to the next frame; -1 if none.</summary>
     public int RiddenBy(float x0, float x1, float bottom, int t, out Vector2 delta)
     {
         delta = Vector2.Zero;
-        t = Math.Clamp(t, 0, Horizon - 2);
-        for (int m = 0; m < moverCount; m++)
-        {
-            int i = m * Horizon + t;
-            if (x0 < moverBox[i, 2] && x1 > moverBox[i, 0] && Math.Abs(moverBox[i, 1] - bottom) <= 1f)
-            {
-                delta = new Vector2(moverBox[i + 1, 0] - moverBox[i, 0], moverBox[i + 1, 1] - moverBox[i, 1]);
-                return m;
-            }
-        }
+        t = Math.Clamp(t, 0, BotBoxes.Horizon - 2);
+        int m = Under(x0, x1, bottom, t, false);
+        if (m >= 0) delta = new Vector2(movers.Left(m, t + 1) - movers.Left(m, t), movers.Top(m, t + 1) - movers.Top(m, t));
+        return m;
+    }
+
+    int Under(float x0, float x1, float bottom, int t, bool padsOnly)
+    {
+        if (movers.Count == 0 || !movers.Near(x0, bottom - 1f, x1, bottom + 1f)) return -1;
+        for (int m = 0; m < movers.Count; m++)
+            if (x0 < movers.Right(m, t) && x1 > movers.Left(m, t) && Math.Abs(movers.Top(m, t) - bottom) <= 1f && (!padsOnly || movers.SourceOf(m) == JumpPad)) return m;
         return -1;
     }
 
-    public bool HasMovers => moverCount > 0;
+    public bool HasMovers => movers.Count > 0;
+    /// <summary>The level has jump pads.</summary>
+    public bool HasPads { get; private set; }
+    /// <summary>The box stands on a jump pad at frame <see cref="T"/>.</summary>
+    public bool OnPad(float x0, float x1, float bottom) => HasPads && Under(x0, x1, bottom, Math.Clamp(T, 0, BotBoxes.Horizon - 1), true) >= 0;
 
     /// <summary>The tiles as a text key (the same level read again has the same one).</summary>
     internal string TileKey()
@@ -134,7 +133,7 @@ internal sealed partial class BotWorld
     /// <summary>Any solid tile overlapping the box [x0, x1) × [y0, y1) (pixels, wrapped).</summary>
     public bool SolidBox(float x0, float y0, float x1, float y1)
     {
-        if (moverCount > 0 && MoverBox(x0, y0, x1, y1, T)) return true;
+        if (movers.Count > 0 && MoverBox(x0, y0, x1, y1, T)) return true;
         // Floor(v / Cell) inline: the truncation, one less where it rounded a negative up.
         float q = x0 / Cell; int tx0 = (int)q; if (q < tx0) tx0--;
         q = (x1 - 0.01f) / Cell; int tx1 = (int)q; if (q < tx1) tx1--;
