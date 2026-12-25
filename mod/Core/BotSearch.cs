@@ -231,6 +231,16 @@ internal sealed partial class BotSearch
     readonly Vector2[] seekCur = new Vector2[MaxArrows], seekCurSpeed = new Vector2[MaxArrows], seekTargets = new Vector2[MaxFoes + 1];
     readonly float[] seekCurCounter = new float[MaxArrows];
     readonly int[] seekCurTurnCd = new int[MaxArrows], seekBounces0 = new int[MaxArrows], seekDrill0 = new int[MaxArrows], seekCurBounces = new int[MaxArrows], seekCurDrill = new int[MaxArrows];
+    /// <summary>Between two runs of the same archer a seeking arrow flies the same way until that archer comes near enough to turn it
+    /// (BotSpecials.SeekReach): that way is flown once a plan, frame by frame as it is asked for, and a run flies the arrow itself only
+    /// from where it turns. Off: each run flies it whole (the checks compare the two: the same plans, bit for bit).</summary>
+    internal bool SharesFlights = true;
+    struct Flight { public Vector2 Pos, Speed; public float Counter; public int TurnCd, Bounces, Drill; }
+    /// <summary>Arrow k after t frames without the archer <see cref="sharedFor"/>: k * (H + 1) + t, known up to sharedTo[k]; it sticks in its frame sharedEnd[k].</summary>
+    readonly Flight[] shared = new Flight[MaxArrows * (H + 1)];
+    readonly int[] sharedTo = new int[MaxArrows], sharedEnd = new int[MaxArrows];
+    /// <summary>The archer the shared flights leave out (its bit in seekWho), 0: none flown yet.</summary>
+    uint sharedFor;
     // A seeking shot flown against one reply (Interact's scratch).
     readonly Vector2[] pairShotMine = new Vector2[H], pairShotFoe = new Vector2[H];
     readonly bool[] pairAliveMine = new bool[H], pairAliveFoe = new bool[H];
@@ -367,7 +377,7 @@ internal sealed partial class BotSearch
     // Interact's outcome per candidate and reply in this plan (RescoreTopK reuses it instead of
     // flying every pair again): valid where pairStamp equals planStamp.
     readonly int[] pairStamp = new int[MaxCand * ReplyCount], pairDie = new int[MaxCand * ReplyCount], pairFoeDie = new int[MaxCand * ReplyCount];
-    readonly float[] pairExtra = new float[MaxCand * ReplyCount];
+    readonly float[] pairExtra = new float[MaxCand * ReplyCount], pairScore = new float[MaxCand * ReplyCount];
     readonly bool[] pairShotKilled = new bool[MaxCand * ReplyCount], pairShotEncased = new bool[MaxCand * ReplyCount];
     readonly int[] othersStamp = new int[MaxCand], othersDie = new int[MaxCand];
     readonly float[] othersScore = new float[MaxCand];
@@ -468,7 +478,7 @@ internal sealed partial class BotSearch
             ctx.Strategy = Strategy;
         }
 
-        CandCount = 0; pairFrames = 0; planStamp++; myFirstShot = foeFirstShot = null;
+        sharedFor = 0; CandCount = 0; pairFrames = 0; planStamp++; myFirstShot = foeFirstShot = null;
         if (running is BotMacro r && runningClock > 0) AddCand(r, runningClock);
         // The navigation's step next (scored before a budget cut-off), then the fixed order.
         bool navFirst = !Legacy && goTo is BotMacro nav && (nav.What != BotMacro.Kind.Shoot || shoots);
@@ -575,19 +585,19 @@ internal sealed partial class BotSearch
             float worstWeight = P.WorstWeight, maxPair = P.MaxPairScore, floor = best - P.Margin - advice;
             for (int k = 0; k < replyCount; k++)
             {
-                int die = meDie, foeDie; float extra = baseScore;
+                int die = meDie, foeDie; float extra = baseScore, s;
                 int at = c * ReplyCount + k;
-                if (SeekCap && pairStamp[at] == planStamp) { die = pairDie[at]; foeDie = pairFoeDie[at]; extra = pairExtra[at]; myShotKilled = pairShotKilled[at]; myShotEncased = pairShotEncased[at]; }
+                if (SeekCap && pairStamp[at] == planStamp) { die = pairDie[at]; foeDie = pairFoeDie[at]; extra = pairExtra[at]; s = pairScore[at]; myShotKilled = pairShotKilled[at]; myShotEncased = pairShotEncased[at]; }
                 else
                 {
                     Interact(run, theirs[k], ref die, out foeDie, ref extra);
+                    s = pairScore[at] = BotEval.Score(world, run, die, theirs[k], foeDie, ctx, own);
                     pairStamp[at] = planStamp; pairDie[at] = die; pairFoeDie[at] = foeDie; pairExtra[at] = extra; pairShotKilled[at] = myShotKilled; pairShotEncased[at] = myShotEncased;
                 }
                 if (foeDie < H && foeDie <= die) { killsSometimes = true; shotKills |= myShotKilled; }
                 // A prism shot that encases the enemy is not an arrow given away.
                 encasesSometimes |= myShotEncased;
                 if (die < H) DeathReplies[c]++;
-                float s = BotEval.Score(world, run, die, theirs[k], foeDie, ctx, own);
                 // The learned value only where BotEval has no death or kill (those stay exact).
                 if (useValue && die >= H && foeDie >= H) s = leafWeight * leafScale * ValuePair(run, theirs[k], k) + (1f - leafWeight) * s;
                 s += extra;
@@ -654,7 +664,7 @@ internal sealed partial class BotSearch
     internal void KillChances(BotMacro[] moves, bool prevJump, bool prevDodge, bool[] killsSome, bool[] killsAll, int[] worstDeath)
     {
         int replyCount = foeCount > 0 ? Replies.Length : 0;
-        foeFirstShot = null;
+        foeFirstShot = null; sharedFor = 0;
         for (int k = 0; k < replyCount; k++)
             Simulate(foeStart[0], false, false, Replies[k], 0, theirs[k], false, 0);
         float unused = 0f;
@@ -1180,7 +1190,10 @@ internal sealed partial class BotSearch
         // Seeking arrows flying (AddSeekingArrow) that can hurt this archer: flown again here, at it frame by frame.
         uint seekLive = seekingArrows & hurts;
         uint selfBit = isMe ? 1u : 2u << foe;
-        for (uint sm = seekLive; sm != 0; sm &= sm - 1)
+        // An archer encased at the start: its arrows wait for it (StepSeeking is not called), a time of their own.
+        uint seekShared = SharesFlights && (isMe ? meFrozen : foeFrozen[foe]) <= 0 ? seekLive : 0u;
+        if (seekShared != 0 && sharedFor != selfBit) ShareFlights(selfBit);
+        for (uint sm = seekLive & ~seekShared; sm != 0; sm &= sm - 1)
         {
             int k = System.Numerics.BitOperations.TrailingZeroCount(sm);
             seekCur[k] = seekPos0[k]; seekCurSpeed[k] = seekSpeed0[k]; seekCurCounter[k] = seekCounter0[k]; seekCurTurnCd[k] = seekTurnCd0[k]; seekCurBounces[k] = seekBounces0[k]; seekCurDrill[k] = seekDrill0[k];
@@ -1278,7 +1291,7 @@ internal sealed partial class BotSearch
             if (run.DeathAt == H)
             {
                 if (Legacy) Nodes += arrowCount; else pairFrames += arrowCount;
-                if (seekLive != 0) seekLive = StepSeeking(seekLive & ~caught, selfBit, a.Pos, t);
+                if (seekLive != 0) seekLive = StepSeeking(seekLive & ~caught, ref seekShared, selfBit, a.Pos, t);
                 // BotSim.ArrowCaught / ArrowHits inline, over the live arrows that can hurt it (lowest first).
                 uint live = ((arrowAliveAt[t] & ~seekingArrows) | seekLive) & hurts & ~caught;
                 float ax = a.Pos.X, ay = a.Pos.Y, hy = a.Ducking ? ay + 5f : ay + 1f, hh = a.Ducking ? 4f : 8f;
@@ -1485,23 +1498,83 @@ internal sealed partial class BotSearch
 
     /// <summary>One frame (<paramref name="t"/>) of the seeking arrows <paramref name="live"/> in a run:
     /// each turns toward that run's archer at <paramref name="self"/> (bit <paramref name="selfBit"/>)
-    /// and the other archers it seeks where they stand at the plan's start. Returns those still flying.</summary>
-    uint StepSeeking(uint live, uint selfBit, Vector2 self, int t)
+    /// and the other archers it seeks where they stand at the plan's start. <paramref name="common"/>: those no
+    /// archer of this run turned yet, still on the way all runs share. Returns those still flying.</summary>
+    uint StepSeeking(uint live, ref uint common, uint selfBit, Vector2 self, int t)
     {
         for (uint m = live; m != 0; m &= m - 1)
         {
             int k = System.Numerics.BitOperations.TrailingZeroCount(m);
-            int n = 0;
-            for (uint w = seekWho[k]; w != 0; w &= w - 1)
-            {
-                uint b = w & (~w + 1);
-                seekTargets[n++] = b == selfBit ? self : b == 1u ? meStart.Pos : foeStart[System.Numerics.BitOperations.TrailingZeroCount(b) - 1].Pos;
-            }
             pairFrames++;
+            bool was = (common >> k & 1u) != 0;
+            if (was)
+            {
+                if (sharedTo[k] <= t && sharedEnd[k] > t) FlyShared(k, t);
+                ref readonly var now = ref shared[k * (H + 1) + t];
+                if ((seekWho[k] & selfBit) == 0 || !MayTurn(now, seekKind[k], self))
+                {
+                    if (sharedEnd[k] == t) live &= ~(1u << k); else seekCur[k] = shared[k * (H + 1) + t + 1].Pos;
+                    continue;
+                }
+                seekCur[k] = now.Pos; seekCurSpeed[k] = now.Speed; seekCurCounter[k] = now.Counter; seekCurTurnCd[k] = now.TurnCd; seekCurBounces[k] = now.Bounces; seekCurDrill[k] = now.Drill;
+            }
+            int n = SeekTargets(seekWho[k], selfBit, self);
             if (!BotSpecials.Fly(world, seekKind[k], ref seekCur[k], ref seekCurSpeed[k], ref seekCurCounter[k], ref seekCurBounces[k], ref seekCurDrill[k], seekAge0[k] + t + 1, seekTargets.AsSpan(0, n), ref seekCurTurnCd[k]))
                 live &= ~(1u << k);
+            // Near, and not turned (behind it, or out of its sight): still where every run has it.
+            if (was && ((live >> k & 1u) == 0 || !SameFlight(k, shared[k * (H + 1) + t + 1], sharedEnd[k] == t))) common &= ~(1u << k);
         }
         return live;
+    }
+
+    /// <summary>The archers of <paramref name="who"/> into seekTargets: the one of <paramref name="selfBit"/> at
+    /// <paramref name="self"/>, the others where they stand at the plan's start.</summary>
+    int SeekTargets(uint who, uint selfBit, Vector2 self)
+    {
+        int n = 0;
+        for (; who != 0; who &= who - 1)
+        {
+            uint b = who & (~who + 1);
+            seekTargets[n++] = b == selfBit ? self : b == 1u ? meStart.Pos : foeStart[System.Numerics.BitOperations.TrailingZeroCount(b) - 1].Pos;
+        }
+        return n;
+    }
+
+    /// <summary>An archer at <paramref name="self"/> is near enough to turn this arrow: a little more than its reach, never less.</summary>
+    static bool MayTurn(in Flight now, ArrowKind kind, Vector2 self)
+    {
+        // Gravity has it: only a laser, a bolt, a feather and a drill in a wall still turn.
+        if (now.Counter <= 0f && kind is not (ArrowKind.Laser or ArrowKind.Bolt or ArrowKind.Feather) && now.Drill != 1) return false;
+        float reach = BotSpecials.SeekReach(kind), dx = BotWorld.Delta(self.X - now.Pos.X, BotWorld.Width), dy = BotWorld.Delta(self.Y - now.Pos.Y, BotWorld.Height);
+        return dx * dx + dy * dy <= reach * reach + 1f;
+    }
+
+    bool SameFlight(int k, in Flight f, bool stuck) =>
+        !stuck && Same(seekCur[k], f.Pos) && Same(seekCurSpeed[k], f.Speed) && Same(seekCurCounter[k], f.Counter) && seekCurTurnCd[k] == f.TurnCd && seekCurBounces[k] == f.Bounces && seekCurDrill[k] == f.Drill;
+    static bool Same(float a, float b) => BitConverter.SingleToInt32Bits(a) == BitConverter.SingleToInt32Bits(b);
+    static bool Same(Vector2 a, Vector2 b) => Same(a.X, b.X) && Same(a.Y, b.Y);
+
+    /// <summary>The shared flights start again, for the runs of the archer <paramref name="selfBit"/>.</summary>
+    void ShareFlights(uint selfBit)
+    {
+        sharedFor = selfBit;
+        for (uint m = seekingArrows; m != 0; m &= m - 1)
+        {
+            int k = System.Numerics.BitOperations.TrailingZeroCount(m);
+            shared[k * (H + 1)] = new Flight { Pos = seekPos0[k], Speed = seekSpeed0[k], Counter = seekCounter0[k], TurnCd = seekTurnCd0[k], Bounces = seekBounces0[k], Drill = seekDrill0[k] };
+            sharedTo[k] = 0; sharedEnd[k] = H;
+        }
+    }
+
+    /// <summary>Arrow <paramref name="k"/>'s frame <paramref name="t"/> on its shared way, the frame before it being known: the
+    /// blocks where they are at that frame (BotWorld.T, the same in every run).</summary>
+    void FlyShared(int k, int t)
+    {
+        ref var next = ref shared[k * (H + 1) + t + 1];
+        next = shared[k * (H + 1) + t];
+        int n = SeekTargets(seekWho[k] & ~sharedFor, 0u, default);
+        if (BotSpecials.Fly(world, seekKind[k], ref next.Pos, ref next.Speed, ref next.Counter, ref next.Bounces, ref next.Drill, seekAge0[k] + t + 1, seekTargets.AsSpan(0, n), ref next.TurnCd)) sharedTo[k] = t + 1;
+        else sharedEnd[k] = t;
     }
 
     /// <summary>The blasts that catch a run's archer (ModelsBlasts): the lit bombs' (AddBlast) and
@@ -1575,7 +1648,7 @@ internal sealed partial class BotSearch
     {
         if (allyCount == 0) return false;
         var run = mine[0];
-        myFirstShot = null;
+        myFirstShot = null; sharedFor = 0;
         Simulate(meStart, prevJump, prevDodge, shot, clock, run, true);
         for (int a = 0; a < allyCount; a++) SimulateAlly(allyStart[a], allies[a], AllyPlan ? allyPlan[a] : null, allyPlanFrom[a]);
         StopAtAllies(run);

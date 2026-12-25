@@ -69,29 +69,20 @@ static partial class AnyMap
         return searched == 0 ? "no plan at all" : s.Nodes > 200000 ? $"{s.Nodes} nodes" : null;
     }
 
-    internal static List<TfBot.TfBotFile> Shipped()
-    {
-        var read = new List<TfBot.TfBotFile>(); var a = typeof(AnyMap).Assembly;
-        foreach (var n in a.GetManifestResourceNames().Where(n => n.EndsWith(".tfbot")).Order(StringComparer.Ordinal)) { using var from = a.GetManifestResourceStream(n)!; using var to = new System.IO.MemoryStream(); from.CopyTo(to); read.Add(TfBot.TfBotReader.Read(to.ToArray(), n)); }
-        return read;
-    }
+    internal static List<TfBot.TfBotFile> Shipped() => Draws.Shipped();
 
     /// <summary>Per shape, the first thing wrong (empty: nothing).</summary>
     internal static List<string> Run(int each, int seed)
     {
         var wrong = new List<string>();
         // The shipped files as the mod registers them, then each with every special arrow it could be asked to predict.
-        var bots = Shipped().Where(b => b.Brain.Kind == TfBot.TfBotReader.SearchKind).ToArray();
+        var bots = Draws.Searching();
         if (bots.Length < 6) wrong.Add($"only {bots.Length} search bots shipped");
         foreach (var bot in bots)
         foreach (bool all in new[] { false, true })
         {
             string name = bot.Name + (all ? " (every arrow)" : "");
-            var s = new BotSearch { PlansFromNow = true }; var net = bot.Brain.ValueNet;
-            BotSearchSetup.From(new TF.Bots.SearchBotSpec {
-                Params = bot.Brain.Params, ValueNet = net != null ? bot.FileBytes[net.File] : null, ValueWeight = net?.Weight ?? 0f, ValueScale = net?.Scale ?? 1f, ValueTopK = net?.TopK ?? 0,
-                ValueIncremental = net?.Incremental ?? false, Walls = bot.Brain.Models?.Walls, Blasts = bot.Brain.Models?.Blasts, Specials = bot.Brain.Models?.Specials }).Apply(s);
-            if (all) foreach (var k in Enum.GetValues<ArrowKind>()) if (k != ArrowKind.Normal) s.ModelsSpecials |= BotSearch.SpecialBit(k);
+            var s = Draws.Search(bot, all);
             foreach (var shape in Shapes)
                 for (int n = 0; n < each; n++)
                 {

@@ -9,7 +9,8 @@ namespace BotCore.Tests
 
 /// <summary>Plans over drawn positions: their time, and a sum of every score to compare two builds of the core.
 /// Scenes: "plain" (tiles only: both builds must give the same sum), "blocks" (12 still blocks, as Darkfang), then, for
-/// this core only, "decor" (24 blocks, 3 spikeballs, 4 orbs, lava, coals, ice).</summary>
+/// this core only, "decor" (24 blocks, 3 spikeballs, 4 orbs, lava, coals, ice). With a number of arrows, that many fly from drawn
+/// places toward drawn ones, half of them the enemy's, and each homes as the game's do.</summary>
 internal static class Bench
 {
     internal static BotWorld Tiles(int seed)
@@ -64,8 +65,23 @@ internal static class Bench
     }
 #endif
 
+    /// <summary>Arrows at any time of their flight, one in two shot by the enemy (it cannot home to him), the others by nobody left.</summary>
+    static void Fly(BotSearch s, BotWorld w, in SimArcher me, in SimArcher foe, int arrows, Random rng, List<Vector2> path)
+    {
+        for (int k = 0; k < arrows; k++)
+        {
+            var from = Free(w, rng); var to = (k % 4 < 3 ? me.Pos : foe.Pos) + new Vector2(rng.Next(-60, 61), rng.Next(-60, 61));
+            var d = to - from; float far = Math.Max(1f, d.Length()), counter = rng.Next(26); var speed = d * (4f / far); int flown = 25 - (int)counter;
+            path.Clear(); var at = from; var v = speed; float c = counter;
+            while (path.Count < BotSearch.H && BotSim.ArrowStep(w, ref at, ref v, ref c)) path.Add(at);
+            uint who = k % 2 == 0 ? 1u : 3u;
+            int index = s.AddArrow(path, who);
+            s.AddSeekingArrow(index, ArrowKind.Normal, from, speed, counter, flown, 0, who);
+        }
+    }
+
     /// <summary>Milliseconds a plan for each round, and the sum.</summary>
-    internal static void Run(string scene, int plans, int rounds, string? net = null)
+    internal static void Run(string scene, int plans, int rounds, string? net = null, int arrows = -1)
     {
         var s = new BotSearch(); Setup(s, net);
         var worlds = new List<BotWorld>(); var maps = new List<int>();
@@ -80,34 +96,44 @@ internal static class Bench
         }
         for (int r = 0; r < rounds; r++)
         {
-            var rng = new Random(7); ulong sum = 1469598103934665603UL; long nodes = 0; double ms = 0;
+            var rng = new Random(7); ulong sum = 1469598103934665603UL; long nodes = 0, bytes = 0; double ms = 0;
             var path = new List<Vector2>();
             for (int p = 0; p < plans; p++)
             {
                 var w = worlds[p % worlds.Count]; w.T = 0;
                 var me = Draw(w, rng); var foe = Draw(w, rng); var from = Free(w, rng); int dir = rng.Next(8);
-                long t0 = Stopwatch.GetTimestamp();
+                long held = GC.GetAllocatedBytesForCurrentThread(), t0 = Stopwatch.GetTimestamp();
                 s.Begin(w, me);
 #if !BEFORE
                 if (scene == "decor") Decor(w, s.Hazards, rng);
 #endif
                 s.AddFoe(foe);
+                if (arrows >= 0) Fly(s, w, me, foe, arrows, rng, path);
+                else
+                {
                 path.Clear(); var at = from; var speed = new Vector2(MathF.Cos(dir * MathF.PI / 4f) * 4f, MathF.Sin(dir * MathF.PI / 4f) * 4f); float counter = 25f;
                 while (path.Count < BotSearch.H && BotSim.ArrowStep(w, ref at, ref speed, ref counter)) path.Add(at);
                 s.AddArrow(path, 3u);
+                }
                 s.Run(false, false, null, 0, null);
-                ms += Stopwatch.GetElapsedTime(t0).TotalMilliseconds; nodes += s.Nodes;
+                ms += Stopwatch.GetElapsedTime(t0).TotalMilliseconds; nodes += s.Nodes; bytes += GC.GetAllocatedBytesForCurrentThread() - held;
                 for (int c = 0; c < s.CandCount; c++) sum = (sum ^ (uint)BitConverter.SingleToInt32Bits(s.Searched[c] ? s.Score[c] : 0f)) * 1099511628211UL;
             }
-            Console.WriteLine(FormattableString.Invariant($"bench {scene} round {r}: {ms / plans:0.0000} ms a plan, {nodes / plans} nodes, {plans} plans, sum {sum:x16}"));
+            Console.WriteLine(FormattableString.Invariant($"bench {scene} round {r}: {ms / plans:0.0000} ms a plan, {nodes / plans} nodes, {bytes} bytes allocated, {plans} plans, sum {sum:x16}"));
         }
     }
 
-#if BEFORE
-    static int Main(string[] args) => Go(args);
+#if BEFORE || ALONE
+    static int Main(string[] args)
+    {
+#if DRAWS
+        if (args[0] == "draws") return Draws.Go(args);
 #endif
-    /// <summary>bench SCENE PLANS ROUNDS [NETWORK.hfnn]</summary>
-    internal static int Go(string[] args) { Run(args[1], int.Parse(args[2]), int.Parse(args[3]), args.Length > 4 ? args[4] : null); return 0; }
+        return Go(args);
+    }
+#endif
+    /// <summary>bench SCENE PLANS ROUNDS [NETWORK.hfnn or -] [ARROWS]</summary>
+    internal static int Go(string[] args) { Run(args[1], int.Parse(args[2]), int.Parse(args[3]), args.Length > 4 && args[4] != "-" ? args[4] : null, args.Length > 5 ? int.Parse(args[5]) : -1); return 0; }
 }
 }
 

@@ -130,7 +130,7 @@ internal sealed partial class BotWorld
 
     /// <summary>A dynamic solid overlaps the box at frame <paramref name="t"/>.</summary>
     public bool MoverBox(float x0, float y0, float x1, float y1, int t) =>
-        blocked && movers.Near(x0, y0, x1, y1) && movers.Hit(x0, y0, x1, y1, Math.Clamp(t, 0, BotBoxes.Horizon - 1)) >= 0;
+        blocked && movers.Near(x0, y0, x1, y1) is not 0 and var some && movers.Hit(some, x0, y0, x1, y1, Math.Clamp(t, 0, BotBoxes.Horizon - 1)) >= 0;
 
     /// <summary>The dynamic solid or moving platform the box stands on at frame t (its top at the box's bottom),
     /// and how far it moves to the next frame; -1 if none.</summary>
@@ -146,8 +146,9 @@ internal sealed partial class BotWorld
 
     static int Under(BotBoxes movers, float x0, float x1, float bottom, int t, bool padsOnly)
     {
-        if (movers.Count == 0 || !movers.Near(x0, bottom - 1f, x1, bottom + 1f)) return -1;
-        for (int m = 0; m < movers.Count; m++)
+        if (movers.Count == 0) return -1;
+        ulong some = movers.Near(x0, bottom - 1f, x1, bottom + 1f);
+        for (int m = movers.Next(some); m >= 0; m = movers.Next(some, m + 1))
             if (x0 < movers.Right(m, t) && x1 > movers.Left(m, t) && Math.Abs(movers.Top(m, t) - bottom) <= 1f && (!padsOnly || movers.SourceOf(m) == JumpPad)) return m;
         return -1;
     }
@@ -229,8 +230,8 @@ internal sealed partial class BotWorld
     public bool ThruCrossed(float x0, float x1, float fromBottom, float toBottom, out float top)
     {
         top = 0f;
-        if (rafted && rafts.Near(x0, fromBottom - 1f, x1, toBottom + 1f))
-            for (int m = 0, now = Math.Clamp(T, 0, BotBoxes.Horizon - 1); m < rafts.Count; m++)
+        if (rafted && rafts.Near(x0, fromBottom - 1f, x1, toBottom + 1f) is not 0 and var some)
+            for (int m = rafts.Next(some), now = Math.Clamp(T, 0, BotBoxes.Horizon - 1); m >= 0; m = rafts.Next(some, m + 1))
                 // A pixel of slack: it may come up to meet the feet.
                 if (x0 < rafts.Right(m, now) && x1 > rafts.Left(m, now) && rafts.Top(m, now) > fromBottom - 1f && rafts.Top(m, now) <= toBottom) { top = rafts.Top(m, now); return true; }
         float q = x0 / Cell; int tx0 = (int)q; if (q < tx0) tx0--;
