@@ -82,7 +82,8 @@ Reaction time: blocks and dangers are read as they are now, as blocks always wer
 
 ## Match variants
 
-What the versus bots know of the variants that change the rules. Written from the game's code; none of the new lines was run in the game yet.
+What the versus bots know of the variants that change the rules. Written from the game's code; none of the new lines was run in the game yet. The co-op bot reads its
+archer the same way: Dark World's variants (super dodging, double jumping, slippery floors, encumbrance, curses) reach it too.
 
 | Variant | Bots |
 |---|---|
