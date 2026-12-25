@@ -92,8 +92,8 @@ internal sealed partial class BotWorld
             var p = pos;
             for (int k = 0; k < Horizon; k++)
             {
-                int i = moverCount * Horizon + k;
-                moverBox[i, 0] = p.X + l; moverBox[i, 1] = p.Y + t; moverBox[i, 2] = p.X + l + w; moverBox[i, 3] = p.Y + t + h;
+                int i = (moverCount * Horizon + k) * 4;
+                moverBox[i] = p.X + l; moverBox[i + 1] = p.Y + t; moverBox[i + 2] = p.X + l + w; moverBox[i + 3] = p.Y + t + h;
                 if (planned)
                 {
                     if (wait > 0f) wait -= 1f;
