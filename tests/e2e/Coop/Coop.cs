@@ -159,6 +159,19 @@ static class Stats
     /// <summary>E2E_BOSS=seconds: every boss dies that long into the level, for what its death does to the archers.</summary>
     static readonly float bossDies = float.TryParse(Environment.GetEnvironmentVariable("E2E_BOSS"), CultureInfo.InvariantCulture, out float b) ? b : 0f;
     static bool bossDead;
+    /// <summary>E2E_REAPER=seconds: the King Reaper comes that long into a Quest, on whatever tower.</summary>
+    static readonly float reaperComes = float.TryParse(Environment.GetEnvironmentVariable("E2E_REAPER"), CultureInfo.InvariantCulture, out float r) ? r : 0f;
+    static bool reaperCame; static KingReaper? reaper; static int reaperHealth;
+    static void Reaper(Level level)
+    {
+        if (reaperComes <= 0f || Seconds < reaperComes) return;
+        if (!reaperCame)
+        {
+            var control = level.Layers.Values.SelectMany(l => l.Entities).OfType<QuestControl>().FirstOrDefault(); if (control == null) return;
+            reaperCame = true; level.Add(reaper = new KingReaper(control, new Vector2(160f, 120f), false, true, 1)); reaperHealth = 3; Say($"KingReaper comes at {Seconds:0} s");
+        }
+        if (reaper != null && reaper.Health != reaperHealth) { reaperHealth = reaper.Health; Say($"KingReaper is hurt at {Seconds:0} s, health {reaperHealth}"); }
+    }
     static void Boss(Level level)
     {
         if (bossDies <= 0f || bossDead || Seconds < bossDies) return;
@@ -190,7 +203,7 @@ static class Stats
         { wave = q.CurrentWave; Say($"wave {wave + 1} of {q.TotalWaves} at {Seconds:0} s, lives left {string.Join(" ", q.ExtraLives)}"); }
         if (level.Session.RoundLogic is DarkWorldRoundLogic && level.Session.RoundIndex != round)
         { round = level.Session.RoundIndex; Say($"level {round + 1} at {Seconds:0} s, lives left {level.Session.DarkWorldState.ExtraLives}"); }
-        Boss(level);
+        Boss(level); Reaper(level);
         if (Seconds >= CoopMod.Seconds) End("time up");
     }
 
