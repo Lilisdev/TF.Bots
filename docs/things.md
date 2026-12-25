@@ -65,4 +65,6 @@ there. 4. The networks' inputs: only a new training gives them the kinds of arro
 
 - Without the game: `tests/BotCore.Tests` (`Things.cs`), and `mutate.py` beside it.
 - In the model, ORACLE knowing the arrows' rules against ORACLE as it was: `dotnet run --project tests/BotCore.Tests -- arrows Normal,Prism 200 1`.
+  800 rounds a kind, those decided: prism 240 won, 9 lost; no difference shown for normal (31, 26), bolt (105, 102), drill (28, 19) and laser
+  (142, 162; p 0.28). The model, not the game.
 - In the game: `tests/e2e/things.py`. `TFBOTS_BOT_CHECK=1` flies each arrow beside the real one and works out each archer's next frame.
