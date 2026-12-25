@@ -25,6 +25,11 @@ MUTANTS = [
     (A, 'return spent ? default : b;', 'return b;', 'then no button'),
     (A, 'Pick(seed, seat);', 'Pick(seed, seat); if (Clock == 0 && overdue > 0) Clock = 1;', 'starts at its press'),
     ('BotBrain.cs', 'sinceReplan = int.MaxValue / 2; Forget();', 'sinceReplan = int.MaxValue / 2;', 'a voided plan is never played'),
+    ('BotBrain.cs', 'return 1;\n    }', 'return 2;\n    }', 'a plan every frame by default'),
+    ('BotBrain.cs', 'new[] { ":" + kindId, "" }', 'new[] { "" }', "one kind's alone"),
+    ('BotBrain.cs', 'new[] { ":" + kindId, "" }', 'new[] { "", ":" + kindId }', "own word wins"),
+    ('BotBrain.cs', 'new[] { 2, 4 }', 'new[] { 2 }', "are every bot's"),
+    ('BotBrain.cs', 'sinceReplan >= ReplanEvery ||', 'sinceReplan >= 1 ||', 'a plan every 4'),
     ('BotWork.cs', 'if (!threads) { what(); return; }', 'if (threads) { what(); return; }', '40 frames played while a plan is stuck'),
     ('BotWork.cs', 'catch (Exception e) { failed = e; }', 'catch (Exception) { }', "a plan's failure is told"),
 ]

@@ -270,7 +270,9 @@ public sealed class BotInput : PlayerInput
         if (ReferenceEquals(kind, TF.Bots.BotRegistry.Coop) && TFGame.Instance?.Scene is Level v && !CoopBrain.Plays(v)) kind = TF.Bots.BotRegistry.Selected;
         if (TFGame.Instance?.Scene is Level && ReactionMs != saidReaction) { saidReaction = ReactionMs; Console.WriteLine($"[TF.Bots] bot P{Index + 1} {kind.Name} plays with a reaction time of {ReactionMs} ms"); }
         // A search style or a registered search bot: the same search with its weights, value network and models.
-        if (!brain.Busy) { (kind.Search ?? BotSearchSetup.Mod).Apply(brain.Search); brain.Search.Strategy.Contest = BotStrategy.ContestFor(kind.Id); brain.Search.Homing = brain.Search.PrismKills = !BotStrategy.OldArrows(kind.Id); }
+        if (!brain.SearchBusy) { (kind.Search ?? BotSearchSetup.Mod).Apply(brain.Search); brain.Search.Strategy.Contest = BotStrategy.ContestFor(kind.Id); brain.Search.Homing = brain.Search.PrismKills = !BotStrategy.OldArrows(kind.Id); }
+        // botbudget sets it from the plans' own times (BotBrain.Spare).
+        if (!BotWork.Budget) brain.ReplanEvery = BotBrain.ReplanFor(kind.Id);
         // Without another core a plan can only be made while the game waits: as before.
         int lead = BotWork.Threads ? BotWork.Lead : -1;
         if (brain.Lead != lead) { brain.Drop(); brain.Lead = lead; }
@@ -421,7 +423,7 @@ public sealed class BotInput : PlayerInput
             // the browser and on desktop, never exactly 1: up to 5 % short of a whole frame still plans.
             if (me.State == Player.PlayerStates.Frozen && BotWork.Early && BotWork.Threads)
             {
-                if (starting) brain.Warm(level, me, Index, goToStep);
+                if (starting && !BotWork.Cold) brain.Warm(level, me, Index, Kind.Search ?? BotSearchSetup.Mod, () => Rehearse(level, me));
                 Hold(default); frameAccum = 1f;   // a plan on the first free frame
                 return;
             }
@@ -602,6 +604,16 @@ public sealed class BotInput : PlayerInput
             stepCached = BotPaths.For(level).FirstStep(from, to);
         }
         return stepCached is BotPaths.Step s ? BotPaths.ToMacro(s, me.Position) : null;
+    }
+
+    /// <summary>The goal and the path to it gone through once, for the warm-up (BotBrain.Warm): the planner of platforms is a
+    /// throwaway one (the level's own grows with each plan, so it would be further on than without the warm-up).</summary>
+    void Rehearse(Level level, Player me)
+    {
+        var loot = lastLoot; var goal = Goal(level, me); lastLoot = loot;
+        var paths = BotPaths.For(level);
+        paths.FirstStep(BotPaths.CellOf(me.Position), BotPaths.CellOf(goal));
+        if (BotPlatform.Enabled) new BotPlatform(BotWorld.TilesOf(level), paths).NavMacro(BotSearch.Snapshot(me), goal, 2000);
     }
 
     /// <summary>Where the bot wants to go: an arrow when out of them, a chest or pickup near

@@ -17,6 +17,18 @@ internal sealed partial class BotBrain
 {
     /// <summary>Frames between plans at most (the mod: 1, a plan every frame; Bot.Arena: --replan).</summary>
     public int ReplanEvery = 4;
+    static readonly string[] trials = (Environment.GetEnvironmentVariable("TFBOTS_PREVIEW") ?? "").Split(',');
+    /// <summary>The mod's <see cref="ReplanEvery"/> for a kind: 1 unless TFBOTS_PREVIEW has "replan2" or "replan4" (every
+    /// search bot), or "replan4:ID" (that kind alone, so that a duel can tell; it wins over the word for all). Off by
+    /// default: fewer plans change what the bot does.</summary>
+    internal static int ReplanFor(string kindId) => ReplanIn(trials, kindId);
+    internal static int ReplanIn(string[] words, string kindId)
+    {
+        foreach (string whose in new[] { ":" + kindId, "" })
+            foreach (int every in new[] { 2, 4 })
+                if (Array.IndexOf(words, "replan" + every + whose) >= 0) return every;
+        return 1;
+    }
     /// <summary>The running macro is kept whenever it is within <see cref="BotParams.Margin"/> of
     /// the best (no new draw among the top 3): planning every frame then does not change its mind
     /// between near-equal moves at each frame (zigzag). Deterministic.</summary>

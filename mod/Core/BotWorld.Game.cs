@@ -36,6 +36,19 @@ internal sealed partial class BotWorld
     static BotWorld? cached;
     static Level? cachedFor;
 
+    static bool glancing;
+
+    /// <summary>A reading that leaves no trace (BotBrain.Warm: the level read ahead, while the archers are frozen): no block's
+    /// position kept for its speed, no start kept for the miasma, and the maps kept for the plans as they were. The plans
+    /// then read what they would have read without it.</summary>
+    internal static void Glance(Action read)
+    {
+        var world = (cached, cachedFor); var paths = BotPaths.Kept;
+        glancing = true;
+        try { read(); }
+        finally { glancing = false; (cached, cachedFor) = world; BotPaths.Kept = paths; }
+    }
+
     public static BotWorld For(Level level)
     {
         if (cachedFor != level || cached == null) { cached = new BotWorld(level); cachedFor = level; known.Clear(); }
@@ -79,7 +92,7 @@ internal sealed partial class BotWorld
     {
         if (known.TryGetValue(e, out var was) && was.frame == frame) return was.speed;
         var v = was.frame > 0f && frame > was.frame ? (e.Position - was.pos) / (frame - was.frame) : Vector2.Zero;
-        known[e] = (e.Position, frame, v);
+        if (!glancing) known[e] = (e.Position, frame, v);
         return v;
     }
 
@@ -169,10 +182,11 @@ internal sealed partial class BotWorld
     void ReadMiasma(Level level)
     {
         var m = level.Layers[0].GetFirst<Miasma>();
-        if (m == null) { ClearMiasma(); miasmaSeen = null; return; }
+        if (m == null) { ClearMiasma(); if (!glancing) miasmaSeen = null; return; }
         float frame = level.FrameCounter;
-        if (!ReferenceEquals(m, miasmaSeen)) { miasmaSeen = m; miasmaSince = frame; }
-        float since = frame - miasmaSince;
+        bool first = !ReferenceEquals(m, miasmaSeen);
+        if (first && !glancing) { miasmaSeen = m; miasmaSince = frame; }
+        float since = first ? 0f : frame - miasmaSince;
         bool onTimeline = m.SideWeight == 0f && Math.Abs(BotMiasma.VersusPercent(since) - m.Percent) < 0.02f;
         if (onTimeline) SetMiasma(since, m.Collidable);
         else SetMiasma(BotMiasma.Width(m.Percent + m.SideWeight), BotMiasma.Width(m.Percent - m.SideWeight), m.Collidable);
