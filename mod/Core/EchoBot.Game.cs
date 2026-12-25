@@ -26,10 +26,10 @@ internal sealed class EchoBot : TF.Bots.IBotBrain
     readonly List<ValueArrow> arrows = new();
     readonly List<ValueHazard> bombs = new(), brambles = new();
     Random draw = new(1);
-    int lag, frame, dodgeLeft;
-    /// <summary>The choice "dodge" is a press; the recorded players then hold the button (half of them 10 frames or more), and the
-    /// network learned with that button seen held.</summary>
-    internal const int DodgeHold = 10;
+    int lag, frame;
+    EchoHands hands;
+    /// <summary>This update presses the dodge button anew, though held.</summary>
+    internal bool DodgeAgain { get; private set; }
     float accum;
     bool started;
     TF.Bots.BotButtons current;
@@ -45,29 +45,25 @@ internal sealed class EchoBot : TF.Bots.IBotBrain
     /// <summary>Set by the seat that plays it.</summary>
     internal int ReactionMs { set => lag = BotEyes.Frames(value); }
 
-    public void Reset() { frame = 0; accum = 0f; started = false; current = default; dodgeLeft = 0; aimedWith = -1; }
+    public void Reset() { frame = 0; accum = 0f; started = false; current = default; hands = default; DodgeAgain = false; aimedWith = -1; }
 
     public TF.Bots.BotButtons Decide(in TF.Bots.BotView view)
     {
+        DodgeAgain = false;
         accum += view.TimeMult > 0f ? view.TimeMult : 1f;
         if (started && accum < 1f - BotInput.FrameSlack) return current;
         if (!started) draw = new Random(view.Index * 7919 + (int)view.Level.FrameCounter);
         accum = 0f; started = true;
         if (frame++ % Repeat == 0 && Look(view.Level, view.Me))
         {
-            current = Hold(Pick(net.Forward(act)), ref dodgeLeft);
+            var b = Pick(net.Forward(act));
+            b.Dodge = hands.Dodge(b.Dodge, Repeat, out bool again); DodgeAgain = again;
+            b.Shoot = hands.Shoot(b.Shoot, current.Shoot, view.Me.Aiming);
+            current = b;
             if (Dumps && dumped++ % 15 == 0) Dump(view);
         }
         if (Dumps) Follow(view);
         return current;
-    }
-
-    /// <summary>A chosen dodge stays held <see cref="DodgeHold"/> frames.</summary>
-    internal static TF.Bots.BotButtons Hold(TF.Bots.BotButtons b, ref int left)
-    {
-        if (left > 0) { left -= Repeat; b.Dodge = true; }
-        else if (b.Dodge) left = DodgeHold - Repeat;
-        return b;
     }
 
     /// <summary>The network's inputs from the level; false without an enemy (the buttons stay).</summary>
@@ -169,7 +165,7 @@ internal sealed class EchoBot : TF.Bots.IBotBrain
         for (int h = 0, o = 0; h < Heads.Length; o += Heads[h++]) c[h] = Draw(z.AsSpan(o, Heads[h]), draw.NextDouble());
         var aim = Vector2.Zero;   // drawn above, whatever the guard says: its draws stay the same
         if (c[5] > 0) { double turn = (c[5] - 1) * Math.PI / 4; aim = new Vector2((float)Math.Cos(turn), (float)Math.Sin(turn)); }
-        if (NeuralGuard.Apply(scene, c, z, 0, Repeat, aim, DodgeHold, dodgeLeft) && c[4] == 1) aim = new Vector2(c[0] - 1, c[1] - 1);
+        if (NeuralGuard.Apply(scene, c, z, 0, Repeat, aim, EchoHands.DodgeHold, hands.DodgeLeft) && c[4] == 1) aim = new Vector2(c[0] - 1, c[1] - 1);
         return new TF.Bots.BotButtons { MoveX = c[0] - 1, MoveY = c[1] - 1, Jump = c[2] == 1, Shoot = c[3] == 1, Dodge = c[4] == 1, Aim = aim };
     }
 

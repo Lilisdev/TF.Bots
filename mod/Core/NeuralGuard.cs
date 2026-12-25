@@ -89,7 +89,7 @@ internal static class NeuralGuard
                 if (own < repeat && hands.Aim is { } aim) i.Aim = aim;
                 if (own < hands.Held || (choice[4] == 1 && own < hands.Hold)) i.DodgeCheck = true;
             }
-            i.JumpPressed = i.Jump && !pj; i.DodgePressed = i.DodgeCheck && !pd; pj = i.Jump; pd = i.DodgeCheck;
+            i.JumpPressed = i.Jump && !pj; i.DodgePressed = i.DodgeCheck && (!pd || own == 0 && hands.Held > 0 && choice[4] == 1); pj = i.Jump; pd = i.DodgeCheck;
             w.T = t; steps++;
             if (w.HasMovers && w.RiddenBy(a.Pos.X - 4f, a.Pos.X + 4f, a.Pos.Y + 8f, t, out var carried) >= 0) a.Pos += carried;
             if (w.HasMovers) w.T = t + 1;
