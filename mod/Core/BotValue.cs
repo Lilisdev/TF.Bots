@@ -281,17 +281,38 @@ internal sealed class BotValueNet
         Net = net; Hidden = net.Sizes[1]; Layout = layout;
         int nin = net.Inputs;
         w1T = new float[nin * Hidden]; b1 = new float[Hidden];
-        for (int j = 0; j < Hidden; j++)
-        {
-            for (int i = 0; i < nin; i++) w1T[i * Hidden + j] = net.P[net.WeightOffset(0) + j * nin + i];
-            b1[j] = net.P[net.BiasOffset(0) + j];
-        }
+        Transpose(net.P, net.WeightOffset(0), Hidden, nin, w1T);
+        Array.Copy(net.P, net.BiasOffset(0), b1, 0, Hidden);
         Kernel = Runs(kernel, net) ? kernel : ValueKernel.Scalar;
         if (Kernel == ValueKernel.Scalar) return;
         int nout = net.Sizes[2];
         w2T = new float[Hidden * nout];
-        for (int k = 0; k < nout; k++)
-            for (int i = 0; i < Hidden; i++) w2T[i * nout + k] = net.P[net.WeightOffset(1) + k * Hidden + i];
+        Transpose(net.P, net.WeightOffset(1), nout, Hidden, w2T);
+    }
+
+    /// <summary>The <paramref name="rows"/> × <paramref name="columns"/> matrix at <paramref name="at"/>, column by column into
+    /// <paramref name="into"/>; four by four where the browser's interpreter has vectors.</summary>
+    static void Transpose(float[] from, int at, int rows, int columns, float[] into)
+    {
+        int r4 = 0, c4 = 0;
+        if (Vector128.IsHardwareAccelerated && rows >= 4 && columns >= 4)
+        {
+            r4 = rows & ~3; c4 = columns & ~3;
+            ref float src = ref from[at], dst = ref into[0];
+            for (int r = 0; r < r4; r += 4)
+                for (int c = 0; c < c4; c += 4)
+                {
+                    int k = r * columns + c, o = c * rows + r;
+                    var a = Vector128.LoadUnsafe(ref src, (nuint)k); var b = Vector128.LoadUnsafe(ref src, (nuint)(k + columns));
+                    var d = Vector128.LoadUnsafe(ref src, (nuint)(k + 2 * columns)); var e = Vector128.LoadUnsafe(ref src, (nuint)(k + 3 * columns));
+                    Vector128.Create(a[0], b[0], d[0], e[0]).StoreUnsafe(ref dst, (nuint)o);
+                    Vector128.Create(a[1], b[1], d[1], e[1]).StoreUnsafe(ref dst, (nuint)(o + rows));
+                    Vector128.Create(a[2], b[2], d[2], e[2]).StoreUnsafe(ref dst, (nuint)(o + 2 * rows));
+                    Vector128.Create(a[3], b[3], d[3], e[3]).StoreUnsafe(ref dst, (nuint)(o + 3 * rows));
+                }
+        }
+        for (int r = 0; r < rows; r++)
+            for (int c = r < r4 ? c4 : 0; c < columns; c++) into[c * rows + r] = from[at + r * columns + c];
     }
 
     /// <summary>The fastest kernel here: Bot.Arena (native) 8 lanes, the mod (the browser's
