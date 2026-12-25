@@ -158,10 +158,13 @@ def bodies(args):
     """Bodies that blow up (a variant): the winners their victim's body kills, foreseen and not, in turn, plain arrows."""
     # Fixed before the first match: proven if fewer winners die of it, one-sided, under 5 % by chance (Fisher), every round played.
     args.rounds, counts, ok = args.rounds or 25, {}, True
+    off = collections.defaultdict(list)
     for part in range(4):
         for word in (('', 'bodyblind'), ('bodyblind', ''))[part % 2]:
-            text, rounds, whole = play(args, args.bots or run.ORACLE, f'bodies-{word or "seen"}-{part}', {'E2E_BODIES': '1', 'E2E_ARROWS': 'Normal', 'TFBOTS_PREVIEW': word})
+            text, rounds, whole = play(args, args.bots or run.ORACLE, f'bodies-{word or "seen"}-{part}', {'E2E_BODIES': '1', 'E2E_ARROWS': 'Normal', 'TFBOTS_BOT_CHECK': '1', 'TFBOTS_PREVIEW': word})
             ok = ok and whole and '[things] bodies blow up: True' in text
+            for left, px, late in re.findall(r'bot check: body (\d+) frames ahead: ([\d.]+) px away, (-?\d+) frames late', text):
+                off[int(left)].append((float(px), int(late)))
             both = collections.defaultdict(list)
             for r in rounds:
                 both[r[0]].append(r)
@@ -169,6 +172,9 @@ def bodies(args):
             won = sum(any(r[10] != 'alive' for r in p) for p in both.values())
             a, n = counts.get(word, (0, 0))
             counts[word] = a + killed, n + won
+    for left, seen in sorted(off.items()):
+        px = sorted(p for p, _ in seen)
+        print(f'  {left} frames before: {len(px)} bodies, {px[len(px) // 2]:.0f} px off (median), {px[len(px) * 9 // 10]:.0f} (nine in ten), {px[-1]:.0f} at worst; late by {min(l for _, l in seen)} to {max(l for _, l in seen)} frames')
     (a, n), (b, m) = counts[''], counts['bodyblind']
     chance = sum(math.comb(n, k) * math.comb(m, a + b - k) for k in range(max(0, a + b - m), a + 1)) / math.comb(n + m, a + b)
     print(f'winners killed by the body: {a} of {n} rounds foreseen, {b} of {m} not; by chance {chance:.4f} ->', 'NOT FINISHED' if not ok else 'nothing to prove' if not b else 'PROVEN' if chance < .05 else 'not proven')

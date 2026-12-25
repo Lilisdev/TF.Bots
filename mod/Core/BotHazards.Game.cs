@@ -110,17 +110,12 @@ internal sealed partial class BotHazards
             }
         }
         // The variants whose bodies blow up: a second after the death, or while the dead archer holds a button for 40 frames.
-        if (!BodyBlind && (blasts != null || bombs) && level.Session.MatchSettings.Variants is { } variants)
+        if (!BodyBlind && (blasts != null || bombs))
             foreach (var e in level[GameTags.Corpse])
-            {
-                if (e is not PlayerCorpse { PlayerIndex: >= 0, PrismHit: false } body || body.Squished != Vector2.Zero) continue;
-                bool held = variants.TriggerCorpses[body.PlayerIndex]; float lit = Get(bodyLit, body, 0f);
-                if (held ? lit <= 0f : !variants.ExplodingCorpses[body.PlayerIndex]) continue;
-                int left = Math.Max(1, (int)MathF.Ceiling((1f - lit) * (held ? 40f : 60f) - 0.01f)); if (left >= Look) continue;
-                // It goes off before it moves.
-                var where = body.Pinned || body.Ledge != 0 ? body.Position : BotMotion.Body(world, body.Position, body.Speed, left - 1);
-                if (blasts != null) blasts(where, left); else AddBomb(where, left);
-            }
+                if (e is PlayerCorpse body && BodyBlast(level, world, body, out var where) is > 0 and var left)
+                {
+                    if (blasts != null) blasts(where, left); else AddBomb(where, left);
+                }
         if (bombs && blasts == null) foreach (var e in level[GameTags.Arrow]) if (e is Arrow a && BotSearch.FuseLeft(a) is >= 0 and < BotBoxes.Horizon) AddBomb(BotSearch.BlastOf(level, world, a), BotSearch.FuseLeft(a));
     }
 
@@ -139,6 +134,19 @@ internal sealed partial class BotHazards
         // While it shakes it hurts nobody: out of the screen.
         for (int k = 0; k < first && k < path.Length; k++) path[k] = wait > 0 ? new Vector2(at.X, -1000f) : at;
         return first + BotMotion.Fall(world, at, speed, gravity, max, c.Left, c.Top, c.Right, c.Bottom, onThru, Look, first < path.Length ? path.AsSpan(first) : default, out broke);
+    }
+
+    /// <summary>The frames before this body blows up, and where it will be then; 0: it does not, or not soon.</summary>
+    internal static int BodyBlast(Level level, BotWorld world, PlayerCorpse body, out Vector2 where)
+    {
+        where = body.Position;
+        if (body.PlayerIndex < 0 || body.PrismHit || body.Squished != Vector2.Zero || level.Session.MatchSettings.Variants is not { } variants) return 0;
+        bool held = variants.TriggerCorpses[body.PlayerIndex]; float lit = Get(bodyLit, body, 0f);
+        if (held ? lit <= 0f : !variants.ExplodingCorpses[body.PlayerIndex]) return 0;
+        int left = Math.Max(1, (int)MathF.Ceiling((1f - lit) * (held ? 40f : 60f) - 0.01f)); if (left >= Look) return 0;
+        // It goes off before it moves.
+        if (!body.Pinned && body.Ledge == 0) where = BotMotion.Body(world, body.Position, body.Speed, left - 1);
+        return left;
     }
 
     void Rise(Lava lava)
