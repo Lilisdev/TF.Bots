@@ -149,6 +149,7 @@ static class Stats
 {
     internal static readonly bool On = Environment.GetEnvironmentVariable("E2E_STATS") == "1";
     static float frames; static int wave = -1, round = -1, kills, deaths; static bool over;
+    static readonly bool[] down = new bool[4];
     static Vector2? from; static string arrow = "";
     static float Seconds => frames / 60f;
     static void Say(FormattableString line) => Console.WriteLine("[stats] " + FormattableString.Invariant(line));
@@ -156,7 +157,19 @@ static class Stats
     internal static void Update(Level level)
     {
         if (over || level.Paused || level.Frozen) return;
+        if (frames == 0f && level.Session.RoundLogic is QuestRoundLogic first && Environment.GetEnvironmentVariable("E2E_LIVES") is { Length: > 0 } given)
+        {
+            var each = Array.ConvertAll(given.Split(','), int.Parse); for (int i = 0; i < each.Length; i++) first.ExtraLives[i] = each[i];
+            Say($"lives given {string.Join(" ", first.ExtraLives)}");
+        }
         frames += Engine.TimeMult;
+        if (level.Session.RoundLogic is QuestRoundLogic now)
+            for (int i = 0; i < 4; i++)
+            {
+                bool dead = TFGame.Players[i] && level.GetPlayer(i) is not { Dead: false };
+                if (dead != down[i]) Say($"P{i + 1} {(dead ? "is out" : "is back")} at {Seconds:0} s, lives left {string.Join(" ", now.ExtraLives)}");
+                down[i] = dead;
+            }
         if (level.Session.RoundLogic is QuestRoundLogic q && q.TotalWaves > 0 && q.CurrentWave != wave)
         { wave = q.CurrentWave; Say($"wave {wave + 1} of {q.TotalWaves} at {Seconds:0} s, lives left {string.Join(" ", q.ExtraLives)}"); }
         if (level.Session.RoundLogic is DarkWorldRoundLogic && level.Session.RoundIndex != round)
