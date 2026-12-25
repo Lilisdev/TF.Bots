@@ -49,6 +49,8 @@ internal struct SimArcher
     /// flap, after which it weighs less for a while (<see cref="Flap"/>: 1 less the game's flapGravity), and JUMP held glides.</summary>
     public bool Boots, Wings;
     public float Flap;
+    /// <summary>Frames it hangs where it caught an arrow, still in its dodge (the game's dodgeCatchCounter).</summary>
+    public int Held;
     /// <summary>In the cage of a prism arrow it caught, for <see cref="CageLeft"/> more frames, around <see cref="CageAt"/>.</summary>
     public int CageLeft;
     public Vector2 CageAt;
@@ -77,8 +79,8 @@ internal static class BotSim
     const float CoalsJump = -2.8799999f, CoalsBounce = -2.24f, MudRun = 0.6f, MudFriction = 0.1f, MudDodge = 0.4f, IceGrip = 0.35f;
     // Walls (Player.cs: WALLSTICK_START/ADD/MAX_FALL, WallJump's speeds, autoMove frames).
     // Speed boots and wings (Player.MaxRunSpeed, WingsJump, NormalUpdate), a prism's cage (40 x 40, its sides 5 px).
-    const float BootsRun = 1.4f, FlapSpeed = -1.4f, GlideFall = 0.8f, GlideFrom = -1f, WingFriction = 0.2f;
-    internal const int CageTime = 120;
+    const float BootsRun = 1.4f, FlapSpeed = -1.4f, GlideFall = 0.8f, GlideFrom = -1f, WingFriction = 0.2f, LandLoss = 0.6f, HeadBounce = 1.5f;
+    internal const int CageTime = 120, CatchHold = 10;
     const float CageX = 11f, CageUp = 9f, CageDown = 7f;
     const float WallStickStart = 0.5f, WallStickAdd = 0.01f, WallStickMaxFall = 1.6f, WallJumpHSpeed = 2f;
     internal const int JumpBufferTime = 6, WallJumpAutoMove = 12, LedgeJumpAutoMove = 6, LedgeReleaseGrace = 12, DodgeWallJumpLimit = 12;
@@ -365,7 +367,7 @@ internal static class BotSim
     {
         // Hot coals end a dodge before it moves.
         if ((floor & BotWorld.Floor.Coals) != 0) { LeaveDodge(ref a); Coals(ref a, input); return; }
-        Move(w, ref a);
+        if (a.Held > 0) a.Held--; else Move(w, ref a);
         a.Speed *= DodgeMult;
         if (!a.OnGround && a.Grace > 0) a.Grace--;
         if (a.Walls && input.JumpPressed)
@@ -401,7 +403,7 @@ internal static class BotSim
 
     static void LeaveDodge(ref SimArcher a)
     {
-        a.Dodging = false; a.DodgeEnd = 0; a.DodgeStall = 0; a.Sliding = false; a.CooldownLeft = DodgeCooldownTime;
+        a.Dodging = false; a.DodgeEnd = 0; a.DodgeStall = 0; a.Held = 0; a.Sliding = false; a.CooldownLeft = DodgeCooldownTime;
     }
 
     /// <summary>Moves by Speed, axis by axis, stopping against solid tiles; jump-throughs stop a
@@ -433,7 +435,8 @@ internal static class BotSim
         if (dy > 0f && w.ThruCrossed(px - 4f, px + 4f, py + 8f, py + 8f + dy, out float top) && !Blocked(w, px, top - 8f))
         {
             py = top - 8f;
-            if (a.Dodging && Math.Abs(a.Speed.X) >= 0.02f) a.Speed.X = a.Speed.Length() * Math.Sign(a.Speed.X);
+            if (!a.Dodging) Land(ref a);
+            else if (Math.Abs(a.Speed.X) >= 0.02f) a.Speed.X = a.Speed.Length() * Math.Sign(a.Speed.X);
             a.Speed.Y = 0f;
         }
         else if (dy != 0f)
@@ -449,12 +452,20 @@ internal static class BotSim
                     if (w.SolidBox(px - 4f, qy - 6f, px + 4f, qy + 8f)) break;
                     py = qy;
                 }
-                if (a.Dodging && Math.Abs(a.Speed.X) >= 0.02f) a.Speed.X = a.Speed.Length() * Math.Sign(a.Speed.X);
-                a.Speed.Y = 0f;
+                if (!a.Dodging) Land(ref a);
+                else if (Math.Abs(a.Speed.X) >= 0.02f) a.Speed.X = a.Speed.Length() * Math.Sign(a.Speed.X);
+                // Its head on a ceiling after a flap: it bounces off.
+                a.Speed.Y = !a.Dodging && dy < 0f && a.Flap > 0f ? HeadBounce : 0f;
             }
         }
         a.Pos.X = px; a.Pos.Y = py;
         a.OnGround = a.Speed.Y >= 0f && (w.SolidBox(px - 4f, py + 8f, px + 4f, py + 9f) || w.OnThru(px - 4f, px + 4f, py + 8f));
+    }
+
+    /// <summary>Player.OnCollideV: landing takes up to 60 % of the sideways speed, by the speed of the fall.</summary>
+    static void Land(ref SimArcher a)
+    {
+        if (a.Speed.Y > 0f) a.Speed.X *= 1f - LandLoss * a.Speed.Y / MaxFall;
     }
 
     public static Vector2 EightWay(Vector2 v)
