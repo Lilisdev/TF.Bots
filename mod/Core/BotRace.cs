@@ -16,7 +16,8 @@ internal static class BotRace
     static float Cap(int frames) => Math.Min(frames, 200);
     static float Sig(float z) => 1f / (1f + MathF.Exp(-Math.Clamp(z, -30f, 30f)));
 
-    /// <summary>The chance (0..1) that this archer takes the item within <see cref="Within"/> frames.</summary>
+    /// <summary>The chance (0..1) that this archer takes the item within <see cref="Within"/> frames. Fitted on humans, who often want
+    /// something else: an archer that runs straight to it takes it far more often (measure race), so this is no chance of success.</summary>
     internal static float Takes(bool chest, int frames, int foeFrames, float dist, float foeDist, float risk, int arrows)
     {
         float f = Cap(frames), g = Cap(foeFrames), r = Math.Clamp(risk, 1e-4f, 1f - 1e-4f), logit = MathF.Log(r / (1f - r));
