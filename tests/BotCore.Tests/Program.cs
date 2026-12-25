@@ -23,6 +23,11 @@ static class Program
     static int Main(string[] args)
     {
         if (args.Length > 0 && args[0] == "bench") return Bench.Go(args);
+        if (args.Length > 2 && args[0] == "triggers")
+        {
+            foreach (bool b in new[] { true, false }) TriggerDuel.Run(int.Parse(args[1]), int.Parse(args[2]), true, b);
+            return 0;
+        }
         if (args.Length > 2 && args[0] == "guard")
         {
             foreach (int cap in new[] { 2000, 4000, 8000, 1000000 })
