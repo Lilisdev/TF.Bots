@@ -29,20 +29,19 @@ public sealed class BotSettings : ModuleSettings
 
     public override void Create(ISettingsCreate settings)
     {
+        // No header first: FortRise selects the first line under the mod's name, and a header cannot be left.
         // A host mod seats the bots itself (BotHost.Configure): the seats are chosen there.
         if (!BotHost.Managed)
         {
             BotRegistry.RaiseListing();
-            var bots = BotRegistry.For(BotModes.Versus).Select(k => (k.Id, k.Tag)).ToArray();
+            var bots = BotOptions.Offered(BotRegistry.For(BotModes.Versus).Select(k => (k.Id, k.Name, BotRegistry.IsBuiltIn(k.Id))).ToArray(), [Kind, Seat3, Seat4]);
             var names = BotOptions.Names(bots);
-            settings.CreateHeader("Bots");
             settings.CreateOptions("Player 2 bot", BotOptions.NameOf(Kind, bots), names, pick => { Kind = BotOptions.IdAt(pick.Item2, bots); BotSeats.Apply(); }, "A CONTROLLER PLUGGED IN THIS SEAT PLAYS INSTEAD");
             settings.CreateOptions("Player 3 bot", BotOptions.NameOf(Seat3, bots), names, pick => { Seat3 = BotOptions.IdAt(pick.Item2, bots); BotSeats.Apply(); }, "A CONTROLLER PLUGGED IN THIS SEAT PLAYS INSTEAD");
             settings.CreateOptions("Player 4 bot", BotOptions.NameOf(Seat4, bots), names, pick => { Seat4 = BotOptions.IdAt(pick.Item2, bots); BotSeats.Apply(); }, "A CONTROLLER PLUGGED IN THIS SEAT PLAYS INSTEAD");
             settings.CreateOptions("Reaction time", BotOptions.ReactionName(BotOptions.Reaction(ReactionMs)), BotOptions.ReactionNames,
                 pick => { ReactionMs = BotOptions.Reactions[pick.Item2]; BotSeats.Apply(); }, "HOW LATE BOTS SEE WHAT YOU DO");
         }
-        settings.CreateHeader("Learning");
         settings.CreateOnOff("Bots learn", Learn, on => { Learn = on; TfBotsMod.Instance?.Scan(true); }, "BOTS MADE TO LEARN IMPROVE FROM YOUR MATCHES");
         settings.CreateHeader("Server");
         // Without a server the choice is shown, and says why it does nothing.

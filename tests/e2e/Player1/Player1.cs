@@ -23,6 +23,7 @@ public sealed class Player1Mod : Mod
     public Player1Mod(IModContent content, IModuleContext context, ILogger logger) : base(content, context, logger)
     {
         if (!On) return;
+        Script.Interop = context.Interop;
         context.Harmony.PatchAll(typeof(Player1Mod).Assembly);
         Script.Say("player 1 ready");
     }
@@ -159,13 +160,45 @@ internal static class Script
         return true;
     }
 
+    /// <summary>E2E_OPTIONS="MOD|TITLE=VALUE|TITLE=VALUE": that mod's page of options, as MODS opens it, walked with the pad.</summary>
+    static readonly string[] wishes = (Environment.GetEnvironmentVariable("E2E_OPTIONS") ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries);
+    static int wish = 1, presses, idle; internal static IModInterop? Interop;
+
+    static bool Options(MainMenu menu)
+    {
+        if (wishes.Length < 2 || matchDone) return false;
+        if (menu.State == MainMenu.MenuState.Main && wish < wishes.Length)
+        {
+            if (!menu.CanAct || sceneTicks < 60) return true;
+            typeof(MainMenu).GetProperty("FilterMod")!.SetValue(menu, Interop!.LoadedMods.First(m => m.Metadata.Name == wishes[0]).Metadata);
+            menu.State = MainMenu.MenuState.Options; Once("options of " + wishes[0]); return true;
+        }
+        // Back leads through the list of mods.
+        if (wish >= wishes.Length && menu.State != MainMenu.MenuState.Options && menu.BackState == MainMenu.MenuState.Main && !matchDone && (int)menu.State > 20) { Press(Pad.Button.Back, 60); return true; }
+        if (menu.State != MainMenu.MenuState.Options) return false;
+        var lines = menu.Layers.Values.SelectMany(l => l.Entities).OfType<OptionsButton>().OrderBy(b => b.TweenTo.Y).ToList();
+        string Title(OptionsButton b) => Traverse.Create(b).Field<string>("title").Value;
+        Once("options shown: " + string.Join(" | ", lines.Select(b => Title(b) + (string.IsNullOrEmpty(b.State) ? "" : " = " + b.State))));
+        var at = lines.Find(b => b.Selected); if (at == null) { if (++idle > 600) Fail("no option is selected"); return true; }
+        if (wish >= wishes.Length) { typeof(MainMenu).GetProperty("FilterMod")!.SetValue(menu, null); Press(Pad.Button.Back, 60); return true; }
+        var (title, value) = (wishes[wish].Split('=')[0], wishes[wish].Split('=')[1]);
+        int here = lines.IndexOf(at), there = lines.FindIndex(b => Title(b) == title);
+        if (there < 0) { Fail("no option " + title); return true; }
+        if (here != there) { Press(here < there ? Pad.Button.Down : Pad.Button.Up, 20); return true; }
+        if (at.State == value) { Once($"option {title} is {value}"); wish++; presses = 0; return true; }
+        long before = lastPress; Press(Pad.Button.Confirm, 20); if (lastPress != before && ++presses > 30) Fail($"option {title} never says {value}");
+        return true;
+    }
+
     /// <summary>Main menu updates to wait before VERSUS: what comes from a server takes a moment.</summary>
     static readonly int Patience = int.TryParse(Environment.GetEnvironmentVariable("E2E_WAIT"), out int n) ? n : 0;
-    static int patient;
+    static int patient; static string lastPage = "";
 
     internal static void Menu(MainMenu menu)
     {
-        if (Answered(menu)) return;
+        string page = $"page {menu.State}, back to {menu.BackState}, can act {menu.CanAct}, moving {menu.Transitioning}";
+        if (page != lastPage) { lastPage = page; Say(page); }
+        if (Answered(menu) || Options(menu)) return;
         if (!matchDone && menu.State == MainMenu.MenuState.Main && patient++ < Patience) return;
         if (matchDone)
         {
@@ -176,7 +209,12 @@ internal static class Script
         switch (menu.State)
         {
             case MainMenu.MenuState.PressStart: Press(Pad.Button.Confirm, 60); break;
-            case MainMenu.MenuState.Main: if (menu.CanAct) Press(Pad.Button.Confirm, 90); break;   // VERSUS is selected first
+            case MainMenu.MenuState.Main:
+                if (!menu.CanAct) break;
+                // VERSUS is selected first, but back from the options MODS is.
+                var items = menu.Layers.Values.SelectMany(l => l.Entities).OfType<MenuItem>().ToList();
+                if (items.Find(i => i.Selected) is { } other && other is not FightButton && items.Find(i => i is FightButton) is { } fight) { other.Selected = false; fight.Selected = true; break; }
+                Press(Pad.Button.Confirm, 90); break;
             case MainMenu.MenuState.Rollcall:
                 if (!TFGame.Players[0]) { Press(Pad.Button.Confirm, 60); break; }
                 Once("seats joined: " + string.Join("", TFGame.Players.Select(p => p ? "1" : "0")));

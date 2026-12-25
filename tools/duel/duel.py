@@ -47,6 +47,17 @@ def params(text):
 
 
 def part(args, first, pairs, number):
+    # Seen once in a few dozen starts: the game hangs while loading, before any round. Only that is tried again: a duel that
+    # stops in the middle is an error, or its result would depend on where it stopped.
+    for attempt in range(3):
+        rounds = play(args, first, pairs, number)
+        if rounds is not None:
+            return rounds
+        print(f'part {number}: the game hung before the first round, started again', flush=True)
+    raise SystemExit('ERROR: the game never starts')
+
+
+def play(args, first, pairs, number):
     work = Path(tempfile.mkdtemp(prefix='tfbots-duel-'))
     try:
         (work / 'game').mkdir()
@@ -62,12 +73,14 @@ def part(args, first, pairs, number):
         shutil.copytree(Path(args.launcher).resolve().parent, work / 'launcher', ignore=shutil.ignore_patterns('Saves', 'Mods'))
         order = f'duel.a,duel.b,{first},{pairs},{args.seed},{args.reaction_a},{args.reaction_b}'
         text = run.run_game(args, work / 'game', work / 'launcher', work / 'game.log', args.seconds,
-                            {'TFBOTS_DUEL': order, 'TFBOTS_PREVIEW': ','.join(filter(None, ['botsync', args.preview]))}, end='[duel] done', display=91 + number)
+                            {**({'TFBOTS_RECORD': str(args.record.resolve())} if args.record else {}), 'TFBOTS_DUEL': order, 'TFBOTS_PREVIEW': ','.join(filter(None, ['botsync', args.preview]))}, end='[duel] done', display=100 + number, silence=120)
         if args.log:
             shutil.copy2(work / 'game.log', f'{args.log}.{number}')
     finally:
         shutil.rmtree(work, ignore_errors=True)
-    if '[duel] FAIL' in text or 'No supported FNA3D' in text or '[duel] ' not in text:
+    if '[harness] nothing said' in text and '[duel] round' not in text:
+        return None
+    if '[harness] nothing said' in text or '[duel] FAIL' in text or 'No supported FNA3D' in text or '[duel] ' not in text:
         raise SystemExit('ERROR: ' + '\n'.join([l for l in text.splitlines() if '[duel]' in l][-3:] or text.splitlines()[-5:]))
     return re.findall(r'\[duel\] round (\d+) ([01]) (a|b|draw) (\d+) (\S+) (\d+)', text)
 
@@ -106,6 +119,7 @@ def main():
     p.add_argument('--dotnet', required=True)
     p.add_argument('--xvfb', required=True)
     p.add_argument('--log', help='keep the game logs under this name')
+    p.add_argument('--record', type=Path, help='write each round won as a match (tfmatch) in this folder')
     p.add_argument('--out', type=Path)
     args = p.parse_args()
     size = math.ceil(args.pairs / args.jobs)

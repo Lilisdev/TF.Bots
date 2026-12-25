@@ -14,6 +14,9 @@ static class OptionChecks
         check(names.Length == 4 && names[0] == "OFF" && names.Distinct().Count() == 4, "options: OFF, then each bot under a name of its own");
         check(Enumerable.Range(1, 3).All(i => BotOptions.IdAt(i, bots) == bots[i - 1].Item1 && BotOptions.NameOf(bots[i - 1].Item1, bots) == names[i]), "options: a pick is saved, and shown again, as that very bot");
         check(BotOptions.IdAt(0, bots) == null && BotOptions.NameOf(null, bots) == "OFF" && BotOptions.IdAt(9, bots) == null, "options: OFF seats nobody");
+        var kinds = new[] { ("old.oracle", "ORACLE", true), ("old.lone", "LONE", true), ("lili.oracle", "ORACLE", false), ("me.oracle", "ORACLE", false) };
+        check(BotOptions.Offered(kinds, [null]).Select(k => k.Id).SequenceEqual(new[] { "old.lone", "lili.oracle", "me.oracle" }), "options: a built-in bot that a file replaces is not listed twice");
+        check(BotOptions.Offered(kinds, ["old.oracle"]).Any(k => k.Id == "old.oracle"), "options: unless a seat still plays it");
         check(BotOptions.NameOf("gone.bot", bots) == "OFF", "options: a bot whose file is gone shows OFF");
         check(BotOptions.Reactions.SequenceEqual(new[] { -1, 0, 50, 100 }) && BotOptions.ReactionNames.SequenceEqual(new[] { "ITS OWN", "0 MS", "50 MS", "100 MS" }), "options: the reaction times offered");
         check(BotOptions.Reaction(50) == 50 && BotOptions.Reaction(9999) == -1 && BotOptions.Reaction(-7) == -1, "options: a reaction time written by hand outside the list is each bot's own");
