@@ -149,6 +149,7 @@ public sealed class BotInput : PlayerInput
 
     public override InputState GetState()
     {
+        if (BotReplay.Watching && TFGame.Instance?.Scene is Level) { DropAhead(); return BotReplay.Recorded(Index); }
         // Online (a lobby bot, LobbyBots): as TF.EX does for a local controller, the bot's buttons
         // are this device's input for its seat, and the game plays the synced input of the frame.
         if (BotHost.InMatch())
@@ -191,7 +192,7 @@ public sealed class BotInput : PlayerInput
     /// <summary>The level's update is over (BotDeaths): the search bots' next decision starts.</summary>
     internal void Ahead(Level level)
     {
-        if (!BotWork.Early || !ReferenceEquals(TFGame.Instance?.Scene, level) || BotHost.Replaying()) return;
+        if (!BotWork.Early || !ReferenceEquals(TFGame.Instance?.Scene, level) || BotHost.Replaying() || BotReplay.Watching) return;
         // Only after an update that read the last decision: nothing is thought twice for one frame.
         if (readTick != BotDeaths.UpdateTick - 1 || CoopBrain.Plays(level) || !TF.Bots.BotRegistry.IsSearch(Kind)) return;
         DropAhead();
@@ -207,7 +208,7 @@ public sealed class BotInput : PlayerInput
     {
         if (!waiting) return;
         waiting = false;
-        try { Hold(brain.Finish()); }
+        try { Hold(brain.Lead >= 0 ? brain.Take() : brain.Finish()); }
         catch (Exception e) { Say(e); brain.Interrupt(); held = null; frameAccum = 0f; }
     }
 
@@ -268,7 +269,10 @@ public sealed class BotInput : PlayerInput
         if (ReferenceEquals(kind, TF.Bots.BotRegistry.Coop) && TFGame.Instance?.Scene is Level v && !CoopBrain.Plays(v)) kind = TF.Bots.BotRegistry.Selected;
         if (TFGame.Instance?.Scene is Level && ReactionMs != saidReaction) { saidReaction = ReactionMs; Console.WriteLine($"[Hyperfold] bot P{Index + 1} {kind.Name} plays with a reaction time of {ReactionMs} ms"); }
         // A search style or a registered search bot: the same search with its weights, value network and models.
-        (kind.Search ?? BotSearchSetup.Mod).Apply(brain.Search);
+        if (!brain.Busy) (kind.Search ?? BotSearchSetup.Mod).Apply(brain.Search);
+        // Without another core a plan can only be made while the game waits: as before.
+        int lead = BotWork.Threads ? BotWork.Lead : -1;
+        if (brain.Lead != lead) { brain.Drop(); brain.Lead = lead; }
         if (!TF.Bots.BotRegistry.IsSearch(kind))
         {
             try { if (External(kind)) return; }
@@ -410,7 +414,16 @@ public sealed class BotInput : PlayerInput
             {
                 frameAccum = 0f;
                 // The buttons' delay in 60 Hz frames (as Late and NeuralBot): the search leads its teammates by it.
-                brain.Search.InputDelay = (int)Math.Round((BotHost.InMatch() ? BotHost.InputDelay() : BotHost.Delay()) * tm);
+                int delay = (int)Math.Round((BotHost.InMatch() ? BotHost.InputDelay() : BotHost.Delay()) * tm);
+                if (brain.Lead >= 0)
+                {
+                    // Online the buttons read during an update are sent at the next one: one frame more under way.
+                    if (BotHost.InMatch()) delay = (int)Math.Round((BotHost.InputDelay() + 1) * tm);
+                    brain.StartAhead(level, me, Index, delay, goToStep);
+                    if (starting) waiting = true; else Hold(brain.Take());
+                    return;
+                }
+                brain.Search.InputDelay = delay;
                 // With the bot ping the archer's last buttons are the ring's output, not the brain's last ones.
                 PendingToSearch();
                 bool pj = lateCount > 0 ? lastDue.JumpCheck : heldJump, pd = lateCount > 0 ? lastDue.DodgeCheck : heldDodge;
@@ -518,8 +531,8 @@ public sealed class BotInput : PlayerInput
     {
         var inputs = TFGame.PlayerInputs;
         if (inputs == null || index < 0 || index >= inputs.Length || inputs[index] is not BotInput b || !b.brainUsed) return null;
-        b.Complete();   // a teammate's plan is read whole, as when both think in turn
-        return (b.brain.Current, b.brain.Clock);
+        if (b.brain.Lead < 0) b.Complete();   // a teammate's plan is read whole, as when both think in turn
+        return (b.brain.Current, b.brain.Clock - b.brain.Promised);
     }
 
     /// <summary>The mod's search (BotSearchSetup.Mod, set again each update by the seat's kind): walls
@@ -823,6 +836,8 @@ internal static class BotDeaths
     internal static int UpdateTick;
     static bool noteFailed;
 
+    // Last: TF.Replay records the buttons of the update just played in its own postfix, before UpdateTick moves on to the next ones.
+    [HarmonyPriority(Priority.Last)]
     static void Postfix(Level __instance)
     {
         UpdateTick++;

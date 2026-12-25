@@ -9,13 +9,12 @@ namespace TF.Bots.Core;
 internal sealed partial class BotBrain
 {
     // One plan at a time per brain: started from the level (Start), used by the game's next read (Finish).
-    bool started; uint seed; int seat;
-    (bool jump, bool dodge, BotMacro? running, int clock, BotMacro? goTo) asked;
+    bool started;
     double waitedMs, worstWaitMs;
     // Where a slow plan's time goes, written for each one of 25 ms or more: reading the level, the other thread's start, the
     // search, and the collections meanwhile.
     const double SlowMs = 25;
-    long askedAt; double readMs, wokeMs; int askedFrame, askedRound, gc0, gc1, gc2;
+    double readMs; int askedFrame, askedRound, gc0, gc1, gc2;
 
     /// <summary>Buttons for this frame. <paramref name="goTo"/> gives the path-finder's step
     /// toward the bot's goal (a bonus in the search, not an order); called only when planning.</summary>
@@ -37,10 +36,21 @@ internal sealed partial class BotBrain
         asked = (prevJump, prevDodge, Clock > 0 && Clock < RunningFor(Current) ? Current : null, Clock, goTo());
         seed = Seed(level, me, index, search.Sight); seat = index; started = true;
         readMs = Ms(askedAt); askedAt = System.Diagnostics.Stopwatch.GetTimestamp();
-        if (ahead) (work ??= new BotWork(Run)).Start(); else Run();
+        if (ahead) (work ??= Worker(Run)).Start(); else Run();
     }
 
-    BotWork? work;
+    /// <summary>With <see cref="Lead"/>, once an update is over: the plan for the frame after the promised ones starts, when the last one is over.</summary>
+    public void StartAhead(Level level, Player me, int index, int delay, Func<BotMacro?> goTo)
+    {
+        if (warming) { warming = started = false; warmed = 0; Interrupt(); }
+        if (!Look(delay, search.Sight?.FlyingCount() ?? ArrowSignature(level))) return;
+        long from = System.Diagnostics.Stopwatch.GetTimestamp();
+        search.Prepare(level, me);
+        Ask(goTo(), Seed(level, me, index, search.Sight), index);
+        readMs = Ms(from);
+        if (LogPlans && readMs >= SlowMs) Console.WriteLine(FormattableString.Invariant($"[Hyperfold] bot ahead P{index + 1}: reading the level held the game {readMs:0.0} ms, frame {(int)level.FrameCounter}"));
+    }
+
     bool warming; int warmed;
 
     /// <summary>The archer is frozen (a round's start, a prism): its buttons do nothing, so nothing waits for a plan. The
@@ -48,23 +58,12 @@ internal sealed partial class BotBrain
     public void Warm(Level level, Player me, int index, Func<BotMacro?> goTo)
     {
         if (!warming) { Drop(); warming = true; warmed = 0; }
-        if (warmed >= 3 || started && work is { Done: false }) return;
+        if (warmed >= 3 || Busy) return;
         Drop(); warmed++;
         search.Prepare(level, me);
         asked = (false, false, null, 0, goTo());
         seat = index; started = true;
-        (work ??= new BotWork(Run)).Start();
-    }
-
-    static double Ms(long from) => System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds;
-
-    void Run()
-    {
-        // The clock is only measured for the log line; it never changes a decision.
-        wokeMs = Ms(askedAt);
-        watch.Restart();
-        search.Run(asked.jump, asked.dodge, asked.running, asked.clock, asked.goTo);
-        watch.Stop();
+        (work ??= Worker(Run)).Start();
     }
 
     /// <summary>The buttons, once the plan started is over.</summary>
@@ -100,8 +99,12 @@ internal sealed partial class BotBrain
         if (LogPlans) Console.WriteLine(FormattableString.Invariant($"[Hyperfold] bot budget P{seat + 1}: a plan every {every} frames ({usualMs:0.0} ms a plan)"));
     }
 
-    /// <summary>Leaves the plan started, if any (another level, or no archer to play it).</summary>
-    public void Drop() { if (started) { work?.Wait(); started = false; } }
+    /// <summary>Leaves the plan started, if any (another level, or no archer to play it). With <see cref="Lead"/> it ends by itself, unread.</summary>
+    public void Drop()
+    {
+        if (Lead >= 0) Interrupt(); else if (started) work?.Wait();
+        started = false;
+    }
 
     // Tests (?preview=botcheck): the same search again on the game's thread must give the same scores.
     float[]? first; static int same, different;

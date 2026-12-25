@@ -62,7 +62,7 @@ internal sealed partial class BotBrain
     /// the running macro is void, plan again next frame.</summary>
     public void Interrupt()
     {
-        Current = new BotMacro(BotMacro.Kind.Idle); Clock = 0; sinceReplan = int.MaxValue / 2;
+        Current = new BotMacro(BotMacro.Kind.Idle); Clock = 0; sinceReplan = int.MaxValue / 2; Forget();
     }
 
     /// <summary>The running shot's release is the next button (BotSearch.AllyReplan): when no plan is

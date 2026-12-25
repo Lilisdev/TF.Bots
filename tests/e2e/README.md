@@ -60,3 +60,10 @@ python3 tests/e2e/mutate.py --dotnet DOTNET_DIR --refs DIR --game GAME --launche
 
 Run inside a network namespace without a route out (`unshare -rn`) and with a private X socket
 directory: the game then reaches nothing outside the machine.
+
+## Plans asked for in advance
+
+`ahead.py` plays two matches on a device made slow on purpose (`HYPERFOLD_PREVIEW=botslow`: one plan in ten takes 60 ms more),
+without and with `botahead`, records them with TF.Replay and plays them again. It checks that the updates no longer last as long as
+the slow plans, and that the bot's archer uses in the replay the buttons it used in the match. Build `tests/e2e/Ahead` first;
+`--replay-mods` is a folder holding TF.State and TF.Replay.

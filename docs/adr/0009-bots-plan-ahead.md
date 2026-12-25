@@ -16,6 +16,21 @@ The brain produces a **plan**, not a single input:
 - **Limits stay host-side:** total CPU per bot (share of a core) and memory; a bot that thinks longer spends its own share, not the game's frame time.
 - **Determinism is kept for checking:** the plan published at each frame is recorded with the match (`.tow`), so a replay shows exactly what the bot had decided and when.
 
+## What exists
+Written for the search bots of TF.Bots, **off by default** (`HYPERFOLD_PREVIEW=botahead`, the page's `?preview=botahead`; a digit gives the
+frames promised, 2 otherwise): `mod/Core/BotBrain.Ahead.cs`.
+- After each update the next frames' buttons are **promised**. A plan is asked for the frame after them, from the state they lead to.
+- The game only looks whether the plan is over. If not, the running move goes on 6 frames after its script (`hold_max`), then no button.
+  Late plans, frames held and neutral frames are counted and logged once a second.
+- A late plan starts at its first button, not in its middle: a dodge or a shot is one press.
+- A new threat is planned for once the promised frames are over: that is the price of planning ahead.
+- **What depends on the time taken is never computed again.** One device has the bot; the others, a rollback and a replay play the buttons it
+  sent (`BotInput.GetState`: `Feed`, `Synced`, `BotReplay`). Two devices must never each run the same bot and compare.
+
+Not written: `tfbot_observe`, `tfbot_think` and `tfbot_plan` for code bots; a plan refined while it is played; a brain that chooses its thinking
+time; the plans themselves in the `.tow` (it holds the buttons, enough to replay a match, not to explain it); the network, NOVA and co-op bots.
+Without a second thread the game still waits for each plan, as before.
+
 ## Consequences
 - Stronger play for the same CPU: computation goes where it matters, and slow hosts lose much less.
 - The ABI of [tfbot-v2](../tfbot-v2.md) changes from `decide → input` to `observe → plan` (below), with thinking steps the host calls whenever it has spare time.
