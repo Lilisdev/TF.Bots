@@ -137,6 +137,9 @@ def run_game(args, game, launcher, log, seconds, extra=None, end='[e2e] exit', d
                     time.sleep(3)
                     break
         finally:
+            if (proc.poll() or 0) < 0:
+                out.write(f'\n[harness] the game was killed by signal {-proc.returncode}\n')
+                out.flush()
             for p in (proc, xvfb):
                 if p.poll() is None:
                     os.killpg(p.pid, signal.SIGTERM)
