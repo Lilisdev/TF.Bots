@@ -21,7 +21,9 @@ public static class TfBotReader
     public const long MaxBytes = 64L << 20;
     public const int MaxEntries = 32, MaxEntryName = 64, MaxId = 48, MaxName = 12, MaxVersion = 6, MaxDescription = 200;
     public const int MaxUrl = 2048;
-    public const string SearchKind = "hyperfold.search", NeuralKind = "hyperfold.neural", NovaKind = "ebe1kenobi.nova", EchoKind = "hyperfold.echo";
+    public const string SearchKind = "tfbots.search", NeuralKind = "tfbots.neural", NovaKind = "ebe1kenobi.nova", EchoKind = "tfbots.echo";
+    /// <summary>The kinds' names in files from before TF.Bots 0.3.0: read for ever, as the names above.</summary>
+    static string CurrentKind(string kind) => kind switch { "hyperfold.search" => SearchKind, "hyperfold.neural" => NeuralKind, "hyperfold.echo" => EchoKind, _ => kind };
     public const int SearchVersion = 1, NeuralVersion = 1, NovaVersion = 1, EchoVersion = 1;
     /// <summary>Entries a reader ignores (free text for people).</summary>
     public static readonly IReadOnlyList<string> TextEntries = new[] { "README.md", "LICENSE" };
@@ -32,8 +34,8 @@ public static class TfBotReader
     /// must not shoot would shoot in the games that try 0.9.</summary>
     public static readonly IReadOnlyList<string> SwitchParams = new[] { "NoShoot", "Acrobat", "HyperOnly", "AdaptiveReplies" };
 
-    /// <summary><c>hyperfold.search</c> version 1's weights: Hyperfold's BotParams fields and their
-    /// BotParamRange (Hyperfold's Bot.Arena `test --only tfbot` checks this table against BotParams).</summary>
+    /// <summary><c>tfbots.search</c> version 1's weights: TF.Bots' BotParams fields and their
+    /// BotParamRange (TF.Bots' Bot.Arena `test --only tfbot` checks this table against BotParams).</summary>
     public static readonly IReadOnlyList<(string Name, float Min, float Max)> SearchParams = new (string, float, float)[]
     {
         ("Death", -20000f, -3000f), ("DeathFrame", 0f, 100f), ("Kill", 500f, 5000f), ("AllyHitFrac", 0f, 1f),
@@ -216,7 +218,7 @@ public static class TfBotReader
 
     static TfBotBrain Brain(Dictionary<string, JsonElement> b, Dictionary<string, string> files, Dictionary<string, byte[]> data)
     {
-        string kind = Str(b, "kind", true)!;
+        string kind = CurrentKind(Str(b, "kind", true)!);
         int version = Int(b, "version", true, 0, int.MaxValue)!.Value;
         bool search = kind == SearchKind, neural = kind == NeuralKind, nova = kind == NovaKind, echo = kind == EchoKind;
         // Another kind: listed as "needs a newer TF.Bots", never seated; its fields mean nothing to this reader.
@@ -289,7 +291,7 @@ public static class TfBotReader
         return file;
     }
 
-    /// <summary>An HFNN header (Hyperfold's NeuralNet format 1 to 4): its layer sizes and activation byte, and its parameter count against its length.</summary>
+    /// <summary>An HFNN header (TF.Bots' NeuralNet format 1 to 4): its layer sizes and activation byte, and its parameter count against its length.</summary>
     public sealed record NetHeader(int Format, int Activations, int[] Sizes);
 
     public static NetHeader ReadNetHeader(byte[] b)

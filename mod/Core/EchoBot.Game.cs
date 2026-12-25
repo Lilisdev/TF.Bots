@@ -128,8 +128,8 @@ internal sealed class EchoBot : TF.Bots.IBotBrain
         return true;
     }
 
-    // Tests only (page ?preview=echodump): twice a second, what it saw and chose, to compare with the training's own reading.
-    static readonly bool Dumps = (Environment.GetEnvironmentVariable("HYPERFOLD_PREVIEW") ?? "").Contains("echodump");
+    // Tests only (TFBOTS_PREVIEW=echodump): twice a second, what it saw and chose, to compare with the training's own reading.
+    static readonly bool Dumps = (Environment.GetEnvironmentVariable("TFBOTS_PREVIEW") ?? "").Contains("echodump");
     int dumped, aimedWith = -1;
 
     /// <summary>What became of each aim: an arrow less is a shot, else what the archer was doing.</summary>
@@ -138,14 +138,14 @@ internal sealed class EchoBot : TF.Bots.IBotBrain
         int n = view.Me.Arrows.Count;
         if (view.Me.Aiming) { if (aimedWith < 0) aimedWith = n; return; }
         if (aimedWith < 0) return;
-        Console.WriteLine($"[Hyperfold] echo aim P{view.Index + 1} ended: {(n < aimedWith ? "shot" : view.Me.State.ToString())}");
+        Console.WriteLine($"[TF.Bots] echo aim P{view.Index + 1} ended: {(n < aimedWith ? "shot" : view.Me.State.ToString())}");
         aimedWith = -1;
     }
 
     void Dump(in TF.Bots.BotView view)
     {
         var inv = System.Globalization.CultureInfo.InvariantCulture;
-        Console.WriteLine($"[Hyperfold] echo sees P{view.Index + 1} level frame {view.Level.FrameCounter.ToString("0.##", inv)}: "
+        Console.WriteLine($"[TF.Bots] echo sees P{view.Index + 1} level frame {view.Level.FrameCounter.ToString("0.##", inv)}: "
             + string.Join(" ", Array.ConvertAll(act[0], v => v.ToString("0.####", inv)))
             + $" chose {current.MoveX} {current.MoveY} {(current.Jump ? 1 : 0)} {(current.Shoot ? 1 : 0)} {(current.Dodge ? 1 : 0)}");
     }

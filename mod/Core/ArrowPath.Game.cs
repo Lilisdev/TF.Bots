@@ -21,7 +21,7 @@ internal static partial class ArrowPath
         arrow.State == Arrow.ArrowStates.Shooting && shootingCounter?.GetValue(arrow) is Counter c ? c.Value : 0f;
 
     /// <summary>Predicted centre positions for the next game updates 1..frames (fewer if it hits a
-    /// solid). Each update moves by TimeMult (1 at 60 updates/s, local and our servers; 0.25 under TF.EX's 240/s).</summary>
+    /// solid). Each update moves by TimeMult (1 at 60 updates/s; 0.25 at 240/s).</summary>
     internal static List<Vector2> Predict(Level level, Arrow arrow, int frames = Horizon, float tm = 0f, List<Vector2>? into = null)
     {
         bool shooting = arrow.State == Arrow.ArrowStates.Shooting;
@@ -73,13 +73,13 @@ internal static partial class ArrowPath
     }
 }
 
-/// <summary>Check of ArrowPath against the game (HYPERFOLD_BOT_CHECK=1): each new flying arrow's
+/// <summary>Check of ArrowPath against the game (TFBOTS_BOT_CHECK=1): each new flying arrow's
 /// predicted path is kept, then compared with where the arrow really is, frame by frame, while it
 /// flies. One line per arrow in the console: frames compared and worst error in pixels.</summary>
 [HarmonyPatch(typeof(Level), nameof(Level.Update))]
 internal static class ArrowPathCheck
 {
-    static readonly bool on = Environment.GetEnvironmentVariable("HYPERFOLD_BOT_CHECK") == "1";
+    static readonly bool on = Environment.GetEnvironmentVariable("TFBOTS_BOT_CHECK") == "1";
     sealed class Track { public List<Vector2> Path = new(); public int Frame; public float Worst; public bool Done; }
     static readonly Dictionary<Arrow, Track> tracks = new();
     static int reported;
@@ -88,7 +88,7 @@ internal static class ArrowPathCheck
     {
         if (!on) return;
         try { Run(__instance); }
-        catch (Exception e) { Console.WriteLine("[Hyperfold] bot check: " + e.Message); }
+        catch (Exception e) { Console.WriteLine("[TF.Bots] bot check: " + e.Message); }
     }
 
     static void Run(Level level)
@@ -102,14 +102,14 @@ internal static class ArrowPathCheck
             {
                 if (!ArrowPath.Flying(arrow)) continue;
                 tracks[arrow] = new Track { Path = ArrowPath.Predict(level, arrow, 120) };
-                if (reported < 6) Console.WriteLine($"[Hyperfold] bot check: new arrow at {arrow.X:0.0},{arrow.Y:0.0} speed {arrow.Speed.X:0.00},{arrow.Speed.Y:0.00} {arrow.State} path {tracks[arrow].Path.Count}");
+                if (reported < 6) Console.WriteLine($"[TF.Bots] bot check: new arrow at {arrow.X:0.0},{arrow.Y:0.0} speed {arrow.Speed.X:0.00},{arrow.Speed.Y:0.00} {arrow.State} path {tracks[arrow].Path.Count}");
                 continue;
             }
             if (t.Done) continue;
             if (!ArrowPath.Flying(arrow) || t.Frame >= t.Path.Count) { Finish(arrow, t); continue; }
             t.Worst = Math.Max(t.Worst, ArrowPath.Distance(t.Path[t.Frame], arrow.Position));
             if (reported < 6 && t.Frame % 10 == 0)
-                Console.WriteLine($"[Hyperfold] bot check: f{t.Frame} predicted {t.Path[t.Frame].X:0.0},{t.Path[t.Frame].Y:0.0} real {arrow.X:0.0},{arrow.Y:0.0} speed {arrow.Speed.X:0.00},{arrow.Speed.Y:0.00} {arrow.State} tm {Engine.TimeMult:0.00}");
+                Console.WriteLine($"[TF.Bots] bot check: f{t.Frame} predicted {t.Path[t.Frame].X:0.0},{t.Path[t.Frame].Y:0.0} real {arrow.X:0.0},{arrow.Y:0.0} speed {arrow.Speed.X:0.00},{arrow.Speed.Y:0.00} {arrow.State} tm {Engine.TimeMult:0.00}");
             t.Frame++;
         }
         foreach (var gone in new List<Arrow>(tracks.Keys))
@@ -120,6 +120,6 @@ internal static class ArrowPathCheck
     {
         t.Done = true;
         if (reported++ < 200)
-            Console.WriteLine($"[Hyperfold] bot check: arrow {arrow.GetType().Name} {t.Frame}/{t.Path.Count} frames, worst {t.Worst:0.0} px, now {arrow.State}");
+            Console.WriteLine($"[TF.Bots] bot check: arrow {arrow.GetType().Name} {t.Frame}/{t.Path.Count} frames, worst {t.Worst:0.0} px, now {arrow.State}");
     }
 }

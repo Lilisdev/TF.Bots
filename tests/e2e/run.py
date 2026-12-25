@@ -168,7 +168,8 @@ def standalone_load(args, work):
     text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 150)
     loaded = [l.strip() for l in text.splitlines() if l.strip().endswith('has been loaded.')]
     require('FortRise loads TF.Bots', any(l.startswith('TF.Bots ') for l in loaded))
-    require('no other gameplay mod', not any(l.startswith(('TF.EX ', 'Hyperfold.Inner ')) for l in loaded))
+    ours = ('FortRise', 'TF.Bots ', 'TF.Bots.dll ', 'E2E ', 'TfBotsE2E')
+    require(f'no other gameplay mod ({loaded})', all(l.startswith(ours) for l in loaded))
     got = registered(text)
     require(f'every shipped bot registered ({len(got)} of {len(shipped_ids())})', set(shipped_ids()) <= set(got))
     require('no refused file', not [m for m in mod_messages(text) if m.startswith('refused ')])

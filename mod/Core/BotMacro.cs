@@ -132,7 +132,7 @@ internal readonly struct BotMacro
     public static readonly (int dx, int dy)[] Eight =
         { (1, 0), (-1, 0), (0, -1), (0, 1), (1, -1), (-1, -1), (1, 1), (-1, 1) };
 
-    /// <summary>The bot's candidate set (fixed order: ties break the same way on every page).</summary>
+    /// <summary>The bot's candidate set (fixed order: ties always break the same way).</summary>
     public static readonly BotMacro[] All = Build();
 
     static BotMacro[] Build()

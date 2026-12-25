@@ -7,14 +7,14 @@ namespace TF.Bots.Core;
 /// <summary>A bot's plan on another core (user, 24/12: "on peut utiliser 1 CPU différent pour les bots"): started when the
 /// game's update is over, it runs while the picture is drawn; the next update waits for what is left of it. The
 /// same plan, bit for bit, as on the game's thread: nothing depends on how long it took.
-/// ?preview=botsync: started at the same moment on the game's own thread. botold: when the archer moves, as before 25/12.
+/// TFBOTS_PREVIEW=botsync: started at the same moment on the game's own thread. botold: when the archer moves, as before 25/12.
 /// botcheck: made twice and compared. botahead: asked for in advance, the game never waits (BotBrain.Ahead.cs).
 /// botslow: one plan in ten takes 60 ms more, as a slow device's worst ones.</summary>
 internal sealed class BotWork : IBotWork
 {
-    static readonly string preview = Environment.GetEnvironmentVariable("HYPERFOLD_PREVIEW") ?? "";
+    static readonly string preview = Environment.GetEnvironmentVariable("TFBOTS_PREVIEW") ?? "";
     internal static readonly bool Checks = preview.Contains("botcheck"), Early = !preview.Contains("botold");
-    /// <summary>?preview=botbudget, off by default: a slow device plans less often (BotBrain.Spare). It changes what the bot does.</summary>
+    /// <summary>TFBOTS_PREVIEW=botbudget, off by default: a slow device plans less often (BotBrain.Spare). It changes what the bot does.</summary>
     internal static readonly bool Budget = preview.Contains("botbudget");
     internal static readonly int Lead = BotBrain.LeadOf(preview);
     static readonly bool slow = preview.Contains("botslow");
@@ -41,7 +41,7 @@ internal sealed class BotWork : IBotWork
             done.Reset(); go.Set();
             if (running) return;
             try { new Thread(Loop) { IsBackground = true, Name = "bot" }.Start(); running = true; return; }
-            catch (Exception e) { threads = false; go.Reset(); done.Set(); Console.WriteLine("[Hyperfold] bot: no other thread here, plans on the game's own: " + e.Message); }
+            catch (Exception e) { threads = false; go.Reset(); done.Set(); Console.WriteLine("[TF.Bots] bot: no other thread here, plans on the game's own: " + e.Message); }
         }
         what();
     }

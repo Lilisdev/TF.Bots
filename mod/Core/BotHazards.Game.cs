@@ -38,7 +38,7 @@ internal sealed partial class BotHazards
         Clear();
         if (!ReferenceEquals(shakingIn, level)) { shakingIn = level; shaking.Clear(); }
         // Orbs and icicles move before the archers in an update, balls and ghosts after. Local play asks in the middle of an
-        // update (Player.Update), online before it.
+        // update (Player.Update).
         int moved = level.Updating ? 1 : 0;
         foreach (var e in level[GameTags.PlayerCollider])
         {

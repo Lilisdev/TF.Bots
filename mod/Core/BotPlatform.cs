@@ -372,7 +372,7 @@ internal sealed partial class BotPlatform
 
     /// <summary>Makes more of the graph: primitives are simulated until about
     /// <paramref name="steps"/> frames were (the mod spreads the graph's cost over its plans;
-    /// a count, never a clock, so every page in lockstep has the same graph at the same frame).</summary>
+    /// a count, never a clock, so the same level has the same graph at the same frame).</summary>
     public void BuildSome(int steps)
     {
         while (buildNext < W * H && steps > 0)

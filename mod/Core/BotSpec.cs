@@ -5,17 +5,17 @@ namespace TF.Bots;
 
 /// <summary>Where a bot can be picked: the Versus seat menus (Versus, Last Man Standing,
 /// Headhunters, Team Deathmatch), the Co-op ones (Quest, Dark World), or both (TF.Bots'
-/// <c>.tfbot</c> <c>modes</c>). Hyperfold's own bots are in both.</summary>
+/// <c>.tfbot</c> <c>modes</c>). TF.Bots' own bots are in both.</summary>
 [Flags]
 public enum BotModes { None = 0, Versus = 1, Coop = 2, Both = Versus | Coop }
 
 /// <summary>A search bot described by data (<see cref="BotRegistry.RegisterSearch"/>; TF.Bots
-/// fills it from a <c>.tfbot</c> of brain <c>hyperfold.search</c> version 1): Hyperfold's search
+/// fills it from a <c>.tfbot</c> of brain <c>tfbots.search</c> version 1): TF.Bots' search
 /// (Oracle's brain) with these weights, leaf network and models. Pure data, no game type: the
 /// same description gives the same bot in the game and in Bot.Arena.</summary>
 public sealed class SearchBotSpec
 {
-    /// <summary>Search weights by BotParams field name; a field not given keeps Hyperfold's default.
+    /// <summary>Search weights by BotParams field name; a field not given keeps TF.Bots' default.
     /// An unknown name or a value outside the field's range is refused.</summary>
     public IReadOnlyDictionary<string, float> Params { get; init; } = new Dictionary<string, float>();
     /// <summary>The leaf value network (HFNN bytes, layout 1 or 2), or null: the search ends its

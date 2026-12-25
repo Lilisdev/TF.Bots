@@ -33,7 +33,7 @@ internal static class BotIcon
     {
         if (icon != null || failed) return icon;
         try { icon = Make(); }
-        catch (Exception e) { failed = true; Console.WriteLine("[Hyperfold] bot icon: " + e.Message); }
+        catch (Exception e) { failed = true; Console.WriteLine("[TF.Bots] bot icon: " + e.Message); }
         return icon;
     }
 

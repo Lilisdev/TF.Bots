@@ -101,7 +101,7 @@ internal sealed class NeuralNet
     public static NeuralNet Read(Stream s)
     {
         using var r = new BinaryReader(s);
-        if (r.ReadByte() != 'H' || r.ReadByte() != 'F' || r.ReadByte() != 'N' || r.ReadByte() != 'N') throw new InvalidDataException("not a Hyperfold neural network");
+        if (r.ReadByte() != 'H' || r.ReadByte() != 'F' || r.ReadByte() != 'N' || r.ReadByte() != 'N') throw new InvalidDataException("not an HFNN neural network");
         int format = r.ReadInt32();
         if (format != Format && format != FormatActivations && format != FormatResidual && format != FormatFlags) throw new InvalidDataException("unknown network format");
         int activations = format == FormatActivations ? r.ReadByte() : 0;

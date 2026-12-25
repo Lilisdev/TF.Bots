@@ -3,7 +3,7 @@ using TF.Bots.Core;
 
 namespace TfBot.Tests;
 
-/// <summary>Nova (mod/Core/Nova.cs) decides as the port it was moved from (Hyperfold's Bot.Arena, the
+/// <summary>Nova (mod/Core/Nova.cs) decides as the port it was moved from (Bot.Arena, the
 /// NOVA of the leaderboard): <see cref="Expected"/> are that port's digests over the same made-up matches (NovaScenes).
 /// Upstream's own mod is not run here.</summary>
 internal static class NovaChecks

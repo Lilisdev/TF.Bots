@@ -9,7 +9,7 @@ using TowerFall;
 
 namespace TF.Bots.Core;
 
-/// <summary>Nova in a match: one decision per 60 Hz frame of game time, the buttons held in between (at TF.EX's
+/// <summary>Nova in a match: one decision per 60 Hz frame of game time, the buttons held in between (at
 /// 240 updates a second). It reads the level as it is now (no reaction time) and writes nothing to it; its random
 /// draws are its own.</summary>
 internal sealed class NovaBot : TF.Bots.IBotBrain

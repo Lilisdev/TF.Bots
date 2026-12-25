@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using FortRise;
 using Microsoft.Extensions.Logging;
 using TfBot;
@@ -13,11 +12,11 @@ namespace TF.Bots;
 /// <summary>TF.Bots (lili.tf.bots), the FortRise mod: every <c>.tfbot</c> of <c>&lt;TowerFall&gt;/Bots/</c>
 /// (created at the first start) and of this mod's <c>bots/</c> folder becomes a bot a Local Play
 /// seat can pick, in the modes its file allows. The files are read on load and again each time a
-/// seat menu lists the bots (BotRegistry.Listing). The built-in engines handle <c>hyperfold.search</c>
-/// through BotRegistry.RegisterSearch, <c>hyperfold.neural</c> through RegisterNeural, <c>ebe1kenobi.nova</c> through Register. A refused file
+/// seat menu lists the bots (BotRegistry.Listing). The built-in engines handle <c>tfbots.search</c>
+/// through BotRegistry.RegisterSearch, <c>tfbots.neural</c> through RegisterNeural, <c>ebe1kenobi.nova</c> through Register. A refused file
 /// is logged with the reason; a file of a brain kind this reader does not know is listed ("needs a
 /// newer TF.Bots") and never registered. Learning bots play their live copy
-/// (<c>Bots/.live/ID/current.tfbot</c>, TfBotLive). A learning <c>hyperfold.search</c> bot (its file's
+/// (<c>Bots/.live/ID/current.tfbot</c>, TfBotLive). A learning <c>tfbots.search</c> bot (its file's
 /// <c>learning.mode</c> "online") learns its listed weights in Local Play Versus (TfBotLearn): its kind is
 /// registered with the point the next match plays, and at the match end its result is reported (a new
 /// generation is saved) and the kind registered again with the next point.</summary>
@@ -41,15 +40,11 @@ public sealed class TfBotsMod : Mod
     readonly string?[] seatKinds = new string?[4];
     Session? seatsSession;
     public override ModuleSettings CreateSettings() => new BotSettings();
-    internal static bool NetworkModLoaded => AppDomain.CurrentDomain.GetAssemblies().Any(a => a.GetName().Name == "TF.EX.Domain");
 
     public TfBotsMod(IModContent content, IModuleContext context, ILogger logger) : base(content, context, logger)
     {
         Instance = this; log = logger;
         context.Harmony.PatchAll(typeof(TfBotsMod).Assembly);
-        // Nothing of ours is in a match's state (the bots' buttons go through the seats' inputs, as a
-        // controller's): known to TF.State, so TF.EX does not list this mod as a desync risk.
-        bool declared = NetplayDeclaration.Declare(this, m => logger.LogWarning("{m}", m));
         try { Directory.CreateDirectory(PlayerFolder); }
         catch (Exception e) { logger.LogWarning("cannot create {dir}: {e}", PlayerFolder, e.Message); }
         Scan(true);
@@ -58,8 +53,8 @@ public sealed class TfBotsMod : Mod
         // read when a level starts: QUIT and ARCHER SELECT clear TFGame.Players before the level ends (seen in game 17/12).
         context.Events.Level.LevelEntered += (_, level) => SeatsPlaying(level);
         context.Events.Level.LevelExited += (_, level) => MatchEnded(level);
-        logger.LogInformation("TF.Bots loaded ({count} bots from {player} and {shipped}, known to TF.State: {declared})",
-            registered.Count, PlayerFolder, ShippedFolder ?? "-", declared);
+        logger.LogInformation("TF.Bots loaded ({count} bots from {player} and {shipped})",
+            registered.Count, PlayerFolder, ShippedFolder ?? "-");
     }
 
     /// <summary>The player's folder: <c>&lt;TowerFall&gt;/Bots</c>. The game's folder is where TowerFall's assembly
@@ -67,7 +62,7 @@ public sealed class TfBotsMod : Mod
     /// its own folder (seen in game 17/12).</summary>
     public static string PlayerFolder => Path.Combine(Path.GetDirectoryName(typeof(TFGame).Assembly.Location) is { Length: > 0 } d ? d : AppContext.BaseDirectory, "Bots");
     /// <summary>The live copies of learning bots: <c>&lt;TowerFall&gt;/Bots/.live</c>. In a browser only the game's
-    /// Saves folder outlives the page: what a bot learned anywhere else was gone at the next load.</summary>
+    /// Saves folder outlives the session: what a bot learned anywhere else was gone at the next load.</summary>
     public static string LiveFolder => BotFiles.LiveFolder(PlayerFolder, OperatingSystem.IsBrowser());
     /// <summary>The bots this mod ships with: <c>&lt;mod folder&gt;/bots</c> (null when the mod is a zip).</summary>
     string? ShippedFolder => string.IsNullOrEmpty(Meta?.PathDirectory) ? null : Path.Combine(Meta.PathDirectory, "bots");
@@ -163,7 +158,7 @@ public sealed class TfBotsMod : Mod
 
     /// <summary>A level ended: if it ended a Local Play Versus match (a winner), each learning bot that played
     /// it reports its result (win: its seat or team won). A bot in seats that won and lost (it played itself)
-    /// reports nothing; nor does a match quit before its end, a Co-op match or an online match.</summary>
+    /// reports nothing; nor does a match quit before its end, a Co-op match or one whose seats a host mod carries.</summary>
     void MatchEnded(Level level)
     {
         try
@@ -173,7 +168,7 @@ public sealed class TfBotsMod : Mod
             int winner = session.GetWinner();
             if (winner < 0) return;
             reported = session;
-            if (OnlineMatch()) return;
+            if (BotHost.InMatch()) return;
             var results = new Dictionary<string, TfBotGameResult?>(StringComparer.Ordinal);
             if (!ReferenceEquals(seatsSession, session)) return;
             for (int seat = 0; seat < seatKinds.Length; seat++)
@@ -209,44 +204,4 @@ public sealed class TfBotsMod : Mod
     }
 
     static string? KindIdOf(PlayerInput? input) => BotHost.KindId(input);
-
-    // Without a network adapter, fail closed if a network mod is present.
-    bool OnlineMatch()
-    {
-        try
-        {
-            return BotHost.Managed ? BotHost.InMatch() : NetworkModLoaded;
-        }
-        catch (Exception e) { log.LogWarning("learning: {why}: match not counted", (e.InnerException ?? e).Message); return true; }
-    }
-}
-
-/// <summary>TF.EX lists every loaded mod with a DLL as a desync risk unless it registered state events
-/// with TF.State (its RegisterVariantStateEvents, found by reflection: TF.State is optional). This mod
-/// changes no simulated state, so it declares an empty one.</summary>
-internal static class NetplayDeclaration
-{
-    public static bool Declare(Mod module, Action<string>? log = null)
-    {
-        try
-        {
-            Type? exports = null;
-            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
-            {
-                exports = assembly.GetType("TF.State.Core.Api.ModExports", false);
-                if (exports != null) break;
-            }
-            MethodInfo? register = exports?.GetMethod("RegisterVariantStateEvents", BindingFlags.Public | BindingFlags.Static);
-            if (register == null) { log?.Invoke("TF.State not loaded: nothing to declare"); return false; }
-            Func<byte[]> save = () => Array.Empty<byte>();
-            Action<byte[]> load = _ => { };
-            register.Invoke(null, new object[] { module, "none", save, load });
-            return true;
-        }
-        catch (Exception e)
-        {
-            log?.Invoke("TF.State declaration failed: " + (e.InnerException ?? e).Message);
-            return false;
-        }
-    }
 }

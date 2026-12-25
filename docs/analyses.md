@@ -29,7 +29,7 @@ Measured on recorded human 1v1 matches, never on a bot's wins.
 - `Chances` has not been run in the game yet.
 - Fitted and checked with two archers only. With more, `Danger` looks at the nearest enemy.
 - Moving blocks are not seen.
-- `Routes` is worked out over several frames. On a level not seen before, the full tables take 596 slices of work on the median level, one slice per game frame (about 10 s at 60 frames a second), and 1,943 on the slowest; this is counted outside the game, not timed again in the browser since the right half is read from the left one. Until then only ways of about a second are found, and a third of the items humans took are called out of reach.
-- Mean cost in the browser on our server (busy, one match), per archer and call: `Danger` 0.7 ms, `Routes` 0.9 ms, `Shots` 0.7 ms, `Facts` 0.04 ms. The slowest single calls took 15, 21, 4 and 0.4 ms. No phone was measured.
+- `Routes` is worked out over several frames. On a level not seen before, the full tables take 596 slices of work on the median level, one slice per game frame (about 10 s at 60 frames a second), and 1,943 on the slowest; this is counted outside the game, not timed again since the right half is read from the left one. Until then only ways of about a second are found, and a third of the items humans took are called out of reach.
+- Mean cost in interpreted .NET on a busy server (one match), per archer and call: `Danger` 0.7 ms, `Routes` 0.9 ms, `Shots` 0.7 ms, `Facts` 0.04 ms. The slowest single calls took 15, 21, 4 and 0.4 ms. No phone was measured.
 - `Danger` can return an earlier answer (`maxAge`), but it ages fast: 10 frames old, its AUC falls from 0.779 to 0.717. Shorter ages were not measured. The default is a fresh answer.
-- Tables of known levels are kept, so two devices may get `Routes` at different frames: run the bot on one device.
+- Tables of known levels are kept, so `Routes` may be ready at another frame when a match is played again.

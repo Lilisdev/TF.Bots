@@ -11,7 +11,7 @@ namespace TF.Bots.Core;
 /// once when the set of flying arrows changes (a new threat). The choice is pseudo-random among
 /// the top 3 within <see cref="BotParams.Margin"/> of the best (weights 3, 2, 1), from a hash of
 /// the level's state: the level's frame counter, the archers' rounded positions and the bot's
-/// index, so every page in lockstep picks the same. A losing line (death) is never in the pool
+/// index, so the same state picks the same. A losing line (death) is never in the pool
 /// when a line without death exists: the margin is far smaller than the death penalty.</summary>
 internal sealed partial class BotBrain
 {
@@ -19,7 +19,7 @@ internal sealed partial class BotBrain
     public int ReplanEvery = 4;
     /// <summary>The running macro is kept whenever it is within <see cref="BotParams.Margin"/> of
     /// the best (no new draw among the top 3): planning every frame then does not change its mind
-    /// between near-equal moves at each frame (zigzag). Deterministic: lockstep-safe.</summary>
+    /// between near-equal moves at each frame (zigzag). Deterministic.</summary>
     public bool KeepRunning;
     public int NodeBudget { get => search.NodeBudget; set => search.NodeBudget = value; }
 #if HF_ARENA
@@ -132,7 +132,7 @@ internal sealed partial class BotBrain
             sinceLog = 0;
             string top = "";
             for (int i = 0; i < Math.Min(3, n); i++) top += $" {search.Cands[order[i]]}{(search.CandOffset[order[i]] > 0 ? "*" : "")}={search.Score[order[i]]:0}";
-            Console.WriteLine($"[Hyperfold] bot search P{index + 1}: {m} (pool {pool}) top3{top} nodes {search.Nodes} {watch.Elapsed.TotalMilliseconds * 1000:0}us worst {worstNodes} nodes {worstUs:0}us");
+            Console.WriteLine($"[TF.Bots] bot search P{index + 1}: {m} (pool {pool}) top3{top} nodes {search.Nodes} {watch.Elapsed.TotalMilliseconds * 1000:0}us worst {worstNodes} nodes {worstUs:0}us");
             worstUs = 0; worstNodes = 0;
         }
     }

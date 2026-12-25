@@ -233,7 +233,7 @@ internal sealed class BotValueNet
 {
     public readonly NeuralNet Net;
     /// <summary>The shipped network (Bot/BotValue.bin), embedded in the assembly: u6-h256x32 of the
-    /// TF.EX-rules family (17/12; layout 2, 178-256-32-2; tfex loop v2 round 6: trained on the 5 newest
+    /// 240/s-rules family (17/12; layout 2, 178-256-32-2; tfex loop v2 round 6: trained on the 5 newest
     /// rounds of 300 games played under --tfex by the best net of the time). Duel (duel --nnue-a, B = the
     /// default search) under --tfex, drill/bramble/laser: 58.8 % / 65.2 % (seeds 7/11) and 62.3 % / 60.8 %
     /// on fresh seeds 13/17, where the previous net t0-h256x32 made 51.2 % / 55.7 %. Same size as t0, so the

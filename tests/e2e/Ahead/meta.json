@@ -1,9 +1,0 @@
-{
-  "name": "TfBotsE2E.Ahead",
-  "displayName": "E2E plans in advance (test only)",
-  "version": "0.1.0",
-  "author": "Lilisdev",
-  "description": "Test harness, never shipped: with E2E_AHEAD=1, times the updates and compares a match with its replay. It does not reference TF.Bots.",
-  "dll": "TfBotsE2E.Ahead.dll",
-  "dependencies": [ { "name": "FortRise", "version": "5.5.0-beta.4" }, { "name": "TF.State", "version": "0.31.0" }, { "name": "TF.Replay", "version": "0.31.0" }, { "name": "TfBotsE2E.Player1", "version": "0.1.0" } ]
-}

@@ -15,8 +15,7 @@ internal interface IBotWork
 /// promised: no later plan changes them (only a reflex does, and it voids the plan too). A plan is asked for the frame after them, from the state they lead to
 /// (BotSearch.SetPending). The game only ever looks whether it is over: when it is not, the running move goes on for
 /// <see cref="HoldMax"/> frames after its script, then no button, and those frames are counted.
-/// What is played then depends on how long a plan took, so it is never computed twice: a bot thinks on one device only,
-/// and the others, a rollback and a replay play the buttons it sent.</summary>
+/// What is played then depends on how long a plan took: a match played again needs the buttons recorded, not a new computation.</summary>
 internal sealed partial class BotBrain
 {
     /// <summary>Frames promised; below 0: off, the game waits for each plan.</summary>
@@ -25,7 +24,7 @@ internal sealed partial class BotBrain
     internal const int HoldMax = 6;
     internal const int DefaultLead = 2;
 
-    /// <summary>The page's or the environment's preview words: "botahead", or "botahead0" to "botahead9" for another lead.</summary>
+    /// <summary>The words of TFBOTS_PREVIEW: "botahead", or "botahead0" to "botahead9" for another lead.</summary>
     internal static int LeadOf(string preview)
     {
         const string word = "botahead";
@@ -125,7 +124,7 @@ internal sealed partial class BotBrain
         PlansPlayed++; if (overdue > 0) PlansLate++;
         bool says = LogPlans && sinceLog >= 60;
         Pick(seed, seat);
-        if (says) Console.WriteLine($"[Hyperfold] bot ahead P{seat + 1}: {Lead} frames promised, {PlansPlayed} plans, {PlansLate} late, {FramesHeld} frames held without a plan, {FramesNeutral} of them neutral");
+        if (says) Console.WriteLine($"[TF.Bots] bot ahead P{seat + 1}: {Lead} frames promised, {PlansPlayed} plans, {PlansLate} late, {FramesHeld} frames held without a plan, {FramesNeutral} of them neutral");
     }
 
     SimInput GoOn()

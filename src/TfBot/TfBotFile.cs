@@ -41,10 +41,10 @@ public sealed class TfBotBrain
     /// <summary>A kind and version this reader plays (<see cref="TfBotReader.SearchKind"/>,
     /// <see cref="TfBotReader.NeuralKind"/>, <see cref="TfBotReader.NovaKind"/>). An unknown kind is listed, never seated; its brain fields are not read.</summary>
     public bool Known { get; init; }
-    /// <summary><c>hyperfold.search</c>: the weights given (the others keep the brain's defaults).</summary>
+    /// <summary><c>tfbots.search</c>: the weights given (the others keep the brain's defaults).</summary>
     public IReadOnlyDictionary<string, float> Params { get; init; } = new Dictionary<string, float>();
     public TfBotValueNet? ValueNet { get; init; }
-    /// <summary><c>hyperfold.neural</c>, <c>hyperfold.echo</c>: the policy network's entry.</summary>
+    /// <summary><c>tfbots.neural</c>, <c>tfbots.echo</c>: the policy network's entry.</summary>
     public string? PolicyNet { get; init; }
     public TfBotModels? Models { get; init; }
 }

@@ -5,7 +5,7 @@ using System.Security.Cryptography;
 
 namespace TF.Bots.Core;
 
-/// <summary>Versions of Hyperfold's own bots, shown next to their name in place of "P1"/"P2"
+/// <summary>Versions of TF.Bots' own bots, shown next to their name in place of "P1"/"P2"
 /// (user 11/12: "pour les bots le nom du modèle et sa version sur 6 caractères max").</summary>
 internal static class BotVersion
 {

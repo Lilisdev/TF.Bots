@@ -7,7 +7,7 @@ namespace TF.Bots.Core;
 
 /// <summary>A policy network from a .tfbot file as a registered
 /// <see cref="TF.Bots.IBotBrain"/>: BotInput calls it once per game update in a match
-/// and applies the bot ping and the online feed as for every bot kind. It fills a
+/// and applies the bot ping as for every bot kind. It fills a
 /// <see cref="NeuralScene"/> from the level (as Bot.Arena's Arena.FillScene from its arena) and
 /// asks <see cref="NeuralBrain"/> for a decision every <see cref="NeuralBrain.Repeat"/> frames of
 /// 60 Hz game time, the buttons held in between. Reads only the level and its own outputs.</summary>
@@ -19,7 +19,7 @@ internal sealed class NeuralBot : TF.Bots.IBotBrain
 
     readonly NeuralBrain brain;
 
-    /// <summary>Hyperfold's neural bot (the embedded policy).</summary>
+    /// <summary>TF.Bots' neural bot (the embedded policy).</summary>
     public NeuralBot() : this(NeuralNet.Shipped) { }
 
     /// <summary>A neural bot playing <paramref name="net"/> (BotRegistry.RegisterNeural: a .tfbot's policy).</summary>
@@ -28,7 +28,7 @@ internal sealed class NeuralBot : TF.Bots.IBotBrain
     /// <summary>Set by the seat that plays it.</summary>
     internal int ReactionMs { set => lag = BotEyes.Frames(value); }
     readonly NeuralScene scene = new();
-    // The 60 Hz frames played since the archer appeared, the fraction of the next one (at TF.EX's 240
+    // The 60 Hz frames played since the archer appeared, the fraction of the next one (at 240
     // updates a second, TimeMult 0.25; locally 60/s, TimeMult 1), and the buttons of the frame running.
     int frame;
     float frameAccum;
@@ -123,12 +123,8 @@ internal sealed class NeuralBot : TF.Bots.IBotBrain
 
     NeuralScene Pending(float tm)
     {
-        // What the bot sees (docs/bot.md, "Real levels, passive players, survival puzzles, latency"): offline the level as it is now, its buttons
-        // reaching the archer after the bot ping (BotInput.Late); online the netplay's state of this
-        // frame — the other players' archers as predicted from their last inputs until those arrive
-        // (a rollback then corrects them: late, sometimes several frames at once) — and its buttons
-        // after the match's input delay. Either delay in 60 Hz frames: the last `ping` frames'
-        // buttons still reach the archer, oldest first.
+        // The level as it is now; the buttons reach the archer after the bot ping (BotInput.Late), in 60 Hz frames:
+        // the last `ping` frames' buttons still reach it, oldest first.
         int ping = (int)Math.Round((BotHost.InMatch() ? BotHost.InputDelay() : BotHost.Delay()) * tm);
         // Before the archer's first frames: no buttons (Bot.Arena's empty ping ring).
         ping = Math.Min(ping, sent.Length - 1);
@@ -141,9 +137,9 @@ internal sealed class NeuralBot : TF.Bots.IBotBrain
         return scene;
     }
 
-    /// <summary>HYPERFOLD_NEURAL_DUMP=N (1: 200): the first N decisions' observation, logits and
+    /// <summary>TFBOTS_NEURAL_DUMP=N (1: 200): the first N decisions' observation, logits and
     /// buttons to the console (re-probing the bot against Bot.Arena's observation).</summary>
-    static readonly int DumpCount = int.TryParse(Environment.GetEnvironmentVariable("HYPERFOLD_NEURAL_DUMP"), out int n) && n > 0 ? (n == 1 ? 200 : n) : 0;
+    static readonly int DumpCount = int.TryParse(Environment.GetEnvironmentVariable("TFBOTS_NEURAL_DUMP"), out int n) && n > 0 ? (n == 1 ? 200 : n) : 0;
     static int dumped;
 
     void Dump(in TF.Bots.BotView view)
@@ -151,7 +147,7 @@ internal sealed class NeuralBot : TF.Bots.IBotBrain
         dumped++;
         var inv = System.Globalization.CultureInfo.InvariantCulture;
         var sb = new System.Text.StringBuilder();
-        sb.Append($"[Hyperfold] neural dump {dumped} P{view.Index + 1} frame {frame} tm {view.TimeMult.ToString("0.###", inv)} at {view.Me.X.ToString("0.##", inv)},{view.Me.Y.ToString("0.##", inv)}");
+        sb.Append($"[TF.Bots] neural dump {dumped} P{view.Index + 1} frame {frame} tm {view.TimeMult.ToString("0.###", inv)} at {view.Me.X.ToString("0.##", inv)},{view.Me.Y.ToString("0.##", inv)}");
         sb.Append($" buttons move {current.MoveX},{current.MoveY} jump {current.Jump} shoot {current.Shoot} dodge {current.DodgeCheck} logits");
         foreach (float v in brain.LastLogits) sb.Append(' ').Append(v.ToString("0.###", inv));
         sb.Append(" obs");

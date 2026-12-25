@@ -14,8 +14,6 @@ Fails (exit 1) on:
     picture (data:image/...) in our text files: TowerFall's art may be shown only after the
     player's browser downloaded it (outer screen included), so this repository ships none.
     Our own drawings are code (SVG paths, canvas, pixel strings), never image files.
-    One exception: our own logo (Hyperfold.Launcher/home/logo/, not TowerFall art), each file listed with
-    its SHA-256 in tools/own-images.json: a changed or added picture fails as before.
 """
 import re
 import sys
@@ -37,11 +35,6 @@ import os
 AOT = os.environ.get('TWM_AOT') == '1'
 
 bad = []
-import hashlib, json
-OWN = json.loads((ROOT / 'tools' / 'own-images.json').read_text()) if (ROOT / 'tools' / 'own-images.json').exists() else {}
-def own_image(path, rel):
-    want = OWN.get(rel.as_posix())
-    return want is not None and hashlib.sha256(path.read_bytes()).hexdigest() == want
 for path in ROOT.rglob('*'):
     rel = path.relative_to(ROOT)
     if any(part in SKIP for part in rel.parts):
@@ -53,7 +46,7 @@ for path in ROOT.rglob('*'):
     if NAMES.search(path.name):
         bad.append(f'{rel}: game or binary file')
     elif MEDIA.search(path.name):
-        if not own_image(path, rel): bad.append(f'{rel}: picture or sound file (none allowed: TowerFall art only after download)')
+        bad.append(f'{rel}: picture or sound file (none allowed: TowerFall art only after download)')
     elif path.stat().st_size > ((96 if AOT else 16) if RUNTIME_WASM.match(path.name) else (6 if AOT else 5)) * 1024 * 1024:
         bad.append(f'{rel}: larger than 5 MB')
     elif path.suffix in ('.cs', '.il', '.txt', '.md', '.js') and path.name != Path(__file__).name and CODE.search(path.read_bytes()):

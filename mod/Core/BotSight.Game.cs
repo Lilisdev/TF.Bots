@@ -8,8 +8,7 @@ namespace TF.Bots.Core;
 
 /// <summary>What a bot with a reaction time (BotEyes) knows of a running level. After every update the level is
 /// written down while such a bot is seated; the bot reads the record that is its reaction time old, carried forward
-/// to now. Records go by the level's own frame counter: online a rollback writes the corrected frame over the
-/// guessed one, so what counts is when a button was applied in the game, not when it came over the network.</summary>
+/// to now. Records go by the level's own frame counter.</summary>
 internal sealed class BotSight
 {
     internal struct Archer { public Player Who; public int Index; public SimArcher A; public BlastKind Blast; public ArrowKind Shot; }
@@ -42,7 +41,7 @@ internal sealed class BotSight
             if (still > 0f) foreach (var r in records) r.Frame += still;
             return;
         }
-        // A rollback: the frames from here on are played again.
+        // The counter went back: the frames from here on are played again.
         if (newest >= 0 && records[newest].Frame >= frame - 0.01f)
             for (int k = 0; k < records.Length && records[newest].Used && records[newest].Frame >= frame - 0.01f; k++) { records[newest].Used = false; newest = (newest + records.Length - 1) % records.Length; }
         newest = (newest + 1) % records.Length;
@@ -93,7 +92,7 @@ internal sealed class BotSight
         if (!ReferenceEquals(of, level) || newest < 0) return; // the level has not run yet: nothing seen
         // The newest record at least that old, or the oldest there is (the round just began).
         // Local play asks in the middle of an update (Player.Update): the arrows have already moved in it (they are
-        // updated before the archers), the archers have not. Online asks before the update: nothing has moved.
+        // updated before the archers), the archers have not.
         float now = records[newest].Frame, into = level.Updating ? Engine.TimeMult : 0f; var r = records[newest];
         for (int k = 1; k < records.Length && r.Frame > now + into - lag + 0.01f; k++)
         {

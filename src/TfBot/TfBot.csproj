@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- TfBot: the reference .tfbot reader (docs/tfbot.md). Base library only, no game, no Hyperfold:
-       the TF.Bots mod, Hyperfold's Bot.Arena and any other tool can use it. -->
+  <!-- TfBot: the reference .tfbot reader (docs/tfbot.md). Base library only, no game:
+       the TF.Bots mod, TF.Bots' Bot.Arena and any other tool can use it. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>

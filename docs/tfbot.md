@@ -2,23 +2,22 @@
 
 Home of the format: this repository, TF.Bots. It holds the specification, the reference reader and the FortRise mod that loads `.tfbot` files for Local Play.
 
-A `.tfbot` file is one TowerFall bot: what it is called, which brain plays it, and the data that brain needs (weights, networks). The same file is read in two places:
+A `.tfbot` file is one TowerFall bot: what it is called, which brain plays it, and the data that brain needs (weights, networks). It is read by the FortRise mod TF.Bots:
 - **Local Play:** the FortRise mod TF.Bots (`lili.tf.bots`) loads every `.tfbot` it finds and offers each one as a bot for a seat.
-- **Netplay:** the Rust bot programs on the dedicated server (`tfbot-net`) load a `.tfbot`, then join TF.EX lobbies and Quick Play as a player.
 
 A player adds a bot by dropping its `.tfbot` into the bots folder (see "Where the files go"). Nothing else is needed.
 
 ## Container
 
 A `.tfbot` is a **ZIP archive**, chosen because any language reads it and any tool can open it:
-- **Entries:** stored or deflated, without encryption, ZIP64 or directories. The C# side uses `System.IO.Compression`, the Rust side the `zip` crate.
+- **Entries:** stored or deflated, without encryption, ZIP64 or directories. The reference reader uses `System.IO.Compression`.
 - **Size:** at most 64 MiB in total, at most 32 entries.
 - **Entry names:** ASCII `[a-z0-9._-]`, at most 64 characters, no `/`, each name once. The only exceptions are `README.md` and `LICENSE`. A reader refuses anything else, so no path ever leaves the folder.
 
 | Entry | Required | Content |
 |---|---|---|
 | `bot.json` | yes | The manifest (below), UTF-8 JSON. |
-| `*.hfnn` | if the brain uses one | A network in the Hyperfold `HFNN` format (`TF.Bots/mod/Core/NeuralNet.cs`, `Read`/`Write`; formats 1 to 4, little-endian floats). |
+| `*.hfnn` | if the brain uses one | A network in the `HFNN` format (`TF.Bots/mod/Core/NeuralNet.cs`, `Read`/`Write`; formats 1 to 4, little-endian floats). |
 | `learn.json` | no | A learning bot's learner state, written by readers in live copies only (see "Learning the search weights"). Readers that do not learn ignore its content; it is listed in `files` like any other entry. |
 | `README.md`, `LICENSE` | no | Free text for people; readers ignore it. |
 
@@ -32,12 +31,12 @@ A `.tfbot` is a **ZIP archive**, chosen because any language reads it and any to
   "version": "t0h256",
   "author": "Lili",
   "license": "MIT",
-  "description": "Search bot with the TF.EX-rules value network t0-h256x32.",
+  "description": "Search bot with a value network.",
   "updateCheckUrl": "https://bots.example/oracle/latest.json",
   "downloadUrl": "https://bots.example/oracle/latest.tfbot",
   "modes": ["versus"],
   "brain": {
-    "kind": "hyperfold.search",
+    "kind": "tfbots.search",
     "version": 1,
     "params": { "Kill": 4691.7837, "KeepAway": 0.72277015 },
     "value_net": { "file": "value.hfnn", "weight": 0.5, "scale": 5000, "top_k": 6, "incremental": true },
@@ -55,21 +54,21 @@ The TF.Bots loader requires `format` and `brain`. Without `modes` it assumes Ver
 ```json
 {
   "format": "tfbot/1", "id": "example.scout", "name": "SCOUT", "version": "1",
-  "modes": ["versus"], "brain": { "kind": "hyperfold.search", "version": 1 }
+  "modes": ["versus"], "brain": { "kind": "tfbots.search", "version": 1 }
 }
 ```
 
 | Field | Type | Meaning |
 |---|---|---|
 | `format` | string | Always `"tfbot/1"`. A reader refuses any other value, so a v2 file is never misread. |
-| `id` | string | Stable identity, `author.name` in `[a-z0-9.-]` (at least one dot, no empty part), at most 48 characters. The leaderboard and the saved seat choice use it. Two files with the same `id`: the higher `version` wins by ordinal string order; equal versions: the first one found wins, with a warning. Explicit browser updates take priority (see “Where the files go”). |
+| `id` | string | Stable identity, `author.name` in `[a-z0-9.-]` (at least one dot, no empty part), at most 48 characters. The saved seat choice uses it. Two files with the same `id`: the higher `version` wins by ordinal string order; equal versions: the first one found wins, with a warning. Explicit browser updates take priority (see “Where the files go”). |
 | `name` | string | Shown in game: upper-case letters, digits and spaces, at most 12 characters. The game writes it as "NAME BOT version". |
 | `version` | string | At most 6 printable ASCII characters without spaces (may be empty), shown next to the name. |
 | `author`, `license`, `description` | strings | Optional, for people. `description` is at most 200 characters. |
 | `updateCheckUrl` | string | Optional HTTPS link to check for a new version. |
 | `downloadUrl` | string | Optional HTTPS link to a replacement `.tfbot`. |
-| `modes` | array | **Required**, non-empty, no duplicates: `["versus"]`, `["coop"]` or `["versus", "coop"]`. It says where the bot can be picked: a Versus seat menu (Versus, Last Man Standing, Headhunters, Team Deathmatch) lists only bots with `"versus"`, a Co-op seat menu (Quest, Dark World) only bots with `"coop"`. A file without it, empty, or with any other value is refused. Netplay bots follow the same rule: `tfbot-net` enters only queues and lobbies of its modes. |
-| `reaction_ms` | integer | Optional, 0 to 500, default 0. What another player does is known to the bot only that long after it was applied in the game (not after it came over the network); the bot carries what it saw forward to now. Its own archer and shots are known at once. The seat menus can choose another value (0, 50 or 100). Applied to `hyperfold.search` and `hyperfold.neural`. |
+| `modes` | array | **Required**, non-empty, no duplicates: `["versus"]`, `["coop"]` or `["versus", "coop"]`. It says where the bot can be picked: a Versus seat menu (Versus, Last Man Standing, Headhunters, Team Deathmatch) lists only bots with `"versus"`, a Co-op seat menu (Quest, Dark World) only bots with `"coop"`. A file without it, empty, or with any other value is refused. |
+| `reaction_ms` | integer | Optional, 0 to 500, default 0. What another player does is known to the bot only that long after it was applied in the game; the bot carries what it saw forward to now. Its own archer and shots are known at once. The seat menus can choose another value (0, 50 or 100). Applied to `tfbots.search` and `tfbots.neural`. |
 
 The two links are independent. Omit an unavailable link rather than writing `null` or an empty string. If present, each must be a well-formed absolute HTTPS URL with a host, at most 2048 UTF-16 code units, without user information, raw whitespace or control characters. An invalid link makes the manifest invalid. Older v1 readers ignore these new fields.
 
@@ -83,22 +82,24 @@ Which brain plays the bot, and with what data.
 |---|---|
 | `kind` | The brain's name. A reader only plays the kinds it knows; any other kind is listed as "needs a newer TF.Bots" and is never seated. |
 | `version` | The brain's version. A reader refuses a version it does not know. |
-| `params` | For `hyperfold.search`: the search weights, named after the fields of `BotParams` (`TF.Bots/mod/Core/BotParams.cs`). Any field not given keeps its default, any unknown name is refused, and each value must lie within its `BotParamRange`. The `Strat…` weights choose a goal beyond the search's horizon (a chest, an arrow, the centre, a height, safety, the enemy): `StratPull` is how hard it draws the bot, 0 (the default) turns it off, and the others weigh each goal against the rest. A TF.Bots from before 25/12/2026 refuses a file that names them. |
+| `params` | For `tfbots.search`: the search weights, named after the fields of `BotParams` (`TF.Bots/mod/Core/BotParams.cs`). Any field not given keeps its default, any unknown name is refused, and each value must lie within its `BotParamRange`. The `Strat…` weights choose a goal beyond the search's horizon (a chest, an arrow, the centre, a height, safety, the enemy): `StratPull` is how hard it draws the bot, 0 (the default) turns it off, and the others weigh each goal against the rest. A TF.Bots from before 25/12/2026 refuses a file that names them. |
 | `value_net` | Optional. The leaf network: the zip `file`, its blend `weight` (0 to 1) and `scale`, `top_k` candidates rescored (0 means every candidate, at most 48), and whether the accumulator is updated `incremental`ly; all five fields are required. It must be in layout 1 or 2 (130 or 178 inputs). |
-| `policy_net` | For `hyperfold.echo` (a bot that imitates a player): the same, 184 inputs and 21 outputs. For `hyperfold.neural`: `{ "file": "policy.hfnn" }`, a policy network with 12 button outputs, or 16 with the hold head (4 durations). |
+| `policy_net` | For `tfbots.echo` (a bot that imitates a player): the same, 184 inputs and 21 outputs. For `tfbots.neural`: `{ "file": "policy.hfnn" }`, a policy network with 12 button outputs, or 16 with the hold head (4 durations). |
 | `models` | What the search predicts: `walls`, bomb `blasts` (booleans), `specials`: any of `laser`, `bramble`, `drill`, `bolt`, `toy`, `feather`, `trigger`, `prism`. Without `models`, the brain's own defaults. |
 
 Kinds known in v1:
-- **`hyperfold.search`, version 1:** the planner bot. It covers Oracle and its styles (Warden, Berserk, …), and Oracle with a value network.
-- **`hyperfold.neural`, version 1:** the policy network bot.
-- **`ebe1kenobi.nova`, version 1:** NOVA, by ebe1kenobi (<https://github.com/ebe1kenobi/tf-mod-fortrise-ai-nova>), a planner that draws random plays and keeps the best. It takes no other field. It reads the level itself, so `reaction_ms` does not apply to it. The Rust server bots do not play this kind.
+The kinds `tfbots.*` were written `hyperfold.*` before TF.Bots 0.3.0. A reader takes both names for ever; TF.Bots before 0.3.0 knows only the former ones.
+
+- **`tfbots.search`, version 1:** the planner bot. It covers Oracle and its styles (Warden, Berserk, …), and Oracle with a value network.
+- **`tfbots.neural`, version 1:** the policy network bot.
+- **`ebe1kenobi.nova`, version 1:** NOVA, by ebe1kenobi (<https://github.com/ebe1kenobi/tf-mod-fortrise-ai-nova>), a planner that draws random plays and keeps the best. It takes no other field. It reads the level itself, so `reaction_ms` does not apply to it.
 
 ### `rules`
 
 What the bot was made for:
-- `tick_hz`: 240 under TF.EX, 60 for vanilla local play.
+- `tick_hz`: 60, the game's own rate; 240 for a bot trained at that rate.
 - `decide_hz`: 60, meaning one decision per game frame, held over 4 ticks at 240 Hz.
-- `tfex`: true if the bot was trained and measured under TF.EX's netcode (input delay, rollback).
+- `tfex`: historical, true for bots trained at 240 updates a second; read and ignored.
 
 Readers use these fields only to inform the player. The game's own rules always apply.
 
@@ -110,12 +111,11 @@ A `sha256:` hash for every network entry. A reader refuses the file if a hash is
 
 - **Local Play:** the mod TF.Bots reads `<TowerFall folder>/Bots/*.tfbot`, the folder the player uses, created by the mod at its first start. It also reads `<mod folder>/bots/*.tfbot`, the bots it ships with. The list is read again when the seat menu opens, so a new file shows up without restarting the game.
 - **Browser Local Play:** the mod first reads `/Saves/TF.Bots/Updates/*.tfbot` (explicitly installed copies). For each `id`, the first valid file with a known brain there, in ordinal filename order, takes priority over both normal folders even if its `version` sorts lower. A refused or unsupported update does not hide a playable copy. No player or shipped file is overwritten.
-- **Netplay bots:** `tfbot-net --bot FILE.tfbot` on the dedicated server. Its Quick Play name is the manifest's `name`, and its player id is `local:tfbot-<identity hash>`.
 
 ## Bots that improve themselves
 
 Some bots keep learning while they play: their networks or weights change after games. Such a bot exists as **two copies of the same `.tfbot`**:
-- **The placed file** is the one the player (or the server operator) put in the bots folder. Readers never write to it.
+- **The placed file** is the one the player put in the bots folder. Readers never write to it.
 - **The live file** is a working copy that the reader loads, plays, improves and saves again.
 
 ### Manifest fields for learning bots
@@ -143,7 +143,6 @@ Some bots keep learning while they play: their networks or weights change after 
 |---|---|---|---|
 | Local Play mod | `<TowerFall>/Bots/NAME.tfbot` | `<TowerFall>/Bots/.live/ID/current.tfbot` | `.live/ID/gen-NNNNNN.tfbot` |
 | Browser Local Play | as above, or an installed update | `/Saves/TF.Bots/Live/ID/current.tfbot` (only `Saves` is kept by the browser) | `/Saves/TF.Bots/Live/ID/gen-NNNNNN.tfbot` |
-| Netplay server | `tfbot-net --bot FILE.tfbot` | `--data DIR`: `DIR/ID/current.tfbot` | `DIR/ID/gen-NNNNNN.tfbot` |
 
 ### Which copy is loaded
 
@@ -159,11 +158,11 @@ Some bots keep learning while they play: their networks or weights change after 
 
 - **Atomic save:** write `current.tfbot.tmp`, `fsync` it, then rename it over `current.tfbot`. A crash leaves either the old or the new generation, never half of one.
 - **Snapshots:** every `keep_every` generations, copy the new file to `gen-NNNNNN.tfbot`. Snapshots are never deleted automatically.
-- **Exporting:** the seat menu (Local Play) and the server's report show the generation. A player who wants to share the improved bot copies `current.tfbot`. It is a normal `.tfbot` that another reader treats as a new placed file, starting a new line from it.
+- **Exporting:** the mod's log shows the generation. A player who wants to share the improved bot copies `current.tfbot`. It is a normal `.tfbot` that another reader treats as a new placed file, starting a new line from it.
 
 ### Learning the search weights
 
-A learning `hyperfold.search` bot (`learning.mode` `"online"`) tunes the weights its file lists in `brain.params`, each within its range; weights it does not list keep the brain's defaults and are not learned. Switches (`NoShoot`, `Acrobat`, `HyperOnly`, `AdaptiveReplies`), which the brain only compares with 1, keep the file's value. A learning bot that lists no weight plays as a fixed one.
+A learning `tfbots.search` bot (`learning.mode` `"online"`) tunes the weights its file lists in `brain.params`, each within its range; weights it does not list keep the brain's defaults and are not learned. Switches (`NoShoot`, `Acrobat`, `HyperOnly`, `AdaptiveReplies`), which the brain only compares with 1, keep the file's value. A learning bot that lists no weight plays as a fixed one.
 
 - **Algorithm:** SPSA on match results (`TfBotLearn` in the reference reader). The weights are taken as shares of their ranges (0 = minimum, 1 = maximum). Each step draws a random sign `Δ` (±1) per weight and plays `games_per_side` games at `θ + c_k Δ` and as many at `θ − c_k Δ`, alternating, both points clamped to the ranges. Then each weight moves by `a_k (score+ − score−) / (x+ − x−)`, at most `max_step`, clamped to its range; a game scores 1 for a win, ½ for a draw, 0 for a loss. The gains shrink with the step `k`: `c_k = perturbation / (k + 1)^perturbation_decay`, `a_k = gain × (1 + stability)^gain_decay / (k + 1 + stability)^gain_decay`. Defaults: 4 games a side, perturbation 0.1, gain 0.01, stability 10, decays 0.602 and 0.101, max step 0.05.
 - **What a generation holds:** `brain.params` is the current estimate `θ` (not the perturbed point being played), so a shared `current.tfbot` plays the best weights known. `learn.json` holds the rest of the learner's state, so learning resumes where it stopped:
@@ -186,7 +185,7 @@ A learning `hyperfold.search` bot (`learning.mode` `"online"`) tunes the weights
 
 ## Safety
 
-A `.tfbot` holds only data: numbers, weights and text. It never holds code. The brains are the mod's and the server's own, compiled with them. A bad file can make a bot play badly; it cannot run anything.
+A `.tfbot` holds only data: numbers, weights and text. It never holds code. The brains are the mod's own, compiled with it. A bad file can make a bot play badly; it cannot run anything.
 
 ## Versioning
 

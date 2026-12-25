@@ -180,8 +180,8 @@ internal sealed class BotStrategy
 
     void Reset() { foeCount = 0; wait = 0; Now = Plan.None; Goal = -1; Pull = 0f; FoeIntent = Plan.None; FoeSure = 0f; }
 
-    // Trial, off: no game played with it yet (page ?preview=chestrace). On for good only if it wins more.
-    internal static readonly bool Contest = (Environment.GetEnvironmentVariable("HYPERFOLD_PREVIEW") ?? "").Contains("chestrace");
+    // Trial, off: no game played with it yet (TFBOTS_PREVIEW=chestrace). On for good only if it wins more.
+    internal static readonly bool Contest = (Environment.GetEnvironmentVariable("TFBOTS_PREVIEW") ?? "").Contains("chestrace");
 
     internal static int Contested(BotMapInfo map, Vector2 me, Vector2 foe, Vector2[] items, bool[] chest, int n)
     {

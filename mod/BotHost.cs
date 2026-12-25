@@ -6,13 +6,13 @@ using TF.Bots.Core;
 
 namespace TF.Bots;
 
-// Only framework and game types cross FortRise's per-mod load contexts. No host is required.
+/// <summary>The controller of a seat, for other mods. Only framework and game types cross FortRise's per-mod load contexts.
+/// TF.Bots needs no other mod: everything here has a default that plays local matches.</summary>
 public static class BotHost
 {
     internal static Func<string?> SelectedId = () => TfBotsMod.Instance?.GetSettings<BotSettings>()?.Kind;
     internal static Func<int> Delay = () => 0;
     internal static Func<bool> Held = () => false;
-    internal static Func<bool> OnlineNow = () => false;
     internal static Func<bool> InMatch = () => false;
     internal static Func<bool> Replaying = () => false;
     internal static Func<int> InputDelay = () => 0;
@@ -20,11 +20,14 @@ public static class BotHost
     internal static Func<PlayerInput, InputState, InputState> Feed = (_, input) => input;
     internal static bool Managed { get; private set; }
 
+    /// <summary>Another mod takes the seats over: it chooses the bots, and in a match it carries (<paramref name="inMatch"/>) it takes
+    /// each seat's buttons (<paramref name="feed"/>) and gives those to play. Kept as it was for the mods built on it;
+    /// <paramref name="online"/> is no longer read.</summary>
     public static void Configure(Func<string?> selected, Func<int> delay, Func<bool> held,
         Func<bool> online, Func<bool> inMatch, Func<bool> replaying, Func<int> inputDelay,
         Func<PlayerInput, InputState, InputState> synced, Func<PlayerInput, InputState, InputState> feed)
     {
-        SelectedId = selected; Delay = delay; Held = held; OnlineNow = online;
+        SelectedId = selected; Delay = delay; Held = held;
         InMatch = inMatch; Replaying = replaying; InputDelay = inputDelay;
         Synced = synced; Feed = feed; Managed = true;
     }
@@ -50,7 +53,7 @@ public sealed class BotSettings : ModuleSettings
     public string? Kind { get; set; }
     public override void Create(ISettingsCreate settings)
     {
-        if (BotHost.Managed || TfBotsMod.NetworkModLoaded) return;
+        if (BotHost.Managed) return;
         BotRegistry.RaiseListing();
         var choices = BotRegistry.For(BotModes.Versus).ToArray();
         var names = choices.Select(k => k.Tag).Prepend("OFF").ToArray();

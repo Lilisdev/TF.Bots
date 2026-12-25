@@ -43,7 +43,7 @@ internal sealed partial class BotWorld
         cached.ReadMovers(level);
         cached.ReadFloors(level);
         cached.ReadMiasma(level);
-        if (!cached.told) { cached.told = true; Console.WriteLine($"[Hyperfold] bot world: {System.Linq.Enumerable.Count(level[GameTags.Solid], e => e != level.Tiles)} blocks other than the level's tiles ({string.Join(", ", System.Linq.Enumerable.Distinct(System.Linq.Enumerable.Select(System.Linq.Enumerable.Where(level[GameTags.Solid], e => e != level.Tiles), e => e.GetType().Name)))})"); }
+        if (!cached.told) { cached.told = true; Console.WriteLine($"[TF.Bots] bot world: {System.Linq.Enumerable.Count(level[GameTags.Solid], e => e != level.Tiles)} blocks other than the level's tiles ({string.Join(", ", System.Linq.Enumerable.Distinct(System.Linq.Enumerable.Select(System.Linq.Enumerable.Where(level[GameTags.Solid], e => e != level.Tiles), e => e.GetType().Name)))})"); }
         return cached;
     }
 

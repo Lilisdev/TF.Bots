@@ -55,7 +55,7 @@ public readonly record struct ItemChance(ItemRoute Route, float Takes, float Fir
 /// <summary>Analyses any bot can read about any archer, itself or an enemy (user, 22/12). They propose nothing
 /// and choose nothing. Ask from <see cref="IBotBrain.Decide"/>; work starts only once asked for, and is shared
 /// by every bot of the level. Tables of levels already seen are kept, so two devices may have <see cref="Routes"/>
-/// at different frames: a bot that reads them must run on one device, which sends its buttons (as lobby bots do).</summary>
+/// at different frames: a bot that reads them is not to be computed twice and compared.</summary>
 public static class BotAnalysis
 {
     /// <summary>Simulated frames a game frame may spend on the level's tables, and on the ways.</summary>

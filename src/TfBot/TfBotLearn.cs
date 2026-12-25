@@ -147,7 +147,7 @@ public sealed class TfBotSpsa
     static double Clamp01(double v) => double.IsFinite(v) ? Math.Clamp(v, 0, 1) : throw new ArgumentException("theta: not a number");
 }
 
-/// <summary>A learning <c>hyperfold.search</c> bot (docs/tfbot.md, "Learning the search weights"): SPSA over
+/// <summary>A learning <c>tfbots.search</c> bot (docs/tfbot.md, "Learning the search weights"): SPSA over
 /// the weights its file lists in <c>brain.params</c>, within their ranges (<see cref="TfBotReader.SearchParams"/>).
 /// The learner's state (θ, step, Δ, the pair's games, the generator) is the live copy's <c>learn.json</c>
 /// entry, saved with each generation by <see cref="TfBotLive.Save"/>: the placed file is never written,
@@ -182,7 +182,7 @@ public sealed class TfBotLearn
     {
         var f = live.Current;
         if (live.Directory == null || !f.Learns) throw new InvalidOperationException($"{f.Id} is not a learning bot");
-        if (f.Brain.Kind != TfBotReader.SearchKind) throw new InvalidOperationException($"{f.Id}: brain {f.Brain.Kind} has no weights to learn (hyperfold.search only)");
+        if (f.Brain.Kind != TfBotReader.SearchKind) throw new InvalidOperationException($"{f.Id}: brain {f.Brain.Kind} has no weights to learn (tfbots.search only)");
         var names = f.Brain.Params.Keys.Where(k => !TfBotReader.SwitchParams.Contains(k)).OrderBy(k => k, StringComparer.Ordinal).ToArray();
         // The reader does not know the brain's defaults: the weights learned are those the file lists.
         if (names.Length == 0) throw new InvalidOperationException($"{f.Id} lists no weight to learn in brain.params: nothing to learn");

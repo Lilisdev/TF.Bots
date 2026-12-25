@@ -6,13 +6,13 @@ using TowerFall;
 
 namespace TF.Bots.Core;
 
-/// <summary>Check of the blocks' and dangers' predictions against the game (HYPERFOLD_BOT_CHECK=1): twice a second the level is
+/// <summary>Check of the blocks' and dangers' predictions against the game (TFBOTS_BOT_CHECK=1): twice a second the level is
 /// read, and <see cref="After"/> frames later each moving thing is looked for among the boxes predicted for that frame. One line
 /// a kind in the console now and then: how many were compared, the worst distance in pixels, and those over 3.</summary>
 [HarmonyPatch(typeof(Level), nameof(Level.Update))]
 internal static class BotDecorCheck
 {
-    static readonly bool on = Environment.GetEnvironmentVariable("HYPERFOLD_BOT_CHECK") == "1";
+    static readonly bool on = Environment.GetEnvironmentVariable("TFBOTS_BOT_CHECK") == "1";
     const int After = 20;
     static readonly BotHazards hazards = new(); static readonly BotBoxes blocks = new();
     static Level? of; static float readAt; static bool pending;
@@ -23,7 +23,7 @@ internal static class BotDecorCheck
     {
         if (!on) return;
         try { Run(__instance); }
-        catch (Exception e) { Console.WriteLine("[Hyperfold] bot check: decor " + e.Message); }
+        catch (Exception e) { Console.WriteLine("[TF.Bots] bot check: decor " + e.Message); }
     }
 
     static IEnumerable<Entity> Things(Level level)
@@ -67,6 +67,6 @@ internal static class BotDecorCheck
             found[e.GetType().Name] = (f.n + 1, f.far + (best > 3f ? 1 : 0), Math.Max(f.worst, best));
         }
         if (++told % 20 != 0) return;
-        foreach (var (kind, f) in found) Console.WriteLine(FormattableString.Invariant($"[Hyperfold] bot check: decor {kind} {After} frames ahead: {f.n} compared, {f.far} over 3 px, worst {f.worst:0.0} px"));
+        foreach (var (kind, f) in found) Console.WriteLine(FormattableString.Invariant($"[TF.Bots] bot check: decor {kind} {After} frames ahead: {f.n} compared, {f.far} over 3 px, worst {f.worst:0.0} px"));
     }
 }

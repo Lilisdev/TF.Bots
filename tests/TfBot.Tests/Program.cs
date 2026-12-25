@@ -78,7 +78,7 @@ static class Program
         ["modes"] = new JsonArray("versus"),
         ["brain"] = new JsonObject
         {
-            ["kind"] = "hyperfold.search", ["version"] = 1,
+            ["kind"] = "tfbots.search", ["version"] = 1,
             ["params"] = new JsonObject { ["Kill"] = 4691.7837, ["KeepAway"] = 0.72277015 },
             ["value_net"] = new JsonObject { ["file"] = "value.hfnn", ["weight"] = 0.5, ["scale"] = 5000, ["top_k"] = 6, ["incremental"] = true },
             ["models"] = new JsonObject { ["walls"] = true, ["blasts"] = true, ["specials"] = new JsonArray("drill", "bramble", "laser") },
@@ -123,7 +123,7 @@ static class Program
         var bytes = TfBotWriter.Pack(SearchManifest(), SearchFiles());
         var f = TfBotReader.Read(bytes);
         Check(f.Id == "lili.oracle-nnue" && f.Name == "ORACLE" && f.Version == "t0h256" && f.Modes == TfBotModes.Versus
-            && f.Brain.Known && f.Brain.Kind == "hyperfold.search" && f.Brain.Params["Kill"] == 4691.7837f && f.Brain.Params.Count == 2
+            && f.Brain.Known && f.Brain.Kind == "tfbots.search" && f.Brain.Params["Kill"] == 4691.7837f && f.Brain.Params.Count == 2
             && f.Brain.ValueNet is { File: "value.hfnn", Weight: 0.5f, Scale: 5000f, TopK: 6, Incremental: true }
             && f.Brain.Models is { Walls: true, Blasts: true } && f.Brain.Models.Specials.SequenceEqual(new[] { "drill", "bramble", "laser" })
             && f.Rules is { TickHz: 240, DecideHz: 60, TfEx: true } && !f.Learns && f.FileBytes["value.hfnn"].SequenceEqual(ValueNet),
@@ -149,14 +149,14 @@ static class Program
         var neural = new JsonObject
         {
             ["format"] = "tfbot/1", ["id"] = "lili.neural", ["name"] = "NEURAL", ["version"] = "a1b2c3", ["modes"] = new JsonArray("versus", "coop"),
-            ["brain"] = new JsonObject { ["kind"] = "hyperfold.neural", ["version"] = 1, ["policy_net"] = new JsonObject { ["file"] = "policy.hfnn" } },
+            ["brain"] = new JsonObject { ["kind"] = "tfbots.neural", ["version"] = 1, ["policy_net"] = new JsonObject { ["file"] = "policy.hfnn" } },
         };
         var nf = TfBotReader.Read(TfBotWriter.Pack(neural, new Dictionary<string, byte[]> { ["policy.hfnn"] = PolicyNet }));
         Check(nf.Brain.Known && nf.Brain.PolicyNet == "policy.hfnn" && nf.Modes == (TfBotModes.Versus | TfBotModes.Coop), "a neural file reads (policy net, both modes)");
         var minimal = new JsonObject
         {
             ["format"] = "tfbot/1", ["id"] = "lili.warden", ["name"] = "WARDEN", ["version"] = "", ["modes"] = new JsonArray("coop"),
-            ["brain"] = new JsonObject { ["kind"] = "hyperfold.search", ["version"] = 1 },
+            ["brain"] = new JsonObject { ["kind"] = "tfbots.search", ["version"] = 1 },
         };
         var mf = TfBotReader.Read(TfBotWriter.Pack(minimal, new Dictionary<string, byte[]>()));
         Check(mf.Brain.Known && mf.Brain.Params.Count == 0 && mf.Brain.ValueNet == null && mf.Files.Count == 0, "a search file without params, net or files reads (defaults)");
@@ -169,6 +169,13 @@ static class Program
         };
         var ff = TfBotReader.Read(TfBotWriter.Pack(future, new Dictionary<string, byte[]>()));
         Check(!ff.Brain.Known && ff.Brain.Kind == "rust.mcts", "an unknown brain kind reads as not known (listed, never seated); unknown top-level fields are ignored");
+        // Files from before 0.3.0 name the kinds otherwise: read for ever, as the same brains.
+        TfBotFile Former(JsonObject m, string kind, Dictionary<string, byte[]> files) { m = (JsonObject)m.DeepClone(); Brain(m)["kind"] = kind; return TfBotReader.Read(TfBotWriter.Pack(m, files)); }
+        var fs = Former(SearchManifest(), "hyperfold.search", SearchFiles());
+        Check(fs.Brain.Known && fs.Brain.Kind == TfBotReader.SearchKind && fs.Brain.Params.Count == 2 && fs.Brain.ValueNet != null, "the former name hyperfold.search still reads, as the search");
+        Check(Former(neural, "hyperfold.neural", new() { ["policy.hfnn"] = PolicyNet }).Brain is { Known: true, Kind: TfBotReader.NeuralKind }, "the former name hyperfold.neural still reads");
+        Check(Former(neural, "hyperfold.echo", new() { ["policy.hfnn"] = Net(new[] { 184, 8, 21 }, false) }).Brain is { Known: true, Kind: TfBotReader.EchoKind }, "the former name hyperfold.echo still reads");
+        Check(!Former(minimal, "hyperfold.other", new()).Brain.Known, "another name of that family is still unknown");
         var withReadme = Zip(("bot.json", Encoding.UTF8.GetBytes(minimal.ToJsonString())), ("README.md", Encoding.UTF8.GetBytes("# hi")), ("LICENSE", Encoding.UTF8.GetBytes("MIT")));
         Check(TfBotReader.Read(withReadme).Files.Count == 0, "README.md and LICENSE are ignored");
 
@@ -213,7 +220,7 @@ static class Program
         Refused("a mode twice", () => TfBotReader.Read(With(m => m["modes"] = new JsonArray("versus", "versus"))), "twice");
         // The brain.
         Refused("no brain", () => TfBotReader.Read(With(m => m.Remove("brain"))), "brain");
-        Refused("hyperfold.search version 2", () => TfBotReader.Read(With(m => Brain(m)["version"] = 2)), "version 2 is not known");
+        Refused("tfbots.search version 2", () => TfBotReader.Read(With(m => Brain(m)["version"] = 2)), "version 2 is not known");
         Refused("an unknown weight", () => TfBotReader.Read(With(m => ((JsonObject)Brain(m)["params"]!)["Bravery"] = 1)), "unknown weight");
         Refused("a weight out of range", () => TfBotReader.Read(With(m => ((JsonObject)Brain(m)["params"]!)["Kill"] = 6000)), "outside");
         Refused("a weight not a number", () => TfBotReader.Read(With(m => ((JsonObject)Brain(m)["params"]!)["Kill"] = "big")), "not a number");
@@ -228,12 +235,12 @@ static class Program
         Refused("a neural file without policy_net", () => TfBotReader.Read(TfBotWriter.Pack(new JsonObject
         {
             ["format"] = "tfbot/1", ["id"] = "lili.neural", ["name"] = "NEURAL", ["version"] = "1", ["modes"] = new JsonArray("versus"),
-            ["brain"] = new JsonObject { ["kind"] = "hyperfold.neural", ["version"] = 1 },
+            ["brain"] = new JsonObject { ["kind"] = "tfbots.neural", ["version"] = 1 },
         }, new Dictionary<string, byte[]>())), "policy_net");
         JsonObject Echo(int version) => new()
         {
             ["format"] = "tfbot/1", ["id"] = "lili.echo", ["name"] = "ECHO", ["version"] = "1", ["modes"] = new JsonArray("versus"),
-            ["brain"] = new JsonObject { ["kind"] = "hyperfold.echo", ["version"] = version, ["policy_net"] = new JsonObject { ["file"] = "p.hfnn" } },
+            ["brain"] = new JsonObject { ["kind"] = "tfbots.echo", ["version"] = version, ["policy_net"] = new JsonObject { ["file"] = "p.hfnn" } },
         };
         Dictionary<string, byte[]> EchoNet(int inputs, int outputs) => new() { ["p.hfnn"] = Net(new[] { inputs, 8, outputs }, false) };
         var ef = TfBotReader.Read(TfBotWriter.Pack(Echo(1), EchoNet(184, 21)));
@@ -244,7 +251,7 @@ static class Program
         Refused("a policy of 13 outputs", () => TfBotReader.Read(TfBotWriter.Pack(new JsonObject
         {
             ["format"] = "tfbot/1", ["id"] = "lili.neural", ["name"] = "NEURAL", ["version"] = "1", ["modes"] = new JsonArray("versus"),
-            ["brain"] = new JsonObject { ["kind"] = "hyperfold.neural", ["version"] = 1, ["policy_net"] = new JsonObject { ["file"] = "p.hfnn" } },
+            ["brain"] = new JsonObject { ["kind"] = "tfbots.neural", ["version"] = 1, ["policy_net"] = new JsonObject { ["file"] = "p.hfnn" } },
         }, new Dictionary<string, byte[]> { ["p.hfnn"] = Net(new[] { 334, 8, 13 }, false) })), "policy network");
         Refused("learning mode \"offline\"", () => TfBotReader.Read(With(m => m["learning"] = new JsonObject { ["mode"] = "offline" })), "learning.mode");
         Refused("keep_every 0", () => TfBotReader.Read(With(m => m["learning"] = new JsonObject { ["mode"] = "online", ["keep_every"] = 0 })), "keep_every");
@@ -456,7 +463,7 @@ static class Program
             "a shared current.tfbot is a new placed file: a new line from its identity");
     }
 
-    /// <summary>The bots the mod ships (mod/bots, written by Hyperfold's `Bot.Arena tfbot-export`) all read.</summary>
+    /// <summary>The bots the mod ships (mod/bots, written by `Bot.Arena tfbot-export`) all read.</summary>
     static void ShippedChecks()
     {
         string? dir = null;

@@ -6,7 +6,7 @@ using TowerFall;
 namespace TF.Bots;
 
 /// <summary>The buttons a bot holds for one game update. Presses (JumpPressed, ...) are derived by
-/// Hyperfold from the previous update: hold a button to keep it, release then hold to press again.
+/// TF.Bots from the previous update: hold a button to keep it, release then hold to press again.
 /// The game shoots when SHOOT is released, in the aimed direction.</summary>
 public struct BotButtons
 {
@@ -24,15 +24,14 @@ public readonly struct BotView
     public readonly Player Me;
     /// <summary>The seat (TFGame.PlayerInputs index, 0..3).</summary>
     public readonly int Index;
-    /// <summary>Engine.TimeMult: 1 at 60 updates a second (local matches, vanilla since TF.Replay left), 0.25 at TF.EX's 240/s online.</summary>
+    /// <summary>Engine.TimeMult: 1 at 60 updates a second (the game's own rate), 0.25 at 240.</summary>
     public readonly float TimeMult;
     public BotView(Level level, Player me, int index, float timeMult) { Level = level; Me = me; Index = index; TimeMult = timeMult; }
 }
 
 /// <summary>A bot's brain: one per seat, made by its <see cref="BotKind"/> when the bot takes a
-/// seat. Called once per game update during a match (never in menus: Hyperfold joins the archer
-/// selection for it). Online, only the lobby leader's device runs it; its buttons travel to the
-/// other players like a local controller's, so the other devices do not need the mod.</summary>
+/// seat. Called once per game update during a match (never in menus: TF.Bots joins the archer
+/// selection for it).</summary>
 public interface IBotBrain
 {
     /// <summary>A new round, or the archer died: forget plans in progress.</summary>
@@ -49,7 +48,7 @@ public sealed class BotKind
     public string Name { get; }
     public Func<IBotBrain> Create { get; }
     /// <summary>The model's version, at most 6 characters (shown next to the name in place of
-    /// "P1"/"P2"): Hyperfold's search bot shows the build commit's first 6 hex digits, the neural
+    /// "P1"/"P2"): TF.Bots' search bot shows the build commit's first 6 hex digits, the neural
     /// bot the first 6 hex digits of its network's SHA-256, a mod's bot what it registered ("" if none).</summary>
     public string Version => version ??= Shorten(versionOf?.Invoke() ?? "");
     /// <summary>What a player sees for this bot in place of "P1"/"P2": the leaderboard's name and "BOT"
@@ -59,16 +58,16 @@ public sealed class BotKind
     readonly Func<string>? versionOf;
     string? version;
     internal BotKind(string id, string name, Func<IBotBrain> create, Func<string>? versionOf = null) { Id = id; Name = name; Create = create; this.versionOf = versionOf; }
-    /// <summary>A search kind other than Hyperfold's own (a style, a registered <see cref="SearchBotSpec"/>):
+    /// <summary>A search kind other than TF.Bots' own (a style, a registered <see cref="SearchBotSpec"/>):
     /// what its search plays with (null: Oracle as the mod plays it, or not a search bot).</summary>
     internal TF.Bots.Core.BotSearchSetup? Search { get; init; }
     /// <summary>Its reaction time in milliseconds: what another player does is known to it only that long after it
     /// was applied in the game (BotEyes). 0: at once. Applied to search and neural bots; a brain of another mod
     /// reads the level itself, so nothing can be hidden from it.</summary>
     public int ReactionMs { get; init; }
-    /// <summary>Hyperfold's neural brain with a policy network.</summary>
+    /// <summary>TF.Bots' neural brain with a policy network.</summary>
     internal bool Neural { get; init; }
-    /// <summary>The seat menus where it can be picked (<see cref="BotModes"/>; Hyperfold's own bots: both).</summary>
+    /// <summary>The seat menus where it can be picked (<see cref="BotModes"/>; TF.Bots' own bots: both).</summary>
     public BotModes Modes { get; init; } = BotModes.Both;
 
     internal static string Shorten(string v)
@@ -78,19 +77,21 @@ public sealed class BotKind
     }
 }
 
-/// <summary>The bots Hyperfold can seat. Hyperfold's own bot is <see cref="BuiltIn"/>; a mod
+/// <summary>The bots TF.Bots can seat. TF.Bots' own bot is <see cref="BuiltIn"/>; a mod
 /// registers others from its constructor (declare TF.Bots as a dependency in meta.json).
 /// The player picks one in OPTIONS > Bot (the default of a new bot seat); a seat can play another one
 /// (<see cref="TF.Bots.Core.BotInput.Kind"/>, set by the seat menus).</summary>
 public static class BotRegistry
 {
-    /// <summary>Hyperfold's own bot (search brain, path finding, reflexes).</summary>
+    /// <summary>TF.Bots' own bot (search brain, path finding, reflexes).</summary>
+    /// <remarks>The ids beginning with <c>hyperfold.</c> date from before TF.Bots was a mod of its own. They are saved in settings and
+    /// known to other mods, so they stay; they are not the brain kinds of the files (TfBotReader).</remarks>
     public const string BuiltIn = "hyperfold.search";
-    /// <summary>Hyperfold's neural bot (Bot.Arena's trained network, TF.Bots/mod/Core/NeuralBot.Game.cs).</summary>
+    /// <summary>TF.Bots' neural bot (Bot.Arena's trained network, TF.Bots/mod/Core/NeuralBot.Game.cs).</summary>
     public const string Neural = TF.Bots.Core.NeuralBot.Id;
     static readonly List<BotKind> kinds = new()
     {
-        // User 12/12-13/12: names not after Hyperfold; the leaderboard calls the search bot Oracle.
+        // User 12/12-13/12: the search bot is called Oracle.
         new BotKind(BuiltIn, "ORACLE", () => throw new InvalidOperationException("built in"), TF.Bots.Core.BotVersion.BuildCommit),
     };
     // Preserve the original embedded policy for saved seats and diagnostic replays only.
@@ -112,7 +113,7 @@ public static class BotRegistry
     /// <summary>A kind by id (null when none is registered under it).</summary>
     public static BotKind? Find(string? id) => id == Neural ? legacyPolicy : id == Coop.Id ? Coop : kinds.Find(k => k.Id == id);
 
-    /// <summary>The search kinds (Hyperfold's own bot and its styles) play inside BotInput; the others through their brain.</summary>
+    /// <summary>The search kinds (TF.Bots' own bot and its styles) play inside BotInput; the others through their brain.</summary>
     public static bool IsSearch(BotKind kind) => kind.Id == BuiltIn || kind.Search != null;
 
     public static IReadOnlyList<BotKind> All => kinds;
@@ -131,7 +132,7 @@ public static class BotRegistry
         return Add(new BotKind(Checked(id), Shown(id, name), create, () => v) { Modes = Modes(modes) });
     }
 
-    /// <summary>Adds a search bot described by data (TF.Bots: a .tfbot of brain hyperfold.search): Hyperfold's
+    /// <summary>Adds a search bot described by data (TF.Bots: a .tfbot of brain tfbots.search): TF.Bots'
     /// search with <paramref name="spec"/>'s weights, value network and models, played inside BotInput as
     /// Oracle is. Throws ArgumentException for an unknown weight, a value out of its range or a network
     /// that is not a value network.</summary>
@@ -143,7 +144,7 @@ public static class BotRegistry
         return Add(new BotKind(Checked(id), Shown(id, name), () => throw new InvalidOperationException("a search kind plays inside BotInput"), () => v) { Search = setup, Modes = Modes(modes), ReactionMs = Reaction(spec.ReactionMs) });
     }
 
-    /// <summary>Adds a neural bot described by data (TF.Bots: a .tfbot of brain hyperfold.neural): Hyperfold's
+    /// <summary>Adds a neural bot described by data (TF.Bots: a .tfbot of brain tfbots.neural): TF.Bots'
     /// neural brain with the policy network <paramref name="policyNet"/> (HFNN bytes). Throws ArgumentException
     /// when the network is not a policy the brain can play (its observation size, 12 or 16 outputs).</summary>
     public static BotKind RegisterNeural(string id, string name, string version, byte[] policyNet, BotModes modes = BotModes.Both, int reactionMs = 0)
@@ -157,7 +158,7 @@ public static class BotRegistry
         return Add(new BotKind(Checked(id), Shown(id, name), () => new TF.Bots.Core.NeuralBot(net, reactionMs), () => v) { Modes = Modes(modes), ReactionMs = Reaction(reactionMs), Neural = true });
     }
 
-    /// <summary>Adds a bot that imitates a player (TF.Bots: a .tfbot of brain hyperfold.echo): <paramref name="net"/>
+    /// <summary>Adds a bot that imitates a player (TF.Bots: a .tfbot of brain tfbots.echo): <paramref name="net"/>
     /// as <see cref="TF.Bots.Core.EchoBot"/> reads it. Throws ArgumentException for another network.</summary>
     public static BotKind RegisterEcho(string id, string name, string version, byte[] net, BotModes modes = BotModes.Versus, int reactionMs = 0)
     {
@@ -176,11 +177,11 @@ public static class BotRegistry
     /// when none is registered under <paramref name="id"/>. A seat playing it falls back to OPTIONS' bot.</summary>
     public static bool Unregister(string id)
     {
-        if (id == BuiltIn || id == Neural || Array.Exists(Styles, s => s.Id == id)) throw new ArgumentException("id taken by Hyperfold's own bot");
+        if (id == BuiltIn || id == Neural || Array.Exists(Styles, s => s.Id == id)) throw new ArgumentException("id taken by TF.Bots' own bot");
         int at = kinds.FindIndex(k => k.Id == id);
         if (at < 0) return false;
         kinds.RemoveAt(at);
-        Console.WriteLine($"[Hyperfold] bot unregistered: {id}");
+        Console.WriteLine($"[TF.Bots] bot unregistered: {id}");
         return true;
     }
 
@@ -191,7 +192,7 @@ public static class BotRegistry
     internal static void RaiseListing()
     {
         try { Listing?.Invoke(); }
-        catch (Exception e) { Console.WriteLine("[Hyperfold] bot listing: " + e.Message); }
+        catch (Exception e) { Console.WriteLine("[TF.Bots] bot listing: " + e.Message); }
     }
 
     /// <summary>The kinds a seat menu of <paramref name="mode"/> lists (Versus or Coop).</summary>
@@ -200,7 +201,7 @@ public static class BotRegistry
     static string Checked(string id)
     {
         if (string.IsNullOrWhiteSpace(id)) throw new ArgumentException("id");
-        if (id == BuiltIn || id == Neural || Array.Exists(Styles, s => s.Id == id)) throw new ArgumentException("id taken by Hyperfold's own bot");
+        if (id == BuiltIn || id == Neural || Array.Exists(Styles, s => s.Id == id)) throw new ArgumentException("id taken by TF.Bots' own bot");
         return id;
     }
 
@@ -212,17 +213,17 @@ public static class BotRegistry
     {
         int at = kinds.FindIndex(k => k.Id == kind.Id);
         if (at >= 0) kinds[at] = kind; else kinds.Add(kind);
-        Console.WriteLine($"[Hyperfold] bot registered: {kind.Id} ({kind.Name})");
+        Console.WriteLine($"[TF.Bots] bot registered: {kind.Id} ({kind.Name})");
         return kind;
     }
 
-    /// <summary>The kind picked in OPTIONS (Hyperfold's own when the saved id is not registered).</summary>
+    /// <summary>The kind picked in OPTIONS (TF.Bots' own when the saved id is not registered).</summary>
     public static BotKind Selected
     {
         get
         {
-            // Tests only (page ?preview=<kind id>): this kind plays, whatever OPTIONS says.
-            string? forced = Environment.GetEnvironmentVariable("HYPERFOLD_PREVIEW");
+            // Tests only (TFBOTS_PREVIEW=<kind id>): this kind plays, whatever OPTIONS says.
+            string? forced = Environment.GetEnvironmentVariable("TFBOTS_PREVIEW");
             string id = forced is { Length: > 0 } ? forced : BotHost.SelectedId() ?? BuiltIn;
             return Find(id) ?? kinds[0];
         }

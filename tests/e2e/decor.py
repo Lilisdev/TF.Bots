@@ -76,7 +76,7 @@ def play(args, build, label):
         (work / 'level.xml').write_text(level())
         run.settings(work, {'Kind': args.bot})
         text = run.run_game(args, work / 'game', work / 'launcher', work / 'game.log', args.seconds,
-                            {'E2E_DECOR': str(work / 'level.xml'), 'E2E_ROUNDS': str(args.rounds), 'HYPERFOLD_BOT_CHECK': '1'})
+                            {'E2E_DECOR': str(work / 'level.xml'), 'E2E_ROUNDS': str(args.rounds), 'TFBOTS_BOT_CHECK': '1'})
         shutil.copy2(work / 'game.log', f'decor-{label}.log')
     finally:
         shutil.rmtree(work, ignore_errors=True)

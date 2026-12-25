@@ -254,7 +254,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
         if (left < chase.Nearest - 6f) { chase.Nearest = left; chase.Spent = 0; }
         else if (chase.Spent > 240)
         {
-            Console.WriteLine($"[Hyperfold] co-op bot P{me.PlayerIndex + 1}: gives up {kind} {to.X:0},{to.Y:0} from {me.X:0},{me.Y:0}");
+            Console.WriteLine($"[TF.Bots] co-op bot P{me.PlayerIndex + 1}: gives up {kind} {to.X:0},{to.Y:0} from {me.X:0},{me.Y:0}");
             given.Add((to, now + 600)); chases.Remove(chase);
         }
         return best;
@@ -309,7 +309,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
         if (sinceLog >= 60)
         {
             sinceLog = 0;
-            Console.WriteLine($"[Hyperfold] co-op bot P{me.PlayerIndex + 1}: {current} = {best:0}, at {me.X:0},{me.Y:0} arrows {me.Arrows.Count}, monsters and blows {foes.Count}, goal {why} {goal?.X:0},{goal?.Y:0}, shots {shots}, goal changes {changes}, worst plan {worstMs:0.0} ms"); worstMs = 0; changes = 0;
+            Console.WriteLine($"[TF.Bots] co-op bot P{me.PlayerIndex + 1}: {current} = {best:0}, at {me.X:0},{me.Y:0} arrows {me.Arrows.Count}, monsters and blows {foes.Count}, goal {why} {goal?.X:0},{goal?.Y:0}, shots {shots}, goal changes {changes}, worst plan {worstMs:0.0} ms"); worstMs = 0; changes = 0;
         }
     }
 }

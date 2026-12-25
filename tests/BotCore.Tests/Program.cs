@@ -173,7 +173,10 @@ static class Program
     // ------------------------------------------------------------ the search
     static BotSearch Search(BotWorld w, in SimArcher me, Action<BotSearch>? add = null)
     {
-        var s = new BotSearch { ModelsWalls = true, Macros = BotMacro.WithAerial(BotMacro.Aerial.None, walls: true), NodeBudget = 100000 };
+        return Again(new BotSearch { ModelsWalls = true, Macros = BotMacro.WithAerial(BotMacro.Aerial.None, walls: true), NodeBudget = 100000 }, w, me, add);
+    }
+    static BotSearch Again(BotSearch s, BotWorld w, in SimArcher me, Action<BotSearch>? add = null)
+    {
         s.Begin(w, me); s.Seat = 0; add?.Invoke(s);
         s.Run(false, false, null, 0, null);
         return s;
@@ -190,10 +193,10 @@ static class Program
         var w = Room(); var p = new Vector2[H];
         var calm = Judge(Search(w, Standing(140)));
         Check(calm.idleDeath == BotSearch.H, "the search: standing still is safe in an empty room");
-        var ball = Judge(Search(w, Standing(140), s => { BotMotion.Constant(new Vector2(60, 222), new Vector2(4f, 0f), p); s.Hazards.Add(HazardKind.Deadly, p, -7f, -7f, 7f, 7f); }));
+        var used = Search(w, Standing(140), s => { BotMotion.Constant(new Vector2(60, 222), new Vector2(4f, 0f), p); s.Hazards.Add(HazardKind.Deadly, p, -7f, -7f, 7f, 7f); }); var ball = Judge(used);
         Check(ball.idleDeath < BotSearch.H && ball.bestDeath == BotSearch.H, $"the search: a ball arrives, it does not stand still (idle dies at {ball.idleDeath}, the best line {ball.bestDeath})");
-        var again = Judge(Search(w, Standing(140)));
-        Check(again.idle == calm.idle, "the search: Begin forgets the last level's dangers");
+        var again = Judge(Again(used, w, Standing(140)));
+        Check(again.idle == calm.idle && again.idleDeath == BotSearch.H, "the search: Begin forgets the last level's dangers");
         // The 17th block falls on the archer: the 16 before it are far away.
         w = Room(); for (int k = 0; k < 16; k++) w.AddMover(Still(10 * k, 20), 0f, 0f, 10f, 10f);
         BotMotion.Constant(new Vector2(130, 130), new Vector2(0f, 4f), p); w.AddMover(p, 0f, 0f, 20f, 20f);

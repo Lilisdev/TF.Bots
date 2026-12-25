@@ -48,7 +48,7 @@ internal sealed partial class BotBrain
         search.Prepare(level, me);
         Ask(goTo(), Seed(level, me, index, search.Sight), index);
         readMs = Ms(from);
-        if (LogPlans && readMs >= SlowMs) Console.WriteLine(FormattableString.Invariant($"[Hyperfold] bot ahead P{index + 1}: reading the level held the game {readMs:0.0} ms, frame {(int)level.FrameCounter}"));
+        if (LogPlans && readMs >= SlowMs) Console.WriteLine(FormattableString.Invariant($"[TF.Bots] bot ahead P{index + 1}: reading the level held the game {readMs:0.0} ms, frame {(int)level.FrameCounter}"));
     }
 
     bool warming; int warmed;
@@ -73,12 +73,12 @@ internal sealed partial class BotBrain
         {
             waitedMs = work?.Wait() ?? 0; started = false; worstWaitMs = Math.Max(worstWaitMs, waitedMs);
             double planMs = watch.Elapsed.TotalMilliseconds;
-            if (LogPlans && (waitedMs >= SlowMs || planMs >= SlowMs || readMs >= SlowMs)) Console.WriteLine(FormattableString.Invariant($"[Hyperfold] bot slow plan P{seat + 1}: round {askedRound + 1} frame {askedFrame}, game waited {waitedMs:0.0} ms, read {readMs:0.0} ms, started after {wokeMs:0.0} ms, search {planMs:0.0} ms, nodes {search.Nodes}, collections {GC.CollectionCount(0) - gc0}/{GC.CollectionCount(1) - gc1}/{GC.CollectionCount(2) - gc2}"));
+            if (LogPlans && (waitedMs >= SlowMs || planMs >= SlowMs || readMs >= SlowMs)) Console.WriteLine(FormattableString.Invariant($"[TF.Bots] bot slow plan P{seat + 1}: round {askedRound + 1} frame {askedFrame}, game waited {waitedMs:0.0} ms, read {readMs:0.0} ms, started after {wokeMs:0.0} ms, search {planMs:0.0} ms, nodes {search.Nodes}, collections {GC.CollectionCount(0) - gc0}/{GC.CollectionCount(1) - gc1}/{GC.CollectionCount(2) - gc2}"));
             if (BotWork.Checks) CheckAgain();
             if (BotWork.Budget) Spare(planMs);
             bool says = LogPlans && sinceLog >= 60;
             Pick(seed, seat);
-            if (says && work != null) { Console.WriteLine($"[Hyperfold] bot plan P{seat + 1}: made on another thread, the game waited {worstWaitMs:0.0} ms at most"); worstWaitMs = 0; }
+            if (says && work != null) { Console.WriteLine($"[TF.Bots] bot plan P{seat + 1}: made on another thread, the game waited {worstWaitMs:0.0} ms at most"); worstWaitMs = 0; }
         }
         return Advance();
     }
@@ -89,14 +89,14 @@ internal sealed partial class BotBrain
 
     /// <summary>A time budget (BotWork.Budget): as many frames between plans, 1 to 4, as keep the search under BudgetMs a frame.
     /// Not fewer nodes a plan: the candidates cut first would be the last listed, the shots. A new arrow is still planned for
-    /// at once. Online only the device that has the bot plans, the others play its buttons: they stay in step.</summary>
+    /// at once.</summary>
     void Spare(double planMs)
     {
         usualMs += (planMs - usualMs) * 0.1;
         int every = Math.Clamp((int)Math.Ceiling(usualMs / BudgetMs), 1, 4);
         if (every == ReplanEvery) return;
         ReplanEvery = every;
-        if (LogPlans) Console.WriteLine(FormattableString.Invariant($"[Hyperfold] bot budget P{seat + 1}: a plan every {every} frames ({usualMs:0.0} ms a plan)"));
+        if (LogPlans) Console.WriteLine(FormattableString.Invariant($"[TF.Bots] bot budget P{seat + 1}: a plan every {every} frames ({usualMs:0.0} ms a plan)"));
     }
 
     /// <summary>Leaves the plan started, if any (another level, or no archer to play it). With <see cref="Lead"/> it ends by itself, unread.</summary>
@@ -106,7 +106,7 @@ internal sealed partial class BotBrain
         started = false;
     }
 
-    // Tests (?preview=botcheck): the same search again on the game's thread must give the same scores.
+    // Tests (TFBOTS_PREVIEW=botcheck): the same search again on the game's thread must give the same scores.
     float[]? first; static int same, different;
     void CheckAgain()
     {
@@ -115,7 +115,7 @@ internal sealed partial class BotBrain
         search.Prepared(); Run(); bool ok = search.CandCount == n && search.Nodes == nodes;
         for (int c = 0; ok && c < n; c++) ok = BitConverter.SingleToInt32Bits(first[c]) == BitConverter.SingleToInt32Bits(search.Searched[c] ? search.Score[c] : float.NaN);
         if (ok) same++; else different++;
-        if ((same + different) % 120 == 0 || !ok && different < 10) Console.WriteLine($"[Hyperfold] bot plan check: {same} the same, {different} different");
+        if ((same + different) % 120 == 0 || !ok && different < 10) Console.WriteLine($"[TF.Bots] bot plan check: {same} the same, {different} different");
     }
 
     /// <summary>Changes when a flying arrow appears or disappears (a new threat replans at once).</summary>

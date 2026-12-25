@@ -12,7 +12,7 @@ namespace TF.Bots.Core;
 /// (an arrow that will hit it → shoot it down if a shot can meet it in time, else dodge just
 /// before it lands: a dodging archer catches it), then the search brain (BotBrain) at 60 steps a
 /// second; the older rules (kill shot, path steering) only when the game runs at another rate. Only the level's state is
-/// read (no clock, no own random): every page computes the same buttons.</summary>
+/// read (no clock, no own random): the same level gives the same buttons.</summary>
 public sealed class BotInput : PlayerInput
 {
     readonly Subtexture icon;
@@ -65,7 +65,7 @@ public sealed class BotInput : PlayerInput
     }
 
     // A press held for one whole frame every `every` frames: the same answer to every read in the
-    // frame (TF.EX reads CONFIRM before the game does; counting reads made the game miss it, 08/12).
+    // frame (CONFIRM may be read before the game does; counting reads made the game miss it, 08/12).
     float pulseFrame = -1f;
     bool Pulse(int every, int at)
     {
@@ -76,7 +76,7 @@ public sealed class BotInput : PlayerInput
 
     public override bool MenuConfirm => JoinPulse();
 
-    // Online lobby (LobbyBots): a taken archer → step right until a free one, then join (lock).
+    // A taken archer → step right until a free one, then join (lock).
     bool RightPulse()
     {
         if (TFGame.Instance?.Scene is not MainMenu menu || menu.State != MainMenu.MenuState.Rollcall) return false;
@@ -139,9 +139,9 @@ public sealed class BotInput : PlayerInput
     public override Subtexture RightIcon => Stick;
     public override bool Attached => true;
     public override string Name => "BOT";
-    public override string ID => "HYPERFOLD-BOT";
+    public override string ID => "TF.BOTS";
 
-    // The game reads a controller more than once per update (TF.EX records the inputs too): the
+    // The game reads a controller more than once per update (a mod may read it too): the
     // bot decides once per update (the scene's frame counter) and gives the same state to each read.
     float stampFrame = float.NaN;
     object? stampScene;
@@ -149,14 +149,10 @@ public sealed class BotInput : PlayerInput
 
     public override InputState GetState()
     {
-        if (BotReplay.Watching && TFGame.Instance?.Scene is Level) { DropAhead(); return BotReplay.Recorded(Index); }
-        // Online (a lobby bot, LobbyBots): as TF.EX does for a local controller, the bot's buttons
-        // are this device's input for its seat, and the game plays the synced input of the frame.
+        // A host mod carries this match (BotHost.Configure): it takes the bot's buttons and gives the ones to play.
         if (BotHost.InMatch())
         {
-            // TF.EX's instant replay re-runs hundreds of frames in one update at a round's end, and a
-            // rollback re-runs a few: their inputs are the recorded ones, so the bot does not think
-            // then (10/12: two searches per re-run frame froze both pages 15 to 150 s).
+            // Frames it plays again have their buttons already: the bot does not think then.
             if (BotHost.Replaying()) return BotHost.Synced(this, cachedState);
             return BotHost.Feed(this, Decided());
         }
@@ -171,7 +167,7 @@ public sealed class BotInput : PlayerInput
     InputState Decided()
     {
         var scene = TFGame.Instance?.Scene;
-        // The scene's FrameCounter moves at the start of Scene.Update, between TF.EX's read and
+        // The scene's FrameCounter moves at the start of Scene.Update, between an earlier read and
         // the player's: use a tick that moves only after each Level.Update instead.
         float frame = BotDeaths.UpdateTick;
         if (ReferenceEquals(scene, stampScene) && frame == stampFrame) return cachedState;
@@ -183,8 +179,7 @@ public sealed class BotInput : PlayerInput
         return cachedState;
     }
 
-    // The next decision, started as soon as an update is over (BotWork): from the same state as online, where the buttons
-    // are asked for before the update. Kept until the game reads it (a pause, a freeze); left when the level changes.
+    // The next decision, started as soon as an update is over (BotWork): from the level as the update left it. Kept until the game reads it (a pause, a freeze); left when the level changes.
     Level? aheadOf;
     int readTick = -1;
     bool starting, waiting;
@@ -192,7 +187,7 @@ public sealed class BotInput : PlayerInput
     /// <summary>The level's update is over (BotDeaths): the search bots' next decision starts.</summary>
     internal void Ahead(Level level)
     {
-        if (!BotWork.Early || !ReferenceEquals(TFGame.Instance?.Scene, level) || BotHost.Replaying() || BotReplay.Watching) return;
+        if (!BotWork.Early || !ReferenceEquals(TFGame.Instance?.Scene, level) || BotHost.Replaying()) return;
         // Only after an update that read the last decision: nothing is thought twice for one frame.
         if (readTick != BotDeaths.UpdateTick - 1 || CoopBrain.Plays(level) || !TF.Bots.BotRegistry.IsSearch(Kind)) return;
         DropAhead();
@@ -212,7 +207,7 @@ public sealed class BotInput : PlayerInput
         catch (Exception e) { Say(e); brain.Interrupt(); held = null; frameAccum = 0f; }
     }
 
-    static void Say(Exception e) { if (!failed) Console.WriteLine("[Hyperfold] bot: " + e); failed = true; }
+    static void Say(Exception e) { if (!failed) Console.WriteLine("[TF.Bots] bot: " + e); failed = true; }
 
     void Hold(SimInput b)
     {
@@ -221,13 +216,12 @@ public sealed class BotInput : PlayerInput
     }
 
     // Simulated ping (OPTIONS > BOT PING, user 09/12): the bot's buttons reach its archer that many
-    // frames later, as a human's do online. Bot.Arena trains with the same delay (Arena.Settings.Ping).
+    // frames later. Bot.Arena trains with the same delay (Arena.Settings.Ping).
     InputState[] late = Array.Empty<InputState>();
     int lateAt;
     InputState Late(InputState now, bool newScene)
     {
-        // User 13/12: a bot loaded in LOCAL play is synchronous, no fake netplay (the setting is a
-        // simulated delay, off by default). Online the netplay engine already delays every seat.
+        // Off by default: a bot plays at once. A host mod's match has its own delay.
         int frames = BotHost.InMatch() ? 0 : BotHost.Delay();
         if (frames <= 0) { lateCount = 0; lastDue = now; return now; }
         if (late.Length != frames || newScene) { late = new InputState[frames]; lateAt = 0; lastDue = default; }
@@ -265,9 +259,9 @@ public sealed class BotInput : PlayerInput
         // A bot added by another mod (BotRegistry): its brain decides in a match.
         // Quest and Dark World: one bot, whatever the seat was given (user, 22/12: it "cannot be chosen").
         var kind = TFGame.Instance?.Scene is Level l && CoopBrain.Plays(l) ? TF.Bots.BotRegistry.Coop : Kind;
-        // Seated for co-op, then the lobby changed to Versus: that brain knows no archer.
+        // Seated for co-op, then the match is a Versus one: that brain knows no archer.
         if (ReferenceEquals(kind, TF.Bots.BotRegistry.Coop) && TFGame.Instance?.Scene is Level v && !CoopBrain.Plays(v)) kind = TF.Bots.BotRegistry.Selected;
-        if (TFGame.Instance?.Scene is Level && ReactionMs != saidReaction) { saidReaction = ReactionMs; Console.WriteLine($"[Hyperfold] bot P{Index + 1} {kind.Name} plays with a reaction time of {ReactionMs} ms"); }
+        if (TFGame.Instance?.Scene is Level && ReactionMs != saidReaction) { saidReaction = ReactionMs; Console.WriteLine($"[TF.Bots] bot P{Index + 1} {kind.Name} plays with a reaction time of {ReactionMs} ms"); }
         // A search style or a registered search bot: the same search with its weights, value network and models.
         if (!brain.Busy) (kind.Search ?? BotSearchSetup.Mod).Apply(brain.Search);
         // Without another core a plan can only be made while the game waits: as before.
@@ -276,17 +270,17 @@ public sealed class BotInput : PlayerInput
         if (!TF.Bots.BotRegistry.IsSearch(kind))
         {
             try { if (External(kind)) return; }
-            catch (Exception e) { if (!failedExternal) Console.WriteLine($"[Hyperfold] bot {kind.Id}: " + e); failedExternal = true; }
+            catch (Exception e) { if (!failedExternal) Console.WriteLine($"[TF.Bots] bot {kind.Id}: " + e); failedExternal = true; }
         }
         try { Think(); }
-        catch (Exception e) { if (!failed) Console.WriteLine("[Hyperfold] bot: " + e); failed = true; }
+        catch (Exception e) { if (!failed) Console.WriteLine("[TF.Bots] bot: " + e); failed = true; }
         if (!brainUsed) { brain.Interrupt(); held = null; frameAccum = 0f; }
     }
 
     InputState Pressed()
     {
         // One line a press, whatever decided it (search, reflex or network): the tests count them.
-        if (shoot && !prevShoot) Console.WriteLine($"[Hyperfold] bot P{Index + 1} presses SHOOT");
+        if (shoot && !prevShoot) Console.WriteLine($"[TF.Bots] bot P{Index + 1} presses SHOOT");
         return new InputState
         {
             MoveX = moveX, MoveY = moveY, AimAxis = aim,
@@ -319,7 +313,7 @@ public sealed class BotInput : PlayerInput
         moveX = Math.Sign(b.MoveX); moveY = Math.Sign(b.MoveY); aim = b.Aim;
         jump = b.Jump; shoot = b.Shoot; dodge = b.Dodge;
         pressAgain = external is NovaBot { NewFrame: true };
-        if (externalLog++ % 120 == 0) Console.WriteLine($"[Hyperfold] bot {kind.Id} P{Index + 1}: at {me.X:0},{me.Y:0} move {moveX},{moveY} jump {jump} shoot {shoot} dodge {dodge}");
+        if (externalLog++ % 120 == 0) Console.WriteLine($"[TF.Bots] bot {kind.Id} P{Index + 1}: at {me.X:0},{me.Y:0} move {moveX},{moveY} jump {jump} shoot {shoot} dodge {dodge}");
         return true;
     }
     static readonly Vector2[] Directions =
@@ -398,8 +392,8 @@ public sealed class BotInput : PlayerInput
         {
             thinkLevel = level; thinkMe = me; brainUsed = true;
             goToStep ??= () => PathMacro(thinkLevel!, thinkMe!, Goal(thinkLevel!, thinkMe!));
-            // The brain counts in whole 60 Hz frames. Local play and our servers step at 60/s
-            // (TimeMult 1); TF.EX's 240/s (TimeMult 0.25) is handled too: it plans once per whole frame and its buttons are held over the frame's steps
+            // The brain counts in whole 60 Hz frames. The game steps at 60/s
+            // (TimeMult 1); 240/s (TimeMult 0.25) is handled too: it plans once per whole frame and its buttons are held over the frame's steps
             // (a press is a press on the first step only, as for a player holding a button).
             // TowerFall's variable step (Engine: IsFixedTimeStep false) gives TimeMult 0.98-1.008 in
             // the browser and on desktop, never exactly 1: up to 5 % short of a whole frame still plans.
@@ -417,7 +411,7 @@ public sealed class BotInput : PlayerInput
                 int delay = (int)Math.Round((BotHost.InMatch() ? BotHost.InputDelay() : BotHost.Delay()) * tm);
                 if (brain.Lead >= 0)
                 {
-                    // Online the buttons read during an update are sent at the next one: one frame more under way.
+                    // A host mod plays them at the next update: one frame more under way.
                     if (BotHost.InMatch()) delay = (int)Math.Round((BotHost.InputDelay() + 1) * tm);
                     brain.StartAhead(level, me, Index, delay, goToStep);
                     if (starting) waiting = true; else Hold(brain.Take());
@@ -588,7 +582,7 @@ public sealed class BotInput : PlayerInput
     {
         if (!me.OnGround) return null;
         // The exact platform planner once its graph of the level is made (2 000 simulated
-        // frames of it per plan, a count: every page in lockstep makes the same graph).
+        // frames of it per plan, a count: the same level gives the same graph).
         if (BotPlatform.Enabled && BotPlatform.For(level).NavMacro(BotSearch.Snapshot(me), goal, 2000) is BotMacro planned) return planned;
         Point from = BotPaths.CellOf(me.Position), to = BotPaths.CellOf(goal);
         if (!ReferenceEquals(level, stepLevel) || from != stepFrom || to != stepGoal)
@@ -730,7 +724,7 @@ public sealed class BotInput : PlayerInput
         if (!ReferenceEquals(timed, paths))
         {
             timed = paths;
-            Console.WriteLine($"[Hyperfold] bot map: {map.Cells.Length} cells, travel times ready in {System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds:0.0} ms");
+            Console.WriteLine($"[TF.Bots] bot map: {map.Cells.Length} cells, travel times ready in {System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds:0.0} ms");
         }
         int pick = BotStrategy.Contested(map, me.Position, foe.Position, at, all, at.Length);
         return pick < 0 ? null : chests[pick];
@@ -780,26 +774,24 @@ public sealed class BotInput : PlayerInput
     int logged;
     void Log(string what)
     {
-        if (logged++ < 300) Console.WriteLine("[Hyperfold] bot P" + (Index + 1) + ": " + what);
+        if (logged++ < 300) Console.WriteLine("[TF.Bots] bot P" + (Index + 1) + ": " + what);
     }
 }
 
-/// <summary>The lobby bot in an online match: the netplay engine's lockstep sends its buttons like a
-/// controller's. Every netplay call goes through <see cref="BotNetplay"/> (no netplay engine type here).</summary>
-/// <summary>HYPERFOLD_BOT=1 (tests): player 2 is the bot, after TowerFall assigns its
+/// <summary>TFBOTS_BOT=1 (tests): player 2 is the bot, after TowerFall assigns its
 /// controllers (and the touch pad, AssignTouchInput, which runs first or after: both keep it).</summary>
 [HarmonyPatch(typeof(PlayerInput), nameof(PlayerInput.AssignInputs))]
 [HarmonyPriority(Priority.Last)]
 internal static class AssignBotInput
 {
-    internal static readonly bool On = Environment.GetEnvironmentVariable("HYPERFOLD_BOT") == "1";
+    internal static readonly bool On = Environment.GetEnvironmentVariable("TFBOTS_BOT") == "1";
 
     static void Postfix()
     {
         // Runs on TowerFall's loading thread at start-up: an exception there leaves the menu on
         // "Loading" for ever, so it is caught and logged.
         try { Assign(); }
-        catch (Exception e) { Console.WriteLine("[Hyperfold] bot: " + e.ToString().Replace("\n", " | ")); }
+        catch (Exception e) { Console.WriteLine("[TF.Bots] bot: " + e.ToString().Replace("\n", " | ")); }
     }
 
     static void Assign()
@@ -807,23 +799,19 @@ internal static class AssignBotInput
         if (TFGame.PlayerInputs == null || TFGame.PlayerInputs.Length < 2) return;
         if (!On)
         {
-            if (BotHost.Managed || TfBotsMod.NetworkModLoaded || TFGame.PlayerInputs[1] != null) return;
+            if (BotHost.Managed || TFGame.PlayerInputs[1] != null) return;
             if (BotHost.SelectedId() is not string id || BotRegistry.Find(id) is not { } kind || !kind.Modes.HasFlag(BotModes.Versus)) return;
             TFGame.PlayerInputs[1] = new BotInput(id);
             return;
         }
-        // Never online (review 06/12): the bot keeps state between updates that TF.State does
-        // not save, so a rollback or a synctest would replay it wrong and the match desyncs.
-        // Lockstep bot seats come later (docs/bot.md); until then the bot is local play only.
-        if (BotHost.OnlineNow()) { Console.WriteLine("[Hyperfold] bot: not online"); return; }
         TFGame.PlayerInputs[1] = new BotInput();
-        Console.WriteLine("[Hyperfold] bot: player 2 is the bot");
+        Console.WriteLine("[TF.Bots] bot: player 2 is the bot");
     }
 
 
 }
 
-/// <summary>Deaths in a level, for the bot's tests (HYPERFOLD_BOT=1).</summary>
+/// <summary>Deaths in a level, for the bot's tests (TFBOTS_BOT=1).</summary>
 [HarmonyPatch(typeof(Level), nameof(Level.Update))]
 internal static class BotDeaths
 {
@@ -831,22 +819,22 @@ internal static class BotDeaths
 
     static int fired;
     static float fireClock;
-    static readonly bool fire = Environment.GetEnvironmentVariable("HYPERFOLD_BOT_FIRE") == "1";
+    static readonly bool fire = Environment.GetEnvironmentVariable("TFBOTS_BOT_FIRE") == "1";
 
     internal static int UpdateTick;
     static bool noteFailed;
 
-    // Last: TF.Replay records the buttons of the update just played in its own postfix, before UpdateTick moves on to the next ones.
+    // Last: other postfixes still read the buttons of the update just played.
     [HarmonyPriority(Priority.Last)]
     static void Postfix(Level __instance)
     {
         UpdateTick++;
         try { BotSight.Note(__instance); }
-        catch (Exception e) { if (!noteFailed) Console.WriteLine("[Hyperfold] bot sight: " + e); noteFailed = true; }
+        catch (Exception e) { if (!noteFailed) Console.WriteLine("[TF.Bots] bot sight: " + e); noteFailed = true; }
         if (TFGame.PlayerInputs is { } seats)
             foreach (var input in seats) (input as BotInput)?.Ahead(__instance);
         if (!AssignBotInput.On) return;
-        // HYPERFOLD_BOT_FIRE=1 (tests): every 4 s of play, P1 "shoots" an arrow at the bot from 80 px
+        // TFBOTS_BOT_FIRE=1 (tests): every 4 s of play, P1 "shoots" an arrow at the bot from 80 px
         // away, alternating sides, to measure the parry and the dodge.
         if (fire && !__instance.Frozen && __instance.GetPlayer(1) is Player bot && !bot.Dead && __instance.GetPlayer(0) is Player p1 && !p1.Dead)
         {
@@ -858,14 +846,14 @@ internal static class BotDeaths
                 var from = bot.Position + new Vector2(80f * side, -1f);
                 var arrow = Arrow.Create(ArrowTypes.Normal, p1, from, side > 0 ? (float)Math.PI : 0f);
                 __instance.Add(arrow);
-                Console.WriteLine($"[Hyperfold] bot test: fire {fired} from {from.X:0},{from.Y:0}");
+                Console.WriteLine($"[TF.Bots] bot test: fire {fired} from {from.X:0},{from.Y:0}");
             }
         }
         for (int i = 0; i < 4; i++)
         {
             var p = __instance.GetPlayer(i);
             bool alive = p != null && !p.Dead;
-            if (!alive && wasAlive[i]) Console.WriteLine("[Hyperfold] bot test: P" + (i + 1) + " died");
+            if (!alive && wasAlive[i]) Console.WriteLine("[TF.Bots] bot test: P" + (i + 1) + " died");
             wasAlive[i] = alive;
         }
     }
