@@ -1,9 +1,7 @@
 using System;
 using System.Collections.Generic;
-#if HF_ARENA
 using System.Runtime.CompilerServices;
 using System.Runtime.Intrinsics;
-#endif
 #if !HF_ARENA
 using Microsoft.Xna.Framework;
 #endif
@@ -881,8 +879,7 @@ internal sealed partial class BotSearch
         bool[] myDodging = mine.Dodging, foeDodging = foe.Dodging;
         const float HalfW = BotWorld.Width / 2f, HalfH = BotWorld.Height / 2f;
         bool ended = false, tinks = P.Tink > 0f && myFrom < H && foeFrom < H;
-#if HF_ARENA
-        // Bot.Arena (native): only the frames where something can happen are visited, in order
+        // Only the frames where something can happen are visited, in order
         // (NearFrames: a shot in flight within reach of the other body, the bodies within 8 px
         // across for stomps); every other frame of the loop below changed nothing. meDie and
         // foeDie only move at a death, which ends the loop: the frames run up to `end`, and `t`
@@ -897,11 +894,6 @@ internal sealed partial class BotSearch
         for (; visit != 0; visit &= visit - 1)
         {
             t = System.Numerics.BitOperations.TrailingZeroCount(visit);
-#else
-        // Once either archer is dead nothing more can happen between them.
-        for (; t < to && t < meDie && t < foeDie; t++)
-        {
-#endif
             // The two shots meet: both fall.
             if (tinks && t > myFrom && t > foeFrom && !myShotGone && !foeShotGone && myAlive[t] && foeAlive[t] && ArrowsMeet(myShot[t - 1], myShot[t], foeShot[t - 1], foeShot[t])) { myShotGone = foeShotGone = true; score += P.Tink; }
             if (t >= myFrom && t < myTo && !myShotGone && myAlive[t] && !foe.Frozen(t))
@@ -953,9 +945,7 @@ internal sealed partial class BotSearch
                 if (BotSim.Stomps(fx, fy, foeVy, mx, my, myVy)) { meDie = t; ended = true; break; }
             }
         }
-#if HF_ARENA
         if (!ended) t = Math.Max(from, end);
-#endif
         if (ModelsBlasts) ShotBlasts(mine, foe, ref meDie, ref foeDie, myShotGone, foeShotGone);
         if (mine.BrambleAt < H || foe.BrambleAt < H) ShotBrambles(mine, foe, ref meDie, ref foeDie, myShotGone, foeShotGone);
         if (foe.ShotKind == ArrowKind.Trigger) ShotTriggers(mine, foe, ref meDie, ref foeDie, foeShotGone);
@@ -964,7 +954,6 @@ internal sealed partial class BotSearch
         Nodes += pairFrames / PairFramesPerNode; pairFrames %= PairFramesPerNode;
     }
 
-#if HF_ARENA
     /// <summary>Frames <paramref name="lo"/>..<paramref name="hi"/> - 1 of the horizon as bits (none when empty).</summary>
     static uint FrameBits(int lo, int hi)
     {
@@ -1010,6 +999,26 @@ internal sealed partial class BotSearch
                 }
                 bits |= ((m & 1u) | ((m >> 1) & 2u) | ((m >> 2) & 4u) | ((m >> 3) & 8u)) << t;
             }
+        else if (Vector128.IsHardwareAccelerated)
+        {
+            // The browser: two frames a step.
+            Vector128<float> size = Vector128.Create(NearW, NearH, NearW, NearH), half = Vector128.Create(NearW / 2f, NearH / 2f, NearW / 2f, NearH / 2f), reach = Vector128.Create(7f, 14f, 7f, 14f);
+            Vector128<float> eight = Vector128.Create(8f), across = Vector128.Create(NearW - 8f);
+            for (; t + 2 <= H; t += 2)
+            {
+                var d = Vector128.Abs(Vector128.LoadUnsafe(ref ar, (nuint)(2 * t)) - Vector128.LoadUnsafe(ref br, (nuint)(2 * t)));
+                uint m;
+                if (stomp) m = (Vector128.LessThan(d, eight) | Vector128.GreaterThan(d, across)).ExtractMostSignificantBits();
+                else
+                {
+                    // |d| wrapped: past half the arena, what is left of it.
+                    d = Vector128.ConditionalSelect(Vector128.GreaterThan(d, half), Vector128.Abs(d - size), d);
+                    m = Vector128.LessThanOrEqual(d, reach).ExtractMostSignificantBits();
+                    m &= m >> 1;
+                }
+                bits |= ((m & 1u) | ((m >> 1) & 2u)) << t;
+            }
+        }
         for (; t < H; t++)
         {
             float dx = a[t].X - b[t].X;
@@ -1026,7 +1035,6 @@ internal sealed partial class BotSearch
         }
         return bits;
     }
-#endif
 
     /// <summary>A seeking shot of <paramref name="shooter"/>'s run flown again toward
     /// <paramref name="target"/>'s archer frame by frame (where it is after its move, as the arena
