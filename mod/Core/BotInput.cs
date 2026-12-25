@@ -270,7 +270,7 @@ public sealed class BotInput : PlayerInput
         if (ReferenceEquals(kind, TF.Bots.BotRegistry.Coop) && TFGame.Instance?.Scene is Level v && !CoopBrain.Plays(v)) kind = TF.Bots.BotRegistry.Selected;
         if (TFGame.Instance?.Scene is Level && ReactionMs != saidReaction) { saidReaction = ReactionMs; Console.WriteLine($"[TF.Bots] bot P{Index + 1} {kind.Name} plays with a reaction time of {ReactionMs} ms"); }
         // A search style or a registered search bot: the same search with its weights, value network and models.
-        if (!brain.Busy) { (kind.Search ?? BotSearchSetup.Mod).Apply(brain.Search); brain.Search.Strategy.Contest = BotStrategy.ContestFor(kind.Id); }
+        if (!brain.Busy) { (kind.Search ?? BotSearchSetup.Mod).Apply(brain.Search); brain.Search.Strategy.Contest = BotStrategy.ContestFor(kind.Id); brain.Search.Homing = brain.Search.PrismKills = !BotStrategy.OldArrows(kind.Id); }
         // Without another core a plan can only be made while the game waits: as before.
         int lead = BotWork.Threads ? BotWork.Lead : -1;
         if (brain.Lead != lead) { brain.Drop(); brain.Lead = lead; }

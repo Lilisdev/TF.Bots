@@ -1,19 +1,23 @@
 #!/usr/bin/env python3
 """Two bots in the real game, with arrows and worn items given to them, or on levels nobody made.
 
-Usage: things.py {arrows,triggers,maps} --game DIR --launcher DLL --dotnet DIR --xvfb DIR [--bots ID,ID] [--rounds N] [--seed N]
+Usage: things.py {arrows,triggers,maps,duel} --game DIR --launcher DLL --dotnet DIR --xvfb DIR [--bots ID,ID] [--rounds N] [--seed N]
   arrows    every kind of arrow, boots and wings: how far the bots' own rules are from the game (TFBOTS_BOT_CHECK=1)
   triggers  six trigger arrows each: detonations, and whom they kill
   maps      a drawn level a round (the shapes of tests/BotCore.Tests/AnyMap.cs, a way dug between the archers, loose decor)
+  duel      ORACLE knowing how the arrows of --kinds fly against ORACLE as it was before (TFBOTS_PREVIEW=oldarrows), half on each seat
 Build first: mod, tests/e2e/Player1, tests/e2e/Things. Exit 0 when every match ends, no bot reports a failure, leaves its seat or
 stays where it was a whole round. The strength of the bots is not judged.
 """
 import argparse
 import collections
+import json
+import math
 import random
 import re
 import shutil
 import tempfile
+import zipfile
 from pathlib import Path
 
 import run
@@ -90,6 +94,18 @@ def level(shape, rng):
             '<Entities>' + ''.join(out) + '</Entities></level>')
 
 
+def renamed(src, dst, bot_id):
+    """The same bot under another id, so that it can meet itself."""
+    with zipfile.ZipFile(src) as z, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) as out:
+        for name in z.namelist():
+            data = z.read(name)
+            if name == 'bot.json':
+                m = json.loads(data)
+                m['id'] = bot_id
+                data = json.dumps(m).encode()
+            out.writestr(name, data)
+
+
 def play(args, bot, label, extra, levels=()):
     work = Path(tempfile.mkdtemp(prefix='tfbots-things-'))
     try:
@@ -107,6 +123,10 @@ def play(args, bot, label, extra, levels=()):
             for n, (shape, xml) in enumerate(levels):
                 (work / 'levels' / f'{n:03} {shape}.xml').write_text(xml)
             extra = {**extra, 'E2E_LEVELS': str(work / 'levels')}
+        if args.what == 'duel':
+            (work / 'game/Bots').mkdir()
+            for name in ('new', 'old'):
+                renamed(run.REPO / 'mod/bots/oracle.tfbot', work / f'game/Bots/{name}.tfbot', 'duel.' + name)
         run.settings(work, {'Kind': bot, 'Seat3': args.against or bot, 'Learn': False, 'SendMatches': False, 'LookForUpdates': False})
         text = run.run_game(args, work / 'game', work / 'launcher', work / 'game.log', args.limit, {'E2E_THINGS': str(args.rounds), **extra}, silence=150)
         shutil.copy2(work / 'game.log', f'things-{label}.log')
@@ -132,7 +152,7 @@ def play(args, bot, label, extra, levels=()):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('what', choices=['arrows', 'triggers', 'maps'])
+    p.add_argument('what', choices=['arrows', 'triggers', 'maps', 'duel'])
     for name in ('launcher', 'dotnet', 'xvfb'):
         p.add_argument('--' + name, required=True)
     p.add_argument('--game', type=Path, required=True)
@@ -144,6 +164,18 @@ def main():
     p.add_argument('--limit', type=int, default=560)
     p.add_argument('--kinds', default=','.join(KINDS))
     args = p.parse_args()
+    if args.what == 'duel':
+        args.rounds = args.rounds or 15
+        won = collections.Counter()
+        for seat, (bot, args.against) in enumerate((('duel.new', 'duel.old'), ('duel.old', 'duel.new'))):
+            for r in play(args, bot, f'duel-{seat}-{args.seed}', {'E2E_ARROWS': args.kinds, 'TFBOTS_PREVIEW': 'oldarrows:duel.old'})[1]:
+                other = 'new' if (int(r[1]) == 2) == (bot == 'duel.old') else 'old'
+                if r[10] != 'alive':
+                    won[other] += 1       # one point to who faced an archer that died; both may die
+        n, k = won['new'] + won['old'], won['new']
+        chance = sum(math.comb(n, i) for i in range(k, n + 1)) / 2 ** n if n else 1
+        print(f'{args.kinds}: deaths of the old {won["new"]}, of the new {won["old"]}; by chance {chance:.4f}')
+        raise SystemExit(0)
     ok = True
     for bot in (args.bots or (','.join(run.shipped_ids()) if args.what == 'maps' else run.ORACLE)).split(','):
         label = f'{args.what}-{bot}-{args.seed}'
