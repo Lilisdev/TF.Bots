@@ -10,7 +10,7 @@ inputs fixed when they were trained: they have no input for a danger, only the b
 | In the level | Count | What it does | Search before | Search now | NOVA now |
 |---|---|---|---|---|---|
 | Tiles | all | wall | yes | yes | yes |
-| Blocks: moving platform 5/5, crusher (ShiftBlock) 18/10, sensor 12/10, cracked platform 44/15, cracked wall 156/31, crumble 150/12, switch 52, moonglass 33/13, proximity 25/11; editor or mods only: granite, crumble wall, chalice pad, prism block | | wall; crushes, carries | the first 16; not across a border; a constant speed; arrows went through them | all; across borders; crushers and sensor blocks by their own motion; they stop arrows, blasts and lines of fire | yes, where they are (as before) |
+| Blocks: moving platform 5/5, crusher (ShiftBlock) 18/10, sensor 12/10, cracked platform 44/15, cracked wall 156/31, crumble 150/12, switch 52, moonglass 33/13, proximity 25/11; editor or mods only: granite, crumble wall, chalice pad, prism block | | wall; crushes, carries | the first 16; not across a border; a constant speed; the shots it simulated went through them | all; across borders; crushers and sensor blocks by their own motion; they stop its shots, blasts and lines of fire | yes, where they are (as before) |
 | Jump pad | 88/42 | a jump at 4.3 instead of 3.2 | a plain block | yes | a block |
 | Spikeball | 3/3 | kills; throws a dodging archer | no | yes, its circle | yes (16 frames ahead) |
 | Exploding spikeball | (one of the 3) | kills a dodging archer too | no | yes; not the blast on others | yes |
