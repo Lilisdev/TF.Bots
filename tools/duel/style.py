@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Does a bot's style show? What A and B did in the rounds of a finished duel, from its recorded matches.
 
-Usage: style.py DUEL.json RECORDS   (duel.py --out DUEL.json --record RECORDS --jobs 1, an empty folder for each duel)
+Usage: style.py DUEL.json RECORDS [DUEL.json RECORDS]...   (several duels of the same two bots count as one; duel.py --out DUEL.json --record RECORDS --jobs 1, an empty folder for each duel)
 For each figure: A's mean, B's, and their difference with its 95 % interval over the pairs. A style shows where that interval leaves out 0.
 A recorded match does not say which seat was A: the files are put beside the duel's rounds in the order they were written, and
 nothing is said unless every winner and length agree. Rounds without a winner are not recorded.
@@ -94,7 +94,8 @@ def figures(shots, seat):
     return {'middle': 100 * middle / max(alive, 1), 'column': column / max(alive, 1), 'chests': chests / minutes, 'arrows': arrows / minutes, 'gap': gap / max(pairs, 1)}
 
 
-def compare(duel, folder):
+def rounds_of(duel, folder):
+    """The figures of each pair's rounds, by pair."""
     rounds = [r for r in duel['rounds'] if r[2] != 'draw']
     files = sorted(Path(folder).glob('*.tfmatch'), key=lambda f: f.stat().st_mtime_ns)
     if len(files) != len(rounds):
@@ -106,6 +107,12 @@ def compare(duel, folder):
         if winner != (a if who == 'a' else 1 - a) or not 0 <= int(frames) - updates <= 600:
             raise SystemExit(f'ERROR: {f.name} is not round {pair}/{side} (winner {winner}, {updates} updates of {frames})')
         pairs.setdefault(pair, []).append((figures(shots, a), figures(shots, 1 - a)))
+    return pairs
+
+
+def compare(*duels):
+    """duels: (duel, folder)...; their pairs together."""
+    pairs = {(n, pair): p for n, (duel, folder) in enumerate(duels) for pair, p in rounds_of(duel, folder).items()}
     out = []
     for name, key in FIGURES:
         means = [[sum(r[who][key] for r in p) / len(p) for p in pairs.values()] for who in (0, 1)]
@@ -117,9 +124,9 @@ def compare(duel, folder):
 
 
 def main():
-    if len(sys.argv) != 3:
+    if len(sys.argv) < 3 or len(sys.argv) % 2 == 0:
         raise SystemExit(__doc__)
-    n, out = compare(json.loads(Path(sys.argv[1]).read_text()), sys.argv[2])
+    n, out = compare(*[(json.loads(Path(d).read_text()), folder) for d, folder in zip(sys.argv[1::2], sys.argv[2::2])])
     print(f'{n} pairs')
     for name, a, b, mean, low, high in out:
         print(f'{name}: A {a:.1f}, B {b:.1f}; difference {mean:+.1f}, 95 % interval {low:+.1f} to {high:+.1f}{"" if low <= 0 <= high else "  shows"}')

@@ -25,5 +25,5 @@ No table is published yet: the duels against NOVA are not played. The Elo is tha
 
 ## Style
 
-`style.py DUEL.json RECORDS` tells what each bot did in a duel played with `--record RECORDS --out DUEL.json`: time near the middle, chests opened,
+`style.py DUEL.json RECORDS [DUEL.json RECORDS]...` tells what each bot did in a duel played with `--record RECORDS --out DUEL.json`: time near the middle, chests opened,
 arrows picked up, distance from the other. Checks: `python3 tools/duel/style_test.py`.
