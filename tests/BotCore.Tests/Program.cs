@@ -264,6 +264,8 @@ static partial class Program
         float Dodges(SimArcher s) { float x = s.Pos.X; for (int t = 0; t < 10; t++) BotSim.Step(w, ref s, new SimInput { DodgePressed = t == 0, DodgeCheck = true, Aim = new Vector2(1, 0) }, out _); return s.Pos.X - x; }
         float plain = Dodges(Standing(100)), far = Dodges(Standing(100) with { FarDodge = true }), none = Dodges(Standing(100) with { NoDodge = true, DodgeCooldown = true });
         Check(Is(far / plain, 1.8f, 0.1f) && none == 0f, $"variants: a dodge that goes further, none at all ({plain:0} px, {far:0}, {none:0})");
+        var clumsy = Standing(100) with { Clumsy = true }; BotSim.Step(w, ref clumsy, new SimInput { DodgePressed = true, DodgeCheck = true }, out _);
+        Check(clumsy.Dodging && clumsy.Arrows == Standing(100).Arrows - 1, "variants: a clumsy archer's dodge drops an arrow");
         float Weighs(int arrows, bool heavy) { var s = Standing(100) with { Arrows = arrows, Heavy = heavy }; for (int t = 0; t < 30; t++) BotSim.Step(w, ref s, new SimInput { MoveX = 1 }, out _); return s.Speed.X; }
         Check(Is(Weighs(4, true), 1f) && Is(Weighs(4, false), 1.5f) && Is(Weighs(0, true), 1.5f), "variants: arrows weigh");
         float Rises(byte air, bool walls) { var s = new SimArcher { Pos = new Vector2(100, 150), Speed = new Vector2(1.5f, 0f), Facing = 1, AirJump = air, Walls = walls }; for (int t = 0; t < 12; t++) BotSim.Step(w, ref s, new SimInput { JumpPressed = t is 0 or 6, Jump = true, MoveX = -1 }, out _); return s.Pos.Y; }
