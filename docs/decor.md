@@ -1,0 +1,47 @@
+# What a level does to an archer, and what each bot sees of it
+
+Nothing here goes by the tower's name: what is in the level is read, on any map, the editor's and mods' included. Rules read in the
+game's code (decompiled, the constants of Spikeball, Icicle, Orb, Lava and Player's jumps checked again in the IL the servers run).
+Counts: the 192 Versus levels of the game (Dark World included), things / levels that have some.
+
+"Search": ORACLE, its styles and every `hyperfold.search` file. NOVA: ebe1kenobi's brain. SHIMMER (neural) and ECHO look through
+inputs fixed when they were trained: they have no input for a danger, only the blocks below.
+
+| In the level | Count | What it does | Search before | Search now | NOVA now |
+|---|---|---|---|---|---|
+| Tiles | all | wall | yes | yes | yes |
+| Blocks: moving platform 5/5, crusher (ShiftBlock) 18/10, sensor 12/10, cracked platform 44/15, cracked wall 156/31, crumble 150/12, switch 52, moonglass 33/13, proximity 25/11; editor or mods only: granite, crumble wall, chalice pad, prism block | | wall; crushes, carries | the first 16; not across a border; a constant speed; arrows went through them | all; across borders; crushers and sensor blocks by their own motion; they stop arrows, blasts and lines of fire | yes, where they are (as before) |
+| Jump pad | 88/42 | a jump at 4.3 instead of 3.2 | a plain block | yes | a block |
+| Spikeball | 3/3 | kills; throws a dodging archer | no | yes, its circle | yes (16 frames ahead) |
+| Exploding spikeball | (one of the 3) | kills a dodging archer too | no | yes; not the blast on others | yes |
+| Orb 29/10, exploding orb 17/6 | | hanging: bounces who touches it, then falls and kills under it; the exploding one blasts | no | yes: bounce, fall, blast | falling: yes; hanging: no |
+| Icicle | 32/12 | touched, falls 15 frames later and kills under it | no | yes once touched; not that touching it drops it on others | yes |
+| Lava (orb, variant) | | kills at the borders (15 px); throws a dodging archer | no | yes | yes |
+| Hot coals | 16/10 | throw up at 2.24 (2.88 with JUMP) | no | yes | no |
+| Ice 36/13, mud 18/11 | | slides; slows | no | yes (approximate: whole tiles) | no |
+| Moving jump-through (loop platform 37/8, wheel 2/2) | | carries | where they were at the start | yes; not that they sink under a weight | no |
+| Ghost platform | 8/3 | a jump-through that sinks 2 px | where it is | the same | no |
+| Brambles, miasma | | kill | yes | the same | miasma |
+| A body covered in brambles | | kills | no | yes | yes |
+| Chalice's ghost (editor) | | follows an archer and kills | no | yes, turning after the run's archer | where it is |
+| Tornado (Dark World's Birdman; mods) | | kills | no | yes, at the speed it was seen to have | yes |
+| Snow, big mushroom, bones, lantern, chain, water drop, cobweb, fake wall, banner | | nothing (a lantern falls; it hurts nobody) | - | - | - |
+
+Not seen by anyone, still: who sets off a sensor block (an archer or an arrow moving under it), a cracked platform's fall once stood
+on (80 frames), a switch block's next change, a proximity block opening, moonglass going off under a blast, a shock circle. The
+`BotAnalysis` answers and the paths (`BotPaths`) do not know the dangers, and a goal may lie behind one: the search keeps the
+archer out of it but does not look for another way. More than 3 enemies are not searched.
+
+Reaction time: blocks and dangers are read as they are now, as blocks always were; only what players do is seen late.
+
+## How
+
+- `BotBoxes`: boxes over the horizon, with copies across the borders and a grid of the tiles they ever touch (most questions end there).
+- `BotMotion`: each thing's motion. `BotHazards`: what touching it does. `BotWorld`: blocks, moving platforms, floors.
+- `BotSearch.Hazards`: met by every run, the enemy's too (it may be driven into one).
+
+## Checks
+
+- Without the game: `dotnet run --project tests/BotCore.Tests`; `mutate.py` beside it breaks the core one line at a time.
+- In the game: `HYPERFOLD_BOT_CHECK=1` compares each prediction with the truth 20 frames later (`bot check: decor ...`);
+  `tests/e2e/decor.py` counts the deaths in a level full of dangers, before and after.

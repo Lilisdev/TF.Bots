@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Breaks the core one line at a time, in a scratch copy: BotCore.Tests must fail each time, by a check of its own (a build error
+or a crash does not count). Usage: mutate.py [command that runs dotnet, default: dotnet]"""
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+DOTNET = sys.argv[1:] or ['dotnet']
+C = 'mod/Core/'
+# file, line, replacement, the check that must fail (part of its text)
+MUTANTS = [
+    ('BotBoxes.cs', 'if (Count == source.Length) {', 'if (Count == 16) return; if (Count == source.Length) {', '40 blocks'),
+    ('BotBoxes.cs', 'for (int sx = -1; sx <= 1; sx++)', 'for (int sx = 0; sx <= 0; sx++)', 'across the right border'),
+    ('BotWorld.cs', 'if (blocked && MoverBox(x, y, x, y, T)) return true;', '', 'an arrow stops on a block'),
+    ('BotMotion.cs', 'pos = from + (to - from) * CubeIn(lerp);', 'pos = from + (to - from) * lerp;', 'crusher: slow'),
+    ('BotMotion.cs', 'float t = !up ? 20f * MathF.Cbrt(done)', 'float t = !up ? 20f * done', 'its time read'),
+    ('BotMotion.cs', 'angle = dir > 0 ?', 'angle = dir < 0 ?', 'spikeball: from the top'),
+    ('BotHazards.cs', 'if (what == HazardKind.Explosive || !a.Dodging) return true;', 'if (!a.Dodging) return true;', 'an exploding ball'),
+    ('BotHazards.cs', 'if (Spares(m, seat)) continue;', '', 'spares one seat'),
+    ('BotHazards.cs', 'if (what == HazardKind.FallingOrb && a.Pos.Y <= Boxes.Top(m, t) + 6f) continue;', '', 'and not from below'),
+    ('BotHazards.cs', 'if (o < 64) met.Dropped |= 1ul << o;', '', 'throws the archer up once'),
+    ('BotSim.cs', 'a.Speed.Y = a.Pad ? PadJumpSpeed : JumpSpeed;', 'a.Speed.Y = JumpSpeed;', 'a jump pad throws higher'),
+    ('BotSim.cs', 'if (a.Speed.Y < 0f) return;\n        a.Speed.Y = input.Jump', 'return;\n        a.Speed.Y = input.Jump', 'hot coals'),
+    ('BotSim.cs', 'a.Slip = (floor & BotWorld.Floor.Ice) != 0 ? 1f : 0f;', 'a.Slip = 0f;', 'ice:'),
+    ('BotSearch.cs', 'if (dangers) { pairFrames++;', 'if (false) { pairFrames++;', 'the search: a ball arrives'),
+    ('BotSearch.cs', 'Hazards.Clear(); Seat = -1;', 'Seat = -1;', 'forgets the last level'),
+    ('BotSearch.cs', 'if (met.BlastAt > 0 &&', 'if (false &&', 'jumping into an exploding orb'),
+]
+
+
+def main():
+    survivors = 0
+    with tempfile.TemporaryDirectory(prefix='botcore-mutants-') as tmp:
+        copy = Path(tmp) / 'repo'
+        for part in ('mod/Core', 'tests/BotCore.Tests'):
+            shutil.copytree(REPO / part, copy / part, ignore=shutil.ignore_patterns('bin', 'obj'))
+        project = copy / 'tests/BotCore.Tests'
+        for name, before, after, check in [('BotSim.cs', '', '', None)] + MUTANTS:
+            target = copy / C / name
+            code = target.read_text()
+            if before and before not in code:
+                print(f'MISSING {name}: {before}', flush=True); survivors += 1; continue
+            target.write_text(code.replace(before, after) if before else code)
+            run = subprocess.run([*DOTNET, 'run', '--project', str(project), '-c', 'Release'], capture_output=True, text=True)
+            target.write_text(code)
+            fails = [l for l in run.stdout.splitlines() if l.startswith('FAIL ')]
+            if check is None:
+                print(f'unchanged: exit {run.returncode}', flush=True)
+                if run.returncode:
+                    raise SystemExit(run.stdout[-1500:] + run.stderr[-500:])
+                continue
+            caught = 'checks passed' in run.stdout and any(check in l for l in fails)
+            survivors += not caught
+            print(f'{"caught" if caught else "SURVIVED"} {name}: {after.strip() or "(removed) " + before[:60]}  [{len(fails)} failed]', flush=True)
+    print(f'{len(MUTANTS) - survivors}/{len(MUTANTS)} caught')
+    raise SystemExit(1 if survivors else 0)
+
+
+if __name__ == '__main__':
+    main()
