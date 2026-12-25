@@ -11,7 +11,7 @@ internal sealed class BotCost
     /// a phone where the game then fell to 11 pictures a second.</summary>
     internal const double Limit = 3;
     /// <summary>Slow is said late: .NET's code is many times slower until it is compiled for good. Fast is said at once.</summary>
-    internal const double SettleMs = 1500;
+    internal const double SettleMs = 3000;
     internal const int Few = 20, Enough = 60;
 
     readonly double[] last = new double[Few], sorted = new double[Few];

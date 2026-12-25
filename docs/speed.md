@@ -18,7 +18,7 @@ one enemy, one arrow. 25/12/2026, compiled .NET on a shared server (load about 3
 MAY BE SLOW ON THIS DEVICE, in orange, on the line of a seat's bot in TF.Bots' options. It never forbids anything.
 
 - A bot that searches is tried while its line is shown: plans on made-up moments, beside the menu. Slow: the median of its last 20 plans is above 3 ms,
-  after 60 plans and 1.5 s at least (.NET's code is slow until compiled for good). Fast enough is said as soon as 20 plans show it.
+  after 60 plans and 3 s at least (.NET's code is slow until compiled for good). Fast enough is said as soon as 20 plans show it.
 - SYNAPSE, ECHO and other mods' bots are timed when they play: the warning shows from the next visit on. Nothing is kept between two starts.
 - NOVA never has it: 59 pictures a second on the phone where ORACLE fell to 11 at times (25/12/2026).
 - 3 ms lies between two devices only: a PC (0.3 to 0.6 ms) and that phone (4 to 13 ms, measured before plans went to another core). What lies between
