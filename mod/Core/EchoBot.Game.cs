@@ -25,7 +25,9 @@ internal sealed class EchoBot : TF.Bots.IBotBrain
     readonly BotHazards dangers = new();
     readonly List<ValueArrow> arrows = new();
     readonly List<ValueHazard> bombs = new(), brambles = new();
-    Random draw = new(1);
+    /// <summary>One run of draws for the seat, never started again: a round's begins where the last one's ended. Started anew at each
+    /// round's frame 0 it gave the same draws every round, the few that shoot mostly while the archers were still frozen (25/12).</summary>
+    Random? draw;
     int lag, frame;
     EchoHands hands;
     /// <summary>This update presses the dodge button anew, though held.</summary>
@@ -52,7 +54,7 @@ internal sealed class EchoBot : TF.Bots.IBotBrain
         DodgeAgain = false;
         accum += view.TimeMult > 0f ? view.TimeMult : 1f;
         if (started && accum < 1f - BotInput.FrameSlack) return current;
-        if (!started) draw = new Random(view.Index * 7919 + (int)view.Level.FrameCounter);
+        draw ??= new Random(view.Index * 7919 + (int)view.Level.FrameCounter);
         accum = 0f; started = true;
         if (frame++ % Repeat == 0 && Look(view.Level, view.Me))
         {
@@ -162,7 +164,7 @@ internal sealed class EchoBot : TF.Bots.IBotBrain
     TF.Bots.BotButtons Pick(float[] z)
     {
         Span<int> c = stackalloc int[Heads.Length];
-        for (int h = 0, o = 0; h < Heads.Length; o += Heads[h++]) c[h] = Draw(z.AsSpan(o, Heads[h]), draw.NextDouble());
+        for (int h = 0, o = 0; h < Heads.Length; o += Heads[h++]) c[h] = Draw(z.AsSpan(o, Heads[h]), draw!.NextDouble());
         var aim = Vector2.Zero;   // drawn above, whatever the guard says: its draws stay the same
         if (c[5] > 0) { double turn = (c[5] - 1) * Math.PI / 4; aim = new Vector2((float)Math.Cos(turn), (float)Math.Sin(turn)); }
         if (NeuralGuard.Apply(scene, c, z, 0, Repeat, aim, EchoHands.DodgeHold, hands.DodgeLeft) && c[4] == 1) aim = new Vector2(c[0] - 1, c[1] - 1);
