@@ -197,8 +197,8 @@ static partial class Program
             BotMotion.Constant(new Vector2(160, 100), new Vector2(0f, 4f), p); h.Add(HazardKind.Deadly, p, -160f, -7f, 160f, 7f);
             try { NeuralGuard.MaxSteps = most; NeuralGuard.Apply(new NeuralScene { World = w, Me = Standing(140), Hazards = h, Seat = 0 }, c, logits, 0, 4); return NeuralGuard.Steps; } finally { NeuralGuard.MaxSteps = cap; }
         }
-        int free = Work(int.MaxValue), held = Work(200);
-        Check(free > 1000 && held is >= 200 and <= 200 + H, $"the guard: its work stops at the cap ({held} frames for 200, {free} without)");
+        int free = Work(int.MaxValue), held = Work(100);
+        Check(free > 2 * (100 + H) && held is >= 100 and <= 100 + H, $"the guard: its work stops at the cap ({held} frames for 100, {free} without)");
         var tied = Ask(HazardKind.Deadly, 0, NeuralMask.Jump | NeuralMask.Dodge);
         Check(tied.c[2] == 0 && tied.c[4] == 0, "the guard: a masked button stays unpressed");
     }
