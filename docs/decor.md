@@ -5,7 +5,8 @@ game's code (decompiled, the constants of Spikeball, Icicle, Orb, Lava and Playe
 Counts: the 192 Versus levels of the game (Dark World included), things / levels that have some.
 
 "Search": ORACLE, its styles and every `tfbots.search` file. NOVA: ebe1kenobi's brain. SYNAPSE (a policy network) and ECHO look through
-inputs fixed when they were trained: they have no input for a danger, only the blocks below.
+inputs fixed when they were trained: they have no input for a danger, only the blocks below. SYNAPSE is stopped short of one
+(`NeuralGuard`, below); ECHO still sees none.
 
 | In the level | Count | What it does | Search before | Search now | NOVA now |
 |---|---|---|---|---|---|
@@ -39,6 +40,12 @@ Reaction time: blocks and dangers are read as they are now, as blocks always wer
 - `BotBoxes`: boxes over the horizon, with copies across the borders and a grid of the tiles they ever touch (most questions end there).
 - `BotMotion`: each thing's motion. `BotHazards`: what touching it does. `BotWorld`: blocks, moving platforms, floors.
 - `BotSearch.Hazards`: met by every run, the enemy's too (it may be driven into one).
+
+- `NeuralGuard`: a policy network's buttons are tried in the model against the dangers and moving blocks' motion. When nothing it could do
+  next saves the archer, the choice it likes best among those that live is played instead. SHOOT is never touched; without a danger
+  coming, the buttons are the network's. At most about 4,000 simulated frames a decision, one decision every 4 frames.
+  In the model only, 300 drawn rooms of 10 s with three balls (`dotnet run --project tests/BotCore.Tests -- guard 300 500000`):
+  31 deaths instead of 222; with buttons 6 frames late, 33 instead of 214. Enemy arrows are not in that test. Not run in the game.
 
 ## Checks
 

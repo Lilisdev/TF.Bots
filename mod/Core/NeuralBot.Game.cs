@@ -28,6 +28,7 @@ internal sealed class NeuralBot : TF.Bots.IBotBrain
     /// <summary>Set by the seat that plays it.</summary>
     internal int ReactionMs { set => lag = BotEyes.Frames(value); }
     readonly NeuralScene scene = new();
+    readonly BotHazards dangers = new();
     // The 60 Hz frames played since the archer appeared, the fraction of the next one (at 240
     // updates a second, TimeMult 0.25; locally 60/s, TimeMult 1), and the buttons of the frame running.
     int frame;
@@ -74,6 +75,9 @@ internal sealed class NeuralBot : TF.Bots.IBotBrain
         scene.World = BotWorld.For(level);
         scene.Paths = BotPaths.For(level);
         scene.Me = Snapshot(me);
+        // The level's dangers, seen at once as the blocks are (docs/decor.md).
+        dangers.Read(level, scene.World, null);
+        scene.Hazards = dangers; scene.Seat = me.PlayerIndex;
         scene.RoundTime = Math.Min(1f, frame / (float)RoundFrames);
         Span<int> foeIndex = stackalloc int[NeuralScene.MaxFoes];
         if (lag > 0) { FillSeen(level, me, foeIndex); return Pending(tm); }
