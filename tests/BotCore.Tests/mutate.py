@@ -27,7 +27,7 @@ MUTANTS = [
     ('BotGhost.cs', 'far[n] = far[c] + 1', 'far[n] = 1', 'flies round a wall'),
     ('BotSim.cs', 'a.Floors > 0 || a.Floors == 0 && (floor', '(floor', 'no floor slips, every floor slips'),
     ('BotSim.cs', 'a.AirJump = 1; a.Grace = 0;', 'a.Grace = 0;', 'one more jump in the air, one only'),
-    ('BotSpecials.cs', 'turn *= w.SeekTurn;', '', 'super seeking ones turn twice'),
+    ('BotSpecials.cs', 'if (w.SeekTurn > 1f) turn = turn.Twice();', '', 'super seeking ones turn twice'),
     ('BotSpecials.cs', 'drill = w.DrillsOn ? 0 : 2;', 'drill = 2;', 'an endless drill goes through'),
     ('BotSim.cs', 'if (a.Clumsy && a.Arrows > 0) a.Arrows--;', '', "a clumsy archer's dodge drops"),
     ('BotSim.cs', 'if (a.FarDodge) a.Speed *= FarMult; else if', 'if', 'a dodge that goes further'),
