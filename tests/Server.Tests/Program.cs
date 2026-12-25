@@ -125,6 +125,7 @@ static partial class Checks
     {
         string root = Path.Combine(Path.GetTempPath(), "tfbots-server-" + Guid.NewGuid().ToString("N")[..8]);
         try { FormatChecks(); StoreChecks(Path.Combine(root, "a")); await HttpChecks(Path.Combine(root, "b")); await ClientChecks.Run(Path.Combine(root, "c"), Check, Match); }
+        catch (Exception e) { Check(false, $"the checks stopped: {e.GetType().Name} {e.Message}"); }
         finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
         Console.WriteLine($"{checks - failures}/{checks} checks passed"); return failures == 0 ? 0 : 1;
     }

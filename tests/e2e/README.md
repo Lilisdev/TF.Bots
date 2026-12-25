@@ -21,6 +21,8 @@ ORACLE is the bot under test: it ships with TF.Bots, so the test needs no extra 
 | `oracle-plays` | Options: "Player 2 bot" = ORACLE; scripted player 1 | a Local Play Versus match is played to a winner; player 2 moves, shoots and scores |
 | `player-file` | a copy of ORACLE in `Bots/` under the same id | the player's copy wins over the shipped one |
 | `refused-file` | a corrupted `.tfbot` in `Bots/` | refused with a reason, the game goes on, the other bots load |
+| `server-yes` | the real server on this machine, a newer ORACLE published; player 1 says yes | the update is installed, the match played with it is on the server |
+| `server-no` | the same; player 1 says no | nothing leaves, nothing waits, nothing is installed |
 | `removed-file` | the player's file removed between two starts | the bot falls back to the shipped copy at the next start |
 
 ## Requirements
@@ -53,6 +55,7 @@ Covering it needs player 1 to open a bot list after the file is removed.
 
 ```sh
 dotnet build mod -c Release -p:TowerFallRefs=DIR
+dotnet build server -c Release
 dotnet build tests/e2e/Player1 -c Release -p:TowerFallRefs=DIR
 python3 tests/e2e/run.py --game GAME --launcher LAUNCHER.dll --dotnet DOTNET_DIR --xvfb XVFB_DIR
 python3 tests/e2e/mutate.py --dotnet DOTNET_DIR --refs DIR --game GAME --launcher LAUNCHER.dll --xvfb XVFB_DIR

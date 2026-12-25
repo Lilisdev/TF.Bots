@@ -144,8 +144,29 @@ internal static class Script
         MenuInput.UpdateInputs();
     }
 
+    /// <summary>A question on the screen: the first of E2E_ANSWERS it offers is picked, as with a pad.</summary>
+    static bool Answered(MainMenu menu)
+    {
+        var modal = menu.Layers.Values.SelectMany(l => l.Entities).OfType<UIModal>().FirstOrDefault();
+        if (modal == null) return false;
+        var names = modal.OptionNames.ToList(); string text = string.Join(" / ", modal.FillerNames);
+        Once("question: " + text + " [" + string.Join(", ", names) + "]");
+        string? pick = (Environment.GetEnvironmentVariable("E2E_ANSWERS") ?? "").Split(',').FirstOrDefault(names.Contains);
+        if (pick == null) { Fail("no answer for: " + text); return true; }
+        int at = Traverse.Create(modal).Field<int>("optionIndex").Value, to = names.IndexOf(pick);
+        if (at != to) Press(at < to ? Pad.Button.Down : Pad.Button.Up, 20);
+        else { Press(Pad.Button.Confirm, 40); if (lastPress == Tick) Once("answered " + pick + " to: " + text); }
+        return true;
+    }
+
+    /// <summary>Main menu updates to wait before VERSUS: what comes from a server takes a moment.</summary>
+    static readonly int Patience = int.TryParse(Environment.GetEnvironmentVariable("E2E_WAIT"), out int n) ? n : 0;
+    static int patient;
+
     internal static void Menu(MainMenu menu)
     {
+        if (Answered(menu)) return;
+        if (!matchDone && menu.State == MainMenu.MenuState.Main && patient++ < Patience) return;
         if (matchDone)
         {
             if (!exiting && menu.State == MainMenu.MenuState.Main) { exiting = true; doneAt = Tick; }

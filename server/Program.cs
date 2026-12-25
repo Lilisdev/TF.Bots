@@ -18,9 +18,18 @@ public static class Program
             Console.WriteLine($"published {offer.Id} release {offer.Release} ({offer.Version}, {offer.Sha256})");
             return 0;
         }
+        if (args.Length > 0 && args[0] == "key" && Value("--out") is { } made)
+        {
+            using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+            var only = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
+            if (!OperatingSystem.IsWindows()) only.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            using (var w = new StreamWriter(made, only)) w.Write(key.ExportPkcs8PrivateKeyPem());
+            Console.WriteLine(Convert.ToBase64String(key.ExportSubjectPublicKeyInfo()));   // the public half, for the mod
+            return 0;
+        }
         if (args.Length == 0 || args[0] != "serve" || Value("--data") is not { } data)
         {
-            Console.Error.WriteLine("usage: TfBots.Server serve --data DIR [--port 8790]   (listens on this machine only)\n       TfBots.Server publish --data DIR --bot FILE.tfbot --key PRIVATE.pem [--min-mod 0.3.0]");
+            Console.Error.WriteLine("usage: TfBots.Server serve --data DIR [--port 8790]   (listens on this machine only)\n       TfBots.Server publish --data DIR --bot FILE.tfbot --key PRIVATE.pem [--min-mod 0.3.0]\n       TfBots.Server key --out PRIVATE.pem   (prints the public key; never overwrites)");
             return 2;
         }
         await using var app = Build(new Options(data, int.TryParse(Value("--port"), out int p) ? p : 8790));
