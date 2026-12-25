@@ -13,5 +13,6 @@
     <Compile Include="../../mod/BotFiles.cs" Link="BotFiles.cs" />
     <Compile Include="../../mod/Core/Nova.cs" Link="Nova.cs" />
     <Compile Include="../../mod/Core/BotChests.cs" Link="BotChests.cs" />
+    <Compile Include="../../mod/Core/BotParams.cs" Link="BotParams.cs" />
   </ItemGroup>
 </Project>

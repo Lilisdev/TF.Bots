@@ -40,6 +40,7 @@ static class Program
         ShippedChecks();
         NovaChecks.Run(Check);
         ChestChecks.Run(Check);
+        WeightChecks.Run(Check);
         Console.WriteLine($"{checks - failures}/{checks} checks passed");
         return failures == 0 ? 0 : 1;
     }
