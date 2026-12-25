@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Breaks the core one line at a time, in a scratch copy: BotCore.Tests must fail each time, by a check of its own (a build error
-or a crash does not count). Usage: mutate.py [command that runs dotnet, default: dotnet]"""
+or a crash does not count). Usage: mutate.py [command that runs dotnet, default: dotnet]; MUTANTS=text: only those of that file or check."""
+import os
 import shutil
 import subprocess
 import sys
@@ -8,6 +9,7 @@ import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+ONLY = os.environ.get('MUTANTS', '')
 DOTNET = sys.argv[1:] or ['dotnet']
 C = 'mod/Core/'
 # file, line, replacement, the check that must fail (part of its text)
@@ -46,11 +48,23 @@ MUTANTS = [
     ('NeuralGuard.cs', 'c[3] = choice[3];', 'c[3] = 0;', 'never the shot'),
     ('NeuralGuard.cs', 't, s.Seat, i.MoveX', 't, -1, i.MoveX', 'spares this seat'),
     ('NeuralGuard.cs', 'own < 0 ? s.Pending[t] : ', '', 'buttons 6 frames late'),
+    ('BotLoot.cs', 'LootKind.Shield => !shield, ', '', 'a second shield'),
+    ('BotLoot.cs', 'LootKind.Wings => !wings, ', '', 'second wings'),
+    ('BotLoot.cs', 'LootKind.Boots => !boots, ', '', 'second boots'),
+    ('BotLoot.cs', 'LootKind.Arrows => room, ', '', 'arrows want room'),
+    ('BotLoot.cs', '=> !lit, ', '=> true, ', 'a lit bomb arrow'),
+    ('BotLoot.cs', 'ArrowKind.Bramble => !used, ', '', 'among its brambles'),
+    ('BotLoot.cs', 'ArrowKind.Trigger => !armed, ', '', 'still armed'),
+    ('BotLoot.cs', '(unpacking ? BombFuse : 0)', '0', '30 frames to come out'),
+    ('BotHazards.cs', 'k >= frame - 1 ? blastAt', 'true ? blastAt', 'a bomb kills who is near when'),
+    ('BotHazards.cs', 'if (frame >= BotBoxes.Horizon) return;', '', 'later than the bots look'),
     ('NeuralGuard.cs', 'best < H && steps < MaxSteps; n++) best', 'best < H; n++) best', 'SYNAPSE among moving balls'),
 ]
 
 
 def main():
+    global MUTANTS
+    MUTANTS = [m for m in MUTANTS if ONLY in m[0] + m[3]]
     survivors = 0
     with tempfile.TemporaryDirectory(prefix='botcore-mutants-') as tmp:
         copy = Path(tmp) / 'repo'

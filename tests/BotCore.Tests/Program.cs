@@ -8,7 +8,7 @@ namespace BotCore.Tests;
 
 /// <summary>What the search knows of a level's blocks, dangers and floors, checked without the game: the motions against figures
 /// worked out from the game's rules, then a danger met by the archer's model, then the search's own choice.</summary>
-static class Program
+static partial class Program
 {
     static int failures, checks;
     const int H = BotBoxes.Horizon;
@@ -44,7 +44,7 @@ static class Program
             var wrong = AnyMap.Run(int.Parse(args[1]), 100000); wrong.AddRange(AnyMap.Neural(int.Parse(args[1]), 100000)); wrong.AddRange(AnyMap.Nova(int.Parse(args[1]) / 10, 100000)); foreach (var l in wrong) Console.WriteLine(l);
             Console.WriteLine($"{wrong.Count} failures"); return wrong.Count == 0 ? 0 : 1;
         }
-        Blocks(); Motions(); Dangers(); Floors(); Rafts(); Choices(); Unknown();
+        Blocks(); Motions(); Dangers(); Floors(); Rafts(); Choices(); Things(); Unknown();
         Console.WriteLine($"{checks - failures}/{checks} checks passed");
         return failures == 0 ? 0 : 1;
     }

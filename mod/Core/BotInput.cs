@@ -619,14 +619,14 @@ public sealed class BotInput : PlayerInput
     {
         if (sight != null) return SeenGoal(level, me, sight);
         Vector2 goal = new(160f, me.Y);
-        if (!me.Arrows.HasArrows && Nearest(level, me.Position, e => e is Arrow a && (a.State == Arrow.ArrowStates.Stuck || a.State == Arrow.ArrowStates.LayingOnGround)) is Entity pick)
+        if (!me.Arrows.HasArrows && Nearest(level, me.Position, e => e is Arrow a && BotLootGame.Lies(a)) is Entity pick)
             goal = pick.Position;
         else
         {
             var foe = Nearest(level, me.Position, e => e is Player p && p != me && !p.Dead && (p.Allegiance == Allegiance.Neutral || p.Allegiance != me.Allegiance));
             float foeD = foe == null ? float.MaxValue : ArrowPath.Distance(me.Position, foe.Position);
             // A closed chest or a pickup (shield, wings, arrows…) near us and nearer than the enemy.
-            var loot = NearestTagged(level, me.Position, e => (e is TreasureChest c && c.State == TreasureChest.States.Closed) || (e is Pickup && e.Collidable), GameTags.TreasureChest, GameTags.PlayerCollectible);
+            var loot = NearestTagged(level, me.Position, e => BotLootGame.Closed(e) || BotLootGame.Takes(e, me), GameTags.TreasureChest, GameTags.PlayerCollectible);
             if (BotStrategy.ContestFor(Kind.Id) && foe != null && loot is TreasureChest && ContestedChest(level, me, foe) is { } raced && raced != loot)
             {
                 if (raced != lastLoot) Log($"races for the chest at {raced.X:0},{raced.Y:0}, not the nearest at {loot.X:0},{loot.Y:0}");
@@ -736,7 +736,7 @@ public sealed class BotInput : PlayerInput
     /// <summary>The chest worth racing for (BotChests), null when the map knows no way to one.</summary>
     static Entity? ContestedChest(Level level, Player me, Entity foe)
     {
-        var chests = new List<Entity>(); foreach (var e in level[GameTags.TreasureChest]) if (e is TreasureChest { State: TreasureChest.States.Closed }) chests.Add(e);
+        var chests = new List<Entity>(); foreach (var e in level[GameTags.TreasureChest]) if (BotLootGame.Closed(e)) chests.Add(e);
         if (chests.Count < 2) return null;
         var at = chests.ConvertAll(e => e.Position).ToArray(); var all = new bool[at.Length]; Array.Fill(all, true);
         var paths = BotPaths.For(level); long began = System.Diagnostics.Stopwatch.GetTimestamp();
