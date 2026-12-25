@@ -21,7 +21,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
 
     internal static bool Plays(Level level) => level.Session?.MatchSettings?.Mode is Modes.Quest or Modes.DarkWorld;
 
-    struct Foe { public Entity Who; public Vector2 Pos, Speed; public float L, T, R, B, HL, HT, HR, HB; public bool Stompable, Attack, Stays, Lava; }
+    struct Foe { public Entity Who; public Vector2 Pos, Speed; public float L, T, R, B, HL, HT, HR, HB; public bool Stompable, Attack, Stays, Lava, Lands; }
 
     static readonly BotMacro[] Next =
     {
@@ -77,7 +77,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
             if (e is Enemy m && m.Alive && m.Collidable && m.Collider is Collider c)
             {
                 var h = m.TargetCollider ?? c;
-                foes.Add(new Foe { Who = m, Pos = m.Position, Speed = m.Speed, L = c.Left, T = c.Top, R = c.Right, B = c.Bottom, HL = h.Left, HT = h.Top, HR = h.Right, HB = h.Bottom, Stompable = m.CanBounceOn });
+                foes.Add(new Foe { Who = m, Pos = m.Position, Speed = m.Speed, L = c.Left, T = c.Top, R = c.Right, B = c.Bottom, HL = h.Left, HT = h.Top, HR = h.Right, HB = h.Bottom, Stompable = m.CanBounceOn, Lands = m.BouncesOnPlayer });
             }
         foreach (var e in level[GameTags.PlayerCollider])
             if (Deadly(e) && e.Collidable && e.Collider is Collider c && ArrowPath.Distance(e.Position, me.Position) < 160f)
@@ -104,15 +104,18 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
             var i = m.Input(from + t - t0);
             i.JumpPressed = i.Jump && !last.Jump; i.DodgePressed = i.DodgeCheck && !last.DodgeCheck; last = i;
             BotSim.Step(w, ref a, i, out _);
-            if (a.Dodging) continue;   // nothing hurts a dodging archer, lava included (Player.CanHurt)
-            if (w.InMiasma(a.Pos.X, t)) { score -= Death - 60f * t; return false; }
+            // Nothing hurts a dodging archer, lava included (Player.CanHurt), but a monster that lands on its head
+            // (Player.HurtBouncedOn looks at CanHurtIgnoreDodge).
+            bool dodging = a.Dodging;
+            if (!dodging && w.InMiasma(a.Pos.X, t)) { score -= Death - 60f * t; return false; }
             float top = a.Ducking ? 2f : -6f;
-            foreach (var path in flights)
+            if (!dodging) foreach (var path in flights)
                 if (t < path.Count && BotSim.ArrowHits(a.Pos, path[t], a.Ducking)) { score -= Death - 60f * t; return false; }
             for (int f = 0; f < foes.Count; f++)
             {
                 if (f < 64 && (gone >> f & 1) != 0) continue;
                 var foe = foes[f];
+                if (dodging && !foe.Lands) continue;
                 // Carried on at its speed for a third of a second: after that nobody knows.
                 float dt = foe.Attack ? 0f : Math.Min(t + 1, 20);
                 // The lava's box is as wide as the screen: no wrapping to the nearest side.
@@ -125,6 +128,13 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
                 if (dx + foe.L > 4f + Near || dx + foe.R < -4f - Near || dy + foe.T > 8f + Near || dy + foe.B < top - Near) continue;
                 bool touch = dx + foe.L < 4f && dx + foe.R > -4f && dy + foe.T < 8f && dy + foe.B > top;
                 bool above = 8f - a.Speed.Y - (dy + foe.T) <= 6f;
+                if (dodging)
+                {
+                    // Enemy.PlayerBounceOnCheck: its feet, a frame before, at most 5 px under the top of the head.
+                    float before = dy + foe.B - (t < 20 ? foe.Speed.Y : 0f);
+                    if (touch && !(above && foe.Stompable) && before - (top - a.Speed.Y) <= 5f) { score -= Death - 60f * t; return false; }
+                    continue;
+                }
                 if (foe.Attack) { if (touch && (foe.Stays || t < 15)) { score -= Death - 60f * t; return false; } continue; }
                 if (touch && above && foe.Stompable) { score += Stomp - 25f * t; if (f < 64) gone |= 1ul << f; a.Speed.Y = -3.2f; a.OnGround = false; continue; }
                 if (touch) { score -= Death - 60f * t; return false; }
