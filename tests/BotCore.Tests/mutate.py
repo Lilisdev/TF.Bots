@@ -24,6 +24,7 @@ MUTANTS = [
     ('BotHazards.cs', 'y1 - a.Speed.Y - head <= 6f', 'y1 - a.Speed.Y - head <= -60f', 'who lands on it kills it'),
     ('BotGhost.cs', 'far[n] = far[c] + 1', 'far[n] = 1', 'flies round a wall'),
     ('BotSim.cs', 'a.Floors > 0 || a.Floors == 0 && (floor', '(floor', 'no floor slips, every floor slips'),
+    ('BotSim.cs', 'a.AirJump = 1; a.Grace = 0;', 'a.Grace = 0;', 'one more jump in the air, one only'),
     ('BotSim.cs', 'MaxRun - a.Arrows / 2 * 0.25f', 'MaxRun', 'arrows weigh'),
     ('BotMotion.cs', 'angle = dir > 0 ?', 'angle = dir < 0 ?', 'spikeball: from the top'),
     ('BotHazards.cs', 'if (what == HazardKind.Explosive || !a.Dodging) return true;', 'if (!a.Dodging) return true;', 'an exploding ball'),

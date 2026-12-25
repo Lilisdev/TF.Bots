@@ -53,6 +53,8 @@ internal struct SimArcher
     /// arrows weigh; every floor slips (1) or none does (-1).</summary>
     public bool NoDodge, FarDodge, Heavy;
     public sbyte Floors;
+    /// <summary>The second jump in the air (a variant): 0 not in this match, 1 used, 2 ready.</summary>
+    public byte AirJump;
     /// <summary>Frames it hangs where it caught an arrow, still in its dodge (the game's dodgeCatchCounter).</summary>
     public int Held;
     /// <summary>In the cage of a prism arrow it caught, for <see cref="CageLeft"/> more frames, around <see cref="CageAt"/>.</summary>
@@ -123,6 +125,7 @@ internal static class BotSim
     static bool Free(BotWorld w, ref SimArcher a, in SimInput input, out Vector2 shotFrom)
     {
         var floor = w.HasFloors || a.Floors > 0 ? Stand(w, ref a) : BotWorld.Floor.Plain;
+        if (a.AirJump == 1 && (a.OnGround || a.Ledge)) a.AirJump = 2;
         if (w.HasPads && a.OnGround) a.Pad = w.OnPad(a.Pos.X - 4f, a.Pos.X + 4f, a.Pos.Y + 8f);
         if (a.Walls) return WallsStep(w, ref a, input, floor, out shotFrom);
         bool shot = false;
@@ -139,6 +142,7 @@ internal static class BotSim
                     a.Pos.Y += 3f; // drop through the jump-through
                 else Jump(ref a, input);
             }
+            else if (input.JumpPressed && a.AirJump == 2) JumpAgain(ref a, input);
             else if (input.JumpPressed && a.Wings) Flap(ref a);
             // The game shoots on SHOOT's release (aiming while held).
             if (input.Shoot && a.Arrows > 0) a.Aiming = true;
@@ -176,6 +180,17 @@ internal static class BotSim
         a.Speed.Y = JumpSpeed;
         if (moveX != 0 && !a.Aiming) a.Speed.X += JumpHBoost * moveX;
         a.CanVarJump = true; a.OnGround = false;
+        if (a.AirJump != 0) a.AirJump = 2;
+    }
+
+    /// <summary>Player.Jump out of the air: a push sideways that turns the archer round.</summary>
+    static void JumpAgain(ref SimArcher a, in SimInput input)
+    {
+        a.AirJump = 1; a.Grace = 0; a.JumpBuffer = 0; a.AutoBounce = false; a.CanVarJump = true;
+        a.Speed.Y = JumpSpeed;
+        if (input.MoveX == 0) return;
+        if (!a.Aiming) a.Speed.X += input.MoveX;
+        if (Math.Sign(a.Speed.X) != input.MoveX || Math.Abs(a.Speed.X) < 2f) a.Speed.X = 2f * input.MoveX;
     }
 
     /// <summary>Step with walls (SimArcher.Walls), in the game's order (Player.Update, then
@@ -213,9 +228,10 @@ internal static class BotSim
                         a.Pos.Y += 3f;
                     else Jump(ref a, input, raw.MoveX == a.GraceLedgeDir ? a.GraceLedgeDir : 0);
                 }
+                else if (!a.Wings && CanWallJump(w, a.Pos, -1)) WallJump(ref a, 1);
+                else if (!a.Wings && CanWallJump(w, a.Pos, 1)) WallJump(ref a, -1);
+                else if (a.AirJump == 2) JumpAgain(ref a, input);
                 else if (a.Wings) Flap(ref a);
-                else if (CanWallJump(w, a.Pos, -1)) WallJump(ref a, 1);
-                else if (CanWallJump(w, a.Pos, 1)) WallJump(ref a, -1);
             }
             // The game faces the held move again before moving (a wall jump's facing lasts one frame).
             if (input.MoveX != 0) a.Facing = input.MoveX;

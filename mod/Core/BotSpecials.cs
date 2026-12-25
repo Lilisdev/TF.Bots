@@ -177,7 +177,7 @@ internal static class BotSpecials
     {
         float len = speed.Length();
         if (len <= 0f) return false;
-        var u = speed / len;
+        var u = speed / len; turn *= w.SeekTurn;
         float cosCone = MathF.Cos(cone), best = float.MaxValue, bestCos = 0f, bestCross = 0f; var bestD = default(Vector2);
         foreach (var t in targets)
         {
