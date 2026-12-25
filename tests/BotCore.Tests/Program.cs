@@ -179,7 +179,7 @@ static class Program
     {
         var wrong = AnyMap.Run(60, 1);
         foreach (var l in wrong) Console.WriteLine("     " + l);
-        Check(wrong.Count == 0, $"any map: a plan for every style on drawn levels of {AnyMap.Shapes.Length} shapes ({wrong.Count} failures)");
+        Check(wrong.Count == 0, $"any map: a plan for every shipped search bot on drawn levels of {AnyMap.Shapes.Length} shapes ({wrong.Count} failures)");
         foreach (var (who, bad) in new[] { ("the policy network", AnyMap.Neural(60, 1)), ("NOVA", AnyMap.Nova(20, 1)) })
         {
             foreach (var l in bad) Console.WriteLine("     " + l);

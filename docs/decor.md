@@ -4,7 +4,7 @@ Nothing here goes by the tower's name: what is in the level is read, on any map,
 game's code (decompiled, the constants of Spikeball, Icicle, Orb, Lava and Player's jumps checked again in the game's IL).
 Counts: the 192 Versus levels of the game (Dark World included), things / levels that have some.
 
-"Search": ORACLE, its styles and every `tfbots.search` file. NOVA: ebe1kenobi's brain. SHIMMER (neural) and ECHO look through
+"Search": ORACLE, its styles and every `tfbots.search` file. NOVA: ebe1kenobi's brain. SYNAPSE (a policy network) and ECHO look through
 inputs fixed when they were trained: they have no input for a danger, only the blocks below.
 
 | In the level | Count | What it does | Search before | Search now | NOVA now |
@@ -43,5 +43,7 @@ Reaction time: blocks and dangers are read as they are now, as blocks always wer
 ## Checks
 
 - Without the game: `dotnet run --project tests/BotCore.Tests`; `mutate.py` beside it breaks the core one line at a time.
+- Drawn levels nobody made (empty, full, no floor, crowds): every shipped bot but ECHO and the co-op one must answer (`AnyMap.cs`,
+  in the same checks; `dotnet run --project tests/BotCore.Tests -- anymap 2000` for more draws).
 - In the game: `TFBOTS_BOT_CHECK=1` compares each prediction with the truth 20 frames later (`bot check: decor ...`);
   `tests/e2e/decor.py` counts the deaths in a level full of dangers, before and after.

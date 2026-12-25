@@ -28,10 +28,10 @@ MUTANTS = [
     ('BotSearch.cs', 'if (dangers) { pairFrames++;', 'if (false) { pairFrames++;', 'the search: a ball arrives'),
     ('BotSearch.cs', 'Hazards.Clear(); Seat = -1;', 'Seat = -1;', 'forgets the last level'),
     ('BotSearch.cs', 'if (met.BlastAt > 0 &&', 'if (false &&', 'jumping into an exploding orb'),
-    ('BotSearch.cs', 'if (foeCount >= MaxFoes) return;', '', 'a plan for every style'),
-    ('BotSearch.cs', 'if (arrowCount >= MaxArrows) return -1;', '', 'a plan for every style'),
-    ('BotSearch.cs', 'if (brambleCount >= MaxBrambles || from >= H) return;', '', 'a plan for every style'),
-    ('BotSearch.cs', 'if (pickupCount >= MaxPickups) return;', '', 'a plan for every style'),
+    ('BotSearch.cs', 'if (foeCount >= MaxFoes) return;', '', 'a plan for every shipped search bot'),
+    ('BotSearch.cs', 'if (arrowCount >= MaxArrows) return -1;', '', 'a plan for every shipped search bot'),
+    ('BotSearch.cs', 'if (brambleCount >= MaxBrambles || from >= H) return;', '', 'a plan for every shipped search bot'),
+    ('BotSearch.cs', 'if (pickupCount >= MaxPickups) return;', '', 'a plan for every shipped search bot'),
     ('BotPaths.cs', 'for (int k = 0; k < H; k++)\n        {\n            int yy = y + k;', 'for (int k = 0; k < H; k++)\n        {\n            int yy = y + k; if (yy > 40) throw new System.InvalidOperationException("no floor");', 'travel times are made'),
     ('NeuralBrain.cs', 'if (FoeCount < MaxFoes) Foes', 'Foes', 'the policy network gives buttons'),
     ('Nova.cs', 'world.Enemies.Count > 0 ? Nearest(state, world.Enemies) : new Vector2(state.X, state.Y)', 'Nearest(state, world.Enemies)', 'NOVA gives buttons'),
@@ -42,7 +42,7 @@ def main():
     survivors = 0
     with tempfile.TemporaryDirectory(prefix='botcore-mutants-') as tmp:
         copy = Path(tmp) / 'repo'
-        for part in ('mod/Core', 'tests/BotCore.Tests'):
+        for part in ('mod/Core', 'mod/bots', 'src/TfBot', 'tests/BotCore.Tests'):
             shutil.copytree(REPO / part, copy / part, ignore=shutil.ignore_patterns('bin', 'obj'))
         project = copy / 'tests/BotCore.Tests'
         for name, before, after, check in [('BotSim.cs', '', '', None)] + MUTANTS:

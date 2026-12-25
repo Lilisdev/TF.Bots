@@ -6,8 +6,7 @@ using TF.Bots.Core;
 
 namespace BotCore.Tests;
 
-/// <summary>The same drawn levels for the brains that are not the search: the policy network (SYNAPSE's brain, with the embedded
-/// policy) and NOVA. ECHO and the co-op brain read the game itself: only the real game can check them.</summary>
+/// <summary>The same drawn levels for the brains that are not the search: the policy network (SYNAPSE's file) and NOVA. ECHO and the co-op brain read the game itself: only the real game can check them.</summary>
 static partial class AnyMap
 {
     static List<string> Each(string who, int each, int seed, Func<string, Random, bool, string?> play)
@@ -24,8 +23,8 @@ static partial class AnyMap
 
     internal static List<string> Neural(int each, int seed)
     {
-        using var from = typeof(AnyMap).Assembly.GetManifestResourceStream("NeuralPolicy.bin")!;
-        var brain = new NeuralBrain(NeuralNet.Read(from)); var s = new NeuralScene();
+        var bot = Shipped().Single(b => b.Brain.Kind == TfBot.TfBotReader.NeuralKind);
+        var brain = new NeuralBrain(NeuralNet.Read(new System.IO.MemoryStream(bot.FileBytes[bot.Brain.PolicyNet!]))); var s = new NeuralScene();
         return Each("network", each, seed, (shape, rng, crowded) =>
         {
             var (solid, thru) = Tiles(shape, rng); var w = new BotWorld(solid, thru); int many = crowded ? 60 : rng.Next(4);
