@@ -122,10 +122,35 @@ static partial class Checks
         await app.StopAsync();
     }
 
+    /// <summary>One address may send twice an hour here; a broken file counts as well as a good one.</summary>
+    static async Task ProxyChecks(string root)
+    {
+        foreach (bool behind in new[] { false, true })
+        {
+            await using var app = Program.Build(new Options(Path.Combine(root, behind.ToString()), 0, EachHour: 2, BehindProxy: behind)); await app.StartAsync();
+            using var http = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+            async Task<int> From(string? who)
+            {
+                using var ask = new HttpRequestMessage(HttpMethod.Post, "/v1/matches") { Content = new ByteArrayContent(new byte[100]) };
+                if (who != null) ask.Headers.TryAddWithoutValidation("X-Forwarded-For", who);
+                using var answer = await http.SendAsync(ask); return (int)answer.StatusCode;
+            }
+            int one = await From("10.0.0.1"), two = await From("10.0.0.1"), other = await From("10.0.0.2");
+            if (!behind) Check(one == 400 && two == 400 && other == 429, $"proxy: without one, another address in the header changes nothing ({one} {two} {other})");
+            else
+            {
+                Check(one == 400 && two == 400 && other == 400, $"proxy: behind one, each sender has its own share ({one} {two} {other})");
+                int lie = await From("10.0.0.7, 10.0.0.1"); Check(lie == 429, $"proxy: an address the sender made up does not count ({lie})");
+                int a = await From(null), b = await From("not an address"), c = await From(null); Check(a == 400 && b == 400 && c == 429, $"proxy: without a readable address, the connection's own counts ({a} {b} {c})");
+            }
+            await app.StopAsync();
+        }
+    }
+
     static async Task<int> Main()
     {
         string root = Path.Combine(Path.GetTempPath(), "tfbots-server-" + Guid.NewGuid().ToString("N")[..8]);
-        try { FormatChecks(); StoreChecks(Path.Combine(root, "a")); await HttpChecks(Path.Combine(root, "b")); await ClientChecks.Run(Path.Combine(root, "c"), Check, Match); }
+        try { FormatChecks(); StoreChecks(Path.Combine(root, "a")); await HttpChecks(Path.Combine(root, "b")); await ProxyChecks(Path.Combine(root, "p")); await ClientChecks.Run(Path.Combine(root, "c"), Check, Match); }
         catch (Exception e) { Check(false, $"the checks stopped: {e.GetType().Name} {e.Message}"); }
         finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
         Console.WriteLine($"{checks - failures}/{checks} checks passed"); return failures == 0 ? 0 : 1;

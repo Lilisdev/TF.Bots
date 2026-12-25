@@ -4,7 +4,7 @@ using TfMatch;
 
 namespace TfBots.Server;
 
-public sealed record Options(string Data, int Port = 8790, long QuotaBytes = 5L << 30, int EachHour = 60, int AllHour = 3000);
+public sealed record Options(string Data, int Port = 8790, long QuotaBytes = 5L << 30, int EachHour = 60, int AllHour = 3000, bool BehindProxy = false);
 
 public static class Program
 {
@@ -29,10 +29,10 @@ public static class Program
         }
         if (args.Length == 0 || args[0] != "serve" || Value("--data") is not { } data)
         {
-            Console.Error.WriteLine("usage: TfBots.Server serve --data DIR [--port 8790]   (listens on this machine only)\n       TfBots.Server publish --data DIR --bot FILE.tfbot --key PRIVATE.pem [--min-mod 0.3.0]\n       TfBots.Server key --out PRIVATE.pem   (prints the public key; never overwrites)");
+            Console.Error.WriteLine("usage: TfBots.Server serve --data DIR [--port 8790] [--behind-proxy]   (listens on this machine only; behind a proxy here, that proxy says who sends)\n       TfBots.Server publish --data DIR --bot FILE.tfbot --key PRIVATE.pem [--min-mod 0.3.0]\n       TfBots.Server key --out PRIVATE.pem   (prints the public key; never overwrites)");
             return 2;
         }
-        await using var app = Build(new Options(data, int.TryParse(Value("--port"), out int p) ? p : 8790));
+        await using var app = Build(new Options(data, int.TryParse(Value("--port"), out int p) ? p : 8790, BehindProxy: args.Contains("--behind-proxy")));
         await app.RunAsync();
         return 0;
     }
@@ -61,7 +61,7 @@ public static class Program
         app.MapGet("/v1/bots/{id}/{release:int}", (string id, int release) => published.PathOf(id, release) is { } p ? Results.File(p, "application/octet-stream") : Results.NotFound());
         app.MapPost("/v1/matches", async (HttpContext http) =>
         {
-            if (!limits.Allow(http.Connection.RemoteIpAddress)) return Answer(Received.TooMany, "too many matches, later");
+            if (!limits.Allow(Sender(http, o.BehindProxy))) return Answer(Received.TooMany, "too many matches, later");
             // The body is not read: the connection cannot serve another request, and the client must know it.
             if (http.Request.ContentLength > TfMatchFile.MaxSent) http.Response.Headers.Connection = "close";
             if (http.Request.ContentLength > TfMatchFile.MaxSent) return Results.Json(new { result = "refused", why = "too large" }, statusCode: 413);
@@ -73,6 +73,16 @@ public static class Program
             finally { opening.Release(); }
         });
         return app;
+    }
+
+    /// <summary>Who sends, for the limits only. Behind a proxy every connection is the proxy's: the address is then the last of X-Forwarded-For,
+    /// the one the proxy wrote itself (those before it are the sender's word). Without a proxy the header is anybody's word: not read.</summary>
+    static IPAddress? Sender(HttpContext http, bool behindProxy)
+    {
+        var direct = http.Connection.RemoteIpAddress;
+        if (!behindProxy) return direct;
+        string last = http.Request.Headers["X-Forwarded-For"].ToString().Split(',')[^1].Trim();
+        return IPAddress.TryParse(last, out var said) ? said : direct;
     }
 
     static IResult Answer(Received what, string why) => Results.Json(new { result = what.ToString().ToLowerInvariant(), why }, statusCode: what switch

@@ -5,7 +5,7 @@ TowerFall bots as files, for local matches.
 - **The `.tfbot` format** ([docs/tfbot.md](docs/tfbot.md)): one file per bot: its name, version, brain, data (weights, networks) and where it can be picked (**Versus**, **Co-op**, or both). It holds only data, never code.
 - **TF.Bots, the FortRise mod:** it loads every `.tfbot` from `<TowerFall folder>/Bots/` and from its own `bots/` folder. It needs FortRise and nothing else.
 - **Bots that improve themselves** keep the placed file untouched and play from a live copy saved after each game. Every snapshot is kept.
-- **The TF.Bots server** (not written yet): a separate program that will receive the local matches players agree to send, train the bots on them, and offer the better ones as updates.
+- **The TF.Bots server** (`server/`, not open to anyone yet): a separate program that receives the local matches players agree to send. Bots are trained on them (`training/`), and one that wins its duel against the published one is offered as an update. What is sent, and what never is: [ADR 0011](docs/adr/0011-tfbots-server.md).
 
 Playing online is out of scope.
 
@@ -15,6 +15,7 @@ Playing online is out of scope.
 |---|---|
 | `docs/tfbot.md` | The format, v1. `docs/tfbot-v2.md`: the draft of v2, with code in the file. |
 | `docs/architecture.md`, `docs/adr/` | How the parts fit, and the decisions behind them. |
+| `docs/server.md`, `docs/training.md`, `docs/tfmatch.md` | Running the server, how bots are trained, what a match file holds. |
 | `docs/analyses.md`, `docs/decor.md` | What a bot can ask about an archer; what a level does to an archer and what each bot sees of it. |
 | `src/TfBot/` | The reference reader (.NET base library only): limits, validation, identity hash, live copies, learning, writer. |
 | `mod/` | The FortRise mod (`Mods/Lili.TF.Bots/`). Build: `dotnet build mod -c Release -p:TowerFallRefs=DIR`; the references come from your own game install, none is in this repository. |
