@@ -16,6 +16,9 @@ internal sealed class EchoMind
     /// <summary>Trials only (TFBOTS_PREVIEW=echoblind): without <see cref="NeuralGuard"/>, to tell what it is worth.</summary>
     static readonly bool Blind = (Environment.GetEnvironmentVariable("TFBOTS_PREVIEW") ?? "").Contains("echoblind");
 
+    /// <summary>Trials only (TFBOTS_PREVIEW=echolearned): a network trained again on corrected labels lets go by itself.</summary>
+    static readonly bool Learned = (Environment.GetEnvironmentVariable("TFBOTS_PREVIEW") ?? "").Contains("echolearned");
+
     readonly NeuralNet net;
     readonly float[][] act;
     /// <summary>What flies, burns and pricks, for <see cref="See"/>.</summary>
@@ -61,7 +64,7 @@ internal sealed class EchoMind
     {
         var b = Pick(net.Forward(act), scene);
         b.DodgeCheck = hands.Dodge(b.DodgeCheck, Repeat, out dodgeAgain);
-        b.Shoot = hands.Shoot(b.Shoot, current.Shoot, aiming, draw!.NextDouble());
+        b.Shoot = hands.Shoot(b.Shoot, current.Shoot, aiming, Learned ? 1.0 : draw!.NextDouble());
         return current = b;
     }
 
