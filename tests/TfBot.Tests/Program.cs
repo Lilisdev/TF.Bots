@@ -37,6 +37,7 @@ static class Program
         ModChecks();
         LiveChecks();
         LearnChecks.Run();
+        OptionChecks.Run(Check);
         ShippedChecks();
         NovaChecks.Run(Check);
         ChestChecks.Run(Check);

@@ -799,9 +799,7 @@ internal static class AssignBotInput
         if (TFGame.PlayerInputs == null || TFGame.PlayerInputs.Length < 2) return;
         if (!On)
         {
-            if (BotHost.Managed || TFGame.PlayerInputs[1] != null) return;
-            if (BotHost.SelectedId() is not string id || BotRegistry.Find(id) is not { } kind || !kind.Modes.HasFlag(BotModes.Versus)) return;
-            TFGame.PlayerInputs[1] = new BotInput(id);
+            BotSeats.Apply();
             return;
         }
         TFGame.PlayerInputs[1] = new BotInput();

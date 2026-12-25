@@ -1,0 +1,21 @@
+using System;
+using System.Linq;
+using TF.Bots;
+
+namespace TfBot.Tests;
+
+/// <summary>The options without the game: what a list shows for a saved choice, and what a pick saves.</summary>
+static class OptionChecks
+{
+    internal static void Run(Action<bool, string> check)
+    {
+        var bots = new[] { ("lili.a", "ORACLE BOT 2025b6"), ("lili.b", "SWIRL BOT 3.1"), ("other.a", "ORACLE BOT 2025b6") };
+        var names = BotOptions.Names(bots);
+        check(names.Length == 4 && names[0] == "OFF" && names.Distinct().Count() == 4, "options: OFF, then each bot under a name of its own");
+        check(Enumerable.Range(1, 3).All(i => BotOptions.IdAt(i, bots) == bots[i - 1].Item1 && BotOptions.NameOf(bots[i - 1].Item1, bots) == names[i]), "options: a pick is saved, and shown again, as that very bot");
+        check(BotOptions.IdAt(0, bots) == null && BotOptions.NameOf(null, bots) == "OFF" && BotOptions.IdAt(9, bots) == null, "options: OFF seats nobody");
+        check(BotOptions.NameOf("gone.bot", bots) == "OFF", "options: a bot whose file is gone shows OFF");
+        check(BotOptions.Reactions.SequenceEqual(new[] { -1, 0, 50, 100 }) && BotOptions.ReactionNames.SequenceEqual(new[] { "ITS OWN", "0 MS", "50 MS", "100 MS" }), "options: the reaction times offered");
+        check(BotOptions.Reaction(50) == 50 && BotOptions.Reaction(9999) == -1 && BotOptions.Reaction(-7) == -1, "options: a reaction time written by hand outside the list is each bot's own");
+    }
+}

@@ -39,6 +39,8 @@ public sealed class TfBotsMod : Mod
     /// <summary>The bot kind id of each seat playing <see cref="seatsSession"/> (null: not a bot, or not playing), read at its levels' start.</summary>
     readonly string?[] seatKinds = new string?[4];
     Session? seatsSession;
+    /// <summary>OPTIONS > Bots learn. Off: a learning bot plays its live copy as it is.</summary>
+    bool Learning => GetSettings<BotSettings>()?.Learn != false;
     public override ModuleSettings CreateSettings() => new BotSettings();
 
     public TfBotsMod(IModContent content, IModuleContext context, ILogger logger) : base(content, context, logger)
@@ -127,7 +129,7 @@ public sealed class TfBotsMod : Mod
     /// unless the same file and weights are registered already.</summary>
     void RegisterKind(TfBotFile placed, TfBotFile plays, string how)
     {
-        var weights = learners.TryGetValue(placed.Id, out var learn) ? learn.ParamsForNextGame() : plays.Brain.Params;
+        var weights = Learning && learners.TryGetValue(placed.Id, out var learn) ? learn.ParamsForNextGame() : plays.Brain.Params;
         string signature = plays.IdentityHash + " " + string.Join(",", weights.OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => k.Key + "=" + BitConverter.SingleToInt32Bits(k.Value)));
         if (registered.TryGetValue(placed.Id, out var had) && had == signature) return;
 
@@ -168,7 +170,7 @@ public sealed class TfBotsMod : Mod
             int winner = session.GetWinner();
             if (winner < 0) return;
             reported = session;
-            if (BotHost.InMatch()) return;
+            if (BotHost.InMatch() || !Learning) return;
             var results = new Dictionary<string, TfBotGameResult?>(StringComparer.Ordinal);
             if (!ReferenceEquals(seatsSession, session)) return;
             for (int seat = 0; seat < seatKinds.Length; seat++)

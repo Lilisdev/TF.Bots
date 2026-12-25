@@ -1,0 +1,71 @@
+using System.Linq;
+using FortRise;
+using TF.Bots.Core;
+using TowerFall;
+
+namespace TF.Bots;
+
+/// <summary>TF.Bots' page in the game's mod options. A change applies at once, without a restart.</summary>
+public sealed class BotSettings : ModuleSettings
+{
+    /// <summary>The bot of seat 2 (its id; null: none). The name dates from when there was one bot seat.</summary>
+    public string? Kind { get; set; }
+    public string? Seat3 { get; set; }
+    public string? Seat4 { get; set; }
+    /// <summary>The reaction time of the bots seated here, in milliseconds; below 0: each bot's own.</summary>
+    public int ReactionMs { get; set; } = -1;
+    /// <summary>Learning bots learn from the matches played here. Off: they play what they know.</summary>
+    public bool Learn { get; set; } = true;
+
+    /// <summary>The bot chosen for a seat (0 to 3), or null.</summary>
+    internal string? Seat(int index) => index switch { 1 => Kind, 2 => Seat3, 3 => Seat4, _ => null };
+
+    public override void OnVerify() => ReactionMs = BotOptions.Reaction(ReactionMs);
+
+    public override void Create(ISettingsCreate settings)
+    {
+        // A host mod seats the bots itself (BotHost.Configure): the seats are chosen there.
+        if (!BotHost.Managed)
+        {
+            BotRegistry.RaiseListing();
+            var bots = BotRegistry.For(BotModes.Versus).Select(k => (k.Id, k.Tag)).ToArray();
+            var names = BotOptions.Names(bots);
+            settings.CreateHeader("Bots");
+            settings.CreateOptions("Player 2 bot", BotOptions.NameOf(Kind, bots), names, pick => { Kind = BotOptions.IdAt(pick.Item2, bots); BotSeats.Apply(); }, "A CONTROLLER PLUGGED IN THIS SEAT PLAYS INSTEAD");
+            settings.CreateOptions("Player 3 bot", BotOptions.NameOf(Seat3, bots), names, pick => { Seat3 = BotOptions.IdAt(pick.Item2, bots); BotSeats.Apply(); }, "A CONTROLLER PLUGGED IN THIS SEAT PLAYS INSTEAD");
+            settings.CreateOptions("Player 4 bot", BotOptions.NameOf(Seat4, bots), names, pick => { Seat4 = BotOptions.IdAt(pick.Item2, bots); BotSeats.Apply(); }, "A CONTROLLER PLUGGED IN THIS SEAT PLAYS INSTEAD");
+            settings.CreateOptions("Reaction time", BotOptions.ReactionName(BotOptions.Reaction(ReactionMs)), BotOptions.ReactionNames,
+                pick => { ReactionMs = BotOptions.Reactions[pick.Item2]; BotSeats.Apply(); }, "HOW LATE BOTS SEE WHAT YOU DO");
+        }
+        settings.CreateHeader("Learning");
+        settings.CreateOnOff("Bots learn", Learn, on => { Learn = on; TfBotsMod.Instance?.Scan(true); }, "BOTS MADE TO LEARN IMPROVE FROM YOUR MATCHES");
+    }
+}
+
+/// <summary>The bots of the options on their seats.</summary>
+internal static class BotSeats
+{
+    /// <summary>After the game assigned its controllers, or an option changed: an empty seat gets its bot, a bot whose option
+    /// changed is replaced or leaves. A person's controller is never touched.</summary>
+    internal static void Apply()
+    {
+        if (BotHost.Managed || AssignBotInput.On || TFGame.PlayerInputs is not { } inputs || TfBotsMod.Instance?.GetSettings<BotSettings>() is not { } options) return;
+        for (int seat = 1; seat < inputs.Length; seat++)
+        {
+            var had = inputs[seat] as BotInput;
+            if (inputs[seat] != null && had == null) continue;
+            string? id = options.Seat(seat);
+            if (id == null || BotRegistry.Find(id) is not { } kind || !kind.Modes.HasFlag(BotModes.Versus))
+            {
+                if (had == null) continue;
+                inputs[seat] = null;
+                // Its archer would stay joined with nobody to play it.
+                if (TFGame.Instance?.Scene is MainMenu && seat < TFGame.Players.Length) TFGame.Players[seat] = false;
+                continue;
+            }
+            var bot = had ?? new BotInput(id);
+            bot.KindId = id; bot.ReactionChoice = options.ReactionMs < 0 ? null : options.ReactionMs;
+            inputs[seat] = bot;
+        }
+    }
+}

@@ -47,17 +47,3 @@ public static class BotHost
             (BotRegistry.IsSearch(k) || k.Neural ? k.ReactionMs : -1).ToString() }).ToArray();
     }
 }
-
-public sealed class BotSettings : ModuleSettings
-{
-    public string? Kind { get; set; }
-    public override void Create(ISettingsCreate settings)
-    {
-        if (BotHost.Managed) return;
-        BotRegistry.RaiseListing();
-        var choices = BotRegistry.For(BotModes.Versus).ToArray();
-        var names = choices.Select(k => k.Tag).Prepend("OFF").ToArray();
-        settings.CreateOptions("Player 2 bot", choices.FirstOrDefault(k => k.Id == Kind)?.Tag ?? "OFF", names,
-            pick => Kind = pick.Item2 == 0 ? null : choices[pick.Item2 - 1].Id);
-    }
-}
