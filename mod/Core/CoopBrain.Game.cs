@@ -67,8 +67,11 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
     static readonly System.Reflection.FieldInfo? miasmaState = HarmonyLib.AccessTools.Field(typeof(FloorMiasma), "state");
     const int MiasmaLit = 3; // FloorMiasma.States: Activating, then Dangerous
 
+    /// <summary>Spikeballs, orbs, icicles, tornadoes, lava at the borders: where they will be, as the Versus search has them.</summary>
+    readonly BotHazards dangers = new();
+
     static bool Deadly(Entity e) => e is EnemyAttack or AmaranthShot or BrambleSpore or Brambles or CataclysmBlade or CataclysmBullet
-        or CyclopsShot or DreadTentacle or Icicle or Spikeball or Tornado;
+        or CyclopsShot or DreadTentacle;
 
     void Look(Level level, Player me)
     {
@@ -97,13 +100,23 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
     // ------------------------------------------------------------ one line played forward
     /// <summary>Plays <paramref name="m"/> from its frame <paramref name="from"/> over frames t0..t1; false when the archer dies.
     /// <paramref name="score"/> takes the stomps, the near misses and the death.</summary>
-    bool Run(BotWorld w, ref SimArcher a, BotMacro m, int from, int t0, int t1, ref SimInput last, ref float score, ref ulong gone)
+    bool Run(BotWorld w, ref SimArcher a, BotMacro m, int from, int t0, int t1, ref SimInput last, ref float score, ref ulong gone, ref BotHazards.Met met, int seat)
     {
         for (int t = t0; t < t1; t++)
         {
             var i = m.Input(from + t - t0);
             i.JumpPressed = i.Jump && !last.Jump; i.DodgePressed = i.DodgeCheck && !last.DodgeCheck; last = i;
+            // Moving blocks carry the archer, or crush it, dodging or not.
+            w.T = t;
+            if (w.HasMovers)
+            {
+                if (w.RiddenBy(a.Pos.X - 4f, a.Pos.X + 4f, a.Pos.Y + 8f, t, out var carried) >= 0) a.Pos += carried;
+                w.T = t + 1;
+                if (w.MoverBox(a.Pos.X - 3f, a.Pos.Y - 5f, a.Pos.X + 3f, a.Pos.Y + 7f, t + 1)) { score -= Death - 60f * t; return false; }
+            }
             BotSim.Step(w, ref a, i, out _);
+            // Before the dodge's rule below: an exploding ball or orb kills a dodging archer too, the others throw it.
+            if (dangers.Meet(ref a, t, seat, i.MoveX, ref met) || (met.BlastAt > 0 && t == met.BlastAt && BotBlast.Kills(w, met.Blast, a.Pos, false, a.Ducking))) { score -= Death - 60f * t; return false; }
             if (a.Dodging) continue;   // nothing hurts a dodging archer, lava included (Player.CanHurt)
             if (w.InMiasma(a.Pos.X, t)) { score -= Death - 60f * t; return false; }
             float top = a.Ducking ? 2f : -6f;
@@ -264,13 +277,14 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
     {
         Look(level, me);
         var world = BotWorld.For(level); world.T = 0;
-        var start = BotSearch.SnapshotFull(me);
+        dangers.Read(level, world, null);
+        var start = BotSearch.SnapshotFull(me); int seat = me.PlayerIndex;
         Map(BotPaths.For(level));
         var goal = Goal(level, me, out string why);
         BotMacro? nav = null;
         if (goal is Vector2 g && me.OnGround && BotPaths.For(level).FirstStep(BotPaths.CellOf(me.Position), BotPaths.CellOf(g)) is BotPaths.Step s) nav = BotPaths.ToMacro(s, me.Position);
         bool canShoot = me.Arrows.HasArrows && me.State == Player.PlayerStates.Normal;
-        bool calm = flights.Count == 0 && !foes.Exists(f => f.Stays || ArrowPath.Distance(f.Pos, me.Position) < 110f);
+        bool calm = flights.Count == 0 && !dangers.Any && dangers.GhostTarget < 0 && !foes.Exists(f => f.Stays || ArrowPath.Distance(f.Pos, me.Position) < 110f);
         float best = float.MinValue; var chosen = current; int at = clock; Entity? aimed = null;
         for (int c = -1; c < BotMacro.All.Length; c++)
         {
@@ -287,16 +301,16 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
             }
             else if (m.What is BotMacro.Kind.Dodge or BotMacro.Kind.Hyper) score -= 70f;
             if (nav is BotMacro n && n.What == m.What && n.Dx == m.Dx) score += 120f;
-            var a = start; var last = sent; ulong gone = 0; int cut = Math.Min(Horizon, m.Length - from);
-            if (Run(world, ref a, m, from, 0, cut, ref last, ref score, ref gone))
+            var a = start; var last = sent; ulong gone = 0; var met = dangers.Start(); int cut = Math.Min(Horizon, m.Length - from);
+            if (Run(world, ref a, m, from, 0, cut, ref last, ref score, ref gone, ref met, seat))
             {
                 float follow = float.MinValue;
                 foreach (var n2 in Next)
                 {
                     if (calm && n2.What == BotMacro.Kind.Dodge) continue;
                     if (n2.What == BotMacro.Kind.Dodge && (a.DodgeCooldown || a.Dodging)) continue;
-                    var b = a; var l = last; ulong g2 = gone; float s2 = 0f;
-                    if (Run(world, ref b, n2, 0, cut, Horizon, ref l, ref s2, ref g2) && goal is Vector2 to) s2 -= Left(b.Pos, to);
+                    var b = a; var l = last; ulong g2 = gone; var met2 = met; float s2 = 0f;
+                    if (Run(world, ref b, n2, 0, cut, Horizon, ref l, ref s2, ref g2, ref met2, seat) && goal is Vector2 to) s2 -= Left(b.Pos, to);
                     if (n2.What == BotMacro.Kind.Dodge) s2 -= 70f;
                     if (s2 > follow) follow = s2;
                 }
@@ -304,6 +318,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
             }
             if (score > best) { best = score; chosen = m; at = from; aimed = target; }
         }
+        world.T = 0;
         if (at == 0) { current = chosen; clock = 0; }
         if (current.What == BotMacro.Kind.Shoot && at == 0) { shotAt = aimed; shotWait = 40; shots++; }
         if (sinceLog >= 60)

@@ -48,6 +48,8 @@ Reaction time: blocks and dangers are read as they are now, as blocks always wer
   31 deaths instead of 222; with buttons 6 frames late, 33 instead of 214. Enemy arrows are not in that test. Those numbers are SYNAPSE's: ECHO needs the game, only its
   aim and its held dodge are checked. Not run in the game.
 
+- The co-op brain (Quest, Dark World) plays its moves against the same dangers and moving blocks as the search. Built only: it reads the
+  game itself, so nothing but the real game can check it.
 - `BotTriggers`: no brain has an output for the button that sets off trigger arrows, so the mod presses it for every bot: when an enemy is in
   a blast now and a frame later, and neither the bot nor a teammate it can hurt is even pushed. In a dodge SHOOT sets them off too: held
   back when the bot stands beside one. Not with a host's match or a button delay. Not run in the game.
