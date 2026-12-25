@@ -39,6 +39,12 @@ internal struct SimArcher
     /// <summary>The game's jump buffer (jumpBufferCounter): a jump press counts for 6 frames, so
     /// it jumps on landing, wall jumps on reaching a wall, kicks off a ledge just let go of.</summary>
     public int JumpBuffer;
+    /// <summary>The last floor was a jump pad (the game's lastPlatform): a jump from it, or within its grace, goes higher.</summary>
+    public bool Pad;
+    /// <summary>The game's autoBounce (thrown by hot coals or a danger): it rises as if JUMP were held.</summary>
+    public bool AutoBounce;
+    /// <summary>1 less the game's slipperyControl: 1 on ice, 0.1 less each frame in the air, 0 on any other floor.</summary>
+    public float Slip;
 }
 
 /// <summary>The bot's forward model of TowerFall at 60 steps per second (one step = one game
@@ -53,13 +59,15 @@ internal struct SimArcher
 /// other axis. Exact: body, ducking and catch hitboxes, dodge timing, jumps (a jump while aiming
 /// has no sideways boost). Approximate: walls are 10 px tiles (BotWorld), no wall slide/wall
 /// jump, no ledge grab (unless SimArcher.Walls: then wall slide, wall jump and ledge grab as in
-/// the game's Player), no corner slipping, no mud/ice/pads, no moving platforms, no hazards
-/// (lava, spikeballs).</summary>
+/// the game's Player), no corner slipping. Jump pads, hot coals, ice and mud as BotWorld has them
+/// (approximate: whole tiles); the dangers are met by the search (BotHazards).</summary>
 internal static class BotSim
 {
     const float Gravity = 0.3f, MaxFall = 2.8f, FastFall = 3.5f, JumpSpeed = -3.2f, JumpHBoost = 0.5f;
     const float MaxRun = 1.5f, RunAccel = 0.15f, AirRunAccel = 0.1f, Friction = 0.2f, AirFriction = 0.14f;
     const float DodgeSpeed = 5.5f, DodgeMult = 0.85f, SlideMult = 1.4f;
+    internal const float PadJumpSpeed = -4.3f;
+    const float CoalsJump = -2.8799999f, CoalsBounce = -2.24f, MudRun = 0.6f, MudFriction = 0.1f, MudDodge = 0.4f, IceGrip = 0.35f;
     // Walls (Player.cs: WALLSTICK_START/ADD/MAX_FALL, WallJump's speeds, autoMove frames).
     const float WallStickStart = 0.5f, WallStickAdd = 0.01f, WallStickMaxFall = 1.6f, WallJumpHSpeed = 2f;
     internal const int JumpBufferTime = 6, WallJumpAutoMove = 12, LedgeJumpAutoMove = 6, LedgeReleaseGrace = 12, DodgeWallJumpLimit = 12;
@@ -78,14 +86,17 @@ internal static class BotSim
     /// the archer's position before this frame's move, as the game shoots before moving).</summary>
     public static bool Step(BotWorld w, ref SimArcher a, in SimInput input, out Vector2 shotFrom)
     {
-        if (a.Walls) return WallsStep(w, ref a, input, out shotFrom);
+        var floor = w.HasFloors ? Stand(w, ref a) : BotWorld.Floor.Plain;
+        if (w.HasPads && a.OnGround) a.Pad = w.OnPad(a.Pos.X - 4f, a.Pos.X + 4f, a.Pos.Y + 8f);
+        if (a.Walls) return WallsStep(w, ref a, input, floor, out shotFrom);
         bool shot = false;
         shotFrom = a.Pos;
-        if (a.Dodging) DodgeFrame(w, ref a, input);
+        if (a.Dodging) DodgeFrame(w, ref a, input, floor);
         else
         {
-            NormalFrame(ref a, input);
-            if (input.DodgePressed && !a.DodgeCooldown) EnterDodge(ref a, input);
+            NormalFrame(ref a, input, floor);
+            if (input.DodgePressed && !a.DodgeCooldown) EnterDodge(ref a, input, floor);
+            else if ((floor & BotWorld.Floor.Coals) != 0) Coals(ref a, input);
             else if (input.JumpPressed && a.Grace > 0)
             {
                 if (input.MoveY == 1 && input.MoveX == 0 && a.OnGround && w.OnThru(a.Pos.X - 4f, a.Pos.X + 4f, a.Pos.Y + 8f))
@@ -103,6 +114,33 @@ internal static class BotSim
         return shot;
     }
 
+    /// <summary>What the archer stands on, and its hold on it (ice).</summary>
+    static BotWorld.Floor Stand(BotWorld w, ref SimArcher a)
+    {
+        if (!a.OnGround) { if (a.Slip > 0f) a.Slip = Math.Max(0f, a.Slip - 0.1f); return BotWorld.Floor.Plain; }
+        var floor = w.FloorUnder(a.Pos.X - 4f, a.Pos.X + 4f, a.Pos.Y + 8f);
+        a.Slip = (floor & BotWorld.Floor.Ice) != 0 ? 1f : 0f;
+        return floor;
+    }
+
+    /// <summary>Player.HotCoalsBounce: the floor throws it up, higher with JUMP held.</summary>
+    static void Coals(ref SimArcher a, in SimInput input)
+    {
+        if (a.Speed.Y < 0f) return;
+        a.Speed.Y = input.Jump ? CoalsJump : CoalsBounce;
+        a.Speed.X = Math.Clamp(a.Speed.X + input.MoveX * 0.3f, -3f, 3f);
+        a.AutoBounce = a.CanVarJump = true; a.Grace = 0; a.OnGround = false;
+    }
+
+    /// <summary>Player.Bounce, off a hanging orb.</summary>
+    internal static void Bounce(ref SimArcher a, int moveX)
+    {
+        a.Grace = 0; a.JumpBuffer = 0; a.AutoBounce = false;
+        a.Speed.Y = JumpSpeed;
+        if (moveX != 0 && !a.Aiming) a.Speed.X += JumpHBoost * moveX;
+        a.CanVarJump = true; a.OnGround = false;
+    }
+
     /// <summary>Step with walls (SimArcher.Walls), in the game's order (Player.Update, then
     /// NormalUpdate / DodgingUpdate / LedgeGrabUpdate): the autoMove overrides the move; on a
     /// ledge the archer hangs until it lets go (down, or the move not toward the wall), jumps,
@@ -111,7 +149,7 @@ internal static class BotSim
     /// jump (3.2 up, 2 away, the move held away for 12 frames), out of a dodge too (in its first 8
     /// frames: the dodge restarts up-diagonal away from the wall); after a move with the speed
     /// falling, the move toward a wall and up not held, a ledge 0-9 px above grabs the archer.</summary>
-    static bool WallsStep(BotWorld w, ref SimArcher a, in SimInput raw, out Vector2 shotFrom)
+    static bool WallsStep(BotWorld w, ref SimArcher a, in SimInput raw, BotWorld.Floor floor, out Vector2 shotFrom)
     {
         bool shot = false;
         shotFrom = a.Pos;
@@ -122,12 +160,13 @@ internal static class BotSim
         if (a.OnGround && a.Speed.Y > -0.02f) { a.WallStick = 0f; a.GraceLedgeDir = 0; }
         // The ledge reads the press itself; the normal and dodging states the buffer too.
         if (a.Ledge) { input.JumpPressed = raw.JumpPressed; LedgeFrame(w, ref a, input); }
-        else if (a.Dodging) { input.JumpPressed = a.JumpBuffer > 0; DodgeFrame(w, ref a, input); }
+        else if (a.Dodging) { input.JumpPressed = a.JumpBuffer > 0; DodgeFrame(w, ref a, input, floor); }
         else
         {
             bool wasGround = a.OnGround;
-            NormalFrame(ref a, input, w);
-            if (input.DodgePressed && !a.DodgeCooldown) EnterDodge(ref a, input);
+            NormalFrame(ref a, input, floor, w);
+            if (input.DodgePressed && !a.DodgeCooldown) EnterDodge(ref a, input, floor);
+            else if ((floor & BotWorld.Floor.Coals) != 0) Coals(ref a, input);
             else if (a.JumpBuffer > 0)
             {
                 if (a.Grace > 0)
@@ -174,7 +213,7 @@ internal static class BotSim
         a.Facing = dir;
         a.Pos.Y = targetY + 2;
         for (int k = 0; k < 8 && !Blocked(w, BotWorld.WrapX(a.Pos.X + dir), a.Pos.Y); k++) a.Pos.X = BotWorld.WrapX(a.Pos.X + dir);
-        a.Ledge = true; a.Aiming = false; a.Speed = Vector2.Zero; a.OnGround = false;
+        a.Ledge = true; a.Pad = false; a.Aiming = false; a.Speed = Vector2.Zero; a.OnGround = false;
     }
 
     /// <summary>Player.LedgeGrabUpdate (the archer does not move this frame).</summary>
@@ -185,7 +224,7 @@ internal static class BotSim
         {
             // The facing stays (the game sets it from the move only in its normal state).
             var d = input; d.MoveX = 0;
-            a.Ledge = false; EnterDodge(ref a, d);
+            a.Ledge = false; EnterDodge(ref a, d, BotWorld.Floor.Plain);
             return;
         }
         if (input.Shoot && a.Arrows > 0) { a.Ledge = false; a.Aiming = true; return; }
@@ -200,7 +239,7 @@ internal static class BotSim
 
     static void WallJump(ref SimArcher a, int dir)
     {
-        a.Grace = 0; a.JumpBuffer = 0;
+        a.Grace = 0; a.JumpBuffer = 0; a.AutoBounce = false;
         a.Speed.Y = JumpSpeed; a.Speed.X = dir * WallJumpHSpeed;
         a.CanVarJump = true; a.WallStick = 0f; a.Facing = dir;
         a.AutoMove = dir; a.AutoMoveLeft = WallJumpAutoMove;
@@ -209,8 +248,8 @@ internal static class BotSim
 
     static void Jump(ref SimArcher a, in SimInput input, int ledgeDir)
     {
-        a.Grace = 0; a.JumpBuffer = 0;
-        a.Speed.Y = JumpSpeed;
+        a.Grace = 0; a.JumpBuffer = 0; a.AutoBounce = false;
+        a.Speed.Y = a.Pad ? PadJumpSpeed : JumpSpeed;
         if (ledgeDir != 0) { a.Facing = ledgeDir; a.Speed.X = ledgeDir * MaxRun; a.AutoMove = ledgeDir; a.AutoMoveLeft = LedgeJumpAutoMove; }
         if (input.MoveX != 0 && !a.Aiming) a.Speed.X += JumpHBoost * input.MoveX;
         a.CanVarJump = true;
@@ -219,14 +258,14 @@ internal static class BotSim
 
     static void Jump(ref SimArcher a, in SimInput input)
     {
-        a.Grace = 0; a.JumpBuffer = 0;
-        a.Speed.Y = JumpSpeed;
+        a.Grace = 0; a.JumpBuffer = 0; a.AutoBounce = false;
+        a.Speed.Y = a.Pad ? PadJumpSpeed : JumpSpeed;
         if (input.MoveX != 0 && !a.Aiming) a.Speed.X += JumpHBoost * input.MoveX;
         a.CanVarJump = true;
         a.OnGround = false;
     }
 
-    static void NormalFrame(ref SimArcher a, in SimInput input, BotWorld? walls = null)
+    static void NormalFrame(ref SimArcher a, in SimInput input, BotWorld.Floor floor, BotWorld? walls = null)
     {
         // Approach and Math.Sign inline (each call is interpreted in the browser), same arithmetic.
         bool ground = a.OnGround, aiming = a.Aiming;
@@ -234,24 +273,28 @@ internal static class BotSim
         if (ground) a.Grace = JumpGrace; else if (a.Grace > 0) a.Grace--;
         float vx = a.Speed.X;
         int signX = vx > 0f ? 1 : vx < 0f ? -1 : 0;
-        if ((aiming && ground) || (!aiming && moveX != signX))
+        // Ice (slow to start, no slowing down when it lets go) and mud.
+        bool mud = (floor & BotWorld.Floor.Mud) != 0;
+        float grip = a.Slip > 0f ? IceGrip + (1f - IceGrip) * (1f - a.Slip) : 1f, run = mud ? MudRun : MaxRun;
+        if (mud ? moveX != signX || aiming : (aiming && ground) || (!aiming && a.Slip <= 0f && moveX != signX))
         {
-            float step = ground ? Friction : AirFriction;
+            float step = mud && moveX != signX ? MudFriction : (ground ? Friction : AirFriction) * grip;
             if (vx < 0f) { vx += step; if (vx > 0f) vx = 0f; } else { vx -= step; if (vx < 0f) vx = 0f; }
             signX = vx > 0f ? 1 : vx < 0f ? -1 : 0;
         }
         if (!aiming && moveX != 0)
         {
             a.Facing = moveX;
-            float target = MaxRun * moveX;
-            float step = Math.Abs(vx) > MaxRun && signX == moveX ? 0.03f : (ground ? RunAccel : AirRunAccel) * (a.DodgeCooldown ? 0.8f : 1f);
+            float target = run * moveX;
+            float step = Math.Abs(vx) > run && signX == moveX ? 0.03f : (ground ? RunAccel : AirRunAccel) * (a.DodgeCooldown ? 0.8f : 1f) * grip;
             if (vx < target) { vx += step; if (vx > target) vx = target; } else { vx -= step; if (vx < target) vx = target; }
         }
         a.Speed.X = vx;
         if (!ground)
         {
             float vy = a.Speed.Y;
-            float g = vy <= 1f && input.Jump && a.CanVarJump ? Gravity / 2f : Gravity;
+            if (a.AutoBounce && vy > 0f) a.AutoBounce = false;
+            float g = vy <= 1f && (input.Jump || a.AutoBounce) && a.CanVarJump ? Gravity / 2f : Gravity;
             float target = input.MoveY == 1 && vy > 0f ? FastFall : MaxFall;
             // Wall slide (Player.CanWallSlide): the fall capped by the wall stick, which grows.
             if (walls != null && moveX != 0 && !aiming && input.MoveY != 1 && CanWallJump(walls, a.Pos, moveX))
@@ -264,19 +307,23 @@ internal static class BotSim
         }
     }
 
-    static void EnterDodge(ref SimArcher a, in SimInput input)
+    static void EnterDodge(ref SimArcher a, in SimInput input, BotWorld.Floor floor)
     {
         if (input.MoveX != 0) a.Facing = input.MoveX;
-        a.Sliding = a.OnGround && input.Aim.Y > 0f;
+        bool mud = (floor & BotWorld.Floor.Mud) != 0;
+        a.Sliding = a.OnGround && input.Aim.Y > 0f && (!mud || a.Ducking);
         a.Dodging = true; a.DodgeEnd = DodgeTime; a.DodgeStall = DodgeStallTime;
         if (a.OnGround) a.Grace = DodgeGrace;
         a.Speed = input.Aim == Vector2.Zero ? new Vector2(a.Facing * DodgeSpeed, 0f) : EightWay(input.Aim) * DodgeSpeed;
         if (a.Sliding) a.Speed *= SlideMult;
+        if (mud) a.Speed *= MudDodge;
         a.CanVarJump = false; a.DodgeCooldown = true; a.CooldownLeft = 0; a.Aiming = false;
     }
 
-    static void DodgeFrame(BotWorld w, ref SimArcher a, in SimInput input)
+    static void DodgeFrame(BotWorld w, ref SimArcher a, in SimInput input, BotWorld.Floor floor)
     {
+        // Hot coals end a dodge before it moves.
+        if ((floor & BotWorld.Floor.Coals) != 0) { LeaveDodge(ref a); Coals(ref a, input); return; }
         Move(w, ref a);
         a.Speed *= DodgeMult;
         if (!a.OnGround && a.Grace > 0) a.Grace--;

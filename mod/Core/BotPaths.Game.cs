@@ -14,7 +14,7 @@ internal sealed partial class BotPaths
             {
                 var centre = new Vector2(x * Cell + 5f, y * Cell + 5f);
                 solid[x, y] = level.CollideCheck(centre, GameTags.Solid);
-                thru[x, y] = !solid[x, y] && level.CollideCheck(new Vector2(x * Cell + 5f, y * Cell + 1f), GameTags.JumpThru);
+                thru[x, y] = !solid[x, y] && BotWorld.StillThru(level, new Vector2(x * Cell + 5f, y * Cell + 1f));
             }
     }
 

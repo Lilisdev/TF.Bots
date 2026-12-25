@@ -16,6 +16,7 @@ internal sealed partial class BotSearch
     // times per plan only.
     static readonly System.Reflection.FieldInfo dodgeCooldownField = AccessTools.Field(typeof(Player), "dodgeCooldown"),
         canVarJumpField = AccessTools.Field(typeof(Player), "canVarJump"), graceField = AccessTools.Field(typeof(Player), "jumpGraceCounter"),
+        lastPlatformField = AccessTools.Field(typeof(Player), "lastPlatform"), autoBounceField = AccessTools.Field(typeof(Player), "autoBounce"), slipperyField = AccessTools.Field(typeof(Player), "slipperyControl"),
         dodgeEndField = AccessTools.Field(typeof(Player), "dodgeEndCounter"), dodgeStallField = AccessTools.Field(typeof(Player), "dodgeStallCounter"),
         // Walls (SimArcher.Walls; read only when the search models them).
         wallStickField = AccessTools.Field(typeof(Player), "wallStickMax"), autoMoveField = AccessTools.Field(typeof(Player), "autoMove"),
@@ -58,6 +59,8 @@ internal sealed partial class BotSearch
         // full 25 when unreadable: worst case for the bot); see AddFoe for the enemy's.
         // While dodging the cooldown is not counting yet (BotSim starts it when the dodge ends).
         CooldownLeft = p.State == Player.PlayerStates.Dodging ? 0 : CooldownLeft(p),
+        Pad = lastPlatformField?.GetValue(p) is JumpPad, AutoBounce = autoBounceField?.GetValue(p) is true,
+        Slip = slipperyField?.GetValue(p) is float hold ? Math.Clamp(1f - hold, 0f, 1f) : 0f,
     };
 
     /// <summary>The wall and ledge state of a live archer (SimArcher.Walls): the ledge hang, the
@@ -101,6 +104,7 @@ internal sealed partial class BotSearch
     internal void Prepared() => Nodes = preparedNodes;
 
     BotWorld? ownWorld;
+    Action<Vector2, int>? orbBlast;
     BotPaths? ownPaths;
 
     /// <summary>Reads the level's current state. After it <see cref="Run"/> touches no object of the game and nothing another
@@ -115,6 +119,8 @@ internal sealed partial class BotSearch
         Paths = ownPaths = BotPaths.For(level).CopyInto(ownPaths);
         if (P.LeafNet) _ = BotValueNet.Shipped;   // made here once, never by two threads
         BlastBackPx = BotBlast.GameBackPx;
+        Seat = me.PlayerIndex;
+        Hazards.Read(level, world, ModelsBlasts ? orbBlast ??= (at, frame) => AddBlast(at, frame, BlastKind.Bomb) : null);
         if (ModelsBlasts) SetShotBlast(NextShotBlast(me));
         if (ModelsSpecials != 0) SetShotKind(NextShotKind(me));
         if (Sight != null) GatherSeen(level, Sight);
@@ -160,7 +166,7 @@ internal sealed partial class BotSearch
         {
             var foe = Snapshot(foes[f]);
             if (ModelsWalls) SnapshotWalls(foes[f], ref foe);
-            AddFoe(foe, ModelsBlasts ? NextShotBlast(foes[f]) : BlastKind.None, ModelsSpecials != 0 ? NextShotKind(foes[f]) : ArrowKind.Normal);
+            AddFoe(foe, ModelsBlasts ? NextShotBlast(foes[f]) : BlastKind.None, ModelsSpecials != 0 ? NextShotKind(foes[f]) : ArrowKind.Normal, foes[f].PlayerIndex);
         }
     }
 
@@ -312,7 +318,7 @@ internal sealed partial class BotSearch
             for (int k = Math.Min(n, MaxFoes - 1); k > at; k--) seenFoe[k] = seenFoe[k - 1];
             seenFoe[at] = o; if (n < MaxFoes) n++;
         }
-        for (int f = 0; f < n; f++) { var x = s.Others[seenFoe[f]]; AddFoe(x.A, ModelsBlasts ? x.Blast : BlastKind.None, ModelsSpecials != 0 ? x.Shot : ArrowKind.Normal); }
+        for (int f = 0; f < n; f++) { var x = s.Others[seenFoe[f]]; AddFoe(x.A, ModelsBlasts ? x.Blast : BlastKind.None, ModelsSpecials != 0 ? x.Shot : ArrowKind.Normal, x.Index); }
         SeenAllies(level, s);
         int mine = me.PlayerIndex, arrows = 0;
         uint Others(int owner) { uint w = owner != mine ? 1u : 0u; for (int f = 0; f < foeCount; f++) if (owner != s.Others[seenFoe[f]].Index) w |= 2u << f; return w; }

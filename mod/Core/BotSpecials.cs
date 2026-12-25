@@ -30,7 +30,7 @@ internal static class BotSpecials
     /// <summary>A shot of kind <paramref name="k"/> along <paramref name="dir"/> (unit): its speed.</summary>
     public static Vector2 ShotSpeed(ArrowKind k, Vector2 dir) => dir * (k switch { ArrowKind.Laser => 5f, ArrowKind.Feather => 6f, _ => 4f });
 
-    static bool Solid(BotWorld w, Vector2 p) => w.SolidTile((int)Math.Floor(p.X / BotWorld.Cell), (int)Math.Floor(p.Y / BotWorld.Cell));
+    static bool Solid(BotWorld w, Vector2 p) => w.SolidAt(p.X, p.Y);
 
     /// <summary>One frame of a flying arrow of any kind; <paramref name="targets"/> are the archers it
     /// may seek (bolt, feather). <paramref name="bounces"/>: a laser's bounces so far;
@@ -95,12 +95,15 @@ internal static class BotSpecials
     public static bool Predict(BotWorld w, ArrowKind kind, Vector2 pos, Vector2 speed, float counter, int bounces, int drill, int age, int turnCd, ReadOnlySpan<Vector2> targets, int frames, List<Vector2> into)
     {
         into.Clear();
-        for (int t = 0; t < frames; t++)
+        int keep = w.T; bool stuck = false;
+        for (int t = 0; t < frames && !stuck; t++)
         {
-            if (!Fly(w, kind, ref pos, ref speed, ref counter, ref bounces, ref drill, age + t + 1, targets, ref turnCd)) return true;
-            into.Add(pos);
+            w.T = t;
+            stuck = !Fly(w, kind, ref pos, ref speed, ref counter, ref bounces, ref drill, age + t + 1, targets, ref turnCd);
+            if (!stuck) into.Add(pos);
         }
-        return false;
+        w.T = keep;
+        return stuck;
     }
 
     /// <summary>A seeking arrow (bolt, feather) against one archer that follows <paramref name="track"/>

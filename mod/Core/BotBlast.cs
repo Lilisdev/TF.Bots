@@ -27,7 +27,7 @@ internal static class BotBlast
     /// standing covers ~24 px in 21 frames).</summary>
     public const float EscapePxPerFrame = 1f;
 
-    static bool Solid(BotWorld w, Vector2 p) => w.SolidTile((int)Math.Floor(p.X / BotWorld.Cell), (int)Math.Floor(p.Y / BotWorld.Cell));
+    static bool Solid(BotWorld w, Vector2 p) => w.SolidAt(p.X, p.Y);
     static Vector2 Rel(Vector2 from, Vector2 to) => new(BotWorld.Delta(to.X - from.X, BotWorld.Width), BotWorld.Delta(to.Y - from.Y, BotWorld.Height));
 
     /// <summary>A blast at <paramref name="centre"/> kills an archer at <paramref name="archer"/>
