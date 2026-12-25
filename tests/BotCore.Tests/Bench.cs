@@ -8,7 +8,7 @@ namespace BotCore.Tests
 {
 
 /// <summary>Plans over drawn positions: their time, and a sum of every score to compare two builds of the core.
-/// Scenes: "plain" (tiles only: both builds must give the same sum), "blocks" (12 still blocks, as Darkfang), then, for
+/// Scenes: "plain" (tiles only: both builds must give the same sum), "blocks" (12 still blocks, as Darkfang), "bolts" (the same, the enemy about to shoot a bolt), then, for
 /// this core only, "decor" (24 blocks, 3 spikeballs, 4 orbs, lava, coals, ice). With a number of arrows, that many fly from drawn
 /// places toward drawn ones, half of them the enemy's, and each homes as the game's do.</summary>
 internal static class Bench
@@ -107,7 +107,7 @@ internal static class Bench
 #if !BEFORE
                 if (scene == "decor") Decor(w, s.Hazards, rng);
 #endif
-                s.AddFoe(foe);
+                s.AddFoe(foe, shotKind: scene == "bolts" ? ArrowKind.Bolt : ArrowKind.Normal);
                 if (arrows >= 0) Fly(s, w, me, foe, arrows, rng, path);
                 else
                 {
