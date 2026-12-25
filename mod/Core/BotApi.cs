@@ -118,6 +118,9 @@ public static class BotRegistry
 
     public static IReadOnlyList<BotKind> All => kinds;
 
+    /// <summary>A kind compiled in TF.Bots, not one that a file or a mod registered.</summary>
+    internal static bool IsBuiltIn(string id) => id == BuiltIn || id == Neural || Array.Exists(Styles, s => s.Id == id);
+
     /// <summary>Adds a kind of bot (an id registered again replaces the former one).</summary>
     public static BotKind Register(string id, string name, Func<IBotBrain> create) => Register(id, name, create, "");
 

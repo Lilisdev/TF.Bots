@@ -8,12 +8,15 @@ Usage: duel.py --a FILE.tfbot --b FILE.tfbot --pairs 100 --game DIR --launcher D
 Build first: mod, tools/duel/Duel. Run it inside a network namespace, as tests/e2e/README.md says.
 """
 import argparse
+import fcntl
 import json
 import math
+import os
 import re
 import shutil
 import sys
 import tempfile
+import time
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -47,6 +50,22 @@ def params(text):
 
 
 def part(args, first, pairs, number):
+    # A part lost to the machine (the game killed for want of memory, or hung while loading) is played again from its first pair,
+    # on the same levels and draws: none is dropped, whoever was winning. Any other end is an error.
+    for attempt in range(5):
+        with open(args.lock or os.devnull, 'a') as turn:
+            if args.lock:
+                fcntl.flock(turn, fcntl.LOCK_EX)
+            rounds = play(args, first, pairs, number)
+        if rounds is not None:
+            print(f'pairs {first} to {first + pairs - 1}: {sum(r[2] == "a" for r in rounds)} won, {sum(r[2] == "b" for r in rounds)} lost', flush=True)
+            return rounds
+        print(f'pairs {first} to {first + pairs - 1}: lost to the machine, played again', flush=True)
+        time.sleep(30)
+    raise SystemExit('ERROR: the game does not live long enough here')
+
+
+def play(args, first, pairs, number):
     work = Path(tempfile.mkdtemp(prefix='tfbots-duel-'))
     try:
         (work / 'game').mkdir()
@@ -62,12 +81,14 @@ def part(args, first, pairs, number):
         shutil.copytree(Path(args.launcher).resolve().parent, work / 'launcher', ignore=shutil.ignore_patterns('Saves', 'Mods'))
         order = f'duel.a,duel.b,{first},{pairs},{args.seed},{args.reaction_a},{args.reaction_b}'
         text = run.run_game(args, work / 'game', work / 'launcher', work / 'game.log', args.seconds,
-                            {'TFBOTS_DUEL': order, 'TFBOTS_PREVIEW': ','.join(filter(None, ['botsync', args.preview]))}, end='[duel] done', display=91 + number)
+                            {**({'TFBOTS_RECORD': str(args.record.resolve())} if args.record else {}), 'TFBOTS_DUEL': order, 'TFBOTS_PREVIEW': ','.join(filter(None, ['botsync', args.preview]))}, end='[duel] done', display=100 + number, silence=120)
         if args.log:
             shutil.copy2(work / 'game.log', f'{args.log}.{number}')
     finally:
         shutil.rmtree(work, ignore_errors=True)
-    if '[duel] FAIL' in text or 'No supported FNA3D' in text or '[duel] ' not in text:
+    if '[harness] the game was killed by signal 9' in text or ('[harness] nothing said' in text and '[duel] round' not in text):
+        return None
+    if '[harness] nothing said' in text or '[duel] FAIL' in text or 'No supported FNA3D' in text or '[duel] ' not in text:
         raise SystemExit('ERROR: ' + '\n'.join([l for l in text.splitlines() if '[duel]' in l][-3:] or text.splitlines()[-5:]))
     return re.findall(r'\[duel\] round (\d+) ([01]) (a|b|draw) (\d+) (\S+) (\d+)', text)
 
@@ -99,18 +120,20 @@ def main():
     p.add_argument('--preview', default='', help='words added to TFBOTS_PREVIEW, for both')
     p.add_argument('--pairs', type=int, required=True)
     p.add_argument('--seed', type=int, default=1)
-    p.add_argument('--jobs', type=int, default=1)
+    p.add_argument('--jobs', type=int, default=1, help='games at once, about 1 GB of memory each')
+    p.add_argument('--part', type=int, default=10, help='pairs a game plays before the next one starts')
+    p.add_argument('--lock', help='take this lock file for each part: other tests get their turn')
     p.add_argument('--seconds', type=int, default=7200, help='at most')
     p.add_argument('--game', type=Path, required=True)
     p.add_argument('--launcher', required=True)
     p.add_argument('--dotnet', required=True)
     p.add_argument('--xvfb', required=True)
     p.add_argument('--log', help='keep the game logs under this name')
+    p.add_argument('--record', type=Path, help='write each round won as a match (tfmatch) in this folder')
     p.add_argument('--out', type=Path)
     args = p.parse_args()
-    size = math.ceil(args.pairs / args.jobs)
-    parts = [(k * size, min(size, args.pairs - k * size), k) for k in range(args.jobs) if k * size < args.pairs]
-    with ThreadPoolExecutor(len(parts)) as pool:
+    parts = [(k, min(args.part, args.pairs - k), n) for n, k in enumerate(range(0, args.pairs, args.part))]
+    with ThreadPoolExecutor(args.jobs) as pool:
         rounds = [r for got in pool.map(lambda x: part(args, *x), parts) for r in got]
     n, mean, low, high = judge(rounds)
     wins = sum(r[2] == 'a' for r in rounds), sum(r[2] == 'draw' for r in rounds), sum(r[2] == 'b' for r in rounds)

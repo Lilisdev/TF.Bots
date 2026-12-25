@@ -17,6 +17,11 @@ internal static class BotOptions
     /// <summary>A value from the file: one of those offered, else each bot's own.</summary>
     internal static int Reaction(int saved) => Array.IndexOf(Reactions, saved) >= 0 ? saved : -1;
 
+    /// <summary>The bots to list. The built-in kinds are there for seats saved long ago and for other mods; the shipped files are the same
+    /// bots, better kept: a built-in one is listed only when no file has its name, or when a seat still plays it.</summary>
+    internal static (string Id, string Name)[] Offered(IReadOnlyList<(string Id, string Name, bool BuiltIn)> kinds, IReadOnlyList<string?> seated) =>
+        kinds.Where(k => !k.BuiltIn || seated.Contains(k.Id) || !kinds.Any(o => !o.BuiltIn && o.Name == k.Name)).Select(k => (k.Id, k.Name)).ToArray();
+
     /// <summary>The names listed for a seat, OFF first, each once: the list gives back a name, two bots of one name could not both be picked.</summary>
     internal static string[] Names(IReadOnlyList<(string Id, string Tag)> bots)
     {

@@ -13,6 +13,7 @@ Usage: run.py --game DIR --launcher DLL --dotnet DIR --xvfb DIR [--only NAME] [-
 Exit 0 only when every scenario passes.
 """
 import argparse
+import ctypes
 import gzip
 import hashlib
 import json
@@ -83,7 +84,12 @@ def settings(work, data):
     path.write_text(json.dumps(data))
 
 
-def run_game(args, game, launcher, log, seconds, extra=None, end='[e2e] exit', display=91):
+def dies_with_us():
+    """In the child: the kernel kills it when the thread that started it ends, even if this tool is killed outright."""
+    ctypes.CDLL(None).prctl(1, signal.SIGKILL)
+
+
+def run_game(args, game, launcher, log, seconds, extra=None, end='[e2e] exit', display=91, silence=None):
     """One game start; returns the log text. Kills the game and the display at the end."""
     # The software renderer's drivers come from the toolchain, for the game and for the display.
     gl = {'LIBGL_DRIVERS_PATH': f'{args.xvfb}/root/usr/lib/x86_64-linux-gnu/dri'}
@@ -103,25 +109,37 @@ def run_game(args, game, launcher, log, seconds, extra=None, end='[e2e] exit', d
     xlog = open(xdir / 'xvfb.log', 'w')
     xvfb = subprocess.Popen([f'{args.xvfb}/Xvfb-local', f':{display}', *xkb, '-nolock', '-screen', '0', '640x480x24', '-nolisten', 'tcp', '-ac'],
                             cwd=xdir, env={'LD_LIBRARY_PATH': f'{args.xvfb}/root/usr/lib/x86_64-linux-gnu', **gl},
-                            stdout=xlog, stderr=subprocess.STDOUT, start_new_session=True)
+                            stdout=xlog, stderr=subprocess.STDOUT, start_new_session=True, preexec_fn=dies_with_us)
     for _ in range(30):
         if Path(f'/tmp/.X11-unix/X{display}').exists() or xvfb.poll() is not None:
             break
         time.sleep(0.2)
     if xvfb.poll() is not None or not Path(f'/tmp/.X11-unix/X{display}').exists():
+        if xvfb.poll() is None:
+            os.killpg(xvfb.pid, signal.SIGKILL)
+            xvfb.wait(5)
         raise RuntimeError('the virtual display did not start: ' + (xdir / 'xvfb.log').read_text()[-400:])
     with open(log, 'w') as out:
         proc = subprocess.Popen(['nice', '-n', '19', f'{args.dotnet}/dotnet', str(launcher / Path(args.launcher).name), str(game), str(game / 'TowerFall.exe'),
                                  str(game / 'TowerFall.Patch.dll'), '--run'],
-                                cwd=launcher, env=env, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+                                cwd=launcher, env=env, stdout=out, stderr=subprocess.STDOUT, start_new_session=True, preexec_fn=dies_with_us)
         limit = time.time() + seconds
+        size, since = 0, time.time()
         try:
             while time.time() < limit and proc.poll() is None:
                 time.sleep(2)
+                if Path(log).stat().st_size != size:
+                    size, since = Path(log).stat().st_size, time.time()
+                elif silence and time.time() - since > silence:
+                    out.write(f'\n[harness] nothing said for {silence} s: stopped\n')
+                    break
                 if end in Path(log).read_text(errors='replace'):
                     time.sleep(3)
                     break
         finally:
+            if (proc.poll() or 0) < 0:
+                out.write(f'\n[harness] the game was killed by signal {-proc.returncode}\n')
+                out.flush()
             for p in (proc, xvfb):
                 if p.poll() is None:
                     os.killpg(p.pid, signal.SIGTERM)
@@ -151,6 +169,15 @@ def shipped_ids():
         with zipfile.ZipFile(f) as z:
             ids.append(json.loads(z.read('bot.json'))['id'])
     return ids
+
+
+def shipped_names(mode):
+    names = []
+    for f in sorted((REPO / 'mod/bots').glob('*.tfbot')):
+        with zipfile.ZipFile(f) as z:
+            m = json.loads(z.read('bot.json'))
+            names += [m['name']] if mode in m.get('modes', ['versus']) else []
+    return names
 
 
 def mod_messages(text, mod='TF.Bots'):
@@ -273,7 +300,7 @@ class Server:
         self.client = {'TFBOTS_SERVER': 'http://127.0.0.1:8790', 'TFBOTS_SERVER_KEY': key}
 
     def __enter__(self):
-        self.proc = subprocess.Popen([*self.run, 'serve', '--data', str(self.data), '--port', '8790'], env=self.env, start_new_session=True)
+        self.proc = subprocess.Popen([*self.run, 'serve', '--data', str(self.data), '--port', '8790'], env=self.env, start_new_session=True, preexec_fn=dies_with_us)
         for _ in range(60):
             try:
                 socket.create_connection(('127.0.0.1', 8790), 1).close()
@@ -325,7 +352,28 @@ def server_no(args, work):
     require('the update was refused, the shipped bot stays', len(lines(text, '[e2e] answered LATER')) == 1 and not (work / 'game/Bots/.updates' / ORACLE / 'current.tfbot').exists())
 
 
-SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, oracle_plays, player_file, refused_file, removed_file, server_yes, server_no)}
+def options(args, work):
+    """TF.Bots' page of options, walked with the pad: what it shows, what it saves, and the match that follows obeys it."""
+    settings(work, {'Kind': ORACLE})
+    swirl = 'SWIRL'
+    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900,
+                    {'E2E_OPTIONS': f'TF.Bots|PLAYER 2 BOT={swirl}|REACTION TIME=50 MS|BOTS LEARN=OFF|PLAYER 3 BOT={swirl}|PLAYER 3 BOT=OFF'})
+    in_menu(text)
+    shown = lines(text, '[e2e] options shown: ')
+    require('the page opens', bool(shown))
+    for title in ('PLAYER 2 BOT = ORACLE |', 'PLAYER 3 BOT = OFF', 'PLAYER 4 BOT = OFF', 'REACTION TIME = ITS OWN', 'BOTS LEARN = ON', 'SEND MY MATCHES = OFF', 'LOOK FOR BOT UPDATES = ON'):
+        require(f'it shows {title}', title in shown[0])
+    require('no failure from player 1', not lines(text, '[e2e] FAIL'))
+    offered = [m for m in re.findall(r'PLAYER 3 BOT = ([^|]*) \|', '\n'.join(shown))]
+    require(f'every bot is offered once, by its name ({offered})', sorted(set(offered)) == sorted(['OFF', *shipped_names('versus')]) and not re.search(r'\(2\)', ' '.join(offered)))
+    saved = json.loads((work / 'launcher/Saves/TF.Bots/TF.Bots.settings.json').read_text())
+    require(f'the choices are saved ({saved})', (saved['Kind'], saved['ReactionMs'], saved['Learn'], saved['Seat3'], saved['SendMatches']) == ('lili.ricochet', 50, False, None, None))
+    require('SWIRL plays, 50 ms late, without a restart', bool(lines(text, 'bot P2 SWIRL plays with a reaction time of 50 ms')))
+    require('two seats only', bool(lines(text, '[e2e] seats joined: 1100')))
+    require('the match reached a winner', bool(lines(text, '[e2e] match over: ')))
+
+
+SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, oracle_plays, player_file, refused_file, removed_file, options, server_yes, server_no)}
 
 
 def main():
