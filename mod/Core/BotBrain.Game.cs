@@ -73,8 +73,11 @@ internal sealed partial class BotBrain
     void EndWarm()
     {
         if (!warming) return;
-        warming = false; spare = null;
-        work?.Wait();
+        warming = false;
+        // Over before the spare search goes: a thread that only starts now would take the real one instead. A failure of a
+        // plan nobody plays is nobody's.
+        try { work?.Wait(); } catch (InvalidOperationException) { }
+        spare = null;
     }
 
     /// <summary>The buttons, once the plan started is over.</summary>
