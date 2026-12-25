@@ -56,7 +56,7 @@ internal sealed partial class BotWorld
     /// another thread while the level's own world is read again); <paramref name="into"/>: that search's last copy.</summary>
     internal BotWorld CopyInto(BotWorld? into)
     {
-        if (into == null || !ReferenceEquals(into.copyOf, this)) into = new BotWorld(solid, thru) { copyOf = this };
+        if (into == null || !ReferenceEquals(into.copyOf, this)) into = new BotWorld(this) { copyOf = this };
         into.T = 0; into.HasPads = HasPads; into.HasMiasma = HasMiasma;
         movers.CopyTo(into.movers); rafts.CopyTo(into.rafts); into.blocked = blocked; into.rafted = rafted;
         if (HasFloors || into.HasFloors) { Array.Copy(floors, into.floors, floors.Length); into.HasFloors = HasFloors; }

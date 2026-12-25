@@ -117,7 +117,6 @@ internal sealed partial class BotSearch
         Begin(ownWorld = BotWorld.For(level).CopyInto(ownWorld), start);
         if (PlansFromNow) SetPending(ModPending.AsSpan(0, ModPendingCount));
         Paths = ownPaths = BotPaths.For(level).CopyInto(ownPaths);
-        if (P.LeafNet) _ = BotValueNet.Shipped;   // made here once, never by two threads
         BlastBackPx = BotBlast.GameBackPx;
         Seat = me.PlayerIndex;
         Hazards.Read(level, world, ModelsBlasts ? orbBlast ??= (at, frame) => AddBlast(at, frame, BlastKind.Bomb) : null);

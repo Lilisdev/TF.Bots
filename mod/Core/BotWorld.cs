@@ -53,6 +53,13 @@ internal sealed partial class BotWorld
         BuildPadded();
     }
 
+    /// <summary>The same tiles as <paramref name="from"/>, its grids copied rather than made again.</summary>
+    BotWorld(BotWorld from)
+    {
+        Array.Copy(from.solid, solid, solid.Length); Array.Copy(from.thru, thru, thru.Length);
+        Array.Copy(from.solidPad, solidPad, solidPad.Length); Array.Copy(from.thruPad, thruPad, thruPad.Length); Array.Copy(from.boxPad, boxPad, boxPad.Length);
+    }
+
     // ---------------------------------------------------------------- padded grids
     /// <summary>Tiles of wrap margin on every side of the padded grids: the box queries near the
     /// borders read one flat array without the modulo (the browser interprets every call and
@@ -69,7 +76,34 @@ internal sealed partial class BotWorld
                 int i = Wy(y - Pad) * W + Wx(x - Pad);
                 solidPad[y * PadW + x] = solid[i]; thruPad[y * PadW + x] = thru[i];
             }
+        for (int y = 0; y < PadH; y++)
+            for (int x = 0, a = Column(0, y), b; x < PadW; x++, a = b)
+            {
+                b = Column(x + 1, y);
+                int bits = 0;
+                if ((a | b) == 0) { boxPad[y * PadW + x] = 0; continue; }
+                for (int tall = 1; tall <= 3; tall++)
+                {
+                    int m = (1 << tall) - 1;
+                    if ((a & m) != 0) bits |= 1 << (2 * tall - 2);
+                    if (((a | b) & m) != 0) bits |= 2 << (2 * tall - 2);
+                }
+                boxPad[y * PadW + x] = (byte)bits;
+            }
     }
+
+    /// <summary>The solid tiles of three rows from padded tile (x, y) down (bit 0 the first), wrapped past the padding.</summary>
+    int Column(int x, int y)
+    {
+        int bits = 0, i = y * PadW + x;
+        if (x < PadW && y + 2 < PadH) return (solidPad[i] ? 1 : 0) | (solidPad[i + PadW] ? 2 : 0) | (solidPad[i + 2 * PadW] ? 4 : 0);
+        for (int k = 0; k < 3; k++) if (solid[Wy(y + k - Pad) * W + Wx(x - Pad)]) bits |= 1 << k;
+        return bits;
+    }
+
+    /// <summary>What a box whose first tile is this padded one meets, by its size: bit 2 * (rows - 1) + columns - 1 for
+    /// 1 to 3 rows and 1 or 2 columns. An archer's boxes are never larger: one read instead of a loop over the tiles.</summary>
+    readonly byte[] boxPad = new byte[PadW * PadH];
 
     // ---------------------------------------------------------------- dynamic solids
     /// <summary>The frame of the forward model (0 = now) the box queries answer for.</summary>
@@ -173,6 +207,8 @@ internal sealed partial class BotWorld
         q = (y1 - 0.01f) / Cell; int ty1 = (int)q; if (q < ty1) ty1--;
         if (tx0 >= -Pad && tx1 < W + Pad && ty0 >= -Pad && ty1 < H + Pad)
         {
+            int columns = tx1 - tx0, rows = ty1 - ty0;
+            if ((uint)columns < 2u && (uint)rows < 3u) return (boxPad[(ty0 + Pad) * PadW + Pad + tx0] >> (2 * rows + columns) & 1) != 0;
             var g = solidPad;
             for (int ty = ty0; ty <= ty1; ty++)
             {
@@ -249,6 +285,16 @@ internal sealed partial class BotWorld
         q = y / Cell; int ty = (int)q; if (q < ty) ty--;
         if (tx >= -Pad && tx < W + Pad && ty >= -Pad && ty < H + Pad) return solidPad[(ty + Pad) * PadW + tx + Pad];
         return SolidTile(tx, ty);
+    }
+
+    /// <summary>The <paramref name="size"/> × <paramref name="size"/> tiles from (<paramref name="x"/>, <paramref name="y"/>), row by
+    /// row: solid 1, jump-through 0.5, else 0. The whole square lies within the padding.</summary>
+    internal void Tiles(int x, int y, int size, Span<float> into)
+    {
+        bool[] s = solidPad, t = thruPad;
+        int k = 0;
+        for (int row = (y + Pad) * PadW + Pad + x, end = row + size * PadW; row < end; row += PadW)
+            for (int i = row; i < row + size; i++) into[k++] = s[i] ? 1f : t[i] ? 0.5f : 0f;
     }
 
     int wrapsX = -1;

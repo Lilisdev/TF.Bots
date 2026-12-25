@@ -106,10 +106,8 @@ internal static class ValueFeatures
             o[19] = 1f; o[20] = dx / 160f; o[21] = dy / 120f; o[22] = (float)Math.Sqrt(dx * dx + dy * dy) / 200f;
         }
         else { o[19] = 0f; o[20] = 0f; o[21] = 0f; o[22] = 0f; }
-        int cx = (int)Math.Floor(x / BotWorld.Cell), cy = (int)Math.Floor(y / BotWorld.Cell), k = 23;
-        for (int gy = -Grid / 2; gy <= Grid / 2; gy++)
-            for (int gx = -Grid / 2; gx <= Grid / 2; gx++)
-                o[k++] = w.SolidTile(cx + gx, cy + gy) ? 1f : w.ThruTile(cx + gx, cy + gy) ? 0.5f : 0f;
+        int cx = (int)Math.Floor(x / BotWorld.Cell), cy = (int)Math.Floor(y / BotWorld.Cell);
+        w.Tiles(cx - Grid / 2, cy - Grid / 2, Grid, o.Slice(23, Grid * Grid));
     }
 
     /// <summary>The next shot's one-hot slot: bomb 0, super bomb 1, laser 2, bramble 3, drill 4, bolt 5, any other special 6; -1 for a normal arrow.</summary>
@@ -244,19 +242,15 @@ internal sealed class BotValueNet
     /// <summary>The shipped blend: leaf = ShippedWeight × ShippedScale × value + (1 - ShippedWeight) × BotEval
     /// (duel --nnue-w 0.5 --nnue-scale 5000: 61.5 % / 59.5 % against the default, seeds 7 and 11).</summary>
     internal const float ShippedWeight = 0.5f, ShippedScale = 5000f;
-    static BotValueNet? shipped;
-
-    /// <summary>The embedded network, read once.</summary>
-    public static BotValueNet Shipped
+    static readonly Lazy<BotValueNet> shipped = new(() =>
     {
-        get
-        {
-            if (shipped != null) return shipped;
-            using var s = typeof(BotValueNet).Assembly.GetManifestResourceStream(ResourceName)
-                ?? throw new InvalidOperationException($"resource {ResourceName} missing");
-            return shipped = new BotValueNet(NeuralNet.Read(s));
-        }
-    }
+        using var s = typeof(BotValueNet).Assembly.GetManifestResourceStream(ResourceName)
+            ?? throw new InvalidOperationException($"resource {ResourceName} missing");
+        return new BotValueNet(NeuralNet.Read(s));
+    });
+
+    /// <summary>The embedded network, read once, by the first thread that asks (any other waits for it).</summary>
+    public static BotValueNet Shipped => shipped.Value;
     /// <summary>The first layer transposed (one row of Hidden weights per input), then its biases.</summary>
     readonly float[] w1T, b1;
     /// <summary>The second layer transposed (one row of its outputs per hidden unit), for Finish's
@@ -281,17 +275,38 @@ internal sealed class BotValueNet
         Net = net; Hidden = net.Sizes[1]; Layout = layout;
         int nin = net.Inputs;
         w1T = new float[nin * Hidden]; b1 = new float[Hidden];
-        for (int j = 0; j < Hidden; j++)
-        {
-            for (int i = 0; i < nin; i++) w1T[i * Hidden + j] = net.P[net.WeightOffset(0) + j * nin + i];
-            b1[j] = net.P[net.BiasOffset(0) + j];
-        }
+        Transpose(net.P, net.WeightOffset(0), Hidden, nin, w1T);
+        Array.Copy(net.P, net.BiasOffset(0), b1, 0, Hidden);
         Kernel = Runs(kernel, net) ? kernel : ValueKernel.Scalar;
         if (Kernel == ValueKernel.Scalar) return;
         int nout = net.Sizes[2];
         w2T = new float[Hidden * nout];
-        for (int k = 0; k < nout; k++)
-            for (int i = 0; i < Hidden; i++) w2T[i * nout + k] = net.P[net.WeightOffset(1) + k * Hidden + i];
+        Transpose(net.P, net.WeightOffset(1), nout, Hidden, w2T);
+    }
+
+    /// <summary>The <paramref name="rows"/> × <paramref name="columns"/> matrix at <paramref name="at"/>, column by column into
+    /// <paramref name="into"/>; four by four where the browser's interpreter has vectors.</summary>
+    static void Transpose(float[] from, int at, int rows, int columns, float[] into)
+    {
+        int r4 = 0, c4 = 0;
+        if (Vector128.IsHardwareAccelerated && rows >= 4 && columns >= 4)
+        {
+            r4 = rows & ~3; c4 = columns & ~3;
+            ref float src = ref from[at], dst = ref into[0];
+            for (int r = 0; r < r4; r += 4)
+                for (int c = 0; c < c4; c += 4)
+                {
+                    int k = r * columns + c, o = c * rows + r;
+                    var a = Vector128.LoadUnsafe(ref src, (nuint)k); var b = Vector128.LoadUnsafe(ref src, (nuint)(k + columns));
+                    var d = Vector128.LoadUnsafe(ref src, (nuint)(k + 2 * columns)); var e = Vector128.LoadUnsafe(ref src, (nuint)(k + 3 * columns));
+                    Vector128.Create(a[0], b[0], d[0], e[0]).StoreUnsafe(ref dst, (nuint)o);
+                    Vector128.Create(a[1], b[1], d[1], e[1]).StoreUnsafe(ref dst, (nuint)(o + rows));
+                    Vector128.Create(a[2], b[2], d[2], e[2]).StoreUnsafe(ref dst, (nuint)(o + 2 * rows));
+                    Vector128.Create(a[3], b[3], d[3], e[3]).StoreUnsafe(ref dst, (nuint)(o + 3 * rows));
+                }
+        }
+        for (int r = 0; r < rows; r++)
+            for (int c = r < r4 ? c4 : 0; c < columns; c++) into[c * rows + r] = from[at + r * columns + c];
     }
 
     /// <summary>The fastest kernel here: Bot.Arena (native) 8 lanes, the mod (the browser's
@@ -344,24 +359,28 @@ internal sealed class BotValueNet
         if (Kernel == ValueKernel.Vector128)
         {
             ref float accRef = ref acc[accAt];
-            for (int i = 0; i < count; i++)
+            int i = 0;
+            while (i < count)
             {
-                float v = x[i];
-                if (v == 0f) continue;
-                ref float wRef = ref w[(at + i) * hidden];
-                if (v == 1f)
+                // The next four inputs that are not zero, in one pass: each sum still takes them one after the other.
+                int n = 0, i0 = 0, i1 = 0, i2 = 0, i3 = 0;
+                for (; i < count && n < 4; i++) if (x[i] != 0f) { if (n == 0) i0 = i; else if (n == 1) i1 = i; else if (n == 2) i2 = i; else i3 = i; n++; }
+                if (n == 4)
                 {
-                    // w × 1 is w: the same floats, no multiply.
+                    ref float w0 = ref w[(at + i0) * hidden], w1 = ref w[(at + i1) * hidden], w2 = ref w[(at + i2) * hidden], w3 = ref w[(at + i3) * hidden];
+                    Vector128<float> v0 = Vector128.Create(x[i0]), v1 = Vector128.Create(x[i1]), v2 = Vector128.Create(x[i2]), v3 = Vector128.Create(x[i3]);
                     for (int j = 0; j < hidden; j += 4)
-                        Vector128.Add(Vector128.LoadUnsafe(ref accRef, (nuint)j), Vector128.LoadUnsafe(ref wRef, (nuint)j)).StoreUnsafe(ref accRef, (nuint)j);
+                    {
+                        var sum = Vector128.Add(Vector128.LoadUnsafe(ref accRef, (nuint)j), Vector128.Multiply(Vector128.LoadUnsafe(ref w0, (nuint)j), v0));
+                        sum = Vector128.Add(sum, Vector128.Multiply(Vector128.LoadUnsafe(ref w1, (nuint)j), v1));
+                        sum = Vector128.Add(sum, Vector128.Multiply(Vector128.LoadUnsafe(ref w2, (nuint)j), v2));
+                        Vector128.Add(sum, Vector128.Multiply(Vector128.LoadUnsafe(ref w3, (nuint)j), v3)).StoreUnsafe(ref accRef, (nuint)j);
+                    }
                     continue;
                 }
-                var vv = Vector128.Create(v);
-                for (int j = 0; j < hidden; j += 4)
-                {
-                    var p = Vector128.Multiply(Vector128.LoadUnsafe(ref wRef, (nuint)j), vv);
-                    Vector128.Add(Vector128.LoadUnsafe(ref accRef, (nuint)j), p).StoreUnsafe(ref accRef, (nuint)j);
-                }
+                if (n > 0) AddRow(w, (at + i0) * hidden, x[i0], acc, accAt, hidden);
+                if (n > 1) AddRow(w, (at + i1) * hidden, x[i1], acc, accAt, hidden);
+                if (n > 2) AddRow(w, (at + i2) * hidden, x[i2], acc, accAt, hidden);
             }
             return;
         }
@@ -410,6 +429,24 @@ internal sealed class BotValueNet
             }
             for (; j < accAt + hidden; j++) acc[j] += w[row + j] * v;
         }
+    }
+
+    /// <summary>One input's row of weights × <paramref name="v"/> into <paramref name="acc"/>, four units a step.</summary>
+    static void AddRow(float[] w, int row, float v, float[] acc, int accAt, int hidden)
+    {
+        ref float accRef = ref acc[accAt], wRef = ref w[row];
+        var vv = Vector128.Create(v);
+        for (int j = 0; j < hidden; j += 4)
+            Vector128.Add(Vector128.LoadUnsafe(ref accRef, (nuint)j), Vector128.Multiply(Vector128.LoadUnsafe(ref wRef, (nuint)j), vv)).StoreUnsafe(ref accRef, (nuint)j);
+    }
+
+    /// <summary>Both archers' accumulators added into <paramref name="acc"/> (the enemy's from <paramref name="foeAt"/>).</summary>
+    public void Sum(float[] me, float[] foe, int foeAt, float[] acc)
+    {
+        int hidden = Hidden;
+        if (Kernel == ValueKernel.Scalar) { for (int j = 0; j < hidden; j++) acc[j] = me[j] + foe[foeAt + j]; return; }
+        ref float m = ref me[0], f = ref foe[foeAt], a = ref acc[0];
+        for (int j = 0; j < hidden; j += 4) Vector128.Add(Vector128.LoadUnsafe(ref m, (nuint)j), Vector128.LoadUnsafe(ref f, (nuint)j)).StoreUnsafe(ref a, (nuint)j);
     }
 
     /// <summary>The incremental update (chess NNUE's): <paramref name="acc"/> (from
@@ -475,7 +512,17 @@ internal sealed class BotValueNet
     {
         var h = act[1];
         int hidden = Hidden, nz = 0;
-        for (int j = 0; j < hidden; j++) { float a = acc[j]; if (a > 0f) { h[j] = a; on[nz++] = j; } else h[j] = 0f; }
+        if (Kernel != ValueKernel.Scalar)
+        {
+            // Four units a step, none on in many: the units on one by one, as the loop below. Finish's vector paths read only those.
+            ref float accRef = ref acc[0];
+            for (int j = 0; j < hidden; j += 4)
+            {
+                uint m = Vector128.GreaterThan(Vector128.LoadUnsafe(ref accRef, (nuint)j), Vector128<float>.Zero).ExtractMostSignificantBits();
+                for (int i = j; m != 0; i++, m >>= 1) if ((m & 1) != 0) { h[i] = acc[i]; on[nz++] = i; }
+            }
+        }
+        else for (int j = 0; j < hidden; j++) { float a = acc[j]; if (a > 0f) { h[j] = a; on[nz++] = j; } else h[j] = 0f; }
         var p = Net.P;
         var output = act[2];
         int nout = Net.Sizes[2], w = Net.WeightOffset(1), b = Net.BiasOffset(1);
@@ -506,7 +553,22 @@ internal sealed class BotValueNet
 #endif
             {
                 for (int k = 0; k < nout; k += 4) Vector128<float>.Zero.StoreUnsafe(ref zRef, (nuint)k);
-                for (int n = 0; n < nz; n++)
+                // Four active units a pass, each sum still taking them one after the other.
+                int four = nz & ~3;
+                for (int n = 0; n < four; n += 4)
+                {
+                    int a = on[n], b2 = on[n + 1], c = on[n + 2], d = on[n + 3];
+                    Vector128<float> ha = Vector128.Create(h[a]), hb = Vector128.Create(h[b2]), hc = Vector128.Create(h[c]), hd = Vector128.Create(h[d]);
+                    a *= nout; b2 *= nout; c *= nout; d *= nout;
+                    for (int k = 0; k < nout; k += 4)
+                    {
+                        var z = Vector128.Add(Vector128.LoadUnsafe(ref zRef, (nuint)k), Vector128.Multiply(Vector128.LoadUnsafe(ref wRef, (nuint)(a + k)), ha));
+                        z = Vector128.Add(z, Vector128.Multiply(Vector128.LoadUnsafe(ref wRef, (nuint)(b2 + k)), hb));
+                        z = Vector128.Add(z, Vector128.Multiply(Vector128.LoadUnsafe(ref wRef, (nuint)(c + k)), hc));
+                        Vector128.Add(z, Vector128.Multiply(Vector128.LoadUnsafe(ref wRef, (nuint)(d + k)), hd)).StoreUnsafe(ref zRef, (nuint)k);
+                    }
+                }
+                for (int n = four; n < nz; n++)
                 {
                     int i = on[n];
                     var hv = Vector128.Create(h[i]);
