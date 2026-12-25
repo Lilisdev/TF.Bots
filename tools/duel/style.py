@@ -103,13 +103,18 @@ def rounds_of(duel, folder):
         rounds = rounds[:-1]
     if len(files) != len(rounds):
         raise SystemExit(f'ERROR: {len(files)} recorded matches for {len(rounds)} rounds won')
-    pairs = {}
+    pairs, slowed = {}, 0
     for (pair, side, who, frames, *_), f in zip(rounds, files):
         winner, updates, shots = read(f)
         a = int(side)   # the seats are exchanged in the pair's second round
-        if winner != (a if who == 'a' else 1 - a) or not 0 <= int(frames) - updates <= 600:
+        # The duel counts time, the record counts updates: a time orb makes more of them than frames (down to half a frame each).
+        slow = int(frames) < updates <= 2 * int(frames)
+        slowed += slow
+        if winner != (a if who == 'a' else 1 - a) or not (slow or 0 <= int(frames) - updates <= 600):
             raise SystemExit(f'ERROR: {f.name} is not round {pair}/{side} (winner {winner}, {updates} updates of {frames})')
         pairs.setdefault(pair, []).append((figures(shots, a), figures(shots, 1 - a)))
+    if 2 * slowed > len(files):
+        raise SystemExit(f'ERROR: {slowed} rounds of {len(files)} slowed down: too many to be sure which file is which')
     return pairs
 
 
