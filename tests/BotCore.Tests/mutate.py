@@ -37,7 +37,7 @@ MUTANTS = [
     ('BotHazards.cs', 'if (o < 64) met.Dropped |= 1ul << o;', '', 'throws the archer up once'),
     ('BotSim.cs', 'a.Speed.Y = a.Pad ? PadJumpSpeed : JumpSpeed;', 'a.Speed.Y = JumpSpeed;', 'a jump pad throws higher'),
     ('BotSim.cs', 'if (a.Speed.Y < 0f) return;\n        a.Speed.Y = input.Jump', 'return;\n        a.Speed.Y = input.Jump', 'hot coals'),
-    ('BotSim.cs', 'a.Slip = (floor & BotWorld.Floor.Ice) != 0 ? 1f : 0f;', 'a.Slip = 0f;', 'ice:'),
+    ('BotSim.cs', 'a.Slip = a.Floors > 0 || a.Floors == 0 && (floor & BotWorld.Floor.Ice) != 0 ? 1f : 0f;', 'a.Slip = 0f;', 'ice:'),
     ('BotSearch.cs', 'if (dangers) { pairFrames++;', 'if (false) { pairFrames++;', 'the search: a ball arrives'),
     ('BotSearch.cs', 'Hazards.Clear(); Seat = -1;', 'Seat = -1;', 'forgets the last level'),
     ('BotSearch.cs', 'if (met.BlastAt > 0 &&', 'if (false &&', 'jumping into an exploding orb'),
