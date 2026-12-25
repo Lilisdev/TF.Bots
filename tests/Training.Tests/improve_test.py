@@ -56,6 +56,51 @@ check(improve(0, rounds(3, 27)) == (1, False), 'one that loses is not')
 check(improve(0, rounds(20, 0)) == (1, False), 'a duel stopped before its end publishes nobody, even while winning')
 check(improve(1, []) == (1, False) and improve(2, []) == (2, False), 'no candidate, or too few matches: no duel, nobody published')
 check(improve(3, []) == (3, False), 'a training that fails is an error')
+
+
+def again(runs, change=None):
+    """improve.py run several times in one folder: the duel ends at the last run, won. What each run gave, how many trainings, the duels' arguments."""
+    with tempfile.TemporaryDirectory() as tmp:
+        t = Path(tmp)
+        for d in ('training', 'tools/duel', 'mod', 'dn', 'data/matches', 'data/bots/lili.oracle'):
+            (t / d).mkdir(parents=True)
+        (t / 'training/improve.py').write_bytes((REPO / 'training/improve.py').read_bytes())
+        (t / 'data/bots/lili.oracle/1.tfbot').write_text('one')
+        # Each training gives another candidate, as new matches would.
+        (t / 'dn/dotnet').write_text(f"""#!{sys.executable}
+import sys, pathlib
+a, t = sys.argv, pathlib.Path({str(t)!r})
+if 'Training.dll' in a[1]:
+    n = len(list(t.glob('trained*'))); (t / f'trained{{n}}').touch(); pathlib.Path(a[a.index('--out') + 1]).write_text(f'candidate {{n}}')
+else: (t / 'published').write_bytes(pathlib.Path(a[a.index('--bot') + 1]).read_bytes())
+""")
+        os.chmod(t / 'dn/dotnet', 0o755)
+        won = json.dumps({'pairs': 30, 'asked': 30, 'low': 0.8, 'high': 0.9})
+        (t / 'tools/duel/duel.py').write_text(f"""import sys, pathlib, json
+a, t = sys.argv, pathlib.Path({str(t)!r})
+f = t / 'duels'; f.write_text((f.read_text() if f.exists() else '') + a[a.index('--seed') + 1] + ' ' + a[a.index('--keep') + 1] + chr(10))
+if len(f.read_text().splitlines()) < {runs}: sys.exit(4)
+pathlib.Path(a[a.index('--out') + 1]).write_text({won!r})
+""")
+        codes = []
+        for k in range(runs + 1):
+            if change and k == 1:
+                change(t)
+            codes.append(subprocess.run([sys.executable, str(t / 'training/improve.py'), '--data', str(t / 'data'), '--bot', 'lili.oracle', '--key', 'k', '--pairs', '30', '--work', str(t / 'work'),
+                                         '--minutes', '1', '--game', 'g', '--launcher', 'l', '--dotnet', str(t / 'dn'), '--xvfb', 'x'], capture_output=True, text=True).returncode)
+        out = t / 'published'
+        return codes, len(list(t.glob('trained*'))), set((t / 'duels').read_text().splitlines()), out.read_text() if out.exists() else None
+
+
+codes, trained, duels, out = again(3)
+check(codes[:3] == [4, 4, 0] and out == 'candidate 0', f'in several runs: published at the last one only ({codes[:3]})')
+check(trained == 1 and len(duels) == 1, 'in several runs: one candidate, one duel, the same draws')
+check(codes[3] == 3, 'once decided, the folder decides nothing more')
+codes, _, _, out = again(2, lambda t: (t / 'data/bots/lili.oracle/2.tfbot').write_text('two'))
+check(codes[1] == 3 and out is None, 'another release published meanwhile: this duel publishes nobody')
+codes, _, _, out = again(2, lambda t: (t / 'work/candidate.tfbot').write_text('swapped'))
+check(codes[1] == 3 and out is None, 'a candidate changed meanwhile is not published')
+
 n, mean, low, high = duel.judge(rounds(4, 0))
 check(mean == 1 and low < 0.75, f'four wins out of four are not taken for certainty (from {low:.2f})')
 n, mean, low, high = duel.judge(rounds(50, 50))
