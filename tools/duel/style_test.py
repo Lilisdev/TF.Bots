@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""style.py on made-up matches, without the game. Exit 0 when every check passes."""
+import gzip
+import os
+import struct
+import tempfile
+from pathlib import Path
+
+import style
+
+
+def match(path, order, winner, middle_seat, frames=400):
+    """One archer stands in the middle and opens the chest beside it, the other stays in a corner and picks an arrow up."""
+    b = b'TFMATCH1' + bytes(16) + struct.pack('<i', 1) + b'\x050.3.0' + bytes([0, 0, 2])
+    for i in range(2):
+        b += bytes([i, 255, 2]) + struct.pack('<H', 0)
+    b += struct.pack('<H', 1) + bytes(192) + struct.pack('<bH', winner, frames) + bytes([5, 0]) * (frames * 2)
+    for t in range(0, frames, 4):
+        late = t >= frames // 2
+        for i in range(2):
+            x, y, arrows = (160, 120, 3) if i == middle_seat else (20, 220, 4 if late else 3)
+            b += struct.pack('<BhhhhBBBB', 1, x * 8, y * 8, 0, 0, 0, arrows, 0, 0)
+        items = [] if late else [(True, 170, 120), (False, 24, 220)]
+        b += bytes([1]) + bytes(11) + bytes([len(items)]) + b''.join(struct.pack('<?hh', c, x * 8, y * 8) for c, x, y in items) + struct.pack('<?hh', False, 0, 0)
+    path.write_bytes(gzip.compress(b + struct.pack('<b4h', winner, *[int(i == winner) for i in range(4)])))
+    os.utime(path, ns=(order, order))
+
+
+def refused(duel, folder):
+    try:
+        style.compare(duel, folder)
+    except SystemExit as e:
+        return 'ERROR' in str(e)
+    return False
+
+
+def main():
+    checks = []
+    with tempfile.TemporaryDirectory() as tmp:
+        folder, rounds = Path(tmp), []
+        for pair in range(3):
+            for side in (0, 1):
+                # A is the one in the middle, on seat 0 then on seat 1; names go against the order of writing.
+                who = 'a' if pair else 'b'
+                match(folder / f'{9 - 2 * pair - side}.tfmatch', 1000 + 2 * pair + side, side if who == 'a' else 1 - side, side)
+                rounds.append([str(pair), str(side), who, '410', 'level', '0'])
+        n, out = style.compare({'rounds': rounds}, folder)
+        got = {name: (a, b, low, high) for name, a, b, _, low, high in out}
+        middle, column, chests, arrows, gap = [got[name] for name, _ in style.FIGURES]
+        checks += [('three pairs', n == 3), ('A is in the middle, B is not', middle[:2] == (100, 0) and middle[2] > 0), ('columns', column[:2] == (0, 140)),
+                   ('the chest is A\'s', chests[0] > 0 and chests[1] == 0), ('the arrow is B\'s', arrows[0] == 0 and arrows[1] > 0), ('the same gap for both', gap[0] == gap[1] and gap[2] == gap[3] == 0)]
+        checks.append(('borders wrap', abs(style.far((5, 10), (315, 230)) - math_hypot(10, 20)) < 1e-6))
+        checks.append(('a wrong winner is refused', refused({'rounds': [[*rounds[0][:2], 'a', *rounds[0][3:]], *rounds[1:]]}, folder)))
+        checks.append(('another length is refused', refused({'rounds': [[*rounds[0][:3], '300', *rounds[0][4:]], *rounds[1:]]}, folder)))
+        checks.append(('a missing match is refused', refused({'rounds': [*rounds, rounds[0]]}, folder)))
+        checks.append(('a draw has no match', style.compare({'rounds': [['9', '0', 'draw', '9', 'level', '0'], *rounds]}, folder)[0] == 3))
+    for name, ok in checks:
+        print(('ok   ' if ok else 'FAIL ') + name)
+    print(f'{sum(ok for _, ok in checks)}/{len(checks)} checks passed')
+    raise SystemExit(0 if all(ok for _, ok in checks) else 1)
+
+
+def math_hypot(x, y):
+    return (x * x + y * y) ** 0.5
+
+
+if __name__ == '__main__':
+    main()
