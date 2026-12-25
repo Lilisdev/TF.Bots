@@ -4,7 +4,7 @@
 Usage: style.py DUEL.json RECORDS [DUEL.json RECORDS]...   (several duels of the same two bots count as one; duel.py --out DUEL.json --record RECORDS --jobs 1, an empty folder for each duel)
 For each figure: A's mean, B's, and their difference with its 95 % interval over the pairs. A style shows where that interval leaves out 0.
 A recorded match does not say which seat was A: the files are put beside the duel's rounds in the order they were written, and
-nothing is said unless every winner and length agree. Rounds without a winner are not recorded.
+nothing is said unless every winner and length agree. Rounds without a winner are not recorded, nor the duel's last one (the game closes first).
 """
 import gzip
 import json
@@ -98,6 +98,9 @@ def rounds_of(duel, folder):
     """The figures of each pair's rounds, by pair."""
     rounds = [r for r in duel['rounds'] if r[2] != 'draw']
     files = sorted(Path(folder).glob('*.tfmatch'), key=lambda f: f.stat().st_mtime_ns)
+    # The game closes before it writes the duel's very last round: that one may be missing, no other.
+    if len(files) == len(rounds) - 1 and rounds[-1] is duel['rounds'][-1]:
+        rounds = rounds[:-1]
     if len(files) != len(rounds):
         raise SystemExit(f'ERROR: {len(files)} recorded matches for {len(rounds)} rounds won')
     pairs = {}
