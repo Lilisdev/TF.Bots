@@ -158,7 +158,7 @@ static class Stats
     static readonly bool[] down = new bool[4];
     /// <summary>E2E_BOSS=seconds: every boss dies that long into the level, for what its death does to the archers.</summary>
     static readonly float bossDies = float.TryParse(Environment.GetEnvironmentVariable("E2E_BOSS"), CultureInfo.InvariantCulture, out float b) ? b : 0f;
-    static bool bossDead;
+    static bool bossDead; static int bossHealth = -1;
     /// <summary>E2E_REAPER=seconds: the King Reaper comes that long into a Quest, on whatever tower.</summary>
     static readonly float reaperComes = float.TryParse(Environment.GetEnvironmentVariable("E2E_REAPER"), CultureInfo.InvariantCulture, out float r) ? r : 0f;
     static bool reaperCame; static KingReaper? reaper; static int reaperHealth;
@@ -174,6 +174,9 @@ static class Stats
     }
     static void Boss(Level level)
     {
+        // What the archers do to a boss, all of it: Dreadwood's and the others' health is the round's.
+        if (level.Session.RoundLogic is DarkWorldRoundLogic { MaxBossHealth: > 0 } fight && fight.BossHealth != bossHealth)
+        { bossHealth = fight.BossHealth; Say($"boss health {bossHealth} of {fight.MaxBossHealth} at {Seconds:0} s"); }
         if (bossDies <= 0f || bossDead || Seconds < bossDies) return;
         var all = level[GameTags.DarkWorldBoss].OfType<DarkWorldBoss>().ToArray(); if (all.Length == 0) return;
         bossDead = true;
