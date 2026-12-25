@@ -50,8 +50,14 @@ static class StartPatch
         var tower = (Environment.GetEnvironmentVariable("E2E_TOWER") ?? "quest:0").Split(':');
         int n = int.Parse(tower[1], CultureInfo.InvariantCulture);
         CoopMod.Say($"tower {tower[0]} {n}");
-        return tower[0] == "dark" ? new MatchSettings(GameData.DarkWorldTowers[n].GetLevelSystem(), Modes.DarkWorld, MatchSettings.MatchLengths.Standard)
-            : new MatchSettings(GameData.QuestLevels[n].GetLevelSystem(), Modes.Quest, MatchSettings.MatchLengths.Standard);
+        if (tower[0] == "dark")
+        {
+            var match = new MatchSettings(GameData.DarkWorldTowers[n].GetLevelSystem(), Modes.DarkWorld, MatchSettings.MatchLengths.Standard);
+            // dark:N:boss: its last level, where the boss is.
+            if (tower.Length > 2) ((DarkWorldLevelSystem)match.LevelSystem).StartOnLevel(GameData.DarkWorldTowers[n][match.DarkWorldDifficulty].Count - 1);
+            return match;
+        }
+        return new MatchSettings(GameData.QuestLevels[n].GetLevelSystem(), Modes.Quest, MatchSettings.MatchLengths.Standard);
     }
 }
 
@@ -150,6 +156,16 @@ static class Stats
     internal static readonly bool On = Environment.GetEnvironmentVariable("E2E_STATS") == "1";
     static float frames; static int wave = -1, round = -1, kills, deaths; static bool over;
     static readonly bool[] down = new bool[4];
+    /// <summary>E2E_BOSS=seconds: every boss dies that long into the level, for what its death does to the archers.</summary>
+    static readonly float bossDies = float.TryParse(Environment.GetEnvironmentVariable("E2E_BOSS"), CultureInfo.InvariantCulture, out float b) ? b : 0f;
+    static bool bossDead;
+    static void Boss(Level level)
+    {
+        if (bossDies <= 0f || bossDead || Seconds < bossDies) return;
+        var all = level[GameTags.DarkWorldBoss].OfType<DarkWorldBoss>().ToArray(); if (all.Length == 0) return;
+        bossDead = true;
+        foreach (var b in all) { Say($"{b.GetType().Name} is killed at {Seconds:0} s, at {b.X:0},{b.Y:0}, archers at {string.Join(" ", level[GameTags.Player].Select(p => $"{(int)p.X},{(int)p.Y}"))}"); b.Hurt(Vector2.Zero, 100000, -1); }
+    }
     static Vector2? from; static string arrow = "";
     static float Seconds => frames / 60f;
     static void Say(FormattableString line) => Console.WriteLine("[stats] " + FormattableString.Invariant(line));
@@ -174,6 +190,7 @@ static class Stats
         { wave = q.CurrentWave; Say($"wave {wave + 1} of {q.TotalWaves} at {Seconds:0} s, lives left {string.Join(" ", q.ExtraLives)}"); }
         if (level.Session.RoundLogic is DarkWorldRoundLogic && level.Session.RoundIndex != round)
         { round = level.Session.RoundIndex; Say($"level {round + 1} at {Seconds:0} s, lives left {level.Session.DarkWorldState.ExtraLives}"); }
+        Boss(level);
         if (Seconds >= CoopMod.Seconds) End("time up");
     }
 
