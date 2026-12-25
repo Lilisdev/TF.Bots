@@ -156,6 +156,9 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
         mageMissile = MissileFields(typeof(TechnoMage.TechnoMissile)), cataclysmMissile = MissileFields(typeof(CataclysmMissile));
     static (System.Reflection.FieldInfo?, System.Reflection.FieldInfo?, System.Reflection.FieldInfo?, System.Reflection.FieldInfo?, System.Reflection.FieldInfo?) MissileFields(Type t) =>
         (HarmonyLib.AccessTools.Field(t, "normal"), HarmonyLib.AccessTools.Field(t, "speed"), HarmonyLib.AccessTools.Field(t, "explodeCounter"), HarmonyLib.AccessTools.Field(t, "collidableCounter"), HarmonyLib.AccessTools.Field(t, "target"));
+    /// <summary>Longer than any boss takes to die.</summary>
+    const int BossDies = 720;
+    readonly HashSet<Entity> seenDying = new();
     const int ExploderKilled = 3, ExploderArmed = 4;   // Exploder's states
     // When a monster with no clock to read was first seen dead: up to Every frames late.
     readonly Dictionary<Enemy, float> dying = new();
@@ -165,7 +168,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
     /// <summary>What is about to blow up: monsters, lit arrows, bombs out of chests, exploding orbs on their way down.</summary>
     void Fuses(Level level, BotWorld world)
     {
-        fuses.Clear();
+        fuses.Clear(); seenDying.Clear();
         if (BlastBlind) return;
         foreach (var e in level[GameTags.Enemy])
             switch (e)
@@ -194,6 +197,10 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
         foreach (var e in level[GameTags.Arrow])
             if (e is Arrow a && BotSearch.FuseLeft(a) is >= 0 and <= Horizon) fuses.Add(BotSearch.BlastOf(level, world, a), BotSearch.FuseLeft(a), a is SuperBombArrow);
 
+        // A boss that dies blows up here and there for a while; not for ever: its body may stay.
+        foreach (var e in level[GameTags.Enemy]) if (e is DarkWorldBoss m) Dying(m);
+        foreach (var e in level[GameTags.DarkWorldBoss]) if (e is DarkWorldBoss m) Dying(m);
+        foreach (var e in level[GameTags.LightSource]) if (e is DreadEye { AlwaysShake: true } eye) fuses.Around(eye.Position + new Vector2(0f, 10f), 0f);
         // What flies and blows up when touched, a dodge or not.
         foreach (var e in level[GameTags.PlayerCollider])
             switch (e)
@@ -214,6 +221,15 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
             if (of.Heading?.GetValue(e) is not Vector2 heading || of.Speed?.GetValue(e) is not float speed) return;
             fuses.Missile(world, e.Position, heading, speed, Frames(of.Slides), Frames(of.Safe), turn, of.Target?.GetValue(e) is Player { Dead: false } p ? p.Position : null, Horizon);
             int Frames(System.Reflection.FieldInfo? f) => f?.GetValue(e) is Counter c ? (int)Math.Ceiling(Math.Max(0f, c.Value)) : 0;
+        }
+
+        void Dying(DarkWorldBoss m)
+        {
+            if (m is DreadEye || m.Alive || !seenDying.Add(m)) return;
+            if (!dying.TryGetValue(m, out float since)) dying[m] = since = level.FrameCounter;
+            if (level.FrameCounter - since > BossDies) return;
+            // Cataclysm's go from 30 px before its middle to 60 after it, the others' stay within 30 px.
+            if (m is CataclysmEye) fuses.Around(m.Position + new Vector2(15f, 15f), 64f); else fuses.Around(m.Position, 30f);
         }
 
         int Left(Enemy m, int whole)
@@ -458,6 +474,9 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
     readonly double[] laps = new double[9]; double lapped;
     void Lap(int k) { double now = watch.Elapsed.TotalMilliseconds; if (k == 0) lapped = 0; laps[k] = now - lapped; lapped = now; }
 
+    /// <summary>Points for each pixel deep among a dying boss's blasts: more than any goal is worth.</summary>
+    const float ZonePull = 8f;
+
     /// <summary>The best move from what <see cref="Read"/> left: nothing of the game is touched, so it runs on any thread.</summary>
     void Think()
     {
@@ -488,6 +507,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
                     if (n2.What == BotMacro.Kind.Dodge && (a.DodgeCooldown || a.Dodging)) continue;
                     var b = a; var l = last; ulong g2 = gone; var met2 = met; float s2 = 0f;
                     if (Run(world, ref b, n2, 0, cut, Horizon, ref l, ref s2, ref g2, ref met2, seat) && goal is Vector2 to) s2 -= Left(b.Pos, to);
+                    if (fuses.AnyZone) s2 -= ZonePull * fuses.Inside(b.Pos);
                     if (n2.What == BotMacro.Kind.Dodge) s2 -= 70f;
                     if (s2 > follow) follow = s2;
                 }

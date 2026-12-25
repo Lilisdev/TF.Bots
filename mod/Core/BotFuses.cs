@@ -20,8 +20,27 @@ internal sealed class BotFuses
     /// <summary>What flies and blows up when an archer touches it, dodging or not: a missile, the King Reaper's bomb.</summary>
     struct Flyer { public Vector2[] Path; public int Frames, Safe; }
     readonly List<Flyer> flyers = new(); readonly List<Vector2[]> paths = new();
+    /// <summary>Where blasts go off nobody can foresee one by one (a dying boss): a place to keep out of, not a death.</summary>
+    struct Zone { public Vector2 At; public float Radius; }
+    readonly List<Zone> zones = new();
     internal int Count => fuses.Count + flyers.Count;
-    internal void Clear() { fuses.Clear(); flyers.Clear(); }
+    internal bool AnyZone => zones.Count > 0;
+    internal void Clear() { fuses.Clear(); flyers.Clear(); zones.Clear(); }
+
+    /// <summary>Blasts to come with their centres within <paramref name="spread"/> px of <paramref name="at"/>, when and where unknown.</summary>
+    internal void Around(Vector2 at, float spread) => zones.Add(new Zone { At = at, Radius = spread + BotBlast.Kill + 12f });
+
+    /// <summary>How far inside such places an archer is, in pixels (0: outside all).</summary>
+    internal float Inside(Vector2 archer)
+    {
+        float deepest = 0f;
+        foreach (var z in zones)
+        {
+            float dx = BotWorld.Delta(z.At.X - archer.X, BotWorld.Width), dy = BotWorld.Delta(z.At.Y - archer.Y, BotWorld.Height);
+            deepest = Math.Max(deepest, z.Radius - MathF.Sqrt(dx * dx + dy * dy));
+        }
+        return deepest;
+    }
 
     Vector2[] NewPath(int frames)
     {
