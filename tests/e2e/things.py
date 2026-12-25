@@ -128,7 +128,7 @@ def play(args, bot, label, extra, levels=()):
             for name in ('new', 'old'):
                 renamed(run.REPO / 'mod/bots/oracle.tfbot', work / f'game/Bots/{name}.tfbot', 'duel.' + name)
         run.settings(work, {'Kind': bot, 'Seat3': args.against or bot, 'Learn': False, 'SendMatches': False, 'LookForUpdates': False})
-        text = run.run_game(args, work / 'game', work / 'launcher', work / 'game.log', args.limit, {'E2E_THINGS': str(args.rounds), **extra}, silence=150)
+        text = run.run_game(args, work / 'game', work / 'launcher', work / 'game.log', args.limit, {'E2E_THINGS': str(args.rounds), 'E2E_HZ': str(args.hz), **extra}, silence=150)
         shutil.copy2(work / 'game.log', f'things-{label}.log')
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -140,6 +140,8 @@ def play(args, bot, label, extra, levels=()):
     ends = collections.Counter(r[10] for r in rounds)
     print(f'{label}: {len(rounds) // 2} rounds of {args.rounds}, {sum(int(r[4]) for r in rounds) / 120:.0f} s, {sum(int(r[8]) for r in rounds)} shots; least gone {min((int(r[5]) for r in rounds), default=0)} px; '
           f'{len(failures)} failures, {len(still)} still, {len(left)} left; ends {dict(ends)}', flush=True)
+    if args.hz != 60:
+        print(f'  at {args.hz} Hz: {len(re.findall(r"bot search P", text))} lines of search in the log (0: the old steering played)')
     for line in failures[:4]:
         print('  ' + line.strip()[:250])
     names = [m.strip() for m in re.findall(r'\[things\] level (.*)', text)]
@@ -162,6 +164,7 @@ def main():
     p.add_argument('--rounds', type=int, default=0)
     p.add_argument('--seed', type=int, default=1)
     p.add_argument('--limit', type=int, default=560)
+    p.add_argument('--hz', type=int, default=60, help='the screen pretended')
     p.add_argument('--kinds', default=','.join(KINDS))
     args = p.parse_args()
     if args.what == 'duel':

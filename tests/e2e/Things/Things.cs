@@ -52,6 +52,8 @@ static class StartPatch
 [HarmonyPatch(typeof(TFGame), "Update")]
 static class StepPatch
 {
+    /// <summary>E2E_HZ: the screen pretended (60).</summary>
+    static readonly int Hz = int.TryParse(Environment.GetEnvironmentVariable("E2E_HZ"), out int n) ? n : 60;
     static int updates;
     internal static volatile string At = "before the first update"; static long since = Environment.TickCount64;
     internal static void Mark(string at) { At = at; System.Threading.Volatile.Write(ref since, Environment.TickCount64); }
@@ -72,7 +74,7 @@ static class StepPatch
         t.Start();
     }
 
-    static void Prefix(ref GameTime __0) { __0 = new GameTime(__0.TotalGameTime, TimeSpan.FromTicks(166667)); Mark("in an update"); }
+    static void Prefix(ref GameTime __0) { __0 = new GameTime(__0.TotalGameTime, TimeSpan.FromTicks(166667L * 60 / Hz)); Mark("in an update"); }
     static void Postfix() { Mark("between two updates"); if (updates % 3600 == 3599) ThingsMod.Say($"still running, update {updates + 1}, {TFGame.Instance.Scene?.GetType().Name}, frozen {(TFGame.Instance.Scene as Level)?.Frozen}, round started {(TFGame.Instance.Scene as Level)?.Session.RoundLogic?.RoundStarted}"); updates++; if (TFGame.Instance.Scene is Level && updates % 8 != 0) TFGame.Instance.SuppressDraw(); }
 }
 

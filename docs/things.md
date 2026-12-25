@@ -49,7 +49,7 @@ What a closed chest holds is not read: a player does not know it either.
 | Speed boots | runs 1.4 times as fast | goes, **unless it has some; seen** | **SYNAPSE's guard** | goes |
 | Mirror | hard to see | goes, **unless it has one**; a bot sees a hidden archer all the same | sees it | goes |
 | Dark orb | darkness | goes; sees in the dark | sees in the dark | goes |
-| Time orb, chaos orb | half speed for 300 to 360 frames of the game | goes; searches at full and at half speed, plays by simpler rules for the second or so in between | plays | goes |
+| Time orb, chaos orb | half speed for 300 to 360 frames of the game | goes; searches at full and at half speed, **in between too** (simpler rules for a second) | plays | goes |
 | Lava orb | lava from the borders | goes; the lava is seen (decor.md) | lava: decor.md | lava seen |
 | Space orb | the picture scrolls, nothing else moves | goes | - | goes |
 | Bomb | goes off 70 frames after its chest is opened, 35 px around, a dodge does not save | **seen** (no) | **seen**; the networks by the guard (no) | no |
@@ -57,9 +57,9 @@ What a closed chest holds is not read: a player does not know it either.
 
 ## Not done, by what it is likely to cost
 
-1. A shield, on either side. 2. The homing of the shots a search plans. 3. The rate change of a time orb. 4. An arrow opens a chest, and stops
-there. 5. The networks' inputs: only a new training gives them the kinds of arrows. 6. NOVA goes to no chest: its author's choice.
-7. An archer just hit has 3 frames to dodge and catch the arrow. No bot does it on purpose: it would be a perfect reflex, a player's to decide.
+1. A shield, on either side. 2. The homing of the shots a search plans. 3. An arrow opens a chest, and stops
+there. 4. The networks' inputs: only a new training gives them the kinds of arrows. 5. NOVA goes to no chest: its author's choice.
+6. An archer just hit has 3 frames to dodge and catch the arrow. No bot does it on purpose: it would be a perfect reflex, a player's to decide.
 
 ## Checks
 

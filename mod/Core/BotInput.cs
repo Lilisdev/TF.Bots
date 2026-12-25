@@ -423,10 +423,8 @@ public sealed class BotInput : PlayerInput
                 Hold(default); frameAccum = 1f;   // a plan on the first free frame
                 return;
             }
-            frameAccum += tm;
-            if (frameAccum >= 1f - FrameSlack || held == null)
+            if (BotFrames.Over(ref frameAccum, tm) || held == null)
             {
-                frameAccum = 0f;
                 // The buttons' delay in 60 Hz frames (as Late and NeuralBot): the search leads its teammates by it.
                 int delay = (int)Math.Round((BotHost.InMatch() ? BotHost.InputDelay() : BotHost.Delay()) * tm);
                 if (brain.Lead >= 0)
@@ -571,19 +569,10 @@ public sealed class BotInput : PlayerInput
     }
     SimInput? held; float frameAccum; bool heldJump, heldDodge;
 
-    /// <summary>The brain drives at 60 steps a second and at whole fractions of it (240/s: 4 steps
-    /// per frame), each within <see cref="FrameSlack"/>; other rates (a round's slow start) keep
-    /// the older steering. Before 11/12 the test was exact (within 0.001 of 1): TowerFall's
-    /// variable step (TimeMult 1.008 when a frame runs late, 0.98-0.99 when early) left the search
-    /// brain out of most browser frames (the alpha's probe logged one plan in 90 s).</summary>
-    internal static bool BrainRate(float tm)
-    {
-        // Monocle caps the variable step at 1 + 1/120 (Engine.Update: DeltaTime <= 1/60 * (1 + 1/120)).
-        if (tm <= 0f || tm > 1.0084f) return false;
-        float steps = 1f / tm;
-        return Math.Abs(steps - (float)Math.Round(steps)) <= FrameSlack * (float)Math.Round(steps);
-    }
-    internal const float FrameSlack = 0.05f;
+    /// <summary>The brain drives at any step of the game (BotFrames). Before 25/12 only at 60 steps a second and whole multiples: at 75, 100,
+    /// 144 or 165 Hz the older steering played.</summary>
+    internal static bool BrainRate(float tm) => BotFrames.Playable(tm);
+    internal const float FrameSlack = BotFrames.Slack;
     // The path step is computed only when the brain plans (one delegate, made once).
     Func<BotMacro?>? goToStep;
     bool brainUsed;

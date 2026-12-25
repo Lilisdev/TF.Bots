@@ -7,7 +7,23 @@ namespace BotCore.Tests;
 /// <summary>What lies in a level and what the arrows do, against figures worked out from the game's rules (docs/things.md).</summary>
 static partial class Program
 {
-    static void Things() { Loot(); Bombs(); Arrows(); Prisms(); Worn(); }
+    static void Things() { Loot(); Bombs(); Arrows(); Prisms(); Worn(); Steps(); }
+
+    static void Steps()
+    {
+        int Plans(float step, int steps, out int gap)
+        {
+            float since = 0f; int n = 0, last = 0; gap = 0;
+            for (int k = 1; k <= steps; k++) if (BotFrames.Over(ref since, step)) { n++; gap = Math.Max(gap, k - last); last = k; }
+            return n;
+        }
+        foreach (int hz in new[] { 60, 75, 100, 120, 144, 165, 240 })
+        {
+            int n = Plans(60f / hz, 10 * hz, out int gap);
+            Check(BotFrames.Playable(60f / hz) && n is >= 598 and <= 602 && gap <= hz / 60 + 1, $"steps: the search plans 60 times a second on a {hz} Hz screen ({n} in 10 s, {gap} steps apart at most)");
+        }
+        Check(Plans(0.985f, 600, out int apart) == 600 && apart == 1 && BotFrames.Playable(1.0083f) && !BotFrames.Playable(1.2f), "steps: one a little short of a frame is a frame");
+    }
 
     static void Loot()
     {
