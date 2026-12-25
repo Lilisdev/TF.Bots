@@ -43,6 +43,11 @@ static partial class Program
         var w = Room(); var h = new BotHazards(); h.AddBomb(new Vector2(140, 214), 20);
         int near = Dies(w, h, Standing(140)), far = Dies(w, h, Standing(190)), slow = Dies(w, h, Standing(140) with { Dodging = true, DodgeEnd = 40 });
         Check(near is >= 19 and <= 21 && far == BotSearch.H && slow < BotSearch.H, $"a bomb kills who is near when it goes off, dodging or not, not before ({near}, {slow}) nor farther ({far})");
+        var f = new BotFuses(); var spot = new Vector2(140, 214); f.Add(spot, 20);
+        Check(!f.Kills(w, spot, false, 18) && f.Kills(w, spot, false, 19) && f.Kills(w, spot, true, 21) && !f.Kills(w, spot, false, 22) && !f.Kills(w, new Vector2(190, 214), false, 20), "co-op: a blast to come kills around its frame only, and near only");
+        f.Clear(); f.Add(spot, 20, true); Check(f.Kills(w, new Vector2(190, 214), false, 20) && !f.Kills(w, new Vector2(170, 184), false, 20), "co-op: a super bomb's blast is a cross");
+        var slid = BotFuses.Slowing(w, new Vector2(100, 100), new Vector2(1f, 0f), 0.15f, 30); var stopped = BotFuses.Slowing(w, new Vector2(100, 215), new Vector2(0f, 3f), 0f, 30); var fell = BotFuses.Falling(w, new Vector2(100, 100), default, 10);
+        Check(slid.X is > 102.9f and < 103.2f && stopped.Y is > 215f and < 230f && fell.Y is > 112.3f and < 112.5f, $"co-op: where a monster blows up: it slows down, a floor stops it, a bat falls ({slid.X}, {stopped.Y}, {fell.Y})");
         h.Clear(); h.AddBomb(new Vector2(140, 214), BotBoxes.Horizon + 5);
         Check(!h.Any, "a bomb that goes off later than the bots look is not there yet");
     }

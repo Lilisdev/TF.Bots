@@ -26,7 +26,7 @@ at an enemy within 36 px and 65 degrees of the aim goes straight at it.
 | Toy (variant) | hurts nobody | **not feared**; shot like any other | feared | feared | feared | feared |
 
 An arrow to pick up: a lit bomb, a spent bramble arrow and an armed trigger arrow cannot be taken; one in a body can. **Search,
-NOVA, SYNAPSE and ECHO go by that** (they walked to the lit bomb). Bodies: search, NOVA, SYNAPSE. Co-op: no.
+NOVA, SYNAPSE, ECHO and co-op go by that** (they walked to the lit bomb). Bodies: search, NOVA, SYNAPSE, co-op.
 
 ## Chests
 
@@ -34,7 +34,7 @@ NOVA, SYNAPSE and ECHO go by that** (they walked to the lit bomb). Bodies: searc
 |---|---|---|---|---|
 | Normal, special | opened by touch or by an arrow | goes to a closed one, the nearest; an arrow is not thought to open it or to stop there | no | goes |
 | Big, bottomless | by touch only; three things, or one after another | the same; what comes out next, once it is out | no | goes |
-| Bomb chest (variant) | opens by itself, a bomb in it | **left alone** (went to it) | no | goes |
+| Bomb chest (variant) | opens by itself, a bomb in it | **left alone** (went to it) | no | **left alone** |
 | Not there yet, appearing (30 frames) | | no | no | no |
 
 What a closed chest holds is not read: a player does not know it either.
@@ -44,15 +44,15 @@ What a closed chest holds is not read: a player does not know it either.
 | Thing | The game | Search | NOVA, SYNAPSE, ECHO | Co-op |
 |---|---|---|---|---|
 | Arrows (+2 of a kind) | not taken by a full quiver, except special ones | goes, **unless the game would not give it** (stood on it) | no | goes |
-| Shield | one hit; a dodge then catches nothing | goes, **unless it has one** (stood on it). Its own is not counted on; the enemy's is not seen: the shot that breaks it is thought a kill | no | goes |
-| Wings | flaps, glides, no wall jump | goes, **unless it has some; seen** in its own moves and the enemy's | **SYNAPSE's guard** | goes |
-| Speed boots | runs 1.4 times as fast | goes, **unless it has some; seen** | **SYNAPSE's guard** | goes |
-| Mirror | hard to see | goes, **unless it has one**; a bot sees a hidden archer all the same | sees it | goes |
+| Shield | one hit; a dodge then catches nothing | goes, **unless it has one** (stood on it). Its own is not counted on; the enemy's is not seen: the shot that breaks it is thought a kill | no | goes, unless it has one |
+| Wings | flaps, glides, no wall jump | goes, **unless it has some; seen** in its own moves and the enemy's | **SYNAPSE's guard** | goes, unless it has some |
+| Speed boots | runs 1.4 times as fast | goes, **unless it has some; seen** | **SYNAPSE's guard** | goes, unless it has some |
+| Mirror | hard to see | goes, **unless it has one**; a bot sees a hidden archer all the same | sees it | goes, unless it has one |
 | Dark orb | darkness | goes; sees in the dark | sees in the dark | goes |
 | Time orb, chaos orb | half speed for 300 to 360 frames of the game | goes; searches at full and at half speed, **in between too** (simpler rules for a second) | plays | goes |
 | Lava orb | lava from the borders | goes; the lava is seen (decor.md) | lava: decor.md | lava seen |
 | Space orb | the picture scrolls, nothing else moves | goes | - | goes |
-| Bomb | goes off 70 frames after its chest is opened, 35 px around, a dodge does not save | **seen** (no) | **seen**; the networks by the guard (no) | no |
+| Bomb | goes off 70 frames after its chest is opened, 35 px around, a dodge does not save | **seen** (no) | **seen**; the networks by the guard (no) | **seen** |
 | Gem | Trials only | - | - | - |
 
 ## Not done, by what it is likely to cost
