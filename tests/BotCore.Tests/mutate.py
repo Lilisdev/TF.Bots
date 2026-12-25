@@ -33,6 +33,8 @@ MUTANTS = [
     ('BotSearch.cs', 'if (brambleCount >= MaxBrambles || from >= H) return;', '', 'a plan for every style'),
     ('BotSearch.cs', 'if (pickupCount >= MaxPickups) return;', '', 'a plan for every style'),
     ('BotPaths.cs', 'for (int k = 0; k < H; k++)\n        {\n            int yy = y + k;', 'for (int k = 0; k < H; k++)\n        {\n            int yy = y + k; if (yy > 40) throw new System.InvalidOperationException("no floor");', 'travel times are made'),
+    ('NeuralBrain.cs', 'if (FoeCount < MaxFoes) Foes', 'Foes', 'the policy network gives buttons'),
+    ('Nova.cs', 'world.Enemies.Count > 0 ? Nearest(state, world.Enemies) : new Vector2(state.X, state.Y)', 'Nearest(state, world.Enemies)', 'NOVA gives buttons'),
 ]
 
 

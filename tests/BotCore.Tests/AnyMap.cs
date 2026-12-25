@@ -8,7 +8,7 @@ namespace BotCore.Tests;
 
 /// <summary>Levels nobody made: drawn tiles, empty, full, without a floor, with more things than any list holds, archers in a wall or
 /// past a border. On each one, every search style must give a plan: no failure, a finite score, a bounded amount of work.</summary>
-static class AnyMap
+static partial class AnyMap
 {
     internal static readonly string[] Shapes = { "empty", "full", "noise", "dense", "wells", "no floor", "one tile", "jump-throughs", "ordinary" };
 

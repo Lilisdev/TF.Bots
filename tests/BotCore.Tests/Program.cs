@@ -24,7 +24,7 @@ static class Program
         if (args.Length > 0 && args[0] == "bench") return Bench.Go(args);
         if (args.Length > 1 && args[0] == "anymap")
         {
-            var wrong = AnyMap.Run(int.Parse(args[1]), 100000); foreach (var l in wrong) Console.WriteLine(l);
+            var wrong = AnyMap.Run(int.Parse(args[1]), 100000); wrong.AddRange(AnyMap.Neural(int.Parse(args[1]), 100000)); wrong.AddRange(AnyMap.Nova(int.Parse(args[1]) / 10, 100000)); foreach (var l in wrong) Console.WriteLine(l);
             Console.WriteLine($"{wrong.Count} failures"); return wrong.Count == 0 ? 0 : 1;
         }
         Blocks(); Motions(); Dangers(); Floors(); Rafts(); Choices(); Unknown();
@@ -180,6 +180,11 @@ static class Program
         var wrong = AnyMap.Run(60, 1);
         foreach (var l in wrong) Console.WriteLine("     " + l);
         Check(wrong.Count == 0, $"any map: a plan for every style on drawn levels of {AnyMap.Shapes.Length} shapes ({wrong.Count} failures)");
+        foreach (var (who, bad) in new[] { ("the policy network", AnyMap.Neural(60, 1)), ("NOVA", AnyMap.Nova(20, 1)) })
+        {
+            foreach (var l in bad) Console.WriteLine("     " + l);
+            Check(bad.Count == 0, $"any map: {who} gives buttons on every shape ({bad.Count} failures)");
+        }
         var maps = AnyMap.Maps(20); foreach (var l in maps) Console.WriteLine("     " + l);
         Check(maps.Count == 0, $"any map: its travel times are made ({maps.Count} failures)");
     }
