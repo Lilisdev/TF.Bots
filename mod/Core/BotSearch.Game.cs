@@ -355,10 +355,11 @@ internal sealed partial class BotSearch
                 }
                 AddBlast(BotBlast.Centre(world, tip, heading, BlastBackPx), a.E.Fuse, a.E.Kind == ArrowKind.SuperBomb ? BlastKind.Super : BlastKind.Bomb, index);
             }
-            if (kind == ArrowKind.Trigger && (flying ? index >= 0 : a.Pickup) && (a.E.Owner == mine || s.Others.Exists(o => o.Index == a.E.Owner))) AddTrigger(flying ? index : -1, a.E.Pos, Others(a.E.Owner));
+            if (kind == ArrowKind.Trigger && (flying ? index >= 0 : !a.E.Flying) && (a.E.Owner == mine || s.Others.Exists(o => o.Index == a.E.Owner))) AddTrigger(flying ? index : -1, a.E.Pos, Others(a.E.Owner));
         }
         if ((ModelsSpecials & SpecialBit(ArrowKind.Bramble)) != 0) foreach (var p in s.Brambles) AddBramble(p.At, p.From, p.Radius, p.Half);
         foreach (var c in s.Chests) AddPickup(c, true);
+        foreach (var c in s.Pickups) AddPickup(c, true);
     }
 
     /// <summary>Teammates as seen; what their brains plan is not known to a bot with a reaction time.</summary>
@@ -401,11 +402,19 @@ internal sealed partial class BotSearch
         // is update t + 1.
         int at = Math.Max(0, (int)Math.Ceiling(alarm.FramesLeft) - 1);
         if (at >= H + LateBlastFrames) return;
+        AddBlast(BlastOf(level, world, arrow, flying, at, BlastBackPx, blastPathBuffer), at, kind, index);
+    }
+
+    /// <summary>Where a lit arrow goes off.</summary>
+    internal static Vector2 BlastOf(Level level, BotWorld world, Arrow arrow) => BlastOf(level, world, arrow, ArrowPath.Flying(arrow), FuseLeft(arrow), BotBlast.GameBackPx, null);
+
+    static Vector2 BlastOf(Level level, BotWorld world, Arrow arrow, bool flying, int at, float backPx, List<Vector2>? buffer)
+    {
         var tip = arrow.Position;
         var heading = new Vector2((float)Math.Cos(arrow.Direction), (float)Math.Sin(arrow.Direction));
         if (flying)
         {
-            var path = ArrowPath.Predict(level, arrow, at + 2, 1f, blastPathBuffer);
+            var path = ArrowPath.Predict(level, arrow, at + 2, 1f, buffer);
             if (path.Count > 0)
             {
                 int k = Math.Min(at, path.Count - 1);
@@ -414,7 +423,7 @@ internal sealed partial class BotSearch
                 if (tip != prev) heading = tip - prev;
             }
         }
-        AddBlast(BotBlast.Centre(world, tip, heading, BlastBackPx), at, kind, index);
+        return BotBlast.Centre(world, tip, heading, backPx);
     }
 
     /// <summary>The blast of the arrow <paramref name="p"/> fires next: its quiver's first (the game
@@ -431,8 +440,11 @@ internal sealed partial class BotSearch
     void GatherPickups(Level level)
     {
         foreach (var e in level[GameTags.Arrow])
-            if (e is Arrow a && (a.State == Arrow.ArrowStates.Stuck || a.State == Arrow.ArrowStates.LayingOnGround)) AddPickup(a.Position, false);
+            if (e is Arrow a && BotLootGame.Lies(a)) AddPickup(a.Position, false);
         foreach (var e in level[GameTags.TreasureChest])
-            if (e is TreasureChest c && c.State == TreasureChest.States.Closed) AddPickup(c.Position, true);
+            if (BotLootGame.Closed(e)) AddPickup(e.Position, true);
+        // What came out of one is worth as much.
+        foreach (var e in level[GameTags.PlayerCollectible])
+            if (BotLootGame.Takes(e, me)) AddPickup(e.Position, true);
     }
 }
