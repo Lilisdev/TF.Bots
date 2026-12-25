@@ -174,7 +174,7 @@ internal static class Script
             menu.State = MainMenu.MenuState.Options; Once("options of " + wishes[0]); return true;
         }
         // Back leads through the list of mods.
-        if (wish >= wishes.Length && menu.State != MainMenu.MenuState.Options && menu.BackState == MainMenu.MenuState.Main && !matchDone && (int)menu.State > 20) { Press(Pad.Button.Back, 60); return true; }
+        if (wish >= wishes.Length && menu.State != MainMenu.MenuState.Options && menu.BackState == MainMenu.MenuState.Main && !matchDone && !Enum.IsDefined(menu.State)) { Press(Pad.Button.Back, 60); return true; }
         if (menu.State != MainMenu.MenuState.Options) return false;
         var lines = menu.Layers.Values.SelectMany(l => l.Entities).OfType<OptionsButton>().OrderBy(b => b.TweenTo.Y).ToList();
         string Title(OptionsButton b) => Traverse.Create(b).Field<string>("title").Value;
