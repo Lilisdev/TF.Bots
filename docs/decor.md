@@ -57,7 +57,8 @@ Reaction time: blocks and dangers are read as they are now, as blocks always wer
   game itself, so nothing but the real game can check it.
 - It also foresees blasts (`BotFuses`): an exploder armed or killed (30 frames), a bomb bat (10) or a techno mage (60) killed, lit arrows, the bomb
   out of a chest, a falling exploding orb. The missiles of techno mages and of
-  Cataclysm and the King Reaper's bombs are followed too: touched, they blow up, and that kills a dodging archer. A dying boss blows up here and
+  Cataclysm and the King Reaper's bombs are followed too: touched, they blow up, and that kills a dodging archer. Of the bosses it also knows the Amaranth's shield,
+  the beams, the King Reaper's crystals, and that a shut boss kills whoever jumps on it. A dying boss blows up here and
   there: the bot keeps away from it for 12 seconds. Not foreseen: a corpse's blast (a variant). `TFBOTS_PREVIEW=blastblind` turns it off, to compare. Not run in the game.
 - `BotTriggers`: no brain has an output for the button that sets off trigger arrows, so the mod presses it for every bot: when an enemy is in
   a blast now and a frame later, and neither the bot nor a teammate it can hurt is even pushed. In a dodge SHOOT sets them off too: held

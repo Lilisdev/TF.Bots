@@ -21,7 +21,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
 
     internal static bool Plays(Level level) => level.Session?.MatchSettings?.Mode is Modes.Quest or Modes.DarkWorld;
 
-    struct Foe { public Entity Who; public Vector2 Pos, Speed; public float L, T, R, B, HL, HT, HR, HB; public bool Stompable, Attack, Stays, Lava, Flashing; }
+    struct Foe { public Entity Who; public Vector2 Pos, Speed; public float L, T, R, B, HL, HT, HR, HB; public bool Stompable, Attack, Stays, Lava, Flashing, Shut; public float? Shield; }
 
     static readonly BotMacro[] Next =
     {
@@ -239,17 +239,43 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
         }
     }
 
-    static bool Deadly(Entity e) => e is EnemyAttack or AmaranthShot or BrambleSpore or Brambles or CataclysmBlade or CataclysmBullet
+    static readonly System.Reflection.FieldInfo? reaperShield = HarmonyLib.AccessTools.Field(typeof(KingReaper), "shieldCounter"), eyeOpen = HarmonyLib.AccessTools.Field(typeof(CataclysmEye), "open"),
+        amaranthShield = HarmonyLib.AccessTools.Field(typeof(AmaranthBoss), "shield"), beamWay = HarmonyLib.AccessTools.Field(typeof(KingReaper.ReaperBeam), "normal"),
+        beamBoth = HarmonyLib.AccessTools.Field(typeof(KingReaper.ReaperBeam), "bothSides"), beamFading = HarmonyLib.AccessTools.Field(typeof(KingReaper.ReaperBeam), "fading");
+    /// <summary>Trials only (TFBOTS_PREVIEW=bossblind): a boss's shield, beams and crystals not known, as before.</summary>
+    static readonly bool BossBlind = Blind || (Environment.GetEnvironmentVariable("TFBOTS_PREVIEW") ?? "").Contains("bossblind");
+    readonly BotBeams beams = new();
+
+    /// <summary>A boss nothing hurts for now, and that kills whoever touches it, from above too.</summary>
+    static bool Shut(Enemy m) => !BossBlind && (m is KingReaper && reaperShield?.GetValue(m) is Counter { Value: > 0f }
+        || m is CataclysmEye && (m.State >= 3 || eyeOpen?.GetValue(m) is false));
+
+    void Beams(Level level)
+    {
+        beams.Clear();
+        if (BossBlind) return;
+        foreach (var e in level[GameTags.LightSource])
+        {
+            if (e is not KingReaper.ReaperBeam b || beamFading?.GetValue(b) is not false || beamWay?.GetValue(b) is not Vector2 way) continue;
+            int from = 0;
+            // It shows for a second before it burns.
+            if (!b.Collidable) { from = Horizon; foreach (var part in b.Components) if (part is Tween { Active: true } clock) from = (int)Math.Max(0f, clock.FramesLeft - 1f); }
+            beams.Add(b.Position, way, beamBoth?.GetValue(b) is true, from);
+        }
+    }
+
+    static bool Deadly(Entity e) => !BossBlind && e is KingReaper.ReaperCrystal || e is EnemyAttack or AmaranthShot or BrambleSpore or Brambles or CataclysmBlade or CataclysmBullet
         or CyclopsShot or DreadTentacle || Blind && e is Icicle or Spikeball or Tornado;
 
     void Look(Level level, Player me)
     {
         foes.Clear(); flights.Clear(); allies.Clear();
         foreach (var e in level[GameTags.Enemy])
-            if (e is Enemy m && m.Alive && m.Collidable && m.Collider is Collider c)
+            if (e is Enemy m && (m.Alive || m is CataclysmEye && Shut(m)) && m.Collidable && m.Collider is Collider c)
             {
                 var h = m.TargetCollider ?? c;
-                foes.Add(new Foe { Who = m, Pos = m.Position, Speed = m.Speed, L = c.Left, T = c.Top, R = c.Right, B = c.Bottom, HL = h.Left, HT = h.Top, HR = h.Right, HB = h.Bottom, Stompable = m.CanBounceOn, Flashing = m.Flashing });
+                foes.Add(new Foe { Who = m, Pos = m.Position, Speed = m.Speed, L = c.Left, T = c.Top, R = c.Right, B = c.Bottom, HL = h.Left, HT = h.Top, HR = h.Right, HB = h.Bottom, Stompable = m.CanBounceOn && !Shut(m), Flashing = m.Flashing, Shut = Shut(m),
+                    Shield = !BossBlind && m is AmaranthBoss && amaranthShield?.GetValue(m) is GraphicsComponent s ? s.Rotation : null });
             }
         foreach (var e in level[GameTags.PlayerCollider])
             if (Deadly(e) && e.Collidable && e.Collider is Collider c && ArrowPath.Distance(e.Position, me.Position) < 160f)
@@ -288,6 +314,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
             if (dangers.Meet(ref a, t, seat, i.MoveX, ref met) || (met.BlastAt > 0 && t == met.BlastAt && BotBlast.Kills(w, met.Blast, a.Pos, false, a.Ducking))) { score -= Death - 60f * t; return false; }
             if (fuses.Count > 0 && fuses.Kills(w, a.Pos, a.Ducking, t)) { score -= Death - 60f * t; return false; }
             if (a.Dodging) continue;   // nothing hurts a dodging archer, lava included (Player.CanHurt)
+            if (beams.Count > 0 && beams.Kills(a.Pos, a.Ducking, t)) { score -= Death - 60f * t; return false; }
             if (w.InMiasma(a.Pos.X, t)) { score -= Death - 60f * t; return false; }
             float top = a.Ducking ? 2f : -6f;
             foreach (var path in flights)
@@ -305,6 +332,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
                     continue;
                 }
                 float dx = BotWorld.Delta(foe.Pos.X + foe.Speed.X * dt - a.Pos.X, BotWorld.Width), dy = BotWorld.Delta(foe.Pos.Y + foe.Speed.Y * dt - a.Pos.Y, BotWorld.Height);
+                if (foe.Shield is float turned && BotBeams.ShieldKills(new Vector2(-dx, -dy), turned)) { score -= Death - 60f * t; return false; }
                 if (dx + foe.L > 4f + Near || dx + foe.R < -4f - Near || dy + foe.T > 8f + Near || dy + foe.B < top - Near) continue;
                 bool touch = dx + foe.L < 4f && dx + foe.R > -4f && dy + foe.T < 8f && dy + foe.B > top;
                 bool above = 8f - a.Speed.Y - (dy + foe.T) <= 6f;
@@ -329,10 +357,15 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
                 if (Math.Abs(BotWorld.Delta(ally.X - p.X, BotWorld.Width)) < 9f + 0.4f * Math.Min(k, 20) && Math.Abs(BotWorld.Delta(ally.Y + 1f - p.Y, BotWorld.Height)) < 12f + 0.4f * Math.Min(k, 20)) return 0f;
             foreach (var foe in foes)
             {
-                if (foe.Attack || (foe.Who == shotAt && shotWait > 0) || foe.Flashing) continue;
+                if (foe.Attack || foe.Shut || (foe.Who == shotAt && shotWait > 0) || foe.Flashing) continue;
                 float dt = Math.Min(k + 2, 30);
                 float x = BotWorld.Delta(foe.Pos.X + foe.Speed.X * dt - p.X, BotWorld.Width), y = BotWorld.Delta(foe.Pos.Y + foe.Speed.Y * dt - p.Y, BotWorld.Height);
-                if (x + foe.HL < 1f && x + foe.HR > -1f && y + foe.HT < 1f && y + foe.HB > -1f) { target = foe.Who; return Shot - 28f * k; }
+                if (x + foe.HL < 1f && x + foe.HR > -1f && y + foe.HT < 1f && y + foe.HB > -1f) 
+                {
+                    // The side it comes from, a few steps back: on the shield it bounces off.
+                    if (foe.Shield is float turned && BotBeams.Covered(new Vector2(BotWorld.Delta(shotPath[Math.Max(0, k - 3)].X - foe.Pos.X, BotWorld.Width), BotWorld.Delta(shotPath[Math.Max(0, k - 3)].Y - foe.Pos.Y, BotWorld.Height)), turned)) return 0f;
+                    target = foe.Who; return Shot - 28f * k;
+                }
             }
         }
         return 0f;
@@ -418,7 +451,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
             if (e is Arrow lying && BotLootGame.Lies(lying)) Offer(e.Position, me.Arrows.Count == 0 ? -120f : me.Arrows.Count < 3 ? 20f : 120f, "arrow");
         foreach (var e in level[GameTags.TreasureChest]) if (BotLootGame.Closed(e)) Offer(e.Position, 0f, "chest");
         foreach (var e in level[GameTags.PlayerCollectible]) if (BotLootGame.Takes(e, me)) Offer(e.Position, 0f, "pickup");
-        if (me.Arrows.HasArrows || best == null) foreach (var f in foes) if (!f.Attack) Offer(f.Pos, 40f, "monster");
+        if (me.Arrows.HasArrows || best == null) foreach (var f in foes) if (!f.Attack && !f.Shut) Offer(f.Pos, 40f, "monster");
         why = kind;
         if (best is not Vector2 to) return null;
         if (ArrowPath.Distance(lastGoal, to) > 10f) { changes++; lastGoal = to; }
@@ -445,7 +478,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
         // Its own copy: the level's is read again while the plan runs.
         var shared = BotWorld.For(level); Lap(1);
         own = shared.CopyInto(own); own.T = 0; Lap(2);
-        Fuses(level, own);
+        Fuses(level, own); Beams(level);
         if (Blind) dangers.Clear(); else dangers.Read(level, own, BlastBlind ? null : (at, frames) => fuses.Add(at, frames)); Lap(3);
         start = BotSearch.SnapshotFull(me); seat = me.PlayerIndex; dodging = me.State == Player.PlayerStates.Dodging;
         var paths = BotPaths.For(level); Lap(4);
@@ -455,7 +488,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
         if (goal is Vector2 g && me.OnGround && paths.FirstStep(BotPaths.CellOf(me.Position), BotPaths.CellOf(g)) is BotPaths.Step s) nav = BotPaths.ToMacro(s, me.Position);
         Lap(7);
         canShoot = me.Arrows.HasArrows && me.State == Player.PlayerStates.Normal;
-        calm = flights.Count == 0 && fuses.Count == 0 && !dangers.Any && dangers.GhostTarget < 0 && !foes.Exists(f => f.Stays || ArrowPath.Distance(f.Pos, me.Position) < 110f);
+        calm = flights.Count == 0 && fuses.Count == 0 && beams.Count == 0 && !dangers.Any && dangers.GhostTarget < 0 && !foes.Exists(f => f.Stays || ArrowPath.Distance(f.Pos, me.Position) < 110f);
         for (int c = 0; c < shotPaths.Length; c++)
         {
             (shotPaths[c] ??= new()).Clear(); var m = BotMacro.All[c];
