@@ -311,6 +311,8 @@ static partial class Program
             Check(bad.Count == 0, $"any map: {who} gives buttons on every shape ({bad.Count} failures)");
         }
         var maps = AnyMap.Maps(20); foreach (var l in maps) Console.WriteLine("     " + l);
+        var ghosts = AnyMap.Ghosts(20, 5); foreach (string line in ghosts) Console.WriteLine("  " + line);
+        Check(ghosts.Count == 0, $"any map: a ghost gets to any tile it can reach ({ghosts.Count} failures)");
         Check(maps.Count == 0, $"any map: its travel times are made ({maps.Count} failures)");
     }
 
