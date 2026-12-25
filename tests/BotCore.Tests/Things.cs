@@ -134,6 +134,11 @@ static partial class Program
         // A drill arrow through a wall 10 px thick, and through 20.
         int Out(int thick) { var p = Flight(Wall(10, 0, thick, 24), ArrowKind.Drill, new Vector2(60, 200), 60); return p.FindIndex(q => q.X > 100f + thick * 10f + 3f) - p.FindIndex(q => q.X > 98f); }
         Check(Out(1) is >= 8 and <= 12 && Out(2) is >= 13 and <= 18, $"arrows: a drill goes slowly through a wall ({Out(1)} frames for 10 px, {Out(2)} for 20)");
+        // Super Seeking Arrows, Infinite Drills.
+        var eager = Wall(0, 0, 0, 0); eager.SeekTurn = 2f; var twice = Flight(eager, ArrowKind.Laser, new Vector2(120, 120), 5);
+        Check(Is(Turn(twice[4] - twice[3]), 10f, 0.2f), $"arrows: super seeking ones turn twice as fast ({Turn(twice[4] - twice[3]):0.0} after 5)");
+        float Goes(bool on) { var solid = new bool[768]; for (int y = 0; y < 24; y++) solid[y * 32 + 10] = solid[y * 32 + 13] = true; return Flight(new BotWorld(solid, new bool[768]) { DrillsOn = on }, ArrowKind.Drill, new Vector2(60, 200), 60)[^1].X; }
+        Check(Goes(false) < 131f && Goes(true) > 145f, $"arrows: an endless drill goes through the next wall too (x {Goes(true):0}, {Goes(false):0})");
         // In the search: an arrow that would pass 12 px over the archer's head turns down on it.
         BotSearch Under(bool homes) => Search(open.SolidAt(5, 235) ? open : Room(), Standing(140), s =>
         {
