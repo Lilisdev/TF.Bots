@@ -11,6 +11,9 @@ the chance that the enemy dies, and that the archer dies, within the next second
 5. **Publish** only if every pair was played and the whole 95 % interval is above 50 %. About one useless candidate in forty still passes by chance:
    the former release stays available, and the next duels are played against the new one.
 
+A duel is long: with `--work DIR --minutes 10`, `improve.py` stops after that long and the same command goes on later, with the same candidate and draws. It publishes
+nobody if the published bot changed meanwhile.
+
 Foreseeing better is not playing better: only the duel decides.
 
 Checks: `dotnet run --project tests/Training.Tests`, `python3 tests/Training.Tests/improve_test.py`.
