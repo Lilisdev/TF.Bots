@@ -109,7 +109,7 @@ internal sealed partial class BotWorld
     /// <summary>The frame of the forward model (0 = now) the box queries answer for.</summary>
     internal int T;
     readonly BotBoxes movers = new();
-    const int Block = 0, JumpPad = 1;
+    const int Block = 0, JumpPad = 1, Yielding = 2;
     /// <summary>The jump-through platforms that move.</summary>
     readonly BotBoxes rafts = new();
     bool blocked, rafted;
@@ -118,11 +118,30 @@ internal sealed partial class BotWorld
     internal void ClearMovers() { movers.Clear(); rafts.Clear(); blocked = rafted = HasPads = false; }
 
     /// <summary>A dynamic solid at <paramref name="at"/>[t] at each frame of the horizon, its sides from there
-    /// (<see cref="BotBoxes.Add"/>). <paramref name="pad"/>: a jump from it goes higher (BotSim.PadJumpSpeed).</summary>
-    internal void AddMover(ReadOnlySpan<Vector2> at, float l, float t, float r, float b, bool pad = false)
+    /// (<see cref="BotBoxes.Add"/>). <paramref name="pad"/>: a jump from it goes higher (BotSim.PadJumpSpeed). <paramref name="yields"/>:
+    /// it opens by itself when an archer comes near (the proximity block): never a shut door (<see cref="ShutTiles"/>).</summary>
+    internal void AddMover(ReadOnlySpan<Vector2> at, float l, float t, float r, float b, bool pad = false, bool yields = false)
     {
-        movers.Add(at, l, t, r, b, pad ? JumpPad : Block);
+        movers.Add(at, l, t, r, b, pad ? JumpPad : yields ? Yielding : Block);
         blocked = true; HasPads |= pad;
+    }
+
+    /// <summary>The tiles under a block that is at rest at the end of what is foreseen, one bit a column, one number a row
+    /// (cleared first); false: there is none. A block still moving then is left out (where it will be is not known), and one
+    /// that yields.</summary>
+    internal bool ShutTiles(Span<uint> rows)
+    {
+        rows.Clear(); bool any = false;
+        const int last = BotBoxes.Horizon - 1;
+        for (int m = 0; m < movers.Count; m++)
+        {
+            float l = movers.Left(m, last), t = movers.Top(m, last), r = movers.Right(m, last), b = movers.Bottom(m, last);
+            if (movers.SourceOf(m) == Yielding || l != movers.Left(m, last - 1) || t != movers.Top(m, last - 1) || r <= l) continue;
+            // Its copies past a border give the same tiles; only what is on the screen counts.
+            for (int y = Math.Max(0, (int)MathF.Floor(t / Cell)); y < H && y * Cell < b - 0.01f; y++)
+                for (int x = Math.Max(0, (int)MathF.Floor(l / Cell)); x < W && x * Cell < r - 0.01f; x++) { rows[y] |= 1u << x; any = true; }
+        }
+        return any;
     }
 
     /// <summary>A moving jump-through platform, the same way.</summary>

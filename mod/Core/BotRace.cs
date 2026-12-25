@@ -37,8 +37,22 @@ internal static class BotRace
             : Sig(-0.626f * Gap(dist, foeDist, 40f) + 3.881f * Gap(dist, foeDist, 120f) + 0.543f * Gap(f, g, 20f) + 1.479f * Gap(f, g, 60f));
     }
 
-    /// <summary>Which enemy matters most for this item: the one this archer is least likely to beat to it (-1: no enemy). Fitted with
-    /// one enemy; against several, the answers for that one are at most optimistic: the others can only take more.</summary>
+    /// <summary><see cref="Takes"/> and <see cref="First"/> against every enemy. Fitted with one, and the same numbers with one.
+    /// With several, each enemy's odds against this archer add up (Plackett and Luce's ranking from the pairs: three equals get a
+    /// third each), and what is taken off First is taken off Takes. Checked in the model only, never on human matches.</summary>
+    internal static (float takes, float first) Of(bool chest, int frames, float dist, ReadOnlySpan<int> foeFrames, ReadOnlySpan<float> foeDist, float risk, int arrows)
+    {
+        int rival = Rival(chest, frames, dist, foeFrames, foeDist);
+        int other = rival < 0 ? BotRoutes.Far : foeFrames[rival]; float away = rival < 0 ? NoFoe : foeDist[rival];
+        float takes = Takes(chest, frames, other, dist, away, risk, arrows), pair = First(chest, frames, other, dist, away);
+        if (foeFrames.Length < 2) return (takes, pair);
+        float odds = 0f;
+        for (int k = 0; k < foeFrames.Length; k++) { float p = Math.Max(1e-6f, First(chest, frames, foeFrames[k], dist, foeDist[k])); odds += (1f - p) / p; }
+        float first = 1f / (1f + odds);
+        return (takes * Math.Min(1f, first / Math.Max(1e-6f, pair)), first);
+    }
+
+    /// <summary>Which enemy matters most for this item: the one this archer is least likely to beat to it (-1: no enemy).</summary>
     internal static int Rival(bool chest, int frames, float dist, ReadOnlySpan<int> foeFrames, ReadOnlySpan<float> foeDist)
     {
         int rival = -1; float least = float.MaxValue;
