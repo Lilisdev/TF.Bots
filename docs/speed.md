@@ -24,4 +24,15 @@ one enemy, one arrow. 25/12/2026, compiled .NET on a shared server (load about 3
 
 - Made twice, once on each thread: 1,080 plans, the same each time.
 - No gain can be read here: a plan takes about 1 ms on this machine. It took 10 to 20 ms on a phone, where this has not been measured.
-- The worst updates are not the plans but the first reading of the level (38 to 79 ms, once), still on the game's thread.
+- The worst updates were not the plans but the first reading of the level, mostly .NET compiling code on its first use.
+
+That first reading is now made in nine parts while the archers cannot move yet, the first plan too. Worst update once the bots move, 5 matches
+of 20 s each, in turn, load 3 to 8:
+
+| | worst update once the bots move |
+|---|---|
+| on the game's thread, nothing made ready | 58, 60, 61.5, 62, 122 ms |
+| on another core, made ready | 5.8, 6.2, 10.1, 11.0, 12.5 ms |
+
+- The level's first two updates still take 28 to 75 ms, bots or not made ready: nobody can move yet.
+- Both changes are compared together, on .NET for desktop. An interpreter compiles nothing: a phone's gain may differ, and is not measured.

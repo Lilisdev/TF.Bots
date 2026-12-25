@@ -42,7 +42,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
         if (!started || accum >= 0.999f)
         {
             accum = started ? 0f : accum; started = true;
-            if (view.Me.State == Player.PlayerStates.Frozen) { Drop(); sent = default; }
+            if (view.Me.State == Player.PlayerStates.Frozen) { if (!warming) Drop(); sent = default; }
             else sent = Frame(view.Level, view.Me);
         }
         return new TF.Bots.BotButtons
@@ -69,12 +69,45 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
     /// <summary>The level's update is over: the plan the next frame needs starts now, from the level as it was left.</summary>
     internal void Ahead(Level level, Player me)
     {
-        if (thinking || !started || me.State == Player.PlayerStates.Frozen) return;
+        if (!started) return;
+        if (me.State == Player.PlayerStates.Frozen) { if (!thinking) Warm(level, me); return; }
+        if (warming) Drop();
+        if (thinking) return;
         if (accum + (Engine.TimeMult > 0f ? Engine.TimeMult : 1f) < 0.999f) return;   // the next update plays no whole frame
         if (!ticked) Tick();
         if (!Due) return;
         Read(level, me);
         thinking = true; (work ??= new BotWork(Think)).Start();
+    }
+
+    Level? warmFor; int warmed; bool warming;
+
+    /// <summary>The archer cannot move yet (a level's start). The first reading of a level is slow (44 to 79 ms at once, 25/12): its
+    /// parts are gone through now, one an update, and what they found is thrown away.</summary>
+    void Warm(Level level, Player me)
+    {
+        if (!ReferenceEquals(warmFor, level)) { warmFor = level; warmed = 0; }
+        if (warmed >= 9) return;
+        watch.Restart(); int part = warmed++;
+        switch (part)
+        {
+            case 0: Look(level, me); break;
+            case 1: BotWorld.For(level); break;
+            case 2: own = BotWorld.For(level).CopyInto(own); break;
+            case 3: dangers.Read(level, own!, null); break;
+            case 4: BotPaths.For(level); break;
+            case 5: Map(BotPaths.For(level)); break;
+            case 6: Goal(level, me, out _); Spread(me.Position); _ = Left(me.Position, me.Position); break;
+            case 7: BotPaths.For(level).FirstStep(BotPaths.CellOf(me.Position), BotPaths.CellOf(me.Position + new Vector2(80f, 0f))); ArrowPath.PredictShot(level, me.PlayerIndex, me.Position, 0f, ShotFrames, 1f); break;
+            case 8:
+                // Left to run: its first time is slow, and nothing waits for it before the archer moves.
+                Read(level, me); thinking = warming = true; (work ??= new BotWork(Think)).Start();
+                break;
+        }
+        // Nothing of it is kept for the real plans.
+        given.Clear(); chases.Clear(); lastGoal = default; changes = 0; worstReadMs = 0;
+        double took = watch.Elapsed.TotalMilliseconds;
+        if (part < 8 && took >= SlowReadMs) Console.WriteLine(FormattableString.Invariant($"[TF.Bots] co-op bot P{me.PlayerIndex + 1} slow warm-up {took:0.0} ms: part {part}"));
     }
 
     void Finish()
@@ -91,12 +124,13 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
     }
 
     /// <summary>Leaves the plan started, if any.</summary>
-    void Drop() { if (!thinking) return; thinking = false; try { work!.Wait(); } catch (InvalidOperationException) { } }
+    void Drop() { warming = false; if (!thinking) return; thinking = false; try { work!.Wait(); } catch (InvalidOperationException) { } }
 
     SimInput Frame(Level level, Player me)
     {
         if (!ticked) Tick();
         ticked = false;
+        if (warming) Drop();
         if (thinking) Finish();
         else if (Due) { Read(level, me); Think(); Settle(); }
         var i = current.Input(clock); clock++; sincePlan++; sinceLog++;
@@ -311,15 +345,18 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
     void Read(Level level, Player me)
     {
         watch.Restart();
-        Look(level, me);
+        Look(level, me); Lap(0);
         // Its own copy: the level's is read again while the plan runs.
-        own = BotWorld.For(level).CopyInto(own); own.T = 0;
-        dangers.Read(level, own, null);
+        var shared = BotWorld.For(level); Lap(1);
+        own = shared.CopyInto(own); own.T = 0; Lap(2);
+        dangers.Read(level, own, null); Lap(3);
         start = BotSearch.SnapshotFull(me); seat = me.PlayerIndex; dodging = me.State == Player.PlayerStates.Dodging;
-        Map(BotPaths.For(level));
-        goal = Goal(level, me, out why);
+        var paths = BotPaths.For(level); Lap(4);
+        Map(paths); Lap(5);
+        goal = Goal(level, me, out why); Lap(6);
         nav = null;
-        if (goal is Vector2 g && me.OnGround && BotPaths.For(level).FirstStep(BotPaths.CellOf(me.Position), BotPaths.CellOf(g)) is BotPaths.Step s) nav = BotPaths.ToMacro(s, me.Position);
+        if (goal is Vector2 g && me.OnGround && paths.FirstStep(BotPaths.CellOf(me.Position), BotPaths.CellOf(g)) is BotPaths.Step s) nav = BotPaths.ToMacro(s, me.Position);
+        Lap(7);
         canShoot = me.Arrows.HasArrows && me.State == Player.PlayerStates.Normal;
         calm = flights.Count == 0 && !dangers.Any && dangers.GhostTarget < 0 && !foes.Exists(f => f.Stays || ArrowPath.Distance(f.Pos, me.Position) < 110f);
         for (int c = 0; c < shotPaths.Length; c++)
@@ -328,8 +365,17 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
             if (canShoot && m.What == BotMacro.Kind.Shoot) shotPaths[c].AddRange(ArrowPath.PredictShot(level, seat, me.Position + new Vector2(0f, -1f), (float)Math.Atan2(m.Dy, m.Dx), ShotFrames, 1f));
         }
         where = me.Position; arrowsLeft = me.Arrows.Count;
-        worstReadMs = Math.Max(worstReadMs, watch.Elapsed.TotalMilliseconds);
+        Lap(8);
+        double all = watch.Elapsed.TotalMilliseconds; worstReadMs = Math.Max(worstReadMs, all);
+        if (all >= SlowReadMs) Console.WriteLine(FormattableString.Invariant($"[TF.Bots] co-op bot P{seat + 1} slow reading {all:0.0} ms, frame {(int)level.FrameCounter}: ") + string.Join(", ", Array.ConvertAll(StageList, k => FormattableString.Invariant($"{Stages[k]} {laps[k]:0.0}"))));
     }
+
+    // Where a slow reading's time goes.
+    const double SlowReadMs = 8;
+    static readonly string[] Stages = { "monsters", "tiles", "copy", "dangers", "paths", "moves", "goal", "way", "shots" };
+    static readonly int[] StageList = { 0, 1, 2, 3, 4, 5, 6, 7, 8 };
+    readonly double[] laps = new double[9]; double lapped;
+    void Lap(int k) { double now = watch.Elapsed.TotalMilliseconds; if (k == 0) lapped = 0; laps[k] = now - lapped; lapped = now; }
 
     /// <summary>The best move from what <see cref="Read"/> left: nothing of the game is touched, so it runs on any thread.</summary>
     void Think()
