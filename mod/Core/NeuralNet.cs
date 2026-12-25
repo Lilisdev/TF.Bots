@@ -114,7 +114,9 @@ internal sealed class NeuralNet
         int n = 0;
         for (int l = 0; l + 1 < sizes.Length; l++) n += sizes[l] * sizes[l + 1] + sizes[l + 1];
         var p = new float[n];
-        for (int i = 0; i < n; i++) p[i] = r.ReadSingle();
+        // All at once: the browser interprets a call for each number otherwise.
+        if (BitConverter.IsLittleEndian) s.ReadExactly(System.Runtime.InteropServices.MemoryMarshal.AsBytes(p.AsSpan()));
+        else for (int i = 0; i < n; i++) p[i] = r.ReadSingle();
         return new NeuralNet(sizes, p, repeat, residual, (flags & 1) != 0, (activations & 1) != 0, (activations & 2) != 0);
     }
 

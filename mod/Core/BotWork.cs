@@ -13,6 +13,8 @@ internal sealed class BotWork
 {
     static readonly string preview = Environment.GetEnvironmentVariable("HYPERFOLD_PREVIEW") ?? "";
     internal static readonly bool Checks = preview.Contains("botcheck"), Early = !preview.Contains("botold");
+    /// <summary>?preview=botbudget, off by default: a slow device plans less often (BotBrain.Spare). It changes what the bot does.</summary>
+    internal static readonly bool Budget = preview.Contains("botbudget");
     static bool threads = !preview.Contains("botsync");
     /// <summary>Off for good once the device refused a thread.</summary>
     internal static bool Threads => threads;

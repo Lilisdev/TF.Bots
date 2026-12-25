@@ -76,11 +76,28 @@ internal sealed partial class BotBrain
             double planMs = watch.Elapsed.TotalMilliseconds;
             if (LogPlans && (waitedMs >= SlowMs || planMs >= SlowMs || readMs >= SlowMs)) Console.WriteLine(FormattableString.Invariant($"[Hyperfold] bot slow plan P{seat + 1}: round {askedRound + 1} frame {askedFrame}, game waited {waitedMs:0.0} ms, read {readMs:0.0} ms, started after {wokeMs:0.0} ms, search {planMs:0.0} ms, nodes {search.Nodes}, collections {GC.CollectionCount(0) - gc0}/{GC.CollectionCount(1) - gc1}/{GC.CollectionCount(2) - gc2}"));
             if (BotWork.Checks) CheckAgain();
+            if (BotWork.Budget) Spare(planMs);
             bool says = LogPlans && sinceLog >= 60;
             Pick(seed, seat);
             if (says && work != null) { Console.WriteLine($"[Hyperfold] bot plan P{seat + 1}: made on another thread, the game waited {worstWaitMs:0.0} ms at most"); worstWaitMs = 0; }
         }
         return Advance();
+    }
+
+    // Milliseconds of search a 60 Hz frame may take on average.
+    const double BudgetMs = 6;
+    double usualMs;
+
+    /// <summary>A time budget (BotWork.Budget): as many frames between plans, 1 to 4, as keep the search under BudgetMs a frame.
+    /// Not fewer nodes a plan: the candidates cut first would be the last listed, the shots. A new arrow is still planned for
+    /// at once. Online only the device that has the bot plans, the others play its buttons: they stay in step.</summary>
+    void Spare(double planMs)
+    {
+        usualMs += (planMs - usualMs) * 0.1;
+        int every = Math.Clamp((int)Math.Ceiling(usualMs / BudgetMs), 1, 4);
+        if (every == ReplanEvery) return;
+        ReplanEvery = every;
+        if (LogPlans) Console.WriteLine(FormattableString.Invariant($"[Hyperfold] bot budget P{seat + 1}: a plan every {every} frames ({usualMs:0.0} ms a plan)"));
     }
 
     /// <summary>Leaves the plan started, if any (another level, or no archer to play it).</summary>
