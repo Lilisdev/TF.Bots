@@ -47,6 +47,10 @@ orbs, icicles, coals, a jump pad), player 1 shut in a cell, with two builds of T
 the same; then the time of the game's updates, with the plans on the game's thread and on another core. The times are printed, not judged.
 Run on 25/12: 1,080 plans the same. A plan made to depend on its thread fails it.
 
+`--one PREVIEW...` plays matches without that check, in turn over several `TFBOTS_PREVIEW` values, `--mods NAME=DIR` builds and
+`--towers`. `E2E_JIT=1` names what .NET compiled during long updates. `E2E_STATS=1` plays one tower (`E2E_TOWER=quest:N` or `dark:N`)
+with the game's own lives and says waves, deaths by cause and monsters killed; not run in the game yet.
+
 ## Mutation check
 
 `mutate.py` rebuilds TF.Bots with one injected fault at a time, in a scratch copy, and requires the
