@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Breaks the core one line at a time, in a scratch copy: BotCore.Tests must fail each time, by a check of its own (a build error
-or a crash does not count). Usage: mutate.py [command that runs dotnet, default: dotnet]; MUTANTS=text: only those of that file or check."""
+or a crash does not count). Usage: mutate.py [command that runs dotnet, default: dotnet]; MUTANTS=text: only those of that file or check;
+CHECKS=analyses: only the shared analyses' checks, for their mutants."""
 import os
 import shutil
 import subprocess
@@ -10,6 +11,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 ONLY = os.environ.get('MUTANTS', '')
+CHECKS = os.environ.get('CHECKS', '')
 DOTNET = sys.argv[1:] or ['dotnet']
 C = 'mod/Core/'
 # file, line, replacement, the check that must fail (part of its text)
@@ -55,6 +57,15 @@ MUTANTS = [
     ('BotRoutes.cs', 'if (t < BotBoxes.Horizon - 1) BotDanger.Ride(world, ref a, t);', '', 'a lift takes'),
     ('BotRoutes.cs', 'var world = live ?? this.world;', 'var world = this.world;', 'a lift takes'),
     ('BotRoutes.cs', '        world.T = keep;\n        return Scripts.Length;', '        return Scripts.Length;', 'the frame is put back'),
+    ('BotRoutes.cs', 'if (live != null && live.ShutTiles(shut))', 'if (false)', 'behind a shut gate'),
+    ('BotRoutes.cs', ' && !Meets(crossed[a * n + b]!, shut)', '', 'shut before it'),
+    ('BotRoutes.cs', ' && Clear(c, by[k], table[k], shut)', '', 'shut before it'),
+    ('BotRoutes.cs', 'mine[y] = Reversed(theirs[y])', 'mine[y] = theirs[y]', 'right half, open behind'),
+    ('BotRoutes.cs', 'if (mirror) p.X = BotWorld.Width - p.X;', '', 'the right half'),
+    ('BotWorld.cs', 'movers.SourceOf(m) == Yielding || ', '', 'no shut gate'),
+    ('BotWorld.cs', ' || l != movers.Left(m, last - 1) || t != movers.Top(m, last - 1)', '', 'still moving'),
+    ('BotRace.cs', 'if (foeFrames.Length < 2) return (takes, pair);', 'return (takes, pair);', 'a quarter each'),
+    ('BotRace.cs', 'takes * Math.Min(1f, first / Math.Max(1e-6f, pair))', 'takes', 'takes its share'),
     ('BotRace.cs', 'if (first < least)', 'if (rival < 0)', 'race: the enemy that gets there first'),
     ('BotDanger.cs', '>= 0) a.Pos += carried;', '>= 0) { }', 'carries the archer over'),
     ('BotDanger.cs', 'd.ShotIn = Math.Min(d.ShotIn, o.ShotIn); ', '', 'second enemy'),
@@ -136,7 +147,7 @@ def main():
             if before and before not in code:
                 print(f'MISSING {name}: {before}', flush=True); survivors += 1; continue
             target.write_text(code.replace(before, after) if before else code)
-            run = subprocess.run([*DOTNET, 'run', '--project', str(project), '-c', 'Release'], capture_output=True, text=True)
+            run = subprocess.run([*DOTNET, 'run', '--project', str(project), '-c', 'Release', *(['--', CHECKS] if CHECKS else [])], capture_output=True, text=True)
             target.write_text(code)
             fails = [l for l in run.stdout.splitlines() if l.startswith('FAIL ')]
             if 'checks passed' not in run.stdout and run.returncode == 75:

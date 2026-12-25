@@ -52,7 +52,7 @@ public sealed class ItemRoute
 
 /// <summary>An item seen as a race. Takes: the chance (0..1) that a human there
 /// takes it within two seconds, wanting it or not (not the success rate of a bot that goes for it). First:
-/// if one of the two takes it soon, the chance that it is this archer rather than the enemy it is least likely to beat to it.</summary>
+/// if someone takes it soon, the chance that it is this archer rather than any of the enemies.</summary>
 public readonly record struct ItemChance(ItemRoute Route, float Takes, float First);
 
 /// <summary>Analyses any bot can read about any archer, itself or an enemy (user, 22/12). They propose nothing
@@ -78,6 +78,7 @@ public static class BotAnalysis
     static Level? level; static BotRoutes? routes; static int built = -1; static bool wasReady;
     static readonly Question?[] questions = new Question?[8];
     static readonly Dictionary<(float, float, bool), int[]> tables = new();
+    static readonly uint[] shutAs = new uint[BotWorld.H];
     static readonly (int frame, ArcherDanger danger)[] dangers = new (int, ArcherDanger)[8];
 
     static int Now(Level l) => (int)l.FrameCounter;
@@ -134,8 +135,8 @@ public static class BotAnalysis
 
     /// <summary>The fastest ways found from this archer to every closed chest and arrow on the ground. Worked out
     /// over several frames: empty at first, on a level not seen before only the ways of about a second, then renewed about twice a second while it is asked for
-    /// (<paramref name="age"/>: frames since the archer was where these ways start). Moving blocks count
-    /// only until the archer is on a tile's ground: a lift is seen, a shut gate is not (docs/analyses.md).</summary>
+    /// (<paramref name="age"/>: frames since the archer was where these ways start). No way goes through a block
+    /// that stays shut; a lift is seen while the first buttons play (docs/analyses.md).</summary>
     public static IReadOnlyList<ItemRoute> Routes(Level l, Player archer, out int age)
     {
         Enter(l);
@@ -159,8 +160,8 @@ public static class BotAnalysis
         return q.Answer;
     }
 
-    /// <summary>The items of <see cref="Routes"/> with the archer's chances, each against the enemy it is least likely to beat
-    /// to that item (every enemy's ways are worked out too). An item the enemy's ways do not list yet counts as out of its reach.</summary>
+    /// <summary>The items of <see cref="Routes"/> with the archer's chances against every enemy (BotRace.Of; every enemy's ways are
+    /// worked out too). An item the enemy's ways do not list yet counts as out of its reach.</summary>
     public static ItemChance[] Chances(Level l, Player archer, out int age)
     {
         var mine = Routes(l, archer, out age); var foes = new List<Player>(); var theirs = new List<IReadOnlyList<ItemRoute>>();
@@ -176,10 +177,19 @@ public static class BotAnalysis
                 frames[f] = BotRoutes.Far; far[f] = ArrowPath.Distance(foes[f].Position, i.Position);
                 foreach (var x in theirs[f]) if (x.Chest == i.Chest && x.Position == i.Position) { frames[f] = x.Frames; break; }
             }
-            int rival = BotRace.Rival(i.Chest, i.Frames, d, frames, far); int other = rival < 0 ? BotRoutes.Far : frames[rival]; float away = rival < 0 ? BotRace.NoFoe : far[rival];
-            all[k] = new ItemChance(i, BotRace.Takes(i.Chest, i.Frames, other, d, away, risk, archer.Arrows.Count), BotRace.First(i.Chest, i.Frames, other, d, away));
+            var (takes, first) = BotRace.Of(i.Chest, i.Frames, d, frames, far, risk, archer.Arrows.Count);
+            all[k] = new ItemChance(i, takes, first);
         }
         return all;
+    }
+
+    /// <summary>Tests only (BotRouteWalk): the answer of <see cref="Routes"/> worked out at once, tables included, and the items' tables.</summary>
+    internal static (BotRoutes, IReadOnlyList<ItemRoute>, int[][]) AtOnce(Level l, Player archer)
+    {
+        Routes(l, archer, out _); routes!.Build(int.MaxValue);
+        var q = questions[archer.PlayerIndex & 7]!; q.Worked = -1; Routes(l, archer, out _);
+        Begin(l, archer, q, Now(l)); while (q.Running) Work(q);
+        return (routes, q.Answer, q.To);
     }
 
     static void Begin(Level l, Player archer, Question q, int now)
@@ -187,17 +197,19 @@ public static class BotAnalysis
         var items = new List<Vector2>(); var chest = new List<bool>();
         foreach (var e in l[GameTags.TreasureChest]) if (e is TreasureChest c && c.State == TreasureChest.States.Closed) { items.Add(c.Position); chest.Add(true); }
         foreach (var e in l[GameTags.Arrow]) if (e is Arrow a && a.State is Arrow.ArrowStates.Stuck or Arrow.ArrowStates.LayingOnGround) { items.Add(((Arrow)e).Position); chest.Add(false); }
-        if (tables.Count > 64) tables.Clear();
+        q.Live = BotWorld.For(l).CopyInto(q.Live);
+        // The tables of the items hold for the blocks as they are shut now.
+        Span<uint> rows = stackalloc uint[BotWorld.H]; q.Live.ShutTiles(rows);
+        if (tables.Count > 64 || !rows.SequenceEqual(shutAs)) { tables.Clear(); rows.CopyTo(shutAs); }
         q.From = BotSearch.SnapshotFull(archer); q.Items = items.ToArray(); q.Chest = chest.ToArray(); q.To = new int[items.Count][];
         for (int k = 0; k < items.Count; k++)
         {
             var key = (items[k].X, items[k].Y, chest[k]);
-            if (!tables.TryGetValue(key, out var to)) tables[key] = to = routes!.Ready ? routes.To(items[k], chest[k]) : routes.Unknown();
+            if (!tables.TryGetValue(key, out var to)) tables[key] = to = routes!.Ready ? routes.To(items[k], chest[k], q.Live) : routes.Unknown();
             q.To[k] = to;
         }
         q.Frames = new int[items.Count]; q.Script = new int[items.Count]; Array.Fill(q.Frames, BotRoutes.Far); Array.Fill(q.Script, -1);
         for (int k = 0; k < items.Count; k++) if (BotRoutes.Touching(q.From.Pos, items[k], chest[k])) q.Frames[k] = 0;
-        q.Live = BotWorld.For(l).CopyInto(q.Live);
         q.Next = 0; q.At = now; q.Running = true;
     }
 

@@ -12,9 +12,10 @@ namespace TF.Bots.Core;
 /// Once per level: from every standing cell, scripts of buttons (walks, jumps, wall jumps and ledge
 /// climbs, drops, dodges, hyperdashes) run through BotSim; kept are the frames to every other cell and to
 /// every place an item could be. Per question: the same scripts from the archer's exact state, then two
-/// table reads. The tables know the tiles only. Given the moving blocks, <see cref="Try"/> plays the first script
-/// among them (a lift carries, a block stops it), but from the first frame on the ground the tables give the rest: a shut gate
-/// further on is not seen. Enemies and arrows are not seen here.</summary>
+/// table reads. The tables are made from the tiles; each way in them keeps the tiles the body crosses, so <see cref="To"/>,
+/// given the blocks, leaves out those through a shut one. <see cref="Try"/> plays the first script among the moving blocks
+/// (a lift carries, a block stops it). Not seen: a block used as a floor after that, one that shuts later than the blocks
+/// are foreseen, enemies and arrows.</summary>
 internal sealed class BotRoutes
 {
     internal const int Far = 999;
@@ -85,6 +86,10 @@ internal sealed class BotRoutes
     internal readonly Point[] Cells;
     readonly ushort[] between;            // [from * n + to] frames
     readonly byte[] chestAt, arrowAt;     // [cell * GW * GH + place] frames to touch an item there within one script
+    readonly byte[] chestBy, arrowBy;     // ... and the script that does
+    readonly ushort[] direct;             // [from * n + to] frames of the one script that lands there
+    readonly uint[]?[] crossed;           // ... and the tiles its body crosses (BotWorld.ShutTiles' rows)
+    int[]? twin;                          // the level the same left and right: each cell's twin
     int N => Cells.Length;
 
     readonly IEnumerator<int> build;
@@ -105,6 +110,9 @@ internal sealed class BotRoutes
         int n = N;
         between = new ushort[n * n]; Array.Fill(between, (ushort)Far);
         chestAt = new byte[n * GW * GH]; arrowAt = new byte[n * GW * GH];
+        chestBy = new byte[n * GW * GH]; arrowBy = new byte[n * GW * GH];
+        direct = new ushort[n * n]; Array.Fill(direct, (ushort)Far);
+        crossed = new uint[]?[n * n];
         Array.Fill(chestAt, (byte)255); Array.Fill(arrowAt, (byte)255);
         build = Tables().GetEnumerator();
         if (now) Build(int.MaxValue);
@@ -135,29 +143,31 @@ internal sealed class BotRoutes
     IEnumerable<int> Tables()
     {
         int n = N;
-        var direct = new ushort[n * n]; Array.Fill(direct, (ushort)Far);
         // Nearly every level is the same left and right: its right half is then read from the left one.
-        var twin = Twins(); Mirrored = twin != null;
+        twin = Twins(); Mirrored = twin != null;
+        var rows = new uint[H];
         for (int c = 0; c < n; c++)
         {
             if (twin != null && twin[c] < c) continue;
-            var start = new SimArcher { Pos = BotPaths.Centre(Cells[c]), OnGround = true, Grace = BotSim.JumpGrace, Facing = 1, Walls = true };
+            var start = Standing(c);
             int at = c * GW * GH;
-            Mark(chestAt, at, start.Pos, 8, -10, 12, 0); Mark(arrowAt, at, start.Pos, 11, -16, 14, 0);
-            foreach (var s in Scripts)
+            Mark(chestAt, chestBy, 0, at, start.Pos, 8, -10, 12, 0); Mark(arrowAt, arrowBy, 0, at, start.Pos, 11, -16, 14, 0);
+            for (int k = 0; k < Scripts.Length; k++)
             {
+                var s = Scripts[k]; Array.Clear(rows); Cross(rows, start.Pos);
                 int used = 0, acted = Acted(s); bool air = false;
                 var a = start; bool pj = false, pd = false;
                 for (int t = 0; t < Depth; t++)
                 {
                     used++;
                     BotSim.Step(world, ref a, Buttons(s, t, ref pj, ref pd), out _);
-                    if (!a.Dodging) Mark(chestAt, at, a.Pos, 8, -10, 12, t + 1);
-                    Mark(arrowAt, at, a.Pos, 11, -16, 14, t + 1);
+                    Cross(rows, a.Pos);
+                    if (!a.Dodging) Mark(chestAt, chestBy, k, at, a.Pos, 8, -10, 12, t + 1);
+                    Mark(arrowAt, arrowBy, k, at, a.Pos, 11, -16, 14, t + 1);
                     if (a.OnGround && !a.Dodging)
                     {
                         int to = CellOf(a.Pos);
-                        if (to >= 0 && t + 1 < direct[c * n + to]) direct[c * n + to] = (ushort)(t + 1);
+                        if (to >= 0 && t + 1 < direct[c * n + to]) { direct[c * n + to] = (ushort)(t + 1); rows.CopyTo(crossed[c * n + to] ??= new uint[H]); }
                         if (to >= 0 && t >= acted && (air || s.Kind == Dodge)) break;
                     }
                     else if (!a.OnGround) air = true;
@@ -169,9 +179,19 @@ internal sealed class BotRoutes
         for (int c = 0; twin != null && c < n; c++)
         {
             int o = twin[c]; if (o >= c) continue;
-            for (int j = 0; j < n; j++) direct[c * n + twin[j]] = direct[o * n + j];
+            for (int j = 0; j < n; j++)
+            {
+                direct[c * n + twin[j]] = direct[o * n + j];
+                if (crossed[o * n + j] is not { } theirs) continue;
+                var mine = crossed[c * n + twin[j]] = new uint[H];
+                for (int y = 0; y < H; y++) mine[y] = Reversed(theirs[y]);
+            }
             for (int y = 0; y < GH; y++)
-                for (int x = 0, from = (o * GH + y) * GW, to = (c * GH + y) * GW + GW - 1; x < GW; x++) { chestAt[to - x] = chestAt[from + x]; arrowAt[to - x] = arrowAt[from + x]; }
+                for (int x = 0, from = (o * GH + y) * GW, to = (c * GH + y) * GW + GW - 1; x < GW; x++)
+                {
+                    chestAt[to - x] = chestAt[from + x]; arrowAt[to - x] = arrowAt[from + x];
+                    chestBy[to - x] = chestBy[from + x]; arrowBy[to - x] = arrowBy[from + x];
+                }
             yield return Depth;
         }
         // Shortest chains of scripts (Dijkstra from every cell).
@@ -209,7 +229,38 @@ internal sealed class BotRoutes
         return cellAt[r.Y * W + r.X];
     }
 
-    static void Mark(byte[] table, int at, Vector2 p, int dx, int up, int down, int t)
+    /// <summary>The archer the tables start from in a cell.</summary>
+    SimArcher Standing(int c) => new() { Pos = BotPaths.Centre(Cells[c]), OnGround = true, Grace = BotSim.JumpGrace, Facing = 1, Walls = true };
+
+    /// <summary>Adds the tiles under the archer's body (8 x 14, BotSim's).</summary>
+    static void Cross(uint[] rows, Vector2 p)
+    {
+        int x0 = (int)MathF.Floor((p.X - 4f) / 10f), x1 = (int)MathF.Floor((p.X + 3.99f) / 10f);
+        int y0 = (int)MathF.Floor((p.Y - 6f) / 10f), y1 = (int)MathF.Floor((p.Y + 7.99f) / 10f);
+        for (int y = y0; y <= y1; y++)
+            for (int x = x0; x <= x1; x++) rows[(y + H) % H] |= 1u << ((x + W) % W);
+    }
+
+    static uint Reversed(uint row) { uint r = 0; for (int x = 0; x < W; x++) r |= (row >> x & 1u) << (W - 1 - x); return r; }
+
+    static bool Meets(uint[] rows, uint[] shut) { for (int y = 0; y < H; y++) if ((rows[y] & shut[y]) != 0) return true; return false; }
+
+    /// <summary>The script that touches a place from cell <paramref name="c"/> after <paramref name="frames"/> frames keeps out of
+    /// the shut tiles. A right half read from the left one plays its twin's, seen in the mirror.</summary>
+    bool Clear(int c, int script, int frames, uint[] shut)
+    {
+        bool mirror = twin != null && twin[c] < c;
+        var a = Standing(mirror ? twin![c] : c); var rows = new uint[H]; bool pj = false, pd = false;
+        for (int t = 0; ; t++)
+        {
+            var p = a.Pos; if (mirror) p.X = BotWorld.Width - p.X;
+            Cross(rows, p);
+            if (t >= frames) return !Meets(rows, shut);
+            BotSim.Step(world, ref a, Buttons(Scripts[script], t, ref pj, ref pd), out _);
+        }
+    }
+
+    static void Mark(byte[] table, byte[] by, int script, int at, Vector2 p, int dx, int up, int down, int t)
     {
         // Places whose middle is touched from p.
         int x0 = (int)Math.Ceiling((p.X - dx) / G - .5f), x1 = (int)Math.Floor((p.X + dx) / G - .5f);
@@ -218,7 +269,7 @@ internal sealed class BotRoutes
             for (int x = x0; x <= x1; x++)
             {
                 int k = at + ((y + GH) % GH) * GW + (x + GW) % GW;
-                if (t < table[k]) table[k] = (byte)t;
+                if (t < table[k]) { table[k] = (byte)t; by[k] = (byte)script; }
             }
     }
 
@@ -231,12 +282,16 @@ internal sealed class BotRoutes
     /// <summary>Before the tables are ready: only what one script touches by itself.</summary>
     internal int[] Unknown() { var d = new int[N]; Array.Fill(d, Far); return d; }
 
-    /// <summary>For an item: the frames from every cell to touching it (keep it while the item is there).</summary>
-    internal int[] To(Vector2 item, bool chest)
+    /// <summary>For an item: the frames from every cell to touching it (keep it while the item is there and the blocks are as
+    /// they were). <paramref name="live"/>: the level with its blocks; no way goes through one that stays shut
+    /// (<see cref="BotWorld.ShutTiles"/>).</summary>
+    internal int[] To(Vector2 item, bool chest, BotWorld? live = null)
     {
         int n = N, place = (int)(BotWorld.WrapY(item.Y) / G) % GH * GW + (int)(BotWorld.WrapX(item.X) / G) % GW;
         var table = chest ? chestAt : arrowAt;
         var d = new int[n];
+        var shut = new uint[H];
+        if (live != null && live.ShutTiles(shut)) { Around(d, table, chest ? chestBy : arrowBy, place, shut); return d; }
         for (int i = 0; i < n; i++)
         {
             int best = Far;
@@ -248,6 +303,28 @@ internal sealed class BotRoutes
             d[i] = best;
         }
         return d;
+    }
+
+    /// <summary><see cref="To"/> with shut tiles: the same chains of scripts, backwards from the item, without those that cross one.
+    /// Only the fastest script of each step is kept, so a slower one that would get past is not found.</summary>
+    void Around(int[] d, byte[] table, byte[] by, int place, uint[] shut)
+    {
+        int n = N; var queue = new PriorityQueue<int, int>();
+        Array.Fill(d, Far);
+        for (int c = 0; c < n; c++)
+        {
+            int k = c * GW * GH + place;
+            if (table[k] != 255 && Clear(c, by[k], table[k], shut)) { d[c] = table[k]; queue.Enqueue(c, d[c]); }
+        }
+        while (queue.TryDequeue(out int b, out int at))
+        {
+            if (at > d[b]) continue;
+            for (int a = 0; a < n; a++)
+            {
+                int cost = direct[a * n + b];
+                if (cost < Far && a != b && at + cost < d[a] && !Meets(crossed[a * n + b]!, shut)) { d[a] = at + cost; queue.Enqueue(a, d[a]); }
+            }
+        }
     }
 
     /// <summary>The fastest way from this archer's exact state to each item: frames (Far: none found) and

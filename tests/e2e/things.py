@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Two bots in the real game, with arrows and worn items given to them, or on levels nobody made.
 
-Usage: things.py {arrows,triggers,maps,duel} --game DIR --launcher DLL --dotnet DIR --xvfb DIR [--bots ID,ID] [--rounds N] [--seed N]
+Usage: things.py {arrows,triggers,maps,coop,duel,routes} --game DIR --launcher DLL --dotnet DIR --xvfb DIR [--bots ID,ID] [--rounds N] [--seed N]
   arrows    every kind of arrow, boots and wings: how far the bots' own rules are from the game (TFBOTS_BOT_CHECK=1)
   triggers  six trigger arrows each: detonations, and whom they kill
   maps      a drawn level a round (the shapes of tests/BotCore.Tests/AnyMap.cs, a way dug between the archers, loose decor)
   coop      the same levels with the co-op bot, and the waves of monsters of the first Quest, 40 s on each, lives given back
   duel      ORACLE knowing how the arrows of --kinds fly against ORACLE as it was before (TFBOTS_PREVIEW=oldarrows), half on each seat;
             judged by the rounds only one of them survived, and only if both halves were played to the end without a failure
+  routes    on drawn levels, archers that fetch items by the ways BotAnalysis announces: frames announced and frames taken, by shape
 Build first: mod, tests/e2e/Player1, tests/e2e/Things. Exit 0 when every match ends, no bot reports a failure, leaves its seat or
 stays where it was a whole round. The strength of the bots is not judged.
 """
@@ -164,9 +165,38 @@ def play(args, bot, label, extra, levels=()):
     return text, rounds, whole and not failures and not still and not left
 
 
+def routes(args):
+    args.rounds = args.rounds or 2 * len(SHAPES)
+    rng = random.Random(f'routes {args.seed}')
+    names = [SHAPES[(args.seed + n) % len(SHAPES)] for n in range(args.rounds)]
+    # An archer with nothing to fetch may stand still: that is no failure here.
+    text, rounds, _ = play(args, 'routewalk', f'routes-{args.seed}', {'TFBOTS_PREVIEW': 'routewalk'}, [(s, level(s, rng)) for s in names])
+    shape, trips, ends = '?', collections.defaultdict(list), collections.Counter()
+    for line in text.splitlines():
+        if m := re.search(r'\[things\] level \d+ (.*)', line):
+            shape = m[1].strip()
+        if m := re.search(r'way P\d: (\w+) announced (\d+), planned (-?\d+), took (\d+), off ([\d.]+) px, (\d+) new plans, (.*)', line):
+            ends[m[7]] += 1
+            trips[shape].append((int(m[2]), int(m[3]), int(m[4]), float(m[5]), int(m[6]), m[7]))
+    everything = [t for v in trips.values() for t in v]
+    for name, some in [*sorted(trips.items()), ('all', everything)]:
+        came = [t for t in some if t[5] == 'arrived']
+        late = sorted(t[2] - t[0] for t in came)
+        if not came:
+            print(f'  {name}: {len(some)} trips, none arrived')
+            continue
+        near = sum(abs(t[2] - t[0]) <= max(6, t[0] / 10) for t in came)
+        print(f'  {name}: {len(some)} trips, {len(came)} arrived; taken minus announced: half {late[len(late) // 2]} frames, one in ten over {late[len(late) * 9 // 10]}; '
+              f'{near} within 6 frames or a tenth; {sum(t[4] > 0 for t in came)} lost their way and found another')
+    print('  ends:', dict(ends))
+    whole = '[things] done' in text and not re.search(r'^\[TF\.Bots\].*Exception', text, re.M)
+    print('PLAYED' if whole and everything else 'FAIL')
+    raise SystemExit(0 if whole and everything else 1)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('what', choices=['arrows', 'triggers', 'maps', 'coop', 'duel'])
+    p.add_argument('what', choices=['arrows', 'triggers', 'maps', 'coop', 'duel', 'routes'])
     for name in ('launcher', 'dotnet', 'xvfb'):
         p.add_argument('--' + name, required=True)
     p.add_argument('--game', type=Path, required=True)
@@ -180,6 +210,8 @@ def main():
     p.add_argument('--hz', type=int, default=60, help='the screen pretended')
     p.add_argument('--kinds', default=','.join(KINDS))
     args = p.parse_args()
+    if args.what == 'routes':
+        routes(args)
     if args.what == 'duel':
         args.rounds = args.rounds or 15
         won = collections.Counter()
