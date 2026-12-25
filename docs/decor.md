@@ -15,7 +15,7 @@ inputs fixed when they were trained: they have no input for a danger, only the b
 | Jump pad | 88/42 | a jump at 4.3 instead of 3.2 | a plain block | yes | a block |
 | Spikeball | 3/3 | kills; throws a dodging archer | no | yes, its circle | yes (16 frames ahead) |
 | Exploding spikeball | (one of the 3) | kills a dodging archer too | no | yes; not the blast on others | yes |
-| Orb 29/10, exploding orb 17/6 | | hanging: bounces who touches it, then falls and kills under it; the exploding one blasts | no | yes: bounce, fall, blast | falling: yes; hanging: no |
+| Orb 29/10, exploding orb 17/6 | | hanging: bounces who touches it, then falls and kills under it; the exploding one blasts | no | yes: bounce, fall, blast | falling: yes, and its blast; hanging: no |
 | Icicle | 32/12 | touched, falls 15 frames later and kills under it | no | yes once touched; not that touching it drops it on others | yes |
 | Lava (orb, variant) | | kills at the borders (15 px); throws a dodging archer | no | yes | yes |
 | Hot coals | 16/10 | throw up at 2.24 (2.88 with JUMP) | no | yes | no |
@@ -24,7 +24,7 @@ inputs fixed when they were trained: they have no input for a danger, only the b
 | Ghost platform | 8/3 | a jump-through that sinks 2 px | where it is | the same | no |
 | Brambles, miasma | | kill | yes | the same | miasma |
 | A body covered in brambles | | kills | no | yes | yes |
-| A body that blows up (Exploding Corpses, Trigger Corpses) | slides and falls; a second after the death, or 40 frames of a button held by the dead archer | its blast kills, a dodge or not | no | yes, not run in the game | yes, not run in the game |
+| A body that blows up (Exploding Corpses, Trigger Corpses) | slides and falls; a second after the death, or 40 frames of a button held by the dead archer | its blast kills, a dodge or not | no | yes, not run in the game | yes, as a lit bomb there; not run in the game |
 | Chalice's ghost (editor) | | follows an archer and kills | no | yes, turning after the run's archer | where it is |
 | Tornado (Dark World's Birdman; mods) | | kills | no | yes, at the speed it was seen to have | yes |
 | Snow, big mushroom, bones, lantern, chain, water drop, cobweb, fake wall, banner | | nothing (a lantern falls; it hurts nobody) | - | - | - |
