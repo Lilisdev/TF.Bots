@@ -144,8 +144,12 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
     /// <summary>Spikeballs, orbs, icicles, tornadoes, lava at the borders: where they will be, as the Versus search has them.</summary>
     readonly BotHazards dangers = new();
 
+    /// <summary>Trials only (TFBOTS_PREVIEW=botblind): the level's dangers and moving blocks not foreseen, as before 25/12, to tell
+    /// what foreseeing them is worth.</summary>
+    static readonly bool Blind = (Environment.GetEnvironmentVariable("TFBOTS_PREVIEW") ?? "").Contains("botblind");
+
     static bool Deadly(Entity e) => e is EnemyAttack or AmaranthShot or BrambleSpore or Brambles or CataclysmBlade or CataclysmBullet
-        or CyclopsShot or DreadTentacle;
+        or CyclopsShot or DreadTentacle || Blind && e is Icicle or Spikeball or Tornado;
 
     void Look(Level level, Player me)
     {
@@ -181,8 +185,8 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
             var i = m.Input(from + t - t0);
             i.JumpPressed = i.Jump && !last.Jump; i.DodgePressed = i.DodgeCheck && !last.DodgeCheck; last = i;
             // Moving blocks carry the archer, or crush it, dodging or not.
-            w.T = t;
-            if (w.HasMovers)
+            w.T = Blind ? 0 : t;
+            if (w.HasMovers && !Blind)
             {
                 if (w.RiddenBy(a.Pos.X - 4f, a.Pos.X + 4f, a.Pos.Y + 8f, t, out var carried) >= 0) a.Pos += carried;
                 w.T = t + 1;
@@ -349,7 +353,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
         // Its own copy: the level's is read again while the plan runs.
         var shared = BotWorld.For(level); Lap(1);
         own = shared.CopyInto(own); own.T = 0; Lap(2);
-        dangers.Read(level, own, null); Lap(3);
+        if (Blind) dangers.Clear(); else dangers.Read(level, own, null); Lap(3);
         start = BotSearch.SnapshotFull(me); seat = me.PlayerIndex; dodging = me.State == Player.PlayerStates.Dodging;
         var paths = BotPaths.For(level); Lap(4);
         Map(paths); Lap(5);

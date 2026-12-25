@@ -59,6 +59,10 @@ frame there, as fast as the machine goes: without a graphics card the game steps
 
 Run so far (25/12): `arrows`, 11 rounds, no failure; `triggers`, 13 rounds in two parts; the others not yet.
 
+`--one PREVIEW...` plays matches without that check, in turn over several `TFBOTS_PREVIEW` values, `--mods NAME=DIR` builds and
+`--towers`. `E2E_JIT=1` names what .NET compiled during long updates. `E2E_STATS=1` plays one tower (`E2E_TOWER=quest:N` or `dark:N`)
+with the game's own lives and says waves, deaths by cause and monsters killed; not run in the game yet.
+
 ## Mutation check
 
 `mutate.py` rebuilds TF.Bots with one injected fault at a time, in a scratch copy, and requires the
