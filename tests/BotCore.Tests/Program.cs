@@ -22,7 +22,12 @@ static class Program
     static int Main(string[] args)
     {
         if (args.Length > 0 && args[0] == "bench") return Bench.Go(args);
-        Blocks(); Motions(); Dangers(); Floors(); Rafts(); Choices();
+        if (args.Length > 1 && args[0] == "anymap")
+        {
+            var wrong = AnyMap.Run(int.Parse(args[1]), 100000); foreach (var l in wrong) Console.WriteLine(l);
+            Console.WriteLine($"{wrong.Count} failures"); return wrong.Count == 0 ? 0 : 1;
+        }
+        Blocks(); Motions(); Dangers(); Floors(); Rafts(); Choices(); Unknown();
         Console.WriteLine($"{checks - failures}/{checks} checks passed");
         return failures == 0 ? 0 : 1;
     }
@@ -168,6 +173,15 @@ static class Program
         Check(top < 142f, $"from below he goes through ({top})");
         w.T = 0;
         Check(!w.MoverBox(100f, 148f, 140f, 160f, 0), "and it crushes nobody");
+    }
+
+    static void Unknown()
+    {
+        var wrong = AnyMap.Run(60, 1);
+        foreach (var l in wrong) Console.WriteLine("     " + l);
+        Check(wrong.Count == 0, $"any map: a plan for every style on drawn levels of {AnyMap.Shapes.Length} shapes ({wrong.Count} failures)");
+        var maps = AnyMap.Maps(20); foreach (var l in maps) Console.WriteLine("     " + l);
+        Check(maps.Count == 0, $"any map: its travel times are made ({maps.Count} failures)");
     }
 
     // ------------------------------------------------------------ the search
