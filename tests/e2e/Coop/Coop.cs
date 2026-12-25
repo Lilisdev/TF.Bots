@@ -178,9 +178,11 @@ static class Stats
         if (level.Session.RoundLogic is DarkWorldRoundLogic { MaxBossHealth: > 0 } fight && fight.BossHealth != bossHealth)
         { bossHealth = fight.BossHealth; Say($"boss health {bossHealth} of {fight.MaxBossHealth} at {Seconds:0} s"); }
         if (bossDies <= 0f || bossDead || Seconds < bossDies) return;
-        var all = level[GameTags.DarkWorldBoss].OfType<DarkWorldBoss>().ToArray(); if (all.Length == 0) return;
+        var all = level[GameTags.DarkWorldBoss].OfType<DarkWorldBoss>().ToArray(); if (all.Length == 0 && reaper == null) return;
         bossDead = true;
-        foreach (var b in all) { Say($"{b.GetType().Name} is killed at {Seconds:0} s, at {b.X:0},{b.Y:0}, archers at {string.Join(" ", level[GameTags.Player].Select(p => $"{(int)p.X},{(int)p.Y}"))}"); b.Hurt(Vector2.Zero, 100000, -1); }
+        foreach (var b in all) { Say($"{b.GetType().Name} is killed at {Seconds:0} s, at {b.X:0},{b.Y:0}, archers at {string.Join(" ", level[GameTags.Player].Select(p => $"{(int)p.X},{(int)p.Y}"))}"); b.Hurt(Vector2.Zero, 100000, -1); if (b.Alive) b.Die(-1); if (b is CataclysmEye) b.State = 4; }
+        // A shut boss is not hurt, hence Die; Cataclysm fights on for a minute without a life left: straight to its end.
+        if (reaper != null) { Say($"KingReaper is killed at {Seconds:0} s, at {reaper.X:0},{reaper.Y:0}"); reaper.Die(-1); }
     }
     static Vector2? from; static string arrow = "";
     static float Seconds => frames / 60f;

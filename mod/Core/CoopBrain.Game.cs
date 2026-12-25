@@ -158,6 +158,8 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
         (HarmonyLib.AccessTools.Field(t, "normal"), HarmonyLib.AccessTools.Field(t, "speed"), HarmonyLib.AccessTools.Field(t, "explodeCounter"), HarmonyLib.AccessTools.Field(t, "collidableCounter"), HarmonyLib.AccessTools.Field(t, "target"));
     /// <summary>Longer than any boss takes to die.</summary>
     const int BossDies = 720;
+    /// <summary>CataclysmEye's and KingReaper's last state.</summary>
+    const int BossDead = 4;
     readonly HashSet<Entity> seenDying = new();
     const int ExploderKilled = 3, ExploderArmed = 4;   // Exploder's states
     // When a monster with no clock to read was first seen dead: up to Every frames late.
@@ -198,7 +200,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
             if (e is Arrow a && BotSearch.FuseLeft(a) is >= 0 and <= Horizon) fuses.Add(BotSearch.BlastOf(level, world, a), BotSearch.FuseLeft(a), a is SuperBombArrow);
 
         // A boss that dies blows up here and there for a while; not for ever: its body may stay.
-        foreach (var e in level[GameTags.Enemy]) if (e is DarkWorldBoss m) Dying(m);
+        foreach (var e in level[GameTags.Enemy]) if (e is DarkWorldBoss or KingReaper) Dying((Enemy)e);
         foreach (var e in level[GameTags.DarkWorldBoss]) if (e is DarkWorldBoss m) Dying(m);
         foreach (var e in level[GameTags.LightSource]) if (e is DreadEye { AlwaysShake: true } eye) fuses.Around(eye.Position + new Vector2(0f, 10f), 0f);
         // What flies and blows up when touched, a dodge or not.
@@ -223,9 +225,12 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
             int Frames(System.Reflection.FieldInfo? f) => f?.GetValue(e) is Counter c ? (int)Math.Ceiling(Math.Max(0f, c.Value)) : 0;
         }
 
-        void Dying(DarkWorldBoss m)
+        void Dying(Enemy m)
         {
-            if (m is DreadEye || m.Alive || Weak(m) || !seenDying.Add(m)) return;
+            // Only once its blasts come: Cataclysm fights on for long without a life left, and the King Reaper just goes away before the last wave.
+            // Dreadwood's are its eyes', above; the Amaranth has none.
+            bool blows = m switch { CyclopsEye => !m.Alive, CataclysmEye or KingReaper => m.State == BossDead && !Weak(m), _ => false };
+            if (!blows || !seenDying.Add(m)) return;
             if (!dying.TryGetValue(m, out float since)) dying[m] = since = level.FrameCounter;
             if (level.FrameCounter - since > BossDies) return;
             // Cataclysm's go from 30 px before its middle to 60 after it, the others' stay within 30 px.
@@ -250,13 +255,13 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
     static bool Shut(Enemy m) => !BossBlind && (m is KingReaper && reaperShield?.GetValue(m) is Counter { Value: > 0f }
         || m is CataclysmEye && heartBeats?.GetValue(m) is not true && (m.State >= 3 || eyeOpen?.GetValue(m) is false));
 
-    static readonly System.Reflection.FieldInfo? heartBeats = HarmonyLib.AccessTools.Field(typeof(CataclysmEye), "heart"), dreadOpen = HarmonyLib.AccessTools.Field(typeof(DreadEye), "open"),
+    static readonly System.Reflection.FieldInfo? heartBeats = HarmonyLib.AccessTools.Field(typeof(CataclysmEye), "heart"), heartHealth = HarmonyLib.AccessTools.Field(typeof(CataclysmEye), "heartHealth"), dreadOpen = HarmonyLib.AccessTools.Field(typeof(DreadEye), "open"),
         dreadControl = HarmonyLib.AccessTools.Field(typeof(DreadEye), "control"), cyclopsOpen = HarmonyLib.AccessTools.Field(typeof(CyclopsEye), "open");
 
     /// <summary>What wins a boss's fight though the game counts it as dead: Dreadwood's open eyes, which have no health of their own, and
     /// Cataclysm's heart. Touching them does nothing.</summary>
     static bool Weak(Enemy m) => !BossBlind && (m is DreadEye { Alive: true } eye && dreadOpen?.GetValue(eye) is true && dreadControl?.GetValue(eye) is DreadwoodBossControl { CanHurtEyes: true }
-        || m is CataclysmEye && heartBeats?.GetValue(m) is true);
+        || m is CataclysmEye && heartBeats?.GetValue(m) is true && heartHealth?.GetValue(m) is > 0);
 
     /// <summary>Darkfang with its eye shut: arrows fall off it, touching it does nothing.</summary>
     static bool Asleep(Enemy m) => !BossBlind && m is CyclopsEye && cyclopsOpen?.GetValue(m) is false;

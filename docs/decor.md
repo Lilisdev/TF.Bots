@@ -54,8 +54,8 @@ Reaction time: blocks and dangers are read as they are now, as blocks always wer
   out of a chest, a falling exploding orb. The missiles of techno mages and of
   Cataclysm and the King Reaper's bombs are followed too: touched, they blow up, and that kills a dodging archer. Of the bosses it also knows the Amaranth's shield,
   the beams, the King Reaper's crystals, that a shut boss kills whoever jumps on it, and it shoots
-  at Dreadwood's open eyes and Cataclysm's heart, which the game counts as dead. A dying boss blows up here and
-  there: the bot keeps away from it for 12 seconds. Not foreseen: a corpse's blast (a variant). `TFBOTS_PREVIEW=blastblind` turns it off, to compare. Not run in the game.
+  at Dreadwood's open eyes and Cataclysm's heart, which the game counts as dead. Darkfang, Cataclysm, the King Reaper
+  and Dreadwood's eyes blow up as they die, some here and there: the bot keeps away from them for 12 seconds at most. Not foreseen: a corpse's blast (a variant). `TFBOTS_PREVIEW=blastblind` turns it off, to compare. Not run in the game.
 - `BotTriggers`: no brain has an output for the button that sets off trigger arrows, so the mod presses it for every bot: when an enemy is in
   a blast now and a frame later, and neither the bot nor a teammate it can hurt is even pushed. In a dodge SHOOT sets them off too: held
   back when the bot stands beside one. Not with a host's match or a button delay. In the game (25/12, ORACLE against itself, 13 rounds with
