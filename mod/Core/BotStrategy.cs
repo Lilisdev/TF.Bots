@@ -146,6 +146,8 @@ internal sealed class BotStrategy
         Nearest(map, me.Pos, items, chest, itemCount, true, out int myChest, out int myChestTime);
         Nearest(map, me.Pos, items, chest, itemCount, false, out int myArrow, out int myArrowTime);
         ReadIntent(map, me, foe, hasFoe, items, chest, itemCount);
+        if (Contest && hasFoe && Contested(map, me.Pos, foe.Pos, items, chest, itemCount) is int c && c >= 0)
+        { myChest = map.CellUnder(items[c]); myChestTime = map.Time(me.Pos, myChest); }
 
         int foeArrows = hasFoe ? foe.Arrows : 0;
         Plan best = Plan.None; float bestValue = 0f; int bestGoal = -1;
@@ -177,6 +179,18 @@ internal sealed class BotStrategy
     }
 
     void Reset() { foeCount = 0; wait = 0; Now = Plan.None; Goal = -1; Pull = 0f; FoeIntent = Plan.None; FoeSure = 0f; }
+
+    // Trial, off: no game played with it yet (page ?preview=chestrace). On for good only if it wins more.
+    internal static readonly bool Contest = (Environment.GetEnvironmentVariable("HYPERFOLD_PREVIEW") ?? "").Contains("chestrace");
+
+    internal static int Contested(BotMapInfo map, Vector2 me, Vector2 foe, Vector2[] items, bool[] chest, int n)
+    {
+        var at = new List<int>(); for (int k = 0; k < n; k++) if (chest[k]) at.Add(k);
+        var mine = new int[at.Count]; var its = new int[at.Count];
+        for (int k = 0; k < at.Count; k++) { int g = map.CellUnder(items[at[k]]); mine[k] = map.Time(me, g); its[k] = map.Time(foe, g); }
+        int pick = BotChests.Pick(mine, its, (a, b) => map.Time(items[at[a]], map.CellUnder(items[at[b]])), BotMapInfo.Far);
+        return pick < 0 ? -1 : at[pick];
+    }
 
     static void Nearest(BotMapInfo map, Vector2 from, Vector2[] items, bool[] chest, int n, bool wantChest, out int goal, out int time)
     {

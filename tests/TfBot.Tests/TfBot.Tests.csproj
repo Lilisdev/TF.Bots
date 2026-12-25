@@ -12,5 +12,6 @@
     <ProjectReference Include="../../src/TfBot/TfBot.csproj" />
     <Compile Include="../../mod/BotFiles.cs" Link="BotFiles.cs" />
     <Compile Include="../../mod/Core/Nova.cs" Link="Nova.cs" />
+    <Compile Include="../../mod/Core/BotChests.cs" Link="BotChests.cs" />
   </ItemGroup>
 </Project>
