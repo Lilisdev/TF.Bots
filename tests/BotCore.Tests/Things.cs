@@ -22,6 +22,11 @@ static partial class Program
             int n = Plans(60f / hz, 10 * hz, out int gap);
             Check(BotFrames.Playable(60f / hz) && n is >= 598 and <= 602 && gap <= hz / 60 + 1, $"steps: the search plans 60 times a second on a {hz} Hz screen ({n} in 10 s, {gap} steps apart at most)");
         }
+        // A minute of a slow machine's steps, then an orb: half steps, a plan every other one from the first.
+        float late = 0f; int whole = 0, half = 0, row = 0, most = 0;
+        for (int k = 0; k < 3600; k++) if (BotFrames.Over(ref late, 1f + 1f / 120f)) whole++;
+        for (int k = 0; k < 120; k++) if (BotFrames.Over(ref late, 0.5f)) { half++; most = Math.Max(most, ++row); } else row = 0;
+        Check(whole == 3600 && half == 60 && most == 1, $"steps: nothing piles up on a slow machine ({whole} plans in 3600 steps, then {half} in 120 half steps, {most} in a row)");
         Check(Plans(0.985f, 600, out int apart) == 600 && apart == 1 && BotFrames.Playable(1.0083f) && !BotFrames.Playable(1.2f), "steps: one a little short of a frame is a frame");
     }
 

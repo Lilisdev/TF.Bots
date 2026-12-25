@@ -5,7 +5,8 @@ Usage: things.py {arrows,triggers,maps,duel} --game DIR --launcher DLL --dotnet 
   arrows    every kind of arrow, boots and wings: how far the bots' own rules are from the game (TFBOTS_BOT_CHECK=1)
   triggers  six trigger arrows each: detonations, and whom they kill
   maps      a drawn level a round (the shapes of tests/BotCore.Tests/AnyMap.cs, a way dug between the archers, loose decor)
-  duel      ORACLE knowing how the arrows of --kinds fly against ORACLE as it was before (TFBOTS_PREVIEW=oldarrows), half on each seat
+  duel      ORACLE knowing how the arrows of --kinds fly against ORACLE as it was before (TFBOTS_PREVIEW=oldarrows), half on each seat;
+            judged by the rounds only one of them survived, and only if both halves were played to the end without a failure
 Build first: mod, tests/e2e/Player1, tests/e2e/Things. Exit 0 when every match ends, no bot reports a failure, leaves its seat or
 stays where it was a whole round. The strength of the bots is not judged.
 """
@@ -171,13 +172,20 @@ def main():
         args.rounds = args.rounds or 15
         won = collections.Counter()
         for seat, (bot, args.against) in enumerate((('duel.new', 'duel.old'), ('duel.old', 'duel.new'))):
-            for r in play(args, bot, f'duel-{seat}-{args.seed}', {'E2E_ARROWS': args.kinds, 'TFBOTS_PREVIEW': 'oldarrows:duel.old'})[1]:
-                other = 'new' if (int(r[1]) == 2) == (bot == 'duel.old') else 'old'
-                if r[10] != 'alive':
-                    won[other] += 1       # one point to who faced an archer that died; both may die
-        n, k = won['new'] + won['old'], won['new']
-        chance = sum(math.comb(n, i) for i in range(k, n + 1)) / 2 ** n if n else 1
-        print(f'{args.kinds}: deaths of the old {won["new"]}, of the new {won["old"]}; by chance {chance:.4f}')
+            _, rounds, fine = play(args, bot, f'duel-{seat}-{args.seed}', {'E2E_ARROWS': args.kinds, 'TFBOTS_PREVIEW': 'oldarrows:duel.old'})
+            if not fine:
+                raise SystemExit('FAIL: a half was not played to the end, or a bot failed: no score')
+            for a, b in zip(rounds[::2], rounds[1::2]):
+                if a[0] != b[0] or a[1] == b[1]:
+                    raise SystemExit(f'FAIL: round {a[0]} has no line for each seat: no score')
+                dead = [r for r in (a, b) if r[10] != 'alive']
+                if len(dead) == 1:       # both dead, or neither: nobody won it
+                    won['new' if (int(dead[0][1]) == 2) == (bot == 'duel.old') else 'old'] += 1
+                else:
+                    won['neither'] += 1
+        n, k = won['new'] + won['old'], max(won['new'], won['old'])
+        chance = min(1, 2 * sum(math.comb(n, i) for i in range(k, n + 1)) / 2 ** n) if n else 1
+        print(f'{args.kinds}: rounds won by the new {won["new"]}, by the old {won["old"]}, by neither {won["neither"]}; two-sided chance {chance:.4f}')
         raise SystemExit(0)
     ok = True
     for bot in (args.bots or (','.join(run.shipped_ids()) if args.what == 'maps' else run.ORACLE)).split(','):
