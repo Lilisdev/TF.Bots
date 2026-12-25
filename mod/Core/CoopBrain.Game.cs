@@ -21,7 +21,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
 
     internal static bool Plays(Level level) => level.Session?.MatchSettings?.Mode is Modes.Quest or Modes.DarkWorld;
 
-    struct Foe { public Entity Who; public Vector2 Pos, Speed; public float L, T, R, B, HL, HT, HR, HB; public bool Stompable, Attack, Stays, Lava, Flashing, Shut; public float? Shield; }
+    struct Foe { public Entity Who; public Vector2 Pos, Speed; public float L, T, R, B, HL, HT, HR, HB; public bool Stompable, Attack, Stays, Lava, Flashing, Shut, Harmless; public float? Shield; }
 
     static readonly BotMacro[] Next =
     {
@@ -225,7 +225,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
 
         void Dying(DarkWorldBoss m)
         {
-            if (m is DreadEye || m.Alive || !seenDying.Add(m)) return;
+            if (m is DreadEye || m.Alive || Weak(m) || !seenDying.Add(m)) return;
             if (!dying.TryGetValue(m, out float since)) dying[m] = since = level.FrameCounter;
             if (level.FrameCounter - since > BossDies) return;
             // Cataclysm's go from 30 px before its middle to 60 after it, the others' stay within 30 px.
@@ -248,7 +248,18 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
 
     /// <summary>A boss nothing hurts for now, and that kills whoever touches it, from above too.</summary>
     static bool Shut(Enemy m) => !BossBlind && (m is KingReaper && reaperShield?.GetValue(m) is Counter { Value: > 0f }
-        || m is CataclysmEye && (m.State >= 3 || eyeOpen?.GetValue(m) is false));
+        || m is CataclysmEye && heartBeats?.GetValue(m) is not true && (m.State >= 3 || eyeOpen?.GetValue(m) is false));
+
+    static readonly System.Reflection.FieldInfo? heartBeats = HarmonyLib.AccessTools.Field(typeof(CataclysmEye), "heart"), dreadOpen = HarmonyLib.AccessTools.Field(typeof(DreadEye), "open"),
+        dreadControl = HarmonyLib.AccessTools.Field(typeof(DreadEye), "control"), cyclopsOpen = HarmonyLib.AccessTools.Field(typeof(CyclopsEye), "open");
+
+    /// <summary>What wins a boss's fight though the game counts it as dead: Dreadwood's open eyes, which have no health of their own, and
+    /// Cataclysm's heart. Touching them does nothing.</summary>
+    static bool Weak(Enemy m) => !BossBlind && (m is DreadEye { Alive: true } eye && dreadOpen?.GetValue(eye) is true && dreadControl?.GetValue(eye) is DreadwoodBossControl { CanHurtEyes: true }
+        || m is CataclysmEye && heartBeats?.GetValue(m) is true);
+
+    /// <summary>Darkfang with its eye shut: arrows fall off it, touching it does nothing.</summary>
+    static bool Asleep(Enemy m) => !BossBlind && m is CyclopsEye && cyclopsOpen?.GetValue(m) is false;
 
     void Beams(Level level)
     {
@@ -271,10 +282,10 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
     {
         foes.Clear(); flights.Clear(); allies.Clear();
         foreach (var e in level[GameTags.Enemy])
-            if (e is Enemy m && (m.Alive || m is CataclysmEye && Shut(m)) && m.Collidable && m.Collider is Collider c)
+            if (e is Enemy m && (m.Collidable && (m.Alive || m is CataclysmEye && Shut(m)) || Weak(m)) && m.Collider is Collider c)
             {
                 var h = m.TargetCollider ?? c;
-                foes.Add(new Foe { Who = m, Pos = m.Position, Speed = m.Speed, L = c.Left, T = c.Top, R = c.Right, B = c.Bottom, HL = h.Left, HT = h.Top, HR = h.Right, HB = h.Bottom, Stompable = m.CanBounceOn && !Shut(m), Flashing = m.Flashing, Shut = Shut(m),
+                foes.Add(new Foe { Who = m, Pos = m.Position, Speed = m.Speed, L = c.Left, T = c.Top, R = c.Right, B = c.Bottom, HL = h.Left, HT = h.Top, HR = h.Right, HB = h.Bottom, Stompable = m.CanBounceOn && !Shut(m), Flashing = m.Flashing, Shut = Shut(m) || Asleep(m), Harmless = Weak(m) || Asleep(m),
                     Shield = !BossBlind && m is AmaranthBoss && amaranthShield?.GetValue(m) is GraphicsComponent s ? s.Rotation : null });
             }
         foreach (var e in level[GameTags.PlayerCollider])
@@ -322,7 +333,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
             for (int f = 0; f < foes.Count; f++)
             {
                 if (f < 64 && (gone >> f & 1) != 0) continue;
-                var foe = foes[f];
+                var foe = foes[f]; if (foe.Harmless) continue;
                 // Carried on at its speed for a third of a second: after that nobody knows.
                 float dt = foe.Attack ? 0f : Math.Min(t + 1, 20);
                 // The lava's box is as wide as the screen: no wrapping to the nearest side.
@@ -360,7 +371,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
                 if (foe.Attack || foe.Shut || (foe.Who == shotAt && shotWait > 0) || foe.Flashing) continue;
                 float dt = Math.Min(k + 2, 30);
                 float x = BotWorld.Delta(foe.Pos.X + foe.Speed.X * dt - p.X, BotWorld.Width), y = BotWorld.Delta(foe.Pos.Y + foe.Speed.Y * dt - p.Y, BotWorld.Height);
-                if (x + foe.HL < 1f && x + foe.HR > -1f && y + foe.HT < 1f && y + foe.HB > -1f) 
+                if (x + foe.HL < 1f && x + foe.HR > -1f && y + foe.HT < 1f && y + foe.HB > -1f)
                 {
                     // The side it comes from, a few steps back: on the shield it bounces off.
                     if (foe.Shield is float turned && BotBeams.Covered(new Vector2(BotWorld.Delta(shotPath[Math.Max(0, k - 3)].X - foe.Pos.X, BotWorld.Width), BotWorld.Delta(shotPath[Math.Max(0, k - 3)].Y - foe.Pos.Y, BotWorld.Height)), turned)) return 0f;
@@ -488,7 +499,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
         if (goal is Vector2 g && me.OnGround && paths.FirstStep(BotPaths.CellOf(me.Position), BotPaths.CellOf(g)) is BotPaths.Step s) nav = BotPaths.ToMacro(s, me.Position);
         Lap(7);
         canShoot = me.Arrows.HasArrows && me.State == Player.PlayerStates.Normal;
-        calm = flights.Count == 0 && fuses.Count == 0 && beams.Count == 0 && !dangers.Any && dangers.GhostTarget < 0 && !foes.Exists(f => f.Stays || ArrowPath.Distance(f.Pos, me.Position) < 110f);
+        calm = flights.Count == 0 && fuses.Count == 0 && beams.Count == 0 && !dangers.Any && dangers.GhostTarget < 0 && !foes.Exists(f => f.Stays || !f.Harmless && ArrowPath.Distance(f.Pos, me.Position) < 110f);
         for (int c = 0; c < shotPaths.Length; c++)
         {
             (shotPaths[c] ??= new()).Clear(); var m = BotMacro.All[c];
