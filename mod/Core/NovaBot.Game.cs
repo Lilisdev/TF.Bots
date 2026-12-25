@@ -3,6 +3,7 @@
 // ArcherPhysics.cs, Difficulty.cs, TFModFortRiseAiNovaSettings.cs).
 // Its author published it without a licence: this file is not covered by this repository's MIT licence.
 using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Monocle;
 using TowerFall;
