@@ -28,6 +28,12 @@ static partial class Program
             foreach (bool b in new[] { true, false }) TriggerDuel.Run(int.Parse(args[1]), int.Parse(args[2]), true, b);
             return 0;
         }
+        // arrows KIND PAIRS SEED: that kind flying as in the game, ORACLE knowing it against ORACLE as it was.
+        if (args.Length > 3 && args[0] == "arrows")
+        {
+            foreach (var k in args[1].Split(',')) TriggerDuel.Run(int.Parse(args[2]), int.Parse(args[3]), true, false, Enum.Parse<ArrowKind>(k));
+            return 0;
+        }
         if (args.Length > 2 && args[0] == "guard")
         {
             foreach (int cap in new[] { 2000, 4000, 8000, 1000000 })
