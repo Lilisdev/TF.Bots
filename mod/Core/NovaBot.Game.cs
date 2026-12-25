@@ -65,10 +65,10 @@ internal sealed class NovaBot : TF.Bots.IBotBrain
 
         // The level's other dangers (BotHazards), where they are and will be soon: it has no way to be told when.
         dangers.Read(level, BotWorld.For(level), null);
-        for (int m = 0; m < dangers.Boxes.Count; m++)
+        for (int d = 0; d < dangers.Boxes.Count; d++)
         {
-            if (dangers.KindOf(m) == HazardKind.Orb || dangers.Spares(m, me.PlayerIndex)) continue;
-            for (int t = 0; t <= DangerLook; t += 4) Fill(w.Deadly, dangers.Boxes.Left(m, t), dangers.Boxes.Top(m, t), dangers.Boxes.Right(m, t), dangers.Boxes.Bottom(m, t), NovaWorld.Cell);
+            if (dangers.KindOf(d) == HazardKind.Orb || dangers.Spares(d, me.PlayerIndex)) continue;
+            for (int t = 0; t <= DangerLook; t += 4) Fill(w.Deadly, dangers.Boxes.Left(d, t), dangers.Boxes.Top(d, t), dangers.Boxes.Right(d, t), dangers.Boxes.Bottom(d, t), NovaWorld.Cell);
         }
 
         w.Arrows.Clear(); w.LooseArrows.Clear();
