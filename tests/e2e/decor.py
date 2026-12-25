@@ -92,7 +92,7 @@ def play(args, build, label):
     seconds = (sum(int(f) for _, _, f in deaths) + sum(map(int, lived))) / 60
     bad = sum(causes[c] for c in LEVEL_CAUSES)
     print(f'{label}: {len(rounds)} rounds ({len(lived)} survived), {seconds:.0f} s alive, {bad} deaths of the level ({60 * bad / max(1, seconds):.1f} a minute); all: {dict(causes)}')
-    for line in re.findall(r'bot check: (decor .*)', text)[-8:]:
+    for line in re.findall(r'\[decor\] (steps of .*)', text) + re.findall(r'bot check: (decor .*)', text)[-8:]:
         print('  ' + line)
     return bad, seconds
 
