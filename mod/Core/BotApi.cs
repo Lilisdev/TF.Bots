@@ -106,6 +106,7 @@ public static class BotRegistry
 
     static BotRegistry()
     {
+        if (TF.Bots.Core.BotRouteWalk.On) kinds.Add(new BotKind(TF.Bots.Core.BotRouteWalk.Id, "ROUTES", () => new TF.Bots.Core.BotRouteWalk()));   // tests only
         foreach (var (id, name, p) in Styles)
             kinds.Add(new BotKind(id, name, () => throw new InvalidOperationException("built in"), TF.Bots.Core.BotVersion.BuildCommit) { Search = TF.Bots.Core.BotSearchSetup.Style(p) });
     }

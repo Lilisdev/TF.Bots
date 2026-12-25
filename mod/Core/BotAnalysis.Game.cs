@@ -183,6 +183,15 @@ public static class BotAnalysis
         return all;
     }
 
+    /// <summary>Tests only (BotRouteWalk): the answer of <see cref="Routes"/> worked out at once, tables included, and the items' tables.</summary>
+    internal static (BotRoutes, IReadOnlyList<ItemRoute>, int[][]) AtOnce(Level l, Player archer)
+    {
+        Routes(l, archer, out _); routes!.Build(int.MaxValue);
+        var q = questions[archer.PlayerIndex & 7]!; q.Worked = -1; Routes(l, archer, out _);
+        Begin(l, archer, q, Now(l)); while (q.Running) Work(q);
+        return (routes, q.Answer, q.To);
+    }
+
     static void Begin(Level l, Player archer, Question q, int now)
     {
         var items = new List<Vector2>(); var chest = new List<bool>();
