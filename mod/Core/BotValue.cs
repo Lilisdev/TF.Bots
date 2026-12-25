@@ -242,19 +242,15 @@ internal sealed class BotValueNet
     /// <summary>The shipped blend: leaf = ShippedWeight × ShippedScale × value + (1 - ShippedWeight) × BotEval
     /// (duel --nnue-w 0.5 --nnue-scale 5000: 61.5 % / 59.5 % against the default, seeds 7 and 11).</summary>
     internal const float ShippedWeight = 0.5f, ShippedScale = 5000f;
-    static BotValueNet? shipped;
-
-    /// <summary>The embedded network, read once.</summary>
-    public static BotValueNet Shipped
+    static readonly Lazy<BotValueNet> shipped = new(() =>
     {
-        get
-        {
-            if (shipped != null) return shipped;
-            using var s = typeof(BotValueNet).Assembly.GetManifestResourceStream(ResourceName)
-                ?? throw new InvalidOperationException($"resource {ResourceName} missing");
-            return shipped = new BotValueNet(NeuralNet.Read(s));
-        }
-    }
+        using var s = typeof(BotValueNet).Assembly.GetManifestResourceStream(ResourceName)
+            ?? throw new InvalidOperationException($"resource {ResourceName} missing");
+        return new BotValueNet(NeuralNet.Read(s));
+    });
+
+    /// <summary>The embedded network, read once, by the first thread that asks (any other waits for it).</summary>
+    public static BotValueNet Shipped => shipped.Value;
     /// <summary>The first layer transposed (one row of Hidden weights per input), then its biases.</summary>
     readonly float[] w1T, b1;
     /// <summary>The second layer transposed (one row of its outputs per hidden unit), for Finish's

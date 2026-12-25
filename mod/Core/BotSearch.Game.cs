@@ -113,7 +113,6 @@ internal sealed partial class BotSearch
         Begin(ownWorld = BotWorld.For(level).CopyInto(ownWorld), start);
         if (PlansFromNow) SetPending(ModPending.AsSpan(0, ModPendingCount));
         Paths = ownPaths = BotPaths.For(level).CopyInto(ownPaths);
-        if (P.LeafNet) _ = BotValueNet.Shipped;   // made here once, never by two threads
         BlastBackPx = BotBlast.GameBackPx;
         if (ModelsBlasts) SetShotBlast(NextShotBlast(me));
         if (ModelsSpecials != 0) SetShotKind(NextShotKind(me));
