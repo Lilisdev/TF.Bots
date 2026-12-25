@@ -245,6 +245,7 @@ static class Program
 
     static void Unknown()
     {
+        Check(BotStrategy.ContestIn(["botsync", "chestrace:duel.a"], "duel.a") && !BotStrategy.ContestIn(["botsync", "chestrace:duel.a"], "duel.b") && BotStrategy.ContestIn(["chestrace"], "duel.b") && !BotStrategy.ContestIn([""], "duel.a"), "a trial can be one bot's alone");
         var wrong = AnyMap.Run(60, 1);
         foreach (var l in wrong) Console.WriteLine("     " + l);
         Check(wrong.Count == 0, $"any map: a plan for every shipped search bot on drawn levels of {AnyMap.Shapes.Length} shapes ({wrong.Count} failures)");

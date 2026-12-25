@@ -180,8 +180,12 @@ internal sealed class BotStrategy
 
     void Reset() { foeCount = 0; wait = 0; Now = Plan.None; Goal = -1; Pull = 0f; FoeIntent = Plan.None; FoeSure = 0f; }
 
-    // Trial, off: no game played with it yet (TFBOTS_PREVIEW=chestrace). On for good only if it wins more.
-    internal static readonly bool Contest = (Environment.GetEnvironmentVariable("TFBOTS_PREVIEW") ?? "").Contains("chestrace");
+    // Trial, off. TFBOTS_PREVIEW=chestrace: every bot; chestrace:ID: that kind alone, so that a duel can tell. On for good only if it wins more.
+    static readonly string[] trials = (Environment.GetEnvironmentVariable("TFBOTS_PREVIEW") ?? "").Split(',');
+    internal static bool ContestFor(string kindId) => ContestIn(trials, kindId);
+    internal static bool ContestIn(string[] words, string kindId) => Array.IndexOf(words, "chestrace") >= 0 || Array.IndexOf(words, "chestrace:" + kindId) >= 0;
+    /// <summary>This bot races for the chest worth it, not for the nearest.</summary>
+    internal bool Contest;
 
     internal static int Contested(BotMapInfo map, Vector2 me, Vector2 foe, Vector2[] items, bool[] chest, int n)
     {

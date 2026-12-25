@@ -270,7 +270,7 @@ public sealed class BotInput : PlayerInput
         if (ReferenceEquals(kind, TF.Bots.BotRegistry.Coop) && TFGame.Instance?.Scene is Level v && !CoopBrain.Plays(v)) kind = TF.Bots.BotRegistry.Selected;
         if (TFGame.Instance?.Scene is Level && ReactionMs != saidReaction) { saidReaction = ReactionMs; Console.WriteLine($"[TF.Bots] bot P{Index + 1} {kind.Name} plays with a reaction time of {ReactionMs} ms"); }
         // A search style or a registered search bot: the same search with its weights, value network and models.
-        if (!brain.Busy) (kind.Search ?? BotSearchSetup.Mod).Apply(brain.Search);
+        if (!brain.Busy) { (kind.Search ?? BotSearchSetup.Mod).Apply(brain.Search); brain.Search.Strategy.Contest = BotStrategy.ContestFor(kind.Id); }
         // Without another core a plan can only be made while the game waits: as before.
         int lead = BotWork.Threads ? BotWork.Lead : -1;
         if (brain.Lead != lead) { brain.Drop(); brain.Lead = lead; }
@@ -524,7 +524,7 @@ public sealed class BotInput : PlayerInput
         var foe = Near(me.Position, foes); var things = new List<Vector2>(s.Chests); things.AddRange(s.Pickups);
         var nearest = Near(me.Position, things);
         // The chests as it sees them, late too: the same choice as in Goal.
-        if (BotStrategy.Contest && foe is Vector2 rival && s.Chests.Count > 1 && nearest is Vector2 n && s.Chests.Contains(n))
+        if (BotStrategy.ContestFor(Kind.Id) && foe is Vector2 rival && s.Chests.Count > 1 && nearest is Vector2 n && s.Chests.Contains(n))
         {
             var at = s.Chests.ToArray(); var all = new bool[at.Length]; Array.Fill(all, true);
             int which = BotStrategy.Contested(BotPaths.For(level).Info, me.Position, rival, at, all, at.Length);
@@ -627,7 +627,7 @@ public sealed class BotInput : PlayerInput
             float foeD = foe == null ? float.MaxValue : ArrowPath.Distance(me.Position, foe.Position);
             // A closed chest or a pickup (shield, wings, arrows…) near us and nearer than the enemy.
             var loot = NearestTagged(level, me.Position, e => (e is TreasureChest c && c.State == TreasureChest.States.Closed) || (e is Pickup && e.Collidable), GameTags.TreasureChest, GameTags.PlayerCollectible);
-            if (BotStrategy.Contest && foe != null && loot is TreasureChest && ContestedChest(level, me, foe) is { } raced && raced != loot)
+            if (BotStrategy.ContestFor(Kind.Id) && foe != null && loot is TreasureChest && ContestedChest(level, me, foe) is { } raced && raced != loot)
             {
                 if (raced != lastLoot) Log($"races for the chest at {raced.X:0},{raced.Y:0}, not the nearest at {loot.X:0},{loot.Y:0}");
                 loot = raced;
