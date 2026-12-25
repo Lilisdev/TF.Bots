@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Breaks the match format or the server one line at a time, in a scratch copy: Server.Tests must fail each time, by the check named
+"""Breaks the match format, the server or the mod's side of it one line at a time, in a scratch copy: Server.Tests must fail each time, by the check named
 here (a build error or a crash does not count). Usage: mutate.py [command that runs dotnet, default: dotnet]"""
 import shutil
 import subprocess
@@ -10,6 +10,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 DOTNET = sys.argv[1:] or ['dotnet']
 F, M, P = 'src/TfMatch/TfMatch.cs', 'server/Matches.cs', 'server/Program.cs'
+O, U, A, I = 'mod/Net/Outbox.cs', 'mod/Net/Updates.cs', 'mod/Net/ServerAddress.cs', 'src/TfMatch/BotIndex.cs'
 # file, line, replacement, the check that must fail (part of its text)
 MUTANTS = [
     (F, 'if (n > b.Length - at) throw new TfMatchException("cut short");', '', 'cut anywhere'),
@@ -33,6 +34,19 @@ MUTANTS = [
     (M, 'b.Length == 16 ? b[..8] : b', 'b', 'a /64 is one address'),
     (P, 'k.Listen(IPAddress.Loopback, o.Port);', 'k.Listen(IPAddress.Any, o.Port);', 'this machine only'),
     (P, 'if (!limits.Allow(http.Connection.RemoteIpAddress))', 'if (false)', 'past the limit'),
+    (A, 'u.IsLoopback && ', '', "a test's server"),
+    (O, 'if (!allowed()) return kept;', '', "without the player's yes"),
+    (O, 'foreach (var old in Waiting().SkipLast(MaxWaiting)) File.Delete(old);', '', 'twenty wait at most'),
+    (O, 'Outdated = true; ', '', 'another format'),
+    (O, '(200 or 201 or 400 or 413)', '(200 or 201)', 'does not hold the next ones'),
+    (U, 'bytes.Length != offer.Size || Hash(bytes) != offer.Sha256', 'bytes.Length != offer.Size', 'a byte changed on the way'),
+    (U, 'bot.Id != offer.Id || shipped.Id != offer.Id', 'false', "another bot's file"),
+    (U, 'if (offer.Release <= s.Seen) throw', 'if (false) throw', 'an old list sent again'),
+    (U, 'Math.Max(s.Seen, s.Refused)', 's.Release', 'is not offered again'),
+    (U, 's.Over == shipped.IdentityHash && ', '', 'ships another bot'),
+    (U, ' || Version.Parse(o.MinMod) > mod', '', 'a bot for a newer TF.Bots'),
+    (U, 'if (to.Length + n > most) throw', 'if (false) throw', 'an endless answer'),
+    (I, 'if (!key.VerifyData(e.Index, e.Signature, HashAlgorithmName.SHA256)) throw', 'if (false) throw', 'signed by someone else'),
 ]
 
 
@@ -40,7 +54,7 @@ def main():
     survivors = 0
     with tempfile.TemporaryDirectory(prefix='server-mutants-') as tmp:
         copy = Path(tmp) / 'repo'
-        for part in ('src', 'server', 'tests/Server.Tests'):
+        for part in ('src', 'server', 'mod/Net', 'tests/Server.Tests'):
             shutil.copytree(REPO / part, copy / part, ignore=shutil.ignore_patterns('bin', 'obj'))
         for name, before, after, check in [(F, '', '', None)] + MUTANTS:
             target = copy / name

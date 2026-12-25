@@ -1,4 +1,5 @@
 using System.Net;
+using System.Security.Cryptography;
 using TfMatch;
 
 namespace TfBots.Server;
@@ -10,9 +11,16 @@ public static class Program
     public static async Task<int> Main(string[] args)
     {
         string? Value(string name) { int i = Array.IndexOf(args, name); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
+        if (args.Length > 0 && args[0] == "publish" && Value("--data") is { } to && Value("--bot") is { } bot && Value("--key") is { } keyFile)
+        {
+            using var key = ECDsa.Create(); key.ImportFromPem(File.ReadAllText(keyFile));
+            var offer = new Published(to).Publish(File.ReadAllBytes(bot), Value("--min-mod") ?? "0.3.0", key);
+            Console.WriteLine($"published {offer.Id} release {offer.Release} ({offer.Version}, {offer.Sha256})");
+            return 0;
+        }
         if (args.Length == 0 || args[0] != "serve" || Value("--data") is not { } data)
         {
-            Console.Error.WriteLine("usage: TfBots.Server serve --data DIR [--port 8790]   (listens on this machine only)");
+            Console.Error.WriteLine("usage: TfBots.Server serve --data DIR [--port 8790]   (listens on this machine only)\n       TfBots.Server publish --data DIR --bot FILE.tfbot --key PRIVATE.pem [--min-mod 0.3.0]");
             return 2;
         }
         await using var app = Build(new Options(data, int.TryParse(Value("--port"), out int p) ? p : 8790));
@@ -39,6 +47,9 @@ public static class Program
         app.Lifetime.ApplicationStopped.Register(daily.Dispose);
 
         app.MapGet("/v1/health", () => Results.Json(new { ok = true, format = TfMatchFile.Format }));
+        var published = new Published(o.Data);
+        app.MapGet("/v1/bots", () => File.Exists(published.IndexPath) ? Results.Bytes(File.ReadAllBytes(published.IndexPath), "application/json") : Results.NotFound());
+        app.MapGet("/v1/bots/{id}/{release:int}", (string id, int release) => published.PathOf(id, release) is { } p ? Results.File(p, "application/octet-stream") : Results.NotFound());
         app.MapPost("/v1/matches", async (HttpContext http) =>
         {
             if (!limits.Allow(http.Connection.RemoteIpAddress)) return Answer(Received.TooMany, "too many matches, later");

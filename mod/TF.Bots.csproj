@@ -18,6 +18,7 @@
     <EmbeddedResource Include="Core/NeuralPolicy.bin" LogicalName="TF.Bots.Core.NeuralPolicy.bin" />
     <Reference Include="0Harmony"><HintPath>$(TowerFallRefs)/0Harmony.dll</HintPath><Private>false</Private></Reference>
     <Compile Include="../src/TfBot/*.cs" Link="TfBot/%(Filename)%(Extension)" />
+    <Compile Include="../src/TfMatch/*.cs" Link="TfMatch/%(Filename)%(Extension)" />
     <Reference Include="TowerFall"><HintPath>$(TowerFallRefs)/TowerFall.Patch.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="FNA"><HintPath>$(TowerFallRefs)/FNA.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Microsoft.Extensions.Logging.Abstractions"><HintPath>$(TowerFallRefs)/Microsoft.Extensions.Logging.Abstractions.dll</HintPath><Private>false</Private></Reference>

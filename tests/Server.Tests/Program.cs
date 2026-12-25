@@ -3,7 +3,7 @@ using System.Net;
 using TfBots.Server;
 using TfMatch;
 
-static class Checks
+static partial class Checks
 {
     static int failures, checks;
     static void Check(bool ok, string what) { checks++; if (!ok) failures++; Console.WriteLine((ok ? "ok   " : "FAIL ") + what); }
@@ -44,7 +44,7 @@ static class Checks
             && r.Rounds[0].Snapshots[5].Archers.SequenceEqual(m.Rounds[0].Snapshots[5].Archers) && r.Rounds[0].Snapshots[5].Arrows.SequenceEqual(m.Rounds[0].Snapshots[5].Arrows), "so are its buttons, archers and arrows");
         Check(TfMatchFile.Read(Match(mode: MatchMode.TeamDeathmatch).ToBytes()).Winner == 1, "a team match reads");
 
-        bool cut = true; for (int n = 0; n < b.Length; n++) try { TfMatchFile.Read(b[..n]); cut = false; } catch (TfMatchException) { }
+        bool cut = true; for (int n = 0; n < b.Length; n++) try { TfMatchFile.Read(b[..n]); cut = false; } catch (TfMatchException) { } catch { cut = false; } catch (Exception) { cut = false; }
         Check(cut, "cut anywhere, it is refused");
         int odd = 0; var rng = new Random(1);
         for (int k = 0; k < 20000; k++) { var c = (byte[])b.Clone(); for (int j = rng.Next(1, 4); j > 0; j--) c[rng.Next(c.Length)] = (byte)rng.Next(256); try { TfMatchFile.Read(c); } catch (TfMatchException) { } catch { odd++; } }
@@ -122,7 +122,7 @@ static class Checks
     static async Task<int> Main()
     {
         string root = Path.Combine(Path.GetTempPath(), "tfbots-server-" + Guid.NewGuid().ToString("N")[..8]);
-        try { FormatChecks(); StoreChecks(Path.Combine(root, "a")); await HttpChecks(Path.Combine(root, "b")); }
+        try { FormatChecks(); StoreChecks(Path.Combine(root, "a")); await HttpChecks(Path.Combine(root, "b")); await ClientChecks.Run(Path.Combine(root, "c"), Check, Match); }
         finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
         Console.WriteLine($"{checks - failures}/{checks} checks passed"); return failures == 0 ? 0 : 1;
     }
