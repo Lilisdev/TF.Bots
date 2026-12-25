@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Trains a bot's value network on received matches (docs/training.md). The bots' core as the mod has it, without the game. -->
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><LangVersion>latest</LangVersion>
+    <InvariantGlobalization>true</InvariantGlobalization><RootNamespace>TfBots.Training</RootNamespace><NoWarn>CS0649;CS0169</NoWarn></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../src/TfMatch/TfMatch.csproj" />
+    <InternalsVisibleTo Include="Training.Tests" />
+    <Compile Include="../tests/BotCore.Tests/Xna.cs" Link="Core/Xna.cs" />
+    <Compile Include="../mod/Core/ArrowPath.cs;../mod/Core/BotBlast.cs;../mod/Core/BotBoxes.cs;../mod/Core/BotChests.cs;../mod/Core/BotEval.cs;../mod/Core/BotHazards.cs;../mod/Core/BotMacro.cs;../mod/Core/BotMotion.cs;../mod/Core/BotParams.cs;../mod/Core/BotPaths.cs;../mod/Core/BotSearch.cs;../mod/Core/BotSim.cs;../mod/Core/BotSpecials.cs;../mod/Core/BotStrategy.cs;../mod/Core/BotValue.cs;../mod/Core/BotWorld.cs;../mod/Core/NeuralNet.cs" LinkBase="Core" />
+  </ItemGroup>
+</Project>

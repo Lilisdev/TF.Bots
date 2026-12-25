@@ -63,6 +63,8 @@ internal static class Duel
         if (running || stopped || !TFGame.GameLoaded || menu.State is not (MainMenu.MenuState.PressStart or MainMenu.MenuState.Main) || menu.Transitioning) return;
         running = true;
         var settings = MatchSettings.GetDefaultVersus();
+        // The game lists the levels with room for the players joined.
+        for (int i = 0; i < 4; i++) TFGame.Players[i] = i < 2;
         foreach (var tower in GameData.VersusTowers)
         {
             if (tower.Procedural) continue;

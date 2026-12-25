@@ -44,7 +44,8 @@ def require(what, ok):
 
 
 def copy_game(src, dst):
-    # Hard links keep the copy cheap; the original is never written (Mods, Bots and Saves are new dirs).
+    # Hard links keep the copy cheap. Not for the patched game: the launcher writes it again in place at each start,
+    # through a link into the original and every other copy, even one being read.
     skip = {'Mods', 'Bots', 'Saves', '_RelinkerCache'}
     for item in src.iterdir():
         if item.name in skip:
@@ -52,6 +53,8 @@ def copy_game(src, dst):
         target = dst / item.name
         if item.is_dir():
             shutil.copytree(item, target, copy_function=os.link, symlinks=True)
+        elif item.name.startswith('TowerFall.Patch.'):
+            shutil.copy2(item, target)
         else:
             try:
                 os.link(item, target)
