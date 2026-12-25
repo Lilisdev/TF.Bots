@@ -66,8 +66,9 @@ public sealed class TfBotsMod : Mod
     /// is (as FortRise finds Mods/), not the process's base folder: a launcher (FortLauncher, mkpatch) runs from
     /// its own folder (seen in game 17/12).</summary>
     public static string PlayerFolder => Path.Combine(Path.GetDirectoryName(typeof(TFGame).Assembly.Location) is { Length: > 0 } d ? d : AppContext.BaseDirectory, "Bots");
-    /// <summary>The live copies of learning bots: <c>&lt;TowerFall&gt;/Bots/.live</c>.</summary>
-    public static string LiveFolder => Path.Combine(PlayerFolder, ".live");
+    /// <summary>The live copies of learning bots: <c>&lt;TowerFall&gt;/Bots/.live</c>. In a browser only the game's
+    /// Saves folder outlives the page: what a bot learned anywhere else was gone at the next load.</summary>
+    public static string LiveFolder => BotFiles.LiveFolder(PlayerFolder, OperatingSystem.IsBrowser());
     /// <summary>The bots this mod ships with: <c>&lt;mod folder&gt;/bots</c> (null when the mod is a zip).</summary>
     string? ShippedFolder => string.IsNullOrEmpty(Meta?.PathDirectory) ? null : Path.Combine(Meta.PathDirectory, "bots");
 

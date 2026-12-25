@@ -142,6 +142,7 @@ Some bots keep learning while they play: their networks or weights change after 
 | Side | Placed file | Live file | Snapshots |
 |---|---|---|---|
 | Local Play mod | `<TowerFall>/Bots/NAME.tfbot` | `<TowerFall>/Bots/.live/ID/current.tfbot` | `.live/ID/gen-NNNNNN.tfbot` |
+| Browser Local Play | as above, or an installed update | `/Saves/TF.Bots/Live/ID/current.tfbot` (only `Saves` is kept by the browser) | `/Saves/TF.Bots/Live/ID/gen-NNNNNN.tfbot` |
 | Netplay server | `tfbot-net --bot FILE.tfbot` | `--data DIR`: `DIR/ID/current.tfbot` | `DIR/ID/gen-NNNNNN.tfbot` |
 
 ### Which copy is loaded

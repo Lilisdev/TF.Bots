@@ -10,6 +10,9 @@ internal static class BotFiles
 {
     internal delegate void Warning(string message, params object?[] args);
 
+    /// <summary>Where learning bots' live copies go: a browser keeps only the game's Saves.</summary>
+    internal static string LiveFolder(string playerFolder, bool browser) => browser ? "/Saves/TF.Bots/Live" : Path.Combine(playerFolder, ".live");
+
     internal static IEnumerable<string> List(string? browserUpdates, string playerFolder, string? shippedFolder, Warning warn)
     {
         // An explicitly installed browser update wins over version strings (which can be hashes).

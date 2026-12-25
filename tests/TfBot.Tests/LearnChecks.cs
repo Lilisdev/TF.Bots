@@ -28,8 +28,18 @@ static class LearnChecks
             Convergence();
             CrashSafety(root);
             Refusals(root);
+            KeptFolder();
         }
         finally { try { Directory.Delete(root, true); } catch { } }
+    }
+
+    /// <summary>A browser keeps only /Saves between two loads (the page copies nothing else back): the live copies go there,
+    /// outside the folder of installed updates, or a learned generation would be taken for one.</summary>
+    static void KeptFolder()
+    {
+        string web = TF.Bots.BotFiles.LiveFolder("/Bots", true);
+        Check(web.StartsWith("/Saves/", StringComparison.Ordinal) && !web.StartsWith("/Saves/TF.Bots/Updates", StringComparison.Ordinal), "learn: a browser keeps the live copies in the game's saves");
+        Check(TF.Bots.BotFiles.LiveFolder("Bots", false) == Path.Combine("Bots", ".live"), "learn: elsewhere they stay beside the player's bots");
     }
 
     /// <summary>A learning search bot whose brain.params lists <paramref name="ps"/>.</summary>
