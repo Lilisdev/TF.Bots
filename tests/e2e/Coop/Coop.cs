@@ -84,7 +84,7 @@ sealed class Compiled : EventListener
             foreach (var s in spans)
             {
                 var named = methods.Where(m => m.Thread == s.Thread && m.At >= s.From && m.At <= s.To).Select(m => m.Name).ToList();
-                if (named.Count > 0) CoopMod.Say($"compiled in long update {s.Update} ({named.Count}): {string.Join(" ", named.Take(60))}");
+                if (named.Count > 0) CoopMod.Say($"compiled in update {s.Update} ({named.Count}): {string.Join(" ", named.Take(60))}");
             }
     }
 }
@@ -109,7 +109,7 @@ static class ThreadTimes
 [HarmonyPatch(typeof(TFGame), "Update")]
 static class TimePatch
 {
-    static long from; static int gc0, gc1, gc2, all, moving; static double worstMoving; static double compiled; static readonly List<double> took = new(); static bool done;
+    static long from; static int gc0, gc1, gc2, all, moving; static double worstMoving; static double compiled, compiledMoving; static readonly List<double> took = new(); static bool done;
     static (double Ran, double Waited) thread; static DateTime began; static int slow;
     [HarmonyPriority(Priority.First)] static void Prefix()
     {
@@ -126,14 +126,18 @@ static class TimePatch
         // Only with both of the others alive: a dead bot costs nothing.
         if (level.GetPlayer(1) is not { Dead: false } || level.GetPlayer(2) is not { Dead: false }) return;
         double ms = Stopwatch.GetElapsedTime(from).TotalMilliseconds; took.Add(ms); all++;
-        var after = ThreadTimes.Read(); if (ms >= 16) Compiled.Long(all, began, DateTime.UtcNow);
+        var after = ThreadTimes.Read(); double compiling = System.Runtime.JitInfo.GetCompilationTime(true).TotalMilliseconds - compiled;
+        bool moves = level.GetPlayer(1).State != Player.PlayerStates.Frozen;
+        // Named: the long ones, and those that compiled for a while once the bots move.
+        if (ms >= 16 || moves && compiling >= 2) Compiled.Long(all, began, DateTime.UtcNow);
+        if (moves) compiledMoving += compiling;
         // Where a long one comes from: the game's code compiled on first use, or a collection.
         if (ms >= 16) CoopMod.Say(FormattableString.Invariant($"long update {all}, round {level.Session.RoundIndex + 1}{(level.GetPlayer(1).State == Player.PlayerStates.Frozen ? " before the bots move" : "")}, frame {(int)level.FrameCounter}: {ms:0.0} ms, of which {System.Runtime.JitInfo.GetCompilationTime(true).TotalMilliseconds - compiled:0.0} compiling; collections {GC.CollectionCount(0) - gc0}/{GC.CollectionCount(1) - gc1}/{GC.CollectionCount(2) - gc2}; its thread ran {after.Ran - thread.Ran:0.0} ms and waited for a core {after.Waited - thread.Waited:0.0} ms"));
         if (level.GetPlayer(1).State != Player.PlayerStates.Frozen) { moving++; worstMoving = Math.Max(worstMoving, ms); if (ms > 16.7) slow++; }
         if (moving < CoopMod.Seconds * 60) return;
         done = true; took.Sort();
         string At(double q) => took[(int)(q * (took.Count - 1))].ToString("0.00", CultureInfo.InvariantCulture);
-        CoopMod.Say($"updates {took.Count}: median {At(.5)} ms, 90 % {At(.9)}, 99 % {At(.99)}, worst {At(1)}, mean {took.Average().ToString("0.00", CultureInfo.InvariantCulture)}; worst of the {moving} once the bots move {worstMoving.ToString("0.0", CultureInfo.InvariantCulture)}; over 16.7 ms once they move {slow}");
+        CoopMod.Say($"updates {took.Count}: median {At(.5)} ms, 90 % {At(.9)}, 99 % {At(.99)}, worst {At(1)}, mean {took.Average().ToString("0.00", CultureInfo.InvariantCulture)}; worst of the {moving} once the bots move {worstMoving.ToString("0.0", CultureInfo.InvariantCulture)}; over 16.7 ms once they move {slow}, compiling then {compiledMoving.ToString("0", CultureInfo.InvariantCulture)} ms");
         Compiled.Report();
         Console.WriteLine("[e2e] exit"); Engine.Instance.Exit();
     }

@@ -2,7 +2,7 @@
 """Two co-op bots in the real game (first Quest): the time of the game's updates, plans made on the game's thread or on another.
 
 Usage: coop.py --game DIR --launcher DLL --dotnet DIR --xvfb DIR [--seconds 60] [--rounds 2]
---one PREVIEW: matches without the check, --repeat times in turn over each --mods NAME=DIR (the built mod's folder, to
+--one PREVIEW...: matches without the check, --repeat times in turn over each PREVIEW, each --mods NAME=DIR (the built mod's folder, to
 alternate two builds at equal code elsewhere) and each --towers; logs coop-LABEL-NAME-TOWER-N.log. E2E_* variables reach the game (E2E_JIT=1: what was
 compiled during long updates; E2E_STATS=1 E2E_TOWER=quest:N|dark:N: one tower with the game's own lives, its waves,
 deaths by cause and monsters killed, --seconds of game at most).
@@ -63,7 +63,7 @@ def main():
     p.add_argument('--seconds', type=int, default=60)
     p.add_argument('--limit', type=int, default=600)
     p.add_argument('--rounds', type=int, default=2)
-    p.add_argument('--one')
+    p.add_argument('--one', nargs='+', help='TFBOTS_PREVIEW values, each played in turn')
     p.add_argument('--label', default='one')
     p.add_argument('--repeat', type=int, default=1)
     p.add_argument('--mods', action='append', help='NAME=DIR, the built TF.Bots folder')
@@ -75,10 +75,11 @@ def main():
         for n in range(args.repeat):
             for tower in args.towers or [os.environ.get('E2E_TOWER', 'quest:0')]:
                 # Turned each round, so that neither build is always the first.
-                for name, release in builds[::-1] if n % 2 else builds:
+                turns = [(name, release, preview) for name, release in builds for preview in args.one]
+                for name, release, preview in turns[::-1] if n % 2 else turns:
                     run.RELEASE = Path(release)
                     os.environ['E2E_TOWER'] = tower
-                    ok = play(args, args.one, f'{args.label}-{name}-{tower.replace(":", "")}-{n + 1}')[1] and ok
+                    ok = play(args, preview, f'{args.label}-{name}{"-" + preview if preview else ""}-{tower.replace(":", "")}-{n + 1}')[1] and ok
                     sys.stdout.flush()
         raise SystemExit(0 if ok else 1)
     text, ok = play(args, 'botcheck', 'check')
