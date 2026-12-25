@@ -169,9 +169,15 @@ static partial class Program
         BotMotion.Constant(new Vector2(118, 222), new Vector2(4f, 0f), p); busy.Add(HazardKind.Deadly, p, -7f, -7f, 7f, 7f);
         Check(Press(0)[0] == 1 && Press(10)[0] == 2, "the guard: a dodge button still held is not a new dodge: it runs at once, instead of waiting to dodge");
         Check(Press(10, 0)[4] == 1, "the guard: chosen again while held, the dodge is pressed anew (EchoHands)");
-        int cap = NeuralGuard.MaxSteps, free, held; Ask(HazardKind.Deadly, 0, 0, 132); free = NeuralGuard.Steps;
-        try { NeuralGuard.MaxSteps = 40; Ask(HazardKind.Deadly, 0, 0, 132); held = NeuralGuard.Steps; } finally { NeuralGuard.MaxSteps = cap; }
-        Check(free > 40 + H && held <= 40 + H, $"the guard: its work stops at the cap ({held} frames for 40, {free} without)");
+        // No way out: a slab as wide as the room comes down, every try runs until it lands.
+        int Work(int most)
+        {
+            int cap = NeuralGuard.MaxSteps; var h = new BotHazards(); int[] c = { 1, 1, 0, 0, 0 };
+            BotMotion.Constant(new Vector2(160, 100), new Vector2(0f, 4f), p); h.Add(HazardKind.Deadly, p, -160f, -7f, 160f, 7f);
+            try { NeuralGuard.MaxSteps = most; NeuralGuard.Apply(new NeuralScene { World = w, Me = Standing(140), Hazards = h, Seat = 0 }, c, logits, 0, 4); return NeuralGuard.Steps; } finally { NeuralGuard.MaxSteps = cap; }
+        }
+        int free = Work(int.MaxValue), held = Work(200);
+        Check(free > 1000 && held is >= 200 and <= 200 + H, $"the guard: its work stops at the cap ({held} frames for 200, {free} without)");
         var tied = Ask(HazardKind.Deadly, 0, NeuralMask.Jump | NeuralMask.Dodge);
         Check(tied.c[2] == 0 && tied.c[4] == 0, "the guard: a masked button stays unpressed");
     }
