@@ -1,0 +1,9 @@
+{
+  "name": "TfBotsE2E.Decor",
+  "displayName": "E2E tower full of dangers (test only)",
+  "version": "0.1.0",
+  "author": "Lilisdev",
+  "description": "Test harness, never shipped: with E2E_DECOR=FILE, every Versus round is played on that level, player 1 shut in a cell, and each death of player 2 is reported with its cause. It does not reference TF.Bots.",
+  "dll": "TfBotsE2E.Decor.dll",
+  "dependencies": [ { "name": "FortRise", "version": "5.5.0-beta.4" } ]
+}

@@ -1,0 +1,212 @@
+using System;
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
+using TF.Bots.Core;
+
+namespace BotCore.Tests;
+
+/// <summary>What the search knows of a level's blocks, dangers and floors, checked without the game: the motions against figures
+/// worked out from the game's rules, then a danger met by the archer's model, then the search's own choice.</summary>
+static class Program
+{
+    static int failures, checks;
+    const int H = BotBoxes.Horizon;
+
+    static void Check(bool ok, string what)
+    {
+        checks++; if (!ok) failures++;
+        Console.WriteLine((ok ? "ok   " : "FAIL ") + what);
+    }
+    static bool Is(float a, float b, float slack = 0.01f) => Math.Abs(a - b) <= slack;
+
+    static int Main(string[] args)
+    {
+        if (args.Length > 0 && args[0] == "bench") return Bench.Go(args);
+        Blocks(); Motions(); Dangers(); Floors(); Rafts(); Choices();
+        Console.WriteLine($"{checks - failures}/{checks} checks passed");
+        return failures == 0 ? 0 : 1;
+    }
+
+    /// <summary>A room: floor at y 230, ceiling, open sides.</summary>
+    static BotWorld Room(int floorFrom = 0, int floorTo = 32)
+    {
+        var solid = new bool[BotWorld.W * BotWorld.H];
+        for (int x = 0; x < BotWorld.W; x++) { solid[x] = true; if (x >= floorFrom && x < floorTo) solid[23 * BotWorld.W + x] = true; }
+        return new BotWorld(solid, new bool[solid.Length]);
+    }
+    static Vector2[] Still(float x, float y) { var p = new Vector2[H]; Array.Fill(p, new Vector2(x, y)); return p; }
+    static SimArcher Standing(float x, float floor = 230f) => new() { Pos = new Vector2(x, floor - 8f), OnGround = true, Facing = 1, Arrows = 3, Grace = 6 };
+
+    static void Blocks()
+    {
+        var w = Room();
+        for (int k = 0; k < 40; k++) w.AddMover(Still(8 * k, 100 + k), 0f, 0f, 6f, 1f);
+        int seen = 0;
+        for (int k = 0; k < 40; k++) if (w.MoverBox(8 * k + 2, 100 + k, 8 * k + 4, 101 + k, 5)) seen++;
+        Check(seen == 40, $"40 blocks, each one seen ({seen}; 16 before)");
+        w = Room(); w.AddMover(Still(300, 100), 0f, 0f, 40f, 20f);
+        Check(w.SolidBox(2f, 105f, 10f, 119f) && !w.SolidBox(22f, 105f, 30f, 119f) && w.SolidBox(300f, 105f, 308f, 119f), "a block across the right border is there on the left too");
+        w = Room(); var move = new Vector2[H]; BotMotion.Constant(new Vector2(100, 100), new Vector2(2f, 0f), move); w.AddMover(move, 0f, 0f, 20f, 20f);
+        w.T = 0; bool now = w.SolidAt(150f, 110f); w.T = 20; bool later = w.SolidAt(150f, 110f);
+        Check(!now && later, "a moving block is asked where it is at that frame");
+        w = Room(); w.AddMover(Still(100, 90), 0f, 0f, 10f, 40f); w.T = 0;
+        var at = new Vector2(60, 100); var speed = new Vector2(4f, 0f); float counter = 25f; int flew = 0;
+        while (flew < 30 && BotSim.ArrowStep(w, ref at, ref speed, ref counter)) flew++;
+        Check(flew == 9 && at.X < 100f, $"an arrow stops on a block ({flew} frames, x {at.X})");
+    }
+
+    static void Motions()
+    {
+        var p = new Vector2[H];
+        // The crusher: 1 frame of shaking left, then (k/40)^3 of the way.
+        BotMotion.Crusher(BotMotion.Shift.Shaking, 1f, 0f, new Vector2(10, 10), default, new Vector2(90, 10), p);
+        Check(Is(p[1].X, 10f) && Is(p[2].X, 10f + 80f / 64000f) && Is(p[21].X, 20f) && Is(p[31].X, 10f + 80f * 27f / 64f), $"crusher: slow, then fast (frame 21 at {p[21].X}, 31 at {p[31].X})");
+        BotMotion.Crusher(BotMotion.Shift.Moving, 0f, 0.9f, new Vector2(70, 10), new Vector2(10, 10), new Vector2(90, 10), p);
+        Check(Is(p[4].X, 90f) && Is(p[31].X, 90f), "crusher: stops at its place");
+        // The sensor block: shaken for 5 more frames, falls 40 px in 20, stays 20.
+        BotMotion.Sensor(new Vector2(50, 60), new Vector2(50, 60), new Vector2(50, 100), false, 5f, false, p);
+        Check(Is(p[5].Y, 60f) && Is(p[15].Y, 65f) && Is(p[25].Y, 100f) && Is(p[31].Y, 100f), $"sensor block: falls faster and faster (frame 15 at {p[15].Y}, 25 at {p[25].Y})");
+        BotMotion.Sensor(new Vector2(50, 65), new Vector2(50, 60), new Vector2(50, 100), false, 0f, false, p);
+        Check(Is(p[10].Y, 100f, 0.05f), $"sensor block: its time read from where it is (frame 10 at {p[10].Y})");
+        BotMotion.Sensor(new Vector2(50, 80), new Vector2(50, 60), new Vector2(50, 100), false, 0f, true, p);
+        Check(Is(p[30].Y, 60f, 0.05f) && p[1].Y < 80f, $"sensor block: going back up (frame 30 at {p[30].Y})");
+        BotMotion.Sensor(new Vector2(50, 60), new Vector2(50, 60), new Vector2(50, 100), true, 0f, false, p);
+        Check(Is(p[31].Y, 60f), "sensor block: still while nothing moved under it");
+        BotMotion.Spikeball(new Vector2(160, 120), 40f, 0f, 1f, 1, p);
+        Check(Is(p[0].X, 160f) && Is(p[0].Y, 80f) && p[10].X > 160f, $"spikeball: from the top, to the right ({p[10]})");
+        BotMotion.Spikeball(new Vector2(160, 120), 40f, 0.5f - 10 * 0.005555555f, 1f, -1, p);
+        Check(Is(p[10].X, 160f, 0.05f) && Is(p[10].Y, 160f, 0.05f) && p[0].X < 160f, $"spikeball: at the bottom after half a turn, the other way round ({p[10]})");
+        // vSpeed 0.2, 0.4, 0.6: 1.2 px in 3 frames; the floor at 230 stops its box of 4 px below.
+        int n = BotMotion.Fall(Room(), new Vector2(50, 200), 0f, 0.2f, 4f, -6f, -4f, 6f, 4f, true, 80, p, out var broke);
+        Check(Is(p[2].Y, 201.2f) && n is > 14 and < 18 && broke.Y <= 226f && broke.Y > 221f, $"a falling orb: {p[2].Y} after 3 frames, broken after {n} at {broke.Y}");
+    }
+
+    static readonly BotMacro Idle = new(BotMacro.Kind.Idle);
+
+    /// <summary>The frame an idle archer dies, H: it does not.</summary>
+    static int Dies(BotWorld w, BotHazards h, SimArcher a, int seat = 0, int moveX = 0, Action<SimArcher>? end = null)
+    {
+        var met = h.Start(); int dies = BotSearch.H;
+        for (int t = 0; t < BotSearch.H && dies == BotSearch.H; t++) { w.T = t; BotSim.Step(w, ref a, new SimInput { MoveX = moveX }, out _); if (h.Meet(ref a, t, seat, moveX, ref met)) dies = t; }
+        w.T = 0; end?.Invoke(a);
+        return dies;
+    }
+
+    static void Dangers()
+    {
+        var w = Room(); var h = new BotHazards(); var p = new Vector2[H];
+        BotMotion.Constant(new Vector2(60, 222), new Vector2(4f, 0f), p);
+        h.Add(HazardKind.Deadly, p, -7f, -7f, 7f, 7f);
+        Check(Dies(w, h, Standing(140)) is >= 16 and <= 18, $"a danger coming at 4 px a frame kills when it arrives (frame {Dies(w, h, Standing(140))})");
+        Check(Dies(w, h, Standing(30)) == BotSearch.H, "and not the archer behind it");
+        var dodging = Standing(140); dodging.Dodging = true; dodging.DodgeEnd = 60; dodging.DodgeCooldown = true; SimArcher after = default;
+        Dies(w, h, dodging, 0, 0, a => after = a);
+        Check(after.Pos.X > 145f, $"a dodging archer is thrown away, unhurt ({after.Pos})");
+        h.Clear(); h.Add(HazardKind.Explosive, p, -7f, -7f, 7f, 7f);
+        Check(Dies(w, h, dodging) < BotSearch.H, "an exploding ball kills it all the same");
+        h.Clear(); h.Add(HazardKind.Deadly, p, -7f, -7f, 7f, 7f, 1u << 2);
+        Check(Dies(w, h, Standing(140), 2) == BotSearch.H && Dies(w, h, Standing(140), 1) < BotSearch.H, "a danger that spares one seat kills the others");
+        h.Clear(); h.Add(HazardKind.LavaBelow, Still(0, 228), 0f, 0f, 320f, 12f);
+        Check(Dies(w, h, Standing(140)) == 0 && Dies(w, h, Standing(140, 210f) with { OnGround = false }) > 0, "the lava burns who stands in it");
+        // A falling orb from above, and the same orb below the archer's centre.
+        BotMotion.Constant(new Vector2(140, 190), new Vector2(0f, 4f), p); h.Clear(); h.Add(HazardKind.FallingOrb, p, -6f, -4f, 6f, 4f);
+        Check(Dies(w, h, Standing(140)) < 12, "a falling orb kills from above");
+        BotMotion.Constant(new Vector2(140, 224), Vector2.Zero, p); h.Clear(); h.Add(HazardKind.FallingOrb, p, -6f, -4f, 6f, 4f);
+        Check(Dies(w, h, Standing(140)) == BotSearch.H, "and not from below");
+        // A hanging orb: the archer falling on it bounces, once.
+        h.Clear(); h.Add(HazardKind.Orb, Still(140, 150), -6f, -4f, 6f, 4f);
+        var falling = new SimArcher { Pos = new Vector2(140, 130), Speed = new Vector2(0f, 2f), Facing = 1 }; float highest = 1000f; var met = h.Start(); int bounces = 0;
+        for (int t = 0; t < 30; t++) { float was = falling.Speed.Y; BotSim.Step(w, ref falling, default, out _); h.Meet(ref falling, t, 0, 0, ref met); if (was > 0f && falling.Speed.Y < -3f) bounces++; if (t > 8) highest = Math.Min(highest, falling.Pos.Y); }
+        Check(bounces == 1 && highest < 128f, $"a hanging orb throws the archer up once ({bounces}, up to {highest})");
+        // The ghost: 1.2 px a frame at first, it follows its archer only.
+        h.Clear(); h.GhostTarget = 0; h.GhostAt = new Vector2(120, 222); h.GhostSpeed = new Vector2(1.2f, 0f); h.GhostPush = 0.06f; h.GhostMax = 1.2f;
+        Check(Dies(w, h, Standing(140)) is > 4 and < 12 && Dies(w, h, Standing(140), 1) == BotSearch.H && Dies(w, h, Standing(140), 0, 1) == BotSearch.H, "the chalice's ghost reaches an archer that waits, not one that runs");
+        // Across the border.
+        h.Clear(); h.Add(HazardKind.Deadly, Still(318, 222), -7f, -7f, 7f, 7f);
+        Check(Dies(w, h, Standing(4)) == 0, "a danger across the right border kills on the left");
+    }
+
+    static float Jump(BotWorld w, SimArcher a)
+    {
+        float top = a.Pos.Y;
+        for (int t = 0; t < 40; t++) { BotSim.Step(w, ref a, new SimInput { Jump = true, JumpPressed = t == 0 }, out _); top = Math.Min(top, a.Pos.Y); }
+        return top;
+    }
+
+    static void Floors()
+    {
+        var w = Room(); w.AddMover(Still(100, 200), 0f, 0f, 40f, 10f, pad: true); w.AddMover(Still(200, 200), 0f, 0f, 40f, 10f);
+        foreach (bool walls in new[] { false, true })
+        {
+            float pad = 192f - Jump(w, Standing(120, 200f) with { Walls = walls }), block = 192f - Jump(w, Standing(220, 200f) with { Walls = walls });
+            // Half gravity up to speed 1, held: v^2 / 0.3 is about 34 px at 3.2 and 61 at 4.3.
+            Check(block is > 30 and < 40 && pad is > 55 and < 68, $"a jump pad throws higher (walls {walls}: {pad:0} px, {block:0} from a block)");
+        }
+        w = Room(); w.AddFloor(BotWorld.Floor.Coals, 100f, 150f, 230f);
+        var a = Standing(120); BotSim.Step(w, ref a, default, out _);
+        Check(Is(a.Speed.Y, -2.24f) && !a.OnGround, $"hot coals throw the archer up ({a.Speed.Y})");
+        a = Standing(200); BotSim.Step(w, ref a, default, out _);
+        Check(a.OnGround, "and not beside them");
+        w = Room(); w.AddFloor(BotWorld.Floor.Ice, 0f, 160f, 230f);
+        float Slides(float x) { var s = Standing(x); s.Speed.X = 1.5f; for (int t = 0; t < 20; t++) BotSim.Step(w, ref s, default, out _); return s.Pos.X - x; }
+        Check(Slides(50) > 25f && Slides(200) < 8f, $"ice: letting go does not stop ({Slides(50):0.0} px, {Slides(200):0.0} on a floor)");
+        w = Room(); w.AddFloor(BotWorld.Floor.Mud, 0f, 160f, 230f);
+        float Runs(float x) { var s = Standing(x); for (int t = 0; t < 30; t++) BotSim.Step(w, ref s, new SimInput { MoveX = 1 }, out _); return s.Pos.X - x; }
+        Check(Is(Runs(50) / Runs(200), 0.42f, 0.05f), $"mud: slower ({Runs(50):0.0} px, {Runs(200):0.0} on a floor)");
+    }
+
+    static void Rafts()
+    {
+        var w = Room(); var p = new Vector2[H]; BotMotion.Constant(new Vector2(100, 150), new Vector2(0.5f, 0f), p); w.AddRaft(p, 0f, 0f, 40f, 5f);
+        var a = new SimArcher { Pos = new Vector2(120, 130), Speed = new Vector2(0f, 2f), Facing = 1 };
+        for (int t = 0; t < 20; t++) { w.T = t; BotSim.Step(w, ref a, default, out _); }
+        Check(a.OnGround && Is(a.Pos.Y, 142f), $"an archer lands on a moving platform ({a.Pos})");
+        w.T = 0; w.RiddenBy(116f, 124f, 150f, 3, out var by);
+        Check(Is(by.X, 0.5f), "and it carries him");
+        a = new SimArcher { Pos = new Vector2(120, 170), Speed = new Vector2(0f, -3.2f), CanVarJump = true, Facing = 1 }; float top = 999f;
+        for (int t = 0; t < 15; t++) { w.T = t; BotSim.Step(w, ref a, new SimInput { Jump = true }, out _); top = Math.Min(top, a.Pos.Y); }
+        Check(top < 142f, $"from below he goes through ({top})");
+        w.T = 0;
+        Check(!w.MoverBox(100f, 148f, 140f, 160f, 0), "and it crushes nobody");
+    }
+
+    // ------------------------------------------------------------ the search
+    static BotSearch Search(BotWorld w, in SimArcher me, Action<BotSearch>? add = null)
+    {
+        var s = new BotSearch { ModelsWalls = true, Macros = BotMacro.WithAerial(BotMacro.Aerial.None, walls: true), NodeBudget = 100000 };
+        s.Begin(w, me); s.Seat = 0; add?.Invoke(s);
+        s.Run(false, false, null, 0, null);
+        return s;
+    }
+    static (float idle, int bestDeath, int idleDeath) Judge(BotSearch s)
+    {
+        int best = -1, idle = -1;
+        for (int c = 0; c < s.CandCount; c++) { if (!s.Searched[c]) continue; if (best < 0 || s.Score[c] > s.Score[best]) best = c; if (s.Cands[c].What == BotMacro.Kind.Idle) idle = c; }
+        return (s.Score[idle], s.RunOf(best).DeathAt, s.RunOf(idle).DeathAt);
+    }
+
+    static void Choices()
+    {
+        var w = Room(); var p = new Vector2[H];
+        var calm = Judge(Search(w, Standing(140)));
+        Check(calm.idleDeath == BotSearch.H, "the search: standing still is safe in an empty room");
+        var ball = Judge(Search(w, Standing(140), s => { BotMotion.Constant(new Vector2(60, 222), new Vector2(4f, 0f), p); s.Hazards.Add(HazardKind.Deadly, p, -7f, -7f, 7f, 7f); }));
+        Check(ball.idleDeath < BotSearch.H && ball.bestDeath == BotSearch.H, $"the search: a ball arrives, it does not stand still (idle dies at {ball.idleDeath}, the best line {ball.bestDeath})");
+        var again = Judge(Search(w, Standing(140)));
+        Check(again.idle == calm.idle, "the search: Begin forgets the last level's dangers");
+        // The 17th block falls on the archer: the 16 before it are far away.
+        w = Room(); for (int k = 0; k < 16; k++) w.AddMover(Still(10 * k, 20), 0f, 0f, 10f, 10f);
+        BotMotion.Constant(new Vector2(130, 130), new Vector2(0f, 4f), p); w.AddMover(p, 0f, 0f, 20f, 20f);
+        var crushed = Judge(Search(w, Standing(140)));
+        Check(crushed.idleDeath < BotSearch.H && crushed.bestDeath == BotSearch.H, $"the search: a 17th block crushes (idle dies at {crushed.idleDeath}, the best line {crushed.bestDeath})");
+        // An exploding orb hangs over the archer that jumps into it: it goes off on the way down.
+        w = Room();
+        var orb = Search(w, Standing(140), s => { s.ModelsBlasts = true; s.Hazards.Add(HazardKind.Orb, Still(140, 195), -6f, -4f, 6f, 4f, 0, 14, new Vector2(140, 215)); });
+        int jump = Array.FindIndex(orb.Cands, m => m.What == BotMacro.Kind.JumpHeld && m.Dx == 0);
+        Check(orb.RunOf(jump).DeathAt < BotSearch.H && Judge(orb).bestDeath == BotSearch.H, $"the search: jumping into an exploding orb is death (frame {orb.RunOf(jump).DeathAt})");
+        // Two dangers side by side, an enemy that ignores nothing either: the enemy's run dies of the level too.
+        w = Room();
+        var foe = Search(w, Standing(40), s => { s.AddFoe(Standing(240), seat: 1); s.Hazards.Add(HazardKind.Deadly, Still(240, 222), -7f, -7f, 7f, 7f); });
+        Check(foe.ReplyOf(0).DeathAt == 0, "the search: the level kills the enemy as well");
+    }
+}

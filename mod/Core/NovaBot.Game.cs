@@ -61,7 +61,15 @@ internal sealed class NovaBot : TF.Bots.IBotBrain
         }
         // Every other solid of the map where it is now: moving, crumbling, switch blocks...
         foreach (var e in level[GameTags.Solid])
-            if (e != level.Tiles && e.Collidable && e.Collider is Collider c) Fill(w, c.AbsoluteLeft, c.AbsoluteTop, c.AbsoluteRight, c.AbsoluteBottom);
+            if (e != level.Tiles && e.Collidable && e.Collider is Collider c) Fill(w.Solid, c.AbsoluteLeft, c.AbsoluteTop, c.AbsoluteRight, c.AbsoluteBottom, NovaWorld.Cell / 2f);
+
+        // The level's other dangers (BotHazards), where they are and will be soon: it has no way to be told when.
+        dangers.Read(level, BotWorld.For(level), null);
+        for (int m = 0; m < dangers.Boxes.Count; m++)
+        {
+            if (dangers.KindOf(m) == HazardKind.Orb || dangers.Spares(m, me.PlayerIndex)) continue;
+            for (int t = 0; t <= DangerLook; t += 4) Fill(w.Deadly, dangers.Boxes.Left(m, t), dangers.Boxes.Top(m, t), dangers.Boxes.Right(m, t), dangers.Boxes.Bottom(m, t), NovaWorld.Cell);
+        }
 
         w.Arrows.Clear(); w.LooseArrows.Clear();
         foreach (var e in level[GameTags.Arrow])
@@ -85,12 +93,17 @@ internal sealed class NovaBot : TF.Bots.IBotBrain
         }
     }
 
-    /// <summary>The cells whose centre a block holds.</summary>
-    static void Fill(NovaWorld w, float left, float top, float right, float bottom)
+    const int DangerLook = 16;
+    readonly BotHazards dangers = new();
+
+    /// <summary>The cells whose centre is in the box; <paramref name="reach"/> above half a cell widens it by the difference (a
+    /// danger: NOVA's archer is a point to it).</summary>
+    static void Fill(bool[,] cells, float left, float top, float right, float bottom, float reach)
     {
         const float Half = NovaWorld.Cell / 2f;
-        int x0 = Math.Max(0, (int)Math.Ceiling((left - Half) / NovaWorld.Cell)), y0 = Math.Max(0, (int)Math.Ceiling((top - Half) / NovaWorld.Cell));
-        for (int x = x0; x < NovaWorld.Columns && x * NovaWorld.Cell + Half < right; x++)
-            for (int y = y0; y < NovaWorld.Rows && y * NovaWorld.Cell + Half < bottom; y++) w.Solid[x, y] = true;
+        float more = reach - Half;
+        int x0 = Math.Max(0, (int)Math.Ceiling((left - more - Half) / NovaWorld.Cell)), y0 = Math.Max(0, (int)Math.Ceiling((top - more - Half) / NovaWorld.Cell));
+        for (int x = x0; x < NovaWorld.Columns && x * NovaWorld.Cell + Half < right + more; x++)
+            for (int y = y0; y < NovaWorld.Rows && y * NovaWorld.Cell + Half < bottom + more; y++) cells[x, y] = true;
     }
 }

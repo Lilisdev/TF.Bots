@@ -1,0 +1,126 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using Microsoft.Xna.Framework;
+using TF.Bots.Core;
+
+namespace BotCore.Tests
+{
+
+/// <summary>Plans over drawn positions: their time, and a sum of every score to compare two builds of the core.
+/// Scenes: "plain" (tiles only: both builds must give the same sum), "blocks" (12 still blocks, as Darkfang), then, for
+/// this core only, "decor" (24 blocks, 3 spikeballs, 4 orbs, lava, coals, ice).</summary>
+internal static class Bench
+{
+    internal static BotWorld Tiles(int seed)
+    {
+        var solid = new bool[BotWorld.W * BotWorld.H]; var thru = new bool[solid.Length]; var rng = new Random(seed);
+        void Put(bool[] into, int x, int y, int w, int h) { for (int j = y; j < y + h; j++) for (int i = x; i < x + w; i++) into[j * BotWorld.W + i % BotWorld.W] = true; }
+        Put(solid, 0, 23, 13, 1); Put(solid, 19, 23, 13, 1); Put(solid, 0, 0, 13, 1); Put(solid, 19, 0, 13, 1);
+        for (int k = 0; k < 9; k++) Put(solid, rng.Next(28), 4 + rng.Next(17), 2 + rng.Next(6), 1 + rng.Next(2));
+        for (int k = 0; k < 3; k++) Put(thru, rng.Next(28), 5 + rng.Next(15), 3 + rng.Next(3), 1);
+        return new BotWorld(solid, thru);
+    }
+
+    static Vector2 Free(BotWorld w, Random rng)
+    {
+        while (true)
+        {
+            var p = new Vector2(10 + rng.Next(300), 20 + rng.Next(200));
+            if (!w.SolidBox(p.X - 4f, p.Y - 6f, p.X + 4f, p.Y + 8f)) return p;
+        }
+    }
+
+    static SimArcher Draw(BotWorld w, Random rng)
+    {
+        var a = new SimArcher { Pos = Free(w, rng), Arrows = rng.Next(4), Facing = rng.Next(2) * 2 - 1, Speed = new Vector2(rng.Next(-3, 4) * 0.5f, rng.Next(-6, 6) * 0.5f) };
+        a.OnGround = BotSim.Grounded(w, a.Pos); if (a.OnGround) a.Speed.Y = 0f;
+        return a;
+    }
+
+    static void Setup(BotSearch s)
+    {
+        s.ModelsWalls = true; s.Macros = BotMacro.WithAerial(BotMacro.Aerial.None, walls: true); s.ModelsBlasts = s.ScoresBlastKills = true; s.PlansFromNow = true;
+        s.ModelsSpecials = BotSearch.SpecialBit(ArrowKind.Drill) | BotSearch.SpecialBit(ArrowKind.Bramble) | BotSearch.SpecialBit(ArrowKind.Laser) | BotSearch.SpecialBit(ArrowKind.Bolt) | BotSearch.SpecialBit(ArrowKind.Feather) | BotSearch.SpecialBit(ArrowKind.Prism);
+    }
+
+#if BEFORE
+    static void Block(BotWorld w, Vector2 at, float width, float height) => w.AddStill(at.X, at.Y, at.X + width, at.Y + height);
+#else
+    static void Block(BotWorld w, Vector2 at, float width, float height)
+    {
+        Span<Vector2> path = stackalloc Vector2[BotBoxes.Horizon]; path.Fill(at);
+        w.AddMover(path, 0f, 0f, width, height);
+    }
+
+    static void Decor(BotWorld w, BotHazards h, Random rng)
+    {
+        Span<Vector2> path = stackalloc Vector2[BotBoxes.Horizon];
+        for (int k = 0; k < 3; k++) { BotMotion.Spikeball(new Vector2(60 + 100 * k, 110), 40f, (float)rng.NextDouble(), 1f, k % 2 * 2 - 1, path); h.Add(HazardKind.Deadly, path, -7f, -7f, 7f, 7f); }
+        for (int k = 0; k < 4; k++) { path.Fill(new Vector2(50 + 70 * k, 40)); h.Add(HazardKind.Orb, path, -6f, -4f, 6f, 4f); }
+        path.Fill(new Vector2(0f, 228f)); h.Add(HazardKind.LavaBelow, path, 0f, 0f, 320f, 12f);
+    }
+#endif
+
+    /// <summary>Milliseconds a plan for each round, and the sum.</summary>
+    internal static void Run(string scene, int plans, int rounds)
+    {
+        var s = new BotSearch(); Setup(s);
+        var worlds = new List<BotWorld>(); var maps = new List<int>();
+        for (int k = 0; k < 6; k++)
+        {
+            var w = Tiles(k + 1); var rng = new Random(100 + k);
+            if (scene != "plain") for (int b = 0; b < (scene == "decor" ? 24 : 12); b++) Block(w, new Vector2(10 + rng.Next(28) * 10, 30 + rng.Next(18) * 10), 20f, 20f);
+#if !BEFORE
+            if (scene == "decor") { w.AddFloor(BotWorld.Floor.Coals, 0f, 60f, 230f); w.AddFloor(BotWorld.Floor.Ice, 200f, 320f, 230f); }
+#endif
+            worlds.Add(w);
+        }
+        for (int r = 0; r < rounds; r++)
+        {
+            var rng = new Random(7); ulong sum = 1469598103934665603UL; long nodes = 0; double ms = 0;
+            var path = new List<Vector2>();
+            for (int p = 0; p < plans; p++)
+            {
+                var w = worlds[p % worlds.Count]; w.T = 0;
+                var me = Draw(w, rng); var foe = Draw(w, rng); var from = Free(w, rng); int dir = rng.Next(8);
+                long t0 = Stopwatch.GetTimestamp();
+                s.Begin(w, me);
+#if !BEFORE
+                if (scene == "decor") Decor(w, s.Hazards, rng);
+#endif
+                s.AddFoe(foe);
+                path.Clear(); var at = from; var speed = new Vector2(MathF.Cos(dir * MathF.PI / 4f) * 4f, MathF.Sin(dir * MathF.PI / 4f) * 4f); float counter = 25f;
+                while (path.Count < BotSearch.H && BotSim.ArrowStep(w, ref at, ref speed, ref counter)) path.Add(at);
+                s.AddArrow(path, 3u);
+                s.Run(false, false, null, 0, null);
+                ms += Stopwatch.GetElapsedTime(t0).TotalMilliseconds; nodes += s.Nodes;
+                for (int c = 0; c < s.CandCount; c++) sum = (sum ^ (uint)BitConverter.SingleToInt32Bits(s.Searched[c] ? s.Score[c] : 0f)) * 1099511628211UL;
+            }
+            Console.WriteLine(FormattableString.Invariant($"bench {scene} round {r}: {ms / plans:0.0000} ms a plan, {nodes / plans} nodes, {plans} plans, sum {sum:x16}"));
+        }
+    }
+
+#if BEFORE
+    static int Main(string[] args) => Go(args);
+#endif
+    /// <summary>bench SCENE PLANS ROUNDS</summary>
+    internal static int Go(string[] args) { Run(args[1], int.Parse(args[2]), int.Parse(args[3])); return 0; }
+}
+}
+
+#if BEFORE
+namespace TF.Bots.Core
+{
+    /// <summary>A still block in the core before BotBoxes.</summary>
+    internal sealed partial class BotWorld
+    {
+        internal void AddStill(float l, float t, float r, float b)
+        {
+            if (moverCount >= MaxMovers) return;
+            for (int k = 0; k < Horizon; k++) { int i = moverCount * Horizon + k; moverBox[i, 0] = l; moverBox[i, 1] = t; moverBox[i, 2] = r; moverBox[i, 3] = b; }
+            moverCount++;
+        }
+    }
+}
+#endif

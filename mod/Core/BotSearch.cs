@@ -408,6 +408,10 @@ internal sealed partial class BotSearch
     }
 
     BotWorld world = null!;
+    /// <summary>The level's other dangers (filled after Begin), and the seats of the archers: some dangers spare one, one follows one.</summary>
+    internal readonly BotHazards Hazards = new();
+    internal int Seat = -1;
+    readonly int[] foeSeat = new int[MaxFoes];
     bool leaving;
     BotEval.Context ctx;
     SimArcher meStart;
@@ -422,6 +426,7 @@ internal sealed partial class BotSearch
     /// goal, if any (a navigation bonus in the evaluation).</summary>
     public void Run(bool prevJump, bool prevDodge, BotMacro? running, int runningClock, BotMacro? goTo)
     {
+        world.T = 0;
         miasma = SeesMiasma && world.HasMiasma;
         if (Value != null) { leaf = Value; leafWeight = ValueWeight; leafScale = ValueScale; }
         else if (P.LeafNet && !Legacy) { leaf = BotValueNet.Shipped; leafWeight = BotValueNet.ShippedWeight; leafScale = BotValueNet.ShippedScale; }
@@ -482,6 +487,8 @@ internal sealed partial class BotSearch
             for (int a = 0; a < allyCount; a++) SimulateAlly(allyStart[a], allies[a], AllyPlan ? allyPlan[a] : null, allyPlanFrom[a]);
             for (int c = 0; c < CandCount; c++) StopAtAllies(mine[c]);
         }
+        // The evaluation's lines of fire: the blocks where they are at the horizon.
+        world.T = H - 1;
         if (leaf != null) ValueBegin(replyCount);
 
         float best = float.NegativeInfinity;
@@ -1045,7 +1052,7 @@ internal sealed partial class BotSearch
     {
         int at = shooter.ShotAt, last = Math.Min(H, shooter.ShotCaughtAt);
         int n = last > at + 1 ? last - at - 1 : 0;
-        int flew = BotSpecials.Track(world, shooter.ShotKind, shooter.ShotFrom, shooter.ShotSpeed0, 25f, 0, 0, target.Pos.AsSpan(at + 1, n), into.AsSpan(at + 1, n));
+        int flew = BotSpecials.Track(world, shooter.ShotKind, shooter.ShotFrom, shooter.ShotSpeed0, 25f, 0, 0, target.Pos.AsSpan(at + 1, n), into.AsSpan(at + 1, n), at + 1);
         pairFrames += flew + 1;
         into[at] = shooter.ShotFrom; alive[at] = false;
         for (int t = at + 1; t < H; t++)
@@ -1112,8 +1119,11 @@ internal sealed partial class BotSearch
         int t = at < H ? at : H - 1;
         if (!BotBlast.Near(centre, run.Pos[t], super)) { pairFrames++; return false; }
         pairFrames += PairFramesPerNode;
-        if (at < H) return BotBlast.Kills(world, centre, run.Pos[at], super, run.Ducking[at]);
-        return BotBlast.KillsLate(world, centre, run.Pos[H - 1], super, run.Ducking[H - 1], at - (H - 1));
+        int keep = world.T; world.T = t;
+        bool kills = at < H ? BotBlast.Kills(world, centre, run.Pos[at], super, run.Ducking[at])
+            : BotBlast.KillsLate(world, centre, run.Pos[H - 1], super, run.Ducking[H - 1], at - (H - 1));
+        world.T = keep;
+        return kills;
     }
 
     /// <summary>The two runs' x ranges come within 8 px of each other (across the wrap too).</summary>
@@ -1173,7 +1183,9 @@ internal sealed partial class BotSearch
             if (triggerArrow[j] < 0 && ArrowPath.Distance(a.Pos, triggerAt[j]) > TriggerFarPx) continue;
             triggerLive |= 1u << j; triggerNear[j] = float.MaxValue;
         }
-        bool movers = world.HasMovers;
+        bool movers = world.HasMovers, dangers = Hazards.Any || Hazards.GhostTarget >= 0;
+        int seat = isMe ? Seat : foeSeat[foe];
+        var met = Hazards.Start();
         // The run's arrays in locals (field loads are interpreted in the browser).
         Vector2[] runPos = run.Pos, runShot = run.Shot;
         float[] runVy = run.Vy;
@@ -1186,6 +1198,7 @@ internal sealed partial class BotSearch
         {
             if (run.Frozen(t))
             {
+                world.T = t;
                 // Frozen: no move and no shot; its own shot flies on.
                 if (shotFlying) { pairFrames++; shotPairFrames++; shotFlying = shotKind == ArrowKind.Normal ? BotSim.ArrowStep(world, ref shotPos, ref shotSpeed, ref shotCounter) : BotSpecials.Fly(world, shotKind, ref shotPos, ref shotSpeed, ref shotCounter, ref shotBounces, ref shotDrill, t - run.ShotAt, seek, ref shotTurnCd); }
                 runShot[t] = shotPos; runShotAlive[t] = shotFlying;
@@ -1243,6 +1256,7 @@ internal sealed partial class BotSearch
                     break;
                 }
             }
+            if (dangers) { pairFrames++; if (Hazards.Meet(ref a, t, seat, input.MoveX, ref met) && run.DeathAt == H) run.DeathAt = t; }
             runShot[t] = shotPos; runShotAlive[t] = shotAlive;
             runPos[t] = a.Pos; runVy[t] = a.Speed.Y; runDodging[t] = a.Dodging; runDucking[t] = a.Ducking;
 
@@ -1297,6 +1311,8 @@ internal sealed partial class BotSearch
             }
         }
         run.Arrows = a.Arrows; run.Cooldown = a.DodgeCooldown; run.End = a;
+        // The exploding orb it dropped.
+        if (met.BlastAt > 0 && run.DeathAt == H && BlastCatches(met.Blast, met.BlastAt, false, run)) run.DeathAt = Math.Min(met.BlastAt, H - 1);
         run.BodyDeathAt = run.DeathAt; run.Caught = caught; run.BodyNodes = Nodes - nodes0 - shotNodes; run.BodyPairFrames = pairFrames - pairFrames0 - shotPairFrames;
         if (ModelsBlasts) RunBlasts(run, caught, shotPos, shotSpeed, shotCounter, shotFlying);
         // A laser still flying at the horizon may come back at its archer soon after (it bounces 8
@@ -1355,6 +1371,7 @@ internal sealed partial class BotSearch
                 if (flying)
                 {
                     bool frozen = run.Frozen(t);
+                    world.T = t;
                     if (frozen) pairFrames++; else Nodes++;
                     flying = BotSim.ArrowStep(world, ref pos, ref speed, ref counter);
                     if (flying) run.ShotEnd = t + 1;
@@ -1605,6 +1622,7 @@ internal sealed partial class BotSearch
     /// <summary>Clears the state for a new search from the bot's own archer.</summary>
     internal void Begin(BotWorld world, in SimArcher me)
     {
+        Hazards.Clear(); Seat = -1;
         this.world = world; meStart = me; meStart.Walls = ModelsWalls; Nodes = 0; miasma = SeesMiasma && world.HasMiasma;
         foeCount = 0; allyCount = 0; arrowCount = 0; pendingCount = 0; pickupCount = 0; blastCount = 0; meShot = BlastKind.None; Array.Clear(foeShot);
         brambleCount = 0; meShotKind = ArrowKind.Normal; Array.Clear(foeShotKind); seekMe[0] = me.Pos;
@@ -1614,10 +1632,10 @@ internal sealed partial class BotSearch
 
     /// <summary>The next enemy, nearest first (the first one replies); <paramref name="shotKind"/>:
     /// the kind of its next arrow (kept when in ModelsSpecials).</summary>
-    internal void AddFoe(in SimArcher foe, BlastKind shot = BlastKind.None, ArrowKind shotKind = ArrowKind.Normal)
+    internal void AddFoe(in SimArcher foe, BlastKind shot = BlastKind.None, ArrowKind shotKind = ArrowKind.Normal, int seat = -1)
     {
         if (foeCount >= MaxFoes) return;
-        foeStart[foeCount] = foe; foeStart[foeCount].Walls = ModelsWalls; foeShot[foeCount] = shot;
+        foeStart[foeCount] = foe; foeStart[foeCount].Walls = ModelsWalls; foeShot[foeCount] = shot; foeSeat[foeCount] = seat;
         foeShotKind[foeCount] = Modelled(shotKind); foeShotRaw[foeCount] = shotKind; seekFoes[foeCount] = foe.Pos;
         // Worst case for the bot is an enemy that may dodge again almost at once.
         if (foeStart[foeCount].DodgeCooldown) foeStart[foeCount].CooldownLeft = 1;

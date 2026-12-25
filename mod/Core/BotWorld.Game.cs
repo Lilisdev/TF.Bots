@@ -21,9 +21,16 @@ internal sealed partial class BotWorld
                 var at = new Vector2(x * Cell + 5f, y * Cell + 5f);
                 bool s = tiles != null ? tiles.Collider != null && tiles.Collider.Collide(at) : level.CollideCheck(at, GameTags.Solid);
                 solid[y * W + x] = s;
-                thru[y * W + x] = !s && level.CollideCheck(new Vector2(x * Cell + 5f, y * Cell + 1f), GameTags.JumpThru);
+                thru[y * W + x] = !s && StillThru(level, new Vector2(x * Cell + 5f, y * Cell + 1f));
             }
         BuildPadded();
+    }
+
+    /// <summary>A jump-through that stays in place holds this pixel (those that move: ReadMovers).</summary>
+    internal static bool StillThru(Level level, Vector2 at)
+    {
+        foreach (var e in level[GameTags.JumpThru]) if (e is not (LoopPlatform or RotatePlatform) && e.Collidable && e.CollideCheck(at)) return true;
+        return false;
     }
 
     static BotWorld? cached;
@@ -32,11 +39,16 @@ internal sealed partial class BotWorld
     public static BotWorld For(Level level)
     {
         if (cachedFor != level || cached == null) { cached = new BotWorld(level); cachedFor = level; known.Clear(); }
+        cached.T = 0;
         cached.ReadMovers(level);
+        cached.ReadFloors(level);
         cached.ReadMiasma(level);
-        if (!cached.told) { cached.told = true; Console.WriteLine($"[Hyperfold] bot world: {cached.moverCount} blocks other than the level's tiles ({string.Join(", ", System.Linq.Enumerable.Distinct(System.Linq.Enumerable.Select(System.Linq.Enumerable.Where(level[GameTags.Solid], e => e != level.Tiles), e => e.GetType().Name)))})"); }
+        if (!cached.told) { cached.told = true; Console.WriteLine($"[Hyperfold] bot world: {System.Linq.Enumerable.Count(level[GameTags.Solid], e => e != level.Tiles)} blocks other than the level's tiles ({string.Join(", ", System.Linq.Enumerable.Distinct(System.Linq.Enumerable.Select(System.Linq.Enumerable.Where(level[GameTags.Solid], e => e != level.Tiles), e => e.GetType().Name)))})"); }
         return cached;
     }
+
+    /// <summary>The blocks as last read (BotDecorCheck).</summary>
+    internal void MoversInto(BotBoxes to) => movers.CopyTo(to);
 
     BotWorld? copyOf;
 
@@ -45,8 +57,9 @@ internal sealed partial class BotWorld
     internal BotWorld CopyInto(BotWorld? into)
     {
         if (into == null || !ReferenceEquals(into.copyOf, this)) into = new BotWorld(this) { copyOf = this };
-        into.T = 0; into.moverCount = moverCount; into.HasMiasma = HasMiasma;
-        Array.Copy(moverBox, into.moverBox, moverCount * Horizon * 4);
+        into.T = 0; into.HasPads = HasPads; into.HasMiasma = HasMiasma;
+        movers.CopyTo(into.movers); rafts.CopyTo(into.rafts); into.blocked = blocked; into.rafted = rafted;
+        if (HasFloors || into.HasFloors) { Array.Copy(floors, into.floors, floors.Length); into.HasFloors = HasFloors; }
         if (HasMiasma)
         {
             Array.Copy(miasmaLeft, into.miasmaLeft, MiasmaHorizon); Array.Copy(miasmaRight, into.miasmaRight, MiasmaHorizon);
@@ -59,55 +72,87 @@ internal sealed partial class BotWorld
     /// re-reads the movers at each decision).</summary>
     public static BotWorld TilesOf(Level level) => new(level);
 
-    static readonly System.Collections.Generic.Dictionary<Entity, (Vector2 pos, float frame)> known = new();
+    static readonly System.Collections.Generic.Dictionary<Entity, (Vector2 pos, float frame, Vector2 speed)> known = new();
+
+    /// <summary>How fast a thing moved since the last frame it was read (asked again in the same frame: the same answer).</summary>
+    internal static Vector2 SpeedOf(Entity e, float frame)
+    {
+        if (known.TryGetValue(e, out var was) && was.frame == frame) return was.speed;
+        var v = was.frame > 0f && frame > was.frame ? (e.Position - was.pos) / (frame - was.frame) : Vector2.Zero;
+        known[e] = (e.Position, frame, v);
+        return v;
+    }
+
     static readonly System.Reflection.FieldInfo? mpCounter = HarmonyLib.AccessTools.Field(typeof(MovingPlatform), "counter");
     static readonly System.Reflection.FieldInfo? mpTarget = HarmonyLib.AccessTools.Field(typeof(MovingPlatform), "moveTarget");
     static readonly System.Reflection.FieldInfo? mpStart = HarmonyLib.AccessTools.Field(typeof(MovingPlatform), "start");
     static readonly System.Reflection.FieldInfo? mpEnd = HarmonyLib.AccessTools.Field(typeof(MovingPlatform), "end");
 
+    // ShiftBlock (its States are private) and SensorBlock: what BotMotion needs.
+    static readonly System.Reflection.FieldInfo? shiftState = HarmonyLib.AccessTools.Field(typeof(ShiftBlock), "state"), shiftCounter = HarmonyLib.AccessTools.Field(typeof(ShiftBlock), "counter"),
+        shiftLerp = HarmonyLib.AccessTools.Field(typeof(ShiftBlock), "moveLerp"), shiftFrom = HarmonyLib.AccessTools.Field(typeof(ShiftBlock), "moveFrom"), shiftTo = HarmonyLib.AccessTools.Field(typeof(ShiftBlock), "moveTo"),
+        shiftStart = HarmonyLib.AccessTools.Field(typeof(ShiftBlock), "startPosition"), shiftNode = HarmonyLib.AccessTools.Field(typeof(ShiftBlock), "node"),
+        sensorStart = HarmonyLib.AccessTools.Field(typeof(SensorBlock), "startPos"), sensorLow = HarmonyLib.AccessTools.Field(typeof(SensorBlock), "moveTo"),
+        sensorArmed = HarmonyLib.AccessTools.Field(typeof(SensorBlock), "canDetectMovement"), sensorShake = HarmonyLib.AccessTools.Field(typeof(SensorBlock), "shakeCounter");
+
+    static readonly System.Reflection.FieldInfo? wheelAngle = HarmonyLib.AccessTools.Field(typeof(RotatePlatform), "currentAngle"),
+        wheelRadius = HarmonyLib.AccessTools.Field(typeof(RotatePlatform), "rotateRadius"), wheelSpeed = HarmonyLib.AccessTools.Field(typeof(RotatePlatform), "speed");
+
     void ReadMovers(Level level)
     {
-        moverCount = 0;
+        ClearMovers();
         float frame = level.FrameCounter;
+        Span<Vector2> path = stackalloc Vector2[BotBoxes.Horizon];
         foreach (var e in level[GameTags.Solid])
         {
-            if (e == level.Tiles || !e.Collidable || e.Collider == null || moverCount >= MaxMovers) continue;
+            if (e == level.Tiles || !e.Collidable || e.Collider == null) continue;
             var pos = e.Position;
-            // Its motion: a moving platform's own plan (rest, then 0.4 px a frame toward its
-            // target, back and forth); any other block, its speed since the last decision.
-            Vector2 v = Vector2.Zero;
-            if (known.TryGetValue(e, out var was) && frame > was.frame) v = (pos - was.pos) / (frame - was.frame);
-            known[e] = (pos, frame);
-            float wait = 0f; Vector2 target = pos, other = pos;
-            bool planned = e is MovingPlatform && mpCounter?.GetValue(e) is Monocle.Counter c && mpTarget?.GetValue(e) is Vector2 tg;
-            if (planned)
-            {
-                var counter = (Monocle.Counter)mpCounter!.GetValue(e)!;
-                wait = Math.Max(0f, counter.Value);
-                target = (Vector2)mpTarget!.GetValue(e)!;
-                var start = (Vector2)mpStart!.GetValue(e)!; var end = (Vector2)mpEnd!.GetValue(e)!;
-                other = target == end ? start : end;
-            }
-            float l = e.Collider.AbsoluteLeft - pos.X, t = e.Collider.AbsoluteTop - pos.Y, w = e.Collider.Width, h = e.Collider.Height;
-            var p = pos;
-            for (int k = 0; k < Horizon; k++)
-            {
-                int i = (moverCount * Horizon + k) * 4;
-                moverBox[i] = p.X + l; moverBox[i + 1] = p.Y + t; moverBox[i + 2] = p.X + l + w; moverBox[i + 3] = p.Y + t + h;
-                if (planned)
-                {
-                    if (wait > 0f) wait -= 1f;
-                    else
-                    {
-                        var d = target - p; float len = d.Length();
-                        if (len <= 0.4f) { p = target; (target, other) = (other, target); wait = 120f; }
-                        else p += d / len * 0.4f;
-                    }
-                }
-                else p += v;
-            }
-            moverCount++;
+            // Its motion: the game's own rule for the blocks that have one (BotMotion); any other
+            // block, its speed since the last decision.
+            var v = SpeedOf(e, frame);
+            if (!Planned(level, e, pos, v, path)) BotMotion.Constant(pos, v, path);
+            float l = e.Collider.AbsoluteLeft - pos.X, t = e.Collider.AbsoluteTop - pos.Y;
+            AddMover(path, l, t, l + e.Collider.Width, t + e.Collider.Height, e is TowerFall.JumpPad);
         }
+        foreach (var e in level[GameTags.JumpThru])
+        {
+            if (!e.Collidable || e.Collider == null) continue;
+            if (e is LoopPlatform loop) BotMotion.Constant(e.Position, loop.MoveDir switch { LoopPlatform.MoveDirs.Left => new Vector2(-0.5f, 0f), LoopPlatform.MoveDirs.Right => new Vector2(0.5f, 0f), LoopPlatform.MoveDirs.Up => new Vector2(0f, -0.5f), _ => new Vector2(0f, 0.5f) }, path);
+            else if (e is RotatePlatform wheel && wheelAngle?.GetValue(e) is float angle && wheelRadius?.GetValue(e) is int radius && wheelSpeed?.GetValue(e) is float turn)
+                for (int k = 0; k < path.Length; k++) path[k] = e.Position + Calc.AngleToVector(angle + turn * wheel.SpeedMult * k, radius) - Calc.AngleToVector(angle, radius);
+            else continue;
+            float l = e.Collider.AbsoluteLeft - e.X, t = e.Collider.AbsoluteTop - e.Y;
+            AddRaft(path, l, t, l + e.Collider.Width, t + e.Collider.Height);
+        }
+    }
+
+    static bool Planned(Level level, Entity e, Vector2 pos, Vector2 v, Span<Vector2> path)
+    {
+        switch (e)
+        {
+            case MovingPlatform when mpCounter?.GetValue(e) is Monocle.Counter c && mpTarget?.GetValue(e) is Vector2 target && mpStart?.GetValue(e) is Vector2 start && mpEnd?.GetValue(e) is Vector2 end:
+                BotMotion.Platform(pos, Math.Max(0f, c.Value), target, target == end ? start : end, path);
+                return true;
+            case ShiftBlock when level.HasBegun && shiftState?.GetValue(e) is { } state && shiftCounter?.GetValue(e) is Monocle.Counter c && shiftLerp?.GetValue(e) is float lerp
+                && shiftFrom?.GetValue(e) is Vector2 from && shiftTo?.GetValue(e) is Vector2 to && shiftStart?.GetValue(e) is Vector2 start && shiftNode?.GetValue(e) is Vector2 node:
+                var now = (BotMotion.Shift)Convert.ToInt32(state);
+                BotMotion.Crusher(now, c.Value, lerp, pos, from, now == BotMotion.Shift.Moving ? to : pos == start ? node : start, path);
+                return true;
+            case SensorBlock when sensorStart?.GetValue(e) is Vector2 start && sensorLow?.GetValue(e) is Vector2 low && sensorArmed?.GetValue(e) is bool armed && sensorShake?.GetValue(e) is Monocle.Counter shake:
+                BotMotion.Sensor(((SensorBlock)e).ActualPosition, start, low, armed, shake.Value, v.Y < 0f, path);
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>Read again each time: the lava melts ice and puts coals out.</summary>
+    void ReadFloors(Level level)
+    {
+        ClearFloors();
+        foreach (var e in level[GameTags.HotCoals]) if (e.Collidable) AddFloor(Floor.Coals, e.Left, e.Right, e.Top);
+        foreach (var e in level[GameTags.Ice]) if (e.Collidable) AddFloor(Floor.Ice, e.Left, e.Right, e.Top);
+        // Mud lies on its floor, 5 px high.
+        foreach (var e in level[GameTags.Mud]) if (e.Collidable) AddFloor(Floor.Mud, e.Left, e.Right, e.Bottom);
     }
 
     bool told;

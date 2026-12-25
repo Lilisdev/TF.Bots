@@ -31,6 +31,13 @@ Never copy game files, saves or logs into the repository. The harness refuses a 
 The scripted player-1 controller is a small test-only FortRise mod in `tests/e2e/Player1/`. It only
 presses buttons (as a pad would) and reports the score through the log. It does not reference TF.Bots.
 
+## A level full of dangers
+
+`decor.py` plays ORACLE alone in a level made by the script (crushers after the 16th block, a sensor block, spikeballs, exploding
+orbs, icicles, coals, a jump pad), player 1 shut in a cell, with two builds of TF.Bots: deaths by cause, before and after. With
+`HYPERFOLD_BOT_CHECK=1` the mod also says how far from the truth its predictions were (`bot check: decor ...`). Build
+`tests/e2e/Decor` as `Player1`. Not run yet (25/12).
+
 ## Mutation check
 
 `mutate.py` rebuilds TF.Bots with one injected fault at a time, in a scratch copy, and requires the
