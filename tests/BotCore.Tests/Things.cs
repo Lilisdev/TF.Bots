@@ -7,7 +7,14 @@ namespace BotCore.Tests;
 /// <summary>What lies in a level and what the arrows do, against figures worked out from the game's rules (docs/things.md).</summary>
 static partial class Program
 {
-    static void Things() { Loot(); Bombs(); Arrows(); Prisms(); Worn(); Steps(); }
+    static void Lives()
+    {
+        Check(BotLives.Takes(true, new[] { 3, 0, 0, 0 }) && BotLives.Takes(true, new[] { 0, 0, 2, 0 }), "co-op: a bot out of lives takes one of the other archer's");
+        Check(!BotLives.Takes(true, new[] { 1, 0, 0, 0 }) && !BotLives.Takes(true, new[] { 1, 0, 4, 0 }), "co-op: never the last one of the archer the game takes it from");
+        Check(!BotLives.Takes(false, new[] { 3, 0, 0, 0 }) && !BotLives.Takes(true, new int[4]), "co-op: no life taken before the game allows it, or when there is none");
+    }
+
+    static void Things() { Lives(); Loot(); Bombs(); Arrows(); Prisms(); Worn(); Steps(); }
 
     static void Steps()
     {

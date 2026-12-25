@@ -92,6 +92,8 @@ MUTANTS = [
     ('BotFuses.cs', 't >= f.From && t <= f.To && ', '', 'around its frame only'),
     ('BotFuses.cs', 'Super = super });', 'Super = false });', 'blast is a cross'),
     ('BotFuses.cs', 'if (w.SolidAt(to.X, to.Y)) return false;', '', 'where a monster blows up'),
+    ('BotLives.cs', 'return left > 1;', 'return true;', 'never the last one'),
+    ('BotLives.cs', 'if (!may) return false;', '', 'before the game allows it'),
     ('BotFuses.cs', 't < f.Safe || ', '', 'on who it touches, once it can'),
     ('BotFuses.cs', 'Math.Clamp(d, -turn, turn)', '0f', 'a missile turns toward'),
     ('BotFuses.cs', 'if (n < slides)', 'if (false)', 'a young missile slides'),
