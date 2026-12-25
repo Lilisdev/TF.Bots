@@ -43,5 +43,9 @@ static class DangerChecks
         check(near.ShotIn == BotDanger.None && both.ShotIn < BotDanger.None && both.Risk >= near.Risk, $"danger: the second enemy's shot counts ({both.ShotIn})");
         var one = BotDanger.Of(w, At(140), true, At(200), arrow); var same = BotDanger.OfAll(w, At(140), new[] { At(200) }, kinds, arrow);
         check(one.Equals(same), "danger: one enemy, the same answer as before");
+        // The nearest one in a straight line is behind a wall: 150 frames away. The other is there in 20.
+        int rival = BotRace.Rival(true, 60, 80f, new[] { 150, 20 }, new[] { 50f, 60f });
+        check(rival == 1, "race: the enemy that gets there first counts, not the nearest");
+        check(BotRace.Rival(true, 60, 80f, new[] { 20, 150 }, new[] { 60f, 50f }) == 0 && BotRace.Rival(true, 60, 80f, default, default) == -1, "race: in any order, and none without an enemy");
     }
 }

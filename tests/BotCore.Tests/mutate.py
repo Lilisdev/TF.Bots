@@ -42,6 +42,7 @@ MUTANTS = [
     ('BotTriggers.cs', ' && BotBlast.Kills(w, blast, next, false, a.Ducking)', '', 'already leaving'),
     ('BotDanger.cs', 'w.T = t;\n                // A seeking', '// A seeking', 'for the second arrow too'),
     ('BotDanger.cs', '        w.T = t + 1;\n    }', '    }', 'carries the archer over'),
+    ('BotRace.cs', 'if (first < least)', 'if (rival < 0)', 'race: the enemy that gets there first'),
     ('BotDanger.cs', '>= 0) a.Pos += carried;', '>= 0) { }', 'carries the archer over'),
     ('BotDanger.cs', 'd.ShotIn = Math.Min(d.ShotIn, o.ShotIn); ', '', 'second enemy'),
     ('NeuralGuard.cs', 'if (best >= H) return false;', 'return false;', 'SYNAPSE among moving balls'),
