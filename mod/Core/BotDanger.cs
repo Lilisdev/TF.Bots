@@ -7,8 +7,8 @@ namespace TF.Bots.Core;
 
 /// <summary>Shared analysis, for any bot and any archer (user, 22/12: "savoir si on est en danger ou si
 /// l'adversaire est en danger aussi"): what can kill this archer in the next <see cref="Look"/> frames,
-/// from the arrows in flight, one enemy and the miasma. It decides nothing. Tiles only (no moving
-/// blocks). Special arrows fly by BotSpecials' rules, bombs blast (dodging does not save), brambles hurt.</summary>
+/// from the arrows in flight, its enemies, the miasma and the moving blocks (foreseen <see cref="BotBoxes.Horizon"/> frames, then still).
+/// It decides nothing. Special arrows fly by BotSpecials' rules, bombs blast (dodging does not save), brambles hurt.</summary>
 internal struct BotDanger
 {
     internal const int Look = 45, None = 999;
@@ -24,6 +24,8 @@ internal struct BotDanger
     public int StompIn;
     /// <summary>Frames until the miasma kills it if it lets go of the buttons (None: it does not).</summary>
     public int MiasmaIn;
+    /// <summary>Frames until a moving block crushes it if it lets go of the buttons (None: none does). Not in <see cref="Risk"/>, fitted without blocks.</summary>
+    public int CrushIn;
     /// <summary>It cannot dodge now.</summary>
     public bool NoDodge;
     /// <summary>All of it as one number: the chance (0..1) that this archer dies within 60 frames. Weights
@@ -40,6 +42,29 @@ internal struct BotDanger
         public bool Stuck;
     }
 
+    /// <summary><see cref="Of"/> with every enemy: the soonest of each danger; the shots cover what the enemy that covers most does; the
+    /// risk is that of the worst enemy, which is at most what all of them make (fitted with one enemy, never with more).</summary>
+    internal static BotDanger OfAll(BotWorld w, in SimArcher archer, ReadOnlySpan<SimArcher> foes, ReadOnlySpan<ArrowKind> foeShots, ReadOnlySpan<Arrow> arrows, ReadOnlySpan<Vector2> brambles = default)
+    {
+        if (foes.Length == 0) return Of(w, archer, false, default, arrows, brambles);
+        var d = Of(w, archer, true, foes[0], arrows, brambles, foeShots[0]);
+        for (int k = 1; k < foes.Length; k++)
+        {
+            var o = Of(w, archer, true, foes[k], arrows, brambles, foeShots[k]);
+            d.ShotIn = Math.Min(d.ShotIn, o.ShotIn); d.StompIn = Math.Min(d.StompIn, o.StompIn);
+            d.ShotCovers = Math.Max(d.ShotCovers, o.ShotCovers); d.Risk = Math.Max(d.Risk, o.Risk);
+        }
+        return d;
+    }
+
+    /// <summary>A moving block the archer stands on takes it along; the box queries then answer for where the blocks will be.</summary>
+    static void Ride(BotWorld w, ref SimArcher a, int t)
+    {
+        if (!w.HasMovers) return;
+        if (t < BotBoxes.Horizon - 1 && w.RiddenBy(a.Pos.X - 4f, a.Pos.X + 4f, a.Pos.Y + 8f, t, out var carried) >= 0) a.Pos += carried;
+        w.T = t + 1;
+    }
+
     static readonly BotMacro[] Reactions =
     {
         new(BotMacro.Kind.Idle), new(BotMacro.Kind.Walk, -1), new(BotMacro.Kind.Walk, 1), new(BotMacro.Kind.JumpHeld, 0), new(BotMacro.Kind.JumpHeld, -1),
@@ -52,12 +77,18 @@ internal struct BotDanger
     /// name="foeShot"/>: the kind the enemy shoots next.</summary>
     internal static BotDanger Of(BotWorld w, in SimArcher archer, bool hasFoe, in SimArcher foe, ReadOnlySpan<Arrow> arrows, ReadOnlySpan<Vector2> brambles = default, ArrowKind foeShot = ArrowKind.Normal)
     {
-        var d = new BotDanger { ArrowIn = None, ShotIn = None, StompIn = None, MiasmaIn = None, NoDodge = archer.DodgeCooldown };
+        var d = new BotDanger { ArrowIn = None, ShotIn = None, StompIn = None, MiasmaIn = None, CrushIn = None, NoDodge = archer.DodgeCooldown };
+        int keep = w.T;
         // This archer under each reaction, played only as far as something can reach it.
         Span<Vector2> pos = stackalloc Vector2[ReactionCount * Look]; Span<bool> dodging = stackalloc bool[ReactionCount * Look], ducking = stackalloc bool[ReactionCount * Look];
         Span<float> vy = stackalloc float[Look]; Span<SimArcher> at = stackalloc SimArcher[ReactionCount]; Span<int> done = stackalloc int[ReactionCount];
         var me = new Futures(w, archer, pos, dodging, ducking, vy, at, done);
         for (int t = 0; t < Look && w.HasMiasma; t++) { me.Play(0, t); if (!dodging[t] && w.InMiasma(pos[t].X, t)) { d.MiasmaIn = t + 1; break; } }
+        for (int t = 0; t < BotBoxes.Horizon - 1 && w.HasMovers; t++)
+        {
+            me.Play(0, t); var p = pos[t];
+            if (w.MoverBox(p.X - 3f, p.Y - 5f, p.X + 3f, p.Y + 7f, t + 1)) { d.CrushIn = t + 1; break; }
+        }
         Span<bool> dead = stackalloc bool[ReactionCount];
         foreach (var arrow in arrows)
             Fly(w, arrow, ref me, dead, ref d.ArrowIn);
@@ -74,7 +105,7 @@ internal struct BotDanger
                     break;
                 }
         foreach (bool x in dead) if (x) d.Trapped++;
-        if (!hasFoe) { d.Risk = RiskOf(d, archer, false, foe); return d; }
+        if (!hasFoe) { w.T = keep; d.Risk = RiskOf(d, archer, false, foe); return d; }
         if (foe.Arrows > 0 && !foe.Dodging && !foe.Ledge)
         {
             dead.Clear();
@@ -88,10 +119,11 @@ internal struct BotDanger
         var f = foe; f.Walls = true;
         for (int t = 0; t < Look && d.StompIn == None; t++)
         {
-            me.Play(0, t);
+            me.Play(0, t); Ride(w, ref f, t);
             BotSim.Step(w, ref f, new SimInput { MoveX = Math.Abs(f.Speed.X) > 0.5f ? Math.Sign(f.Speed.X) : 0 }, out _);
             if (!dodging[t] && !f.Dodging && BotSim.Stomps(f.Pos, f.Speed.Y, pos[t], vy[t])) d.StompIn = t + 1;
         }
+        w.T = keep;
         d.Risk = RiskOf(d, archer, true, foe);
         return d;
     }
@@ -117,6 +149,7 @@ internal struct BotDanger
             int t = done[r]++, k = r * Look + t; ref var a = ref at[r];
             var i = Reactions[r].Input(t); var last = t > 0 ? Reactions[r].Input(t - 1) : default;
             i.JumpPressed = i.Jump && !last.Jump; i.DodgePressed = i.DodgeCheck && !last.DodgeCheck;
+            Ride(w, ref a, t);
             BotSim.Step(w, ref a, i, out _);
             Pos[k] = a.Pos; Dodging[k] = a.Dodging; Ducking[k] = a.Ducking;
             if (r == 0) vy[t] = a.Speed.Y;
@@ -129,6 +162,8 @@ internal struct BotDanger
         {
             while (done[r] <= t)
             {
+                // A block may take it further than its own speed: no short cut.
+                if (w.HasMovers) { Next(r); continue; }
                 // Sideways 2 px a frame (a wall jump), up or down 3.5, or its speed if thrown faster; a dodge adds
                 // 7.7 px a frame at most, 52 in all as it slows by 0.85; 10 px: a ledge grab's snap.
                 ref var a = ref at[r]; int n = t + 1 - done[r];
@@ -149,13 +184,14 @@ internal struct BotDanger
         Span<Vector2> pos = stackalloc Vector2[ReactionCount * Look]; Span<bool> dodging = stackalloc bool[ReactionCount * Look], ducking = stackalloc bool[ReactionCount * Look];
         Span<float> vy = stackalloc float[Look]; Span<SimArcher> at = stackalloc SimArcher[ReactionCount]; Span<int> done = stackalloc int[ReactionCount];
         var me = new Futures(w, target, pos, dodging, ducking, vy, at, done);
-        Span<bool> dead = stackalloc bool[ReactionCount]; bool bomb = kind is ArrowKind.Bomb or ArrowKind.SuperBomb;
+        Span<bool> dead = stackalloc bool[ReactionCount]; bool bomb = kind is ArrowKind.Bomb or ArrowKind.SuperBomb; int keep = w.T;
         for (int k = 0; k < BotMacro.Eight.Length; k++)
         {
             var dir = Vector2.Normalize(new Vector2(BotMacro.Eight[k].dx, BotMacro.Eight[k].dy)); int idle = None; dead.Clear();
             Fly(w, new Arrow { Pos = shooter.Pos, Speed = BotSpecials.ShotSpeed(kind, dir), Counter = 25f, Kind = kind, Fuse = bomb ? BotBlast.BombFuse : -1 }, ref me, dead, ref idle);
             hitIn[k] = idle; covers[k] = 0; foreach (bool x in dead) if (x) covers[k]++;
         }
+        w.T = keep;
     }
 
     static float RiskOf(in BotDanger d, in SimArcher me, bool hasFoe, in SimArcher foe)
@@ -188,6 +224,7 @@ internal struct BotDanger
             if (flying)
             {
                 if (seeks) me.Play(0, t);
+                w.T = t;
                 // A seeking arrow is flown toward the archer where the first reaction leaves it.
                 flying = BotSpecials.Fly(w, arrow.Kind, ref p, ref s, ref c, ref bounces, ref drill, t + 1, seeks ? me.Pos.Slice(t, 1) : default, ref turn);
                 if (!flying && arrow.Kind == ArrowKind.Bramble) bramble = t + BotSpecials.BrambleDelay;
@@ -195,12 +232,14 @@ internal struct BotDanger
             bool blast = arrow.Fuse >= 0 && t == arrow.Fuse, super = arrow.Kind == ArrowKind.SuperBomb;
             if (!flying && bramble < 0 && arrow.Fuse < 0) return;
             if (!blast && bramble < 0 && arrow.Spares) continue;
+            if (blast) w.T = t;
             var centre = blast ? BotBlast.Centre(w, p, s, BotBlast.GameBackPx) : default;
             for (int r = 0; r < ReactionCount; r++)
             {
                 // Already counted; the first one still tells how soon.
                 if (dead[r] && (r > 0 || t + 1 >= idle)) continue;
                 if (blast) me.Play(r, t); else if (!me.Near(r, t, p, bramble >= 0 ? BotSpecials.BrambleRadius + 1f : 5.1f, bramble >= 0 ? BotSpecials.BrambleRadius + 1f : 9.1f)) continue;
+                if (blast) w.T = t;
                 int k = r * Look + t; bool hit = blast && BotBlast.Kills(w, centre, me.Pos[k], super, me.Ducking[k]);
                 if (!hit && !me.Dodging[k])
                     hit = flying && !arrow.Spares && BotSim.ArrowHits(me.Pos[k], p, me.Ducking[k])

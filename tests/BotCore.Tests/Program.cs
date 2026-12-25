@@ -44,7 +44,7 @@ static class Program
             var wrong = AnyMap.Run(int.Parse(args[1]), 100000); wrong.AddRange(AnyMap.Neural(int.Parse(args[1]), 100000)); wrong.AddRange(AnyMap.Nova(int.Parse(args[1]) / 10, 100000)); foreach (var l in wrong) Console.WriteLine(l);
             Console.WriteLine($"{wrong.Count} failures"); return wrong.Count == 0 ? 0 : 1;
         }
-        Blocks(); Motions(); Dangers(); Floors(); Rafts(); Choices(); Unknown();
+        Blocks(); Motions(); Dangers(); Floors(); Rafts(); Choices(); Unknown(); DangerChecks.Run(Check);
         Console.WriteLine($"{checks - failures}/{checks} checks passed");
         return failures == 0 ? 0 : 1;
     }

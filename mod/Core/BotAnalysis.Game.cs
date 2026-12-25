@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using Monocle;
 using TowerFall;
@@ -12,6 +13,8 @@ namespace TF.Bots;
 public readonly record struct ArcherDanger(float Risk, int ArrowIn, int ShotIn, int StompIn, int MiasmaIn, int TrappedReactions, bool CanDodge)
 {
     public const int Never = BotDanger.None;
+    /// <summary>Frames until a moving block crushes it if it lets go of the buttons. Not counted in Risk.</summary>
+    public int CrushIn { get; init; } = Never;
 }
 
 /// <summary>One of the eight shots an archer could release now at another. HitIn: frames until it hits a target
@@ -84,7 +87,7 @@ public static class BotAnalysis
         for (int i = 0; i < dangers.Length; i++) dangers[i].frame = int.MinValue / 2;
     }
 
-    /// <summary>What threatens this archer now, from the arrows, the nearest enemy and the miasma.
+    /// <summary>What threatens this archer now, from the arrows, every enemy, the miasma and the moving blocks.
     /// <paramref name="maxAge"/>: an answer up to that many frames old will do (it is the costly analysis: with
     /// 3, an archer is worked out one frame in four), at a price: 10 frames old it is clearly less right (docs/analyses.md).</summary>
     public static ArcherDanger Danger(Level l, Player archer, int maxAge = 0)
@@ -93,7 +96,8 @@ public static class BotAnalysis
         int now = Now(l), who = archer.PlayerIndex & 7;
         int old = now - dangers[who].frame;
         if (old >= 0 && old <= maxAge) return dangers[who].danger;
-        var world = BotWorld.For(l); var foe = Nearest(l, archer);
+        var world = BotWorld.For(l); var foes = new List<SimArcher>(); var shots = new List<ArrowKind>();
+        foreach (var e in l[GameTags.Player]) if (e is Player p && p != archer && !p.Dead && archer.IsEnemy(p)) { foes.Add(BotSearch.SnapshotFull(p)); shots.Add(BotSearch.NextShotKind(p)); }
         var arrows = new List<BotDanger.Arrow>();
         foreach (var e in l[GameTags.Arrow])
         {
@@ -104,9 +108,8 @@ public static class BotAnalysis
         }
         var brambles = new List<Vector2>();
         foreach (var e in l[GameTags.PlayerCollider]) if (e is Brambles b && b.Collidable) brambles.Add(b.Position);
-        var r = BotDanger.Of(world, BotSearch.SnapshotFull(archer), foe != null, foe != null ? BotSearch.SnapshotFull(foe) : default,
-            System.Runtime.InteropServices.CollectionsMarshal.AsSpan(arrows), System.Runtime.InteropServices.CollectionsMarshal.AsSpan(brambles), foe != null ? BotSearch.NextShotKind(foe) : ArrowKind.Normal);
-        dangers[who] = (now, new ArcherDanger(r.Risk, r.ArrowIn, r.ShotIn, r.StompIn, r.MiasmaIn, r.Trapped, !r.NoDodge));
+        var r = BotDanger.OfAll(world, BotSearch.SnapshotFull(archer), CollectionsMarshal.AsSpan(foes), CollectionsMarshal.AsSpan(shots), CollectionsMarshal.AsSpan(arrows), CollectionsMarshal.AsSpan(brambles));
+        dangers[who] = (now, new ArcherDanger(r.Risk, r.ArrowIn, r.ShotIn, r.StompIn, r.MiasmaIn, r.Trapped, !r.NoDodge) { CrushIn = r.CrushIn });
         return dangers[who].danger;
     }
 

@@ -5,7 +5,7 @@ Call it from `IBotBrain.Decide`. No shipped bot uses it yet.
 
 | Call | Answer |
 |---|---|
-| `Danger(level, archer, maxAge)` | `Risk`, the chance of dying within 60 frames, and the frames before an arrow, a possible shot, a stomp or the miasma |
+| `Danger(level, archer, maxAge)` | `Risk`, the chance of dying within 60 frames, and the frames before an arrow, a possible shot, a stomp, the miasma or a moving block that crushes (`CrushIn`) |
 | `Routes(level, archer, out age)` | the fastest way found to each closed chest and arrow on the ground, with the buttons that start it |
 | `Chances(level, archer, out age)` | for each of those items: the chance that the archer takes it within two seconds, and that it gets it before its nearest enemy |
 | `Shots(level, shooter, target)` | the eight shots: does each hit, and how many of nine reactions it kills |
@@ -27,8 +27,9 @@ Measured on recorded human 1v1 matches, never on a bot's wins.
 
 - `Chances` says what humans do from there, wanting the item or not. It is not the success rate of a bot that decides to go.
 - `Chances` has not been run in the game yet.
-- Fitted and checked with two archers only. With more, `Danger` looks at the nearest enemy.
-- Moving blocks are not seen.
+- Fitted and checked with two archers only. With more, `Danger` looks at every enemy and gives the risk of the worst one: how right that is was not measured. `Chances` looks at the nearest enemy only.
+- `Danger` and `Shots` follow the moving blocks (32 frames ahead, then still). `Risk` was fitted without them, so `CrushIn` is given apart and not counted in it. `Routes` and `Chances` do not see them.
+- Both changes are checked without the game only. On 20,000 drawn moments with one enemy and no moving block, the answers are the same as before.
 - `Routes` is worked out over several frames. On a level not seen before, the full tables take 596 slices of work on the median level, one slice per game frame (about 10 s at 60 frames a second), and 1,943 on the slowest; this is counted outside the game, not timed again since the right half is read from the left one. Until then only ways of about a second are found, and a third of the items humans took are called out of reach.
 - Mean cost in interpreted .NET on a busy server (one match), per archer and call: `Danger` 0.7 ms, `Routes` 0.9 ms, `Shots` 0.7 ms, `Facts` 0.04 ms. The slowest single calls took 15, 21, 4 and 0.4 ms. No phone was measured.
 - `Danger` can return an earlier answer (`maxAge`), but it ages fast: 10 frames old, its AUC falls from 0.779 to 0.717. Shorter ages were not measured. The default is a fresh answer.
