@@ -89,6 +89,10 @@ def dies_with_us():
     ctypes.CDLL(None).prctl(1, signal.SIGKILL)
 
 
+# A game that repeats itself for ever filled the disk with 1 GB, and reading it back got this tool killed (25/12/2026).
+MOST_LOG = 50 << 20
+
+
 def run_game(args, game, launcher, log, seconds, extra=None, end='[e2e] exit', display=91, silence=None):
     """One game start; returns the log text. Kills the game and the display at the end."""
     # The software renderer's drivers come from the toolchain, for the game and for the display.
@@ -133,6 +137,9 @@ def run_game(args, game, launcher, log, seconds, extra=None, end='[e2e] exit', d
                 elif silence and time.time() - since > silence:
                     out.write(f'\n[harness] nothing said for {silence} s: stopped\n')
                     break
+                if size > MOST_LOG:
+                    text = Path(log).read_text(errors='replace')[-600:]
+                    raise SystemExit('ERROR: the game repeats itself for ever, the last lines:\n' + text)
                 if end in Path(log).read_text(errors='replace'):
                     time.sleep(3)
                     break
