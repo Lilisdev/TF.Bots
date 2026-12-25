@@ -488,7 +488,15 @@ public sealed class BotInput : PlayerInput
         if (!me.Arrows.HasArrows && Near(me.Position, s.Arrows.FindAll(a => a.Pickup).ConvertAll(a => a.E.Pos)) is Vector2 pick) return pick;
         var foes = new List<Vector2>(); foreach (var e in Enemies(level, me)) foes.Add(e.pos);
         var foe = Near(me.Position, foes); var things = new List<Vector2>(s.Chests); things.AddRange(s.Pickups);
-        if (Near(me.Position, things) is Vector2 loot && (foe == null || ArrowPath.Distance(me.Position, foe.Value) > 100f)) return loot;
+        var nearest = Near(me.Position, things);
+        // The chests as it sees them, late too: the same choice as in Goal.
+        if (BotStrategy.Contest && foe is Vector2 rival && s.Chests.Count > 1 && nearest is Vector2 n && s.Chests.Contains(n))
+        {
+            var at = s.Chests.ToArray(); var all = new bool[at.Length]; Array.Fill(all, true);
+            int which = BotStrategy.Contested(BotPaths.For(level).Info, me.Position, rival, at, all, at.Length);
+            if (which >= 0) nearest = at[which];
+        }
+        if (nearest is Vector2 loot && (foe == null || ArrowPath.Distance(me.Position, foe.Value) > 100f)) return loot;
         return foe ?? new Vector2(160f, me.Y);
     }
 
