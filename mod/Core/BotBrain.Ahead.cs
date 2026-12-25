@@ -36,6 +36,11 @@ internal sealed partial class BotBrain
 
     internal Func<Action, IBotWork> Worker = run => new BotWork(run);
     IBotWork? work;
+    /// <summary>The warm-up's own search (BotBrain.Warm), while <see cref="warming"/>: what a search remembers from one plan
+    /// to the next (its strategy, its taunt) stays the real one's.</summary>
+    BotSearch? spare; bool warming;
+    /// <summary>The real search is in use by another thread; a warm-up's plan leaves it free.</summary>
+    internal bool SearchBusy => Busy && !warming;
     uint seed; int seat;
     (bool jump, bool dodge, BotMacro? running, int clock, BotMacro? goTo) asked;
     long askedAt; double wokeMs;
@@ -47,7 +52,7 @@ internal sealed partial class BotBrain
         // The clock is only measured for the log line; it never changes a decision.
         wokeMs = Ms(askedAt);
         watch.Restart();
-        search.Run(asked.jump, asked.dodge, asked.running, asked.clock, asked.goTo);
+        (spare ?? search).Run(asked.jump, asked.dodge, asked.running, asked.clock, asked.goTo);
         watch.Stop();
     }
 

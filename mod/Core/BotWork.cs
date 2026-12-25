@@ -9,7 +9,8 @@ namespace TF.Bots.Core;
 /// same plan, bit for bit, as on the game's thread: nothing depends on how long it took.
 /// TFBOTS_PREVIEW=botsync: started at the same moment on the game's own thread. botold: when the archer moves, as before 25/12.
 /// botcheck: made twice and compared. botahead: asked for in advance, the game never waits (BotBrain.Ahead.cs).
-/// botslow: one plan in ten takes 60 ms more, as a slow device's worst ones.</summary>
+/// botslow: one plan in ten takes 60 ms more, as a slow device's worst ones. botcold: nothing made ready while the archers
+/// are frozen (to compare: the decisions are the same either way).</summary>
 internal sealed class BotWork : IBotWork
 {
     static readonly string preview = Environment.GetEnvironmentVariable("TFBOTS_PREVIEW") ?? "";
@@ -17,6 +18,7 @@ internal sealed class BotWork : IBotWork
     /// <summary>TFBOTS_PREVIEW=botbudget, off by default: a slow device plans less often (BotBrain.Spare). It changes what the bot does.</summary>
     internal static readonly bool Budget = preview.Contains("botbudget");
     internal static readonly int Lead = BotBrain.LeadOf(preview);
+    internal static readonly bool Cold = preview.Contains("botcold");
     static readonly bool slow = preview.Contains("botslow");
     int made;
     static bool threads = !preview.Contains("botsync");
