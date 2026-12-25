@@ -246,7 +246,7 @@ def bodies(args):
     raise SystemExit(0 if ok else 1)
 
 
-RULES = ['NoDodging', 'CursedDodges', 'CursedBows', 'SuperDodging', 'SlipperyFloors', 'NoSlipping', 'Encumbrance', 'DoubleJumping', 'SuperSeekingArrows']
+RULES = ['NoDodging', 'CursedDodges', 'CursedBows', 'SuperDodging', 'SlipperyFloors', 'NoSlipping', 'Encumbrance', 'DoubleJumping', 'SuperSeekingArrows', 'ClumsyArchers']
 
 
 def variants(args):

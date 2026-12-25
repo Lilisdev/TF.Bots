@@ -50,8 +50,8 @@ internal struct SimArcher
     public bool Boots, Wings;
     public float Flap;
     /// <summary>The match's rules for this archer (variants): it may not dodge (its cooldown never ends), its dodge goes further, its
-    /// arrows weigh; every floor slips (1) or none does (-1).</summary>
-    public bool NoDodge, FarDodge, Heavy;
+    /// arrows weigh, a dodge drops one; every floor slips (1) or none does (-1).</summary>
+    public bool NoDodge, FarDodge, Heavy, Clumsy;
     public sbyte Floors;
     /// <summary>The second jump in the air (a variant): 0 not in this match, 1 used, 2 ready.</summary>
     public byte AirJump;
@@ -378,6 +378,7 @@ internal static class BotSim
         a.Dodging = true; a.DodgeEnd = DodgeTime; a.DodgeStall = DodgeStallTime;
         if (a.OnGround) a.Grace = DodgeGrace;
         a.Speed = input.Aim == Vector2.Zero ? new Vector2(a.Facing * DodgeSpeed, 0f) : EightWay(input.Aim) * DodgeSpeed;
+        if (a.Clumsy && a.Arrows > 0) a.Arrows--;
         if (a.FarDodge) a.Speed *= FarMult; else if (a.Sliding) a.Speed *= SlideMult;
         if (mud) a.Speed *= MudDodge;
         a.CanVarJump = false; a.DodgeCooldown = true; a.CooldownLeft = 0; a.Aiming = false;
