@@ -5,8 +5,8 @@ game's code (decompiled, the constants of Spikeball, Icicle, Orb, Lava and Playe
 Counts: the 192 Versus levels of the game (Dark World included), things / levels that have some.
 
 "Search": ORACLE, its styles and every `tfbots.search` file. NOVA: ebe1kenobi's brain. SYNAPSE (a policy network) and ECHO look through
-inputs fixed when they were trained: they have no input for a danger, only the blocks below. SYNAPSE is stopped short of one
-(`NeuralGuard`, below); ECHO still sees none.
+inputs fixed when they were trained: they have no input for a danger, only the blocks below. Both are stopped short of one
+(`NeuralGuard`, below).
 
 | In the level | Count | What it does | Search before | Search now | NOVA now |
 |---|---|---|---|---|---|
@@ -45,7 +45,8 @@ Reaction time: blocks and dangers are read as they are now, as blocks always wer
   next saves the archer, the choice it likes best among those that live is played instead. SHOOT is never touched; without a danger
   coming, the buttons are the network's. At most about 4,000 simulated frames a decision, one decision every 4 frames.
   In the model only, 300 drawn rooms of 10 s with three balls (`dotnet run --project tests/BotCore.Tests -- guard 300 500000`):
-  31 deaths instead of 222; with buttons 6 frames late, 33 instead of 214. Enemy arrows are not in that test. Not run in the game.
+  31 deaths instead of 222; with buttons 6 frames late, 33 instead of 214. Enemy arrows are not in that test. Those numbers are SYNAPSE's: ECHO needs the game, only its
+  aim and its held dodge are checked. Not run in the game.
 
 ## Checks
 

@@ -35,6 +35,8 @@ MUTANTS = [
     ('BotPaths.cs', 'for (int k = 0; k < H; k++)\n        {\n            int yy = y + k;', 'for (int k = 0; k < H; k++)\n        {\n            int yy = y + k; if (yy > 40) throw new System.InvalidOperationException("no floor");', 'travel times are made'),
     ('NeuralBrain.cs', 'if (FoeCount < MaxFoes) Foes', 'Foes', 'the policy network gives buttons'),
     ('Nova.cs', 'world.Enemies.Count > 0 ? Nearest(state, world.Enemies) : new Vector2(state.X, state.Y)', 'Nearest(state, world.Enemies)', 'NOVA gives buttons'),
+    ('NeuralGuard.cs', 'hands.Aim is { } aim) i.Aim = aim;', 'hands.Aim is { } aim) i.Aim = -aim;', 'goes where it aims'),
+    ('NeuralGuard.cs', 'own < hands.Held || ', '', 'still held is not a new dodge'),
     ('NeuralGuard.cs', 'if (best >= H) return false;', 'return false;', 'SYNAPSE among moving balls'),
     ('NeuralGuard.cs', 'if (lives <= best) continue;', 'if (lives >= best) continue;', 'SYNAPSE among moving balls'),
     ('NeuralGuard.cs', 'if (NeuralMask.Masked(mask, 2, c[2]) || NeuralMask.Masked(mask, 4, c[4])) continue;', '', 'a masked button stays unpressed'),

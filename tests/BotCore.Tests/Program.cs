@@ -113,6 +113,18 @@ static class Program
         Check(ball.changed && ball.c[3] == 1, "the guard: a ball about to arrive changes the move, never the shot");
         Check(!Ask(HazardKind.Deadly, 0, 0, 112).changed, "the guard: silent while the next decision can still save the archer");
         Check(!Ask(HazardKind.Deadly, 1, 0).changed, "the guard: a danger that spares this seat changes nothing");
+        // ECHO's hands: an aim of its own, a dodge held ten frames, an earlier dodge still held.
+        (bool changed, int[] c) Echo(Vector2 aim, int dodge, int held)
+        {
+            var h = new BotHazards(); var s = new NeuralScene { World = w, Me = Standing(140), Hazards = h, Seat = 0, PrevDodge = held > 0 };
+            BotMotion.Constant(new Vector2(128, 222), Vector2.Zero, p); h.Add(HazardKind.Explosive, p, -7f, -7f, 7f, 7f);
+            int[] c = { 1, 1, 0, 0, dodge }; return (NeuralGuard.Apply(s, c, logits, 0, 2, aim, 10, held), c);
+        }
+        Check(Echo(new Vector2(-1, 0), 1, 0).changed && !Echo(new Vector2(1, 0), 1, 0).changed, "the guard: ECHO's dodge goes where it aims, into the danger or away from it");
+        var busy = new BotHazards();
+        int[] Press(int held) { int[] c = { 1, 1, 0, 0, 0 }; var only = new float[12]; only[11] = 9f; NeuralGuard.Apply(new NeuralScene { World = w, Me = Standing(140), Hazards = busy, Seat = 0, PrevDodge = held > 0 }, c, only, 0, 2, Vector2.Zero, 10, held); return c; }
+        BotMotion.Constant(new Vector2(118, 222), new Vector2(4f, 0f), p); busy.Add(HazardKind.Deadly, p, -7f, -7f, 7f, 7f);
+        Check(Press(0)[0] == 1 && Press(10)[0] == 2, "the guard: a dodge button still held is not a new dodge: it runs at once, instead of waiting to dodge");
         int cap = NeuralGuard.MaxSteps, free, held; Ask(HazardKind.Deadly, 0, 0, 132); free = NeuralGuard.Steps;
         try { NeuralGuard.MaxSteps = 40; Ask(HazardKind.Deadly, 0, 0, 132); held = NeuralGuard.Steps; } finally { NeuralGuard.MaxSteps = cap; }
         Check(free > 40 + H && held <= 40 + H, $"the guard: its work stops at the cap ({held} frames for 40, {free} without)");

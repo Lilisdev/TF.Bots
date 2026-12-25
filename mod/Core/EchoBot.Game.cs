@@ -20,6 +20,9 @@ internal sealed class EchoBot : TF.Bots.IBotBrain
     readonly NeuralNet net;
     readonly float[][] act;
     readonly BotSight sight = new();
+    /// <summary>What NeuralGuard asks: the archer and the level's dangers, seen at once as the blocks are.</summary>
+    readonly NeuralScene scene = new();
+    readonly BotHazards dangers = new();
     readonly List<ValueArrow> arrows = new();
     readonly List<ValueHazard> bombs = new(), brambles = new();
     Random draw = new(1);
@@ -73,6 +76,9 @@ internal sealed class EchoBot : TF.Bots.IBotBrain
         arrows.Clear(); bombs.Clear(); brambles.Clear();
         var world = BotWorld.For(level);
         var mine = Archer(me);
+        dangers.Read(level, world, null);
+        scene.Clear(); scene.World = world; scene.Me = mine; scene.Hazards = dangers; scene.Seat = me.PlayerIndex;
+        scene.PrevJump = current.Jump; scene.PrevDodge = current.Dodge;
         SimArcher foe = default; ArrowKind foeNext = ArrowKind.Normal; Player? who = null; float near = float.MaxValue;
         Vector2 at = default, foeAt = default; float best = float.MaxValue, foeBest = float.MaxValue;
         void Lying(ArrowKind kind, Vector2 p, int fuse)
@@ -161,8 +167,9 @@ internal sealed class EchoBot : TF.Bots.IBotBrain
     {
         Span<int> c = stackalloc int[Heads.Length];
         for (int h = 0, o = 0; h < Heads.Length; o += Heads[h++]) c[h] = Draw(z.AsSpan(o, Heads[h]), draw.NextDouble());
-        var aim = Vector2.Zero;
+        var aim = Vector2.Zero;   // drawn above, whatever the guard says: its draws stay the same
         if (c[5] > 0) { double turn = (c[5] - 1) * Math.PI / 4; aim = new Vector2((float)Math.Cos(turn), (float)Math.Sin(turn)); }
+        if (NeuralGuard.Apply(scene, c, z, 0, Repeat, aim, DodgeHold, dodgeLeft) && c[4] == 1) aim = new Vector2(c[0] - 1, c[1] - 1);
         return new TF.Bots.BotButtons { MoveX = c[0] - 1, MoveY = c[1] - 1, Jump = c[2] == 1, Shoot = c[3] == 1, Dodge = c[4] == 1, Aim = aim };
     }
 
