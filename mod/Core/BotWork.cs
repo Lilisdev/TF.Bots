@@ -8,11 +8,15 @@ namespace TF.Bots.Core;
 /// game's update is over, it runs while the picture is drawn; the next update waits for what is left of it. The
 /// same plan, bit for bit, as on the game's thread: nothing depends on how long it took.
 /// ?preview=botsync: started at the same moment on the game's own thread. botold: when the archer moves, as before 25/12.
-/// botcheck: made twice and compared.</summary>
-internal sealed class BotWork
+/// botcheck: made twice and compared. botahead: asked for in advance, the game never waits (BotBrain.Ahead.cs).
+/// botslow: one plan in ten takes 60 ms more, as a slow device's worst ones.</summary>
+internal sealed class BotWork : IBotWork
 {
     static readonly string preview = Environment.GetEnvironmentVariable("HYPERFOLD_PREVIEW") ?? "";
     internal static readonly bool Checks = preview.Contains("botcheck"), Early = !preview.Contains("botold");
+    internal static readonly int Lead = BotBrain.LeadOf(preview);
+    static readonly bool slow = preview.Contains("botslow");
+    int made;
     static bool threads = !preview.Contains("botsync");
     /// <summary>Off for good once the device refused a thread.</summary>
     internal static bool Threads => threads;
@@ -26,7 +30,7 @@ internal sealed class BotWork
 
     internal BotWork(Action what) => this.what = what;
 
-    internal void Start()
+    public void Start()
     {
         failed = null;
         if (!threads) { what(); return; }
@@ -47,15 +51,15 @@ internal sealed class BotWork
             // A bot removed, or its match over: its thread ends, the next plan makes another.
             if (!go.Wait(IdleMs)) lock (gate) { if (!go.IsSet) { running = false; return; } }
             go.Reset();
-            try { what(); } catch (Exception e) { failed = e; }
+            try { if (slow && ++made % 10 == 0) Thread.Sleep(60); what(); } catch (Exception e) { failed = e; }
             done.Set();
         }
     }
 
-    internal bool Done => done.IsSet;
+    public bool Done => done.IsSet;
 
     /// <summary>Until the plan is over; how long that took, in milliseconds.</summary>
-    internal double Wait()
+    public double Wait()
     {
         double ms = 0;
         if (!done.IsSet) { long from = Stopwatch.GetTimestamp(); done.Wait(); ms = Stopwatch.GetElapsedTime(from).TotalMilliseconds; }
