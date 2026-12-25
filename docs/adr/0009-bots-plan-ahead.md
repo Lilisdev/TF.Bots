@@ -19,6 +19,7 @@ The brain produces a **plan**, not a single input:
 ## What exists
 Written for the search bots of TF.Bots, **off by default** (`TFBOTS_PREVIEW=botahead`; a digit gives the
 frames promised, 2 otherwise): `mod/Core/BotBrain.Ahead.cs`.
+`botahead2:ID` is one bot's alone, for a duel; with `botsync` each plan is then over at once, so the duel tells what deciding earlier costs, not what late plans do.
 - After each update the next frames' buttons are **promised**. A plan is asked for the frame after them, from the state they lead to.
 - The game only looks whether the plan is over. If not, the running move goes on 6 frames after its script (`hold_max`), then no button.
   Late plans, frames held and neutral frames are counted and logged once a second.

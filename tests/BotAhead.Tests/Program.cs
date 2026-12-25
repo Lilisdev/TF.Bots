@@ -112,6 +112,8 @@ static class Program
     {
         Check(new BotBrain().Lead < 0 && BotBrain.LeadOf("") < 0 && BotBrain.LeadOf("botcheck,botsync,chestrace") < 0, "off by default");
         Check(BotBrain.LeadOf("botahead") == BotBrain.DefaultLead && BotBrain.LeadOf("botslow,botahead3,x") == 3 && BotBrain.LeadOf("botahead0") == 0, "botahead sets it, a digit gives the lead");
+        string[] one = { "botahead3:duel.a", "x" }, both = { "botahead", "botahead4:duel.a" };
+        Check(BotBrain.LeadIn(one, "duel.a") == 3 && BotBrain.LeadIn(one, "duel.b") < 0 && BotBrain.LeadIn(both, "duel.a") == 4 && BotBrain.LeadIn(both, "duel.b") == BotBrain.DefaultLead, "botahead for one kind alone");
     }
 
     // A plan over at once and no frame promised: the brain that is waited for, button for button.

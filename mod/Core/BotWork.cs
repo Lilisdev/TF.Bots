@@ -17,11 +17,16 @@ internal sealed class BotWork : IBotWork
     internal static readonly bool Checks = preview.Contains("botcheck"), Early = !preview.Contains("botold");
     /// <summary>TFBOTS_PREVIEW=botbudget, off by default: a slow device plans less often (BotBrain.Spare). It changes what the bot does.</summary>
     internal static readonly bool Budget = preview.Contains("botbudget");
-    internal static readonly int Lead = BotBrain.LeadOf(preview);
+    static readonly string[] words = preview.Split(',');
+    internal static int LeadFor(string kindId) => BotBrain.LeadIn(words, kindId);
     internal static readonly bool Cold = preview.Contains("botcold");
     static readonly bool slow = preview.Contains("botslow");
     int made;
-    static bool threads = !preview.Contains("botsync");
+    static readonly bool sync = preview.Contains("botsync");
+    static bool threads = !sync;
+    /// <summary>Plans may be asked ahead (botahead): on another core, or in a trial with botsync, where each is over at once, as on a device
+    /// fast enough: a duel then tells what deciding earlier costs, not what late plans do.</summary>
+    internal static bool Leads => threads || sync;
     /// <summary>Off for good once the device refused a thread.</summary>
     internal static bool Threads => threads;
 

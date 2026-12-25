@@ -274,7 +274,7 @@ public sealed class BotInput : PlayerInput
         // botbudget sets it from the plans' own times (BotBrain.Spare).
         if (!BotWork.Budget) brain.ReplanEvery = BotBrain.ReplanFor(kind.Id);
         // Without another core a plan can only be made while the game waits: as before.
-        int lead = BotWork.Threads ? BotWork.Lead : -1;
+        int lead = BotWork.Leads ? BotWork.LeadFor(kind.Id) : -1;
         if (brain.Lead != lead) { brain.Drop(); brain.Lead = lead; }
         if (!TF.Bots.BotRegistry.IsSearch(kind))
         {
