@@ -12,8 +12,9 @@ namespace TF.Bots.Core;
 internal readonly struct BotMacro
 {
     /// <summary>JumpDodge, DodgeChain and HyperLong are the composite aerial macros (docs/bot.md,
-    /// "Aerial macros (11/12)"): only in <see cref="WithAerial"/>'s candidate sets, never in <see cref="All"/>.</summary>
-    public enum Kind : byte { Idle, Walk, JumpHeld, Hop, Drop, Dodge, Hyper, Shoot, JumpDodge, DodgeChain, HyperLong, WallJump, LedgeDrop }
+    /// "Aerial macros (11/12)"): only in <see cref="WithAerial"/>'s candidate sets, never in <see cref="All"/>. ShootOn: shoot from a
+    /// hyperdash and keep going (K: 0 left, 2 right; the aim held in the air keeps the speed), added by BotParams.Across.</summary>
+    public enum Kind : byte { Idle, Walk, JumpHeld, Hop, Drop, Dodge, Hyper, Shoot, JumpDodge, DodgeChain, HyperLong, WallJump, LedgeDrop, ShootOn }
 
     public readonly Kind What;
     public readonly sbyte Dx, Dy;
@@ -40,7 +41,7 @@ internal readonly struct BotMacro
         Kind.Idle => 6, Kind.Walk => 8, Kind.JumpHeld => 12, Kind.Hop => 8, Kind.Drop => 6,
         Kind.Dodge => 8, Kind.Hyper => 10, Kind.Shoot => 3,
         Kind.JumpDodge => K + 8, Kind.DodgeChain => ChainRedodge + ChainCancel + 1, Kind.HyperLong => HyperCancel + 13,
-        Kind.WallJump => WallJumpAt + 12, Kind.LedgeDrop => 4, _ => 6,
+        Kind.WallJump => WallJumpAt + 12, Kind.LedgeDrop => 4, Kind.ShootOn => 8, _ => 6,
     };
 
     Vector2 Dir => Dx == 0 && Dy == 0 ? Vector2.Zero : Vector2.Normalize(new Vector2(Dx, Dy));
@@ -107,6 +108,10 @@ internal readonly struct BotMacro
                 // Let go of a ledge (down) and fall (Idle lets go too, but Drop's jump would
                 // jump off it within the ledge's grace).
                 if (t < 2) i.MoveY = 1;
+                break;
+            case Kind.ShootOn:
+                i.MoveX = K - 1;
+                if (t <= 1) { i.Aim = Dir; i.Shoot = t == 0; }
                 break;
         }
         return i;

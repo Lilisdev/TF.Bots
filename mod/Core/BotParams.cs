@@ -129,12 +129,26 @@ internal sealed class BotParams
     [BotParamRange(0f, 2000f)] public float Hyper = 0f;
     /// <summary>Against each frame of the horizon where the archer hardly moves.</summary>
     [BotParamRange(0f, 100f)] public float Still = 0f;
-    /// <summary>For falling out of the bottom of the arena (back in at the top) over the horizon.</summary>
+    /// <summary>For falling out of the bottom of the arena (back in at the top) over the horizon; going back out of the top takes it back.</summary>
     [BotParamRange(0f, 2000f)] public float WrapDown = 0f;
     /// <summary>Per pixel: comes to the enemy until TauntNear px, then goes away until TauntFar px, and again.</summary>
     [BotParamRange(0f, 10f)] public float Taunt = 0f;
     [BotParamRange(10f, 100f)] public float TauntNear = 36f;
     [BotParamRange(40f, 200f)] public float TauntFar = 120f;
+    /// <summary>Styles of 24/12 (user: SLEDGE takes height or rushes through the bottom to jump on heads; SWIRL makes long
+    /// hyperdashes, shoots across them and shoots arrows down), all off by default. Per pixel over the nearest enemy, up to BotEval.HighPx.</summary>
+    [BotParamRange(0f, 3f)] public float High = 0f;
+    /// <summary>Not above the enemy: per pixel to the nearest place where the arena's bottom is open (back in at the top), up to BotEval.HolePx.</summary>
+    [BotParamRange(0f, 3f)] public float Hole = 0f;
+    /// <summary>Per pixel to an enemy without arrows: the time to go for its head.</summary>
+    [BotParamRange(0f, 3f)] public float Hunt = 0f;
+    /// <summary>Per pixel travelled sideways at a hyperdash's speed (over BotEval.HyperPx a frame) over the horizon.</summary>
+    [BotParamRange(0f, 10f)] public float HyperFar = 0f;
+    /// <summary>For a shot across the bot's own hyperdash that kills in some reply. Over 0 the search also tries the two shots
+    /// across it that keep it going (BotMacro.Kind.ShootOn).</summary>
+    [BotParamRange(0f, 600f)] public float Across = 0f;
+    /// <summary>For each enemy arrow the bot's own shot meets head on (both fall). Over 0 the search models these meetings.</summary>
+    [BotParamRange(0f, 600f)] public float Tink = 0f;
     /// <summary>The search ends its lines where nobody dies with the shipped value network
     /// (BotValueNet.Shipped, docs/bot.md, "NNUE leaf evaluation"), blended with BotEval. Not a
     /// trained weight (Bot.Arena's JSON holds floats only). On since 11/12 (61.5 % / 59.5 % against

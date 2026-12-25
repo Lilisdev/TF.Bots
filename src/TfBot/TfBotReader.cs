@@ -45,6 +45,7 @@ public static class TfBotReader
         ("StratPull", 0f, 6f), ("StratChest", 0f, 1f), ("StratArrow", 0f, 1f), ("StratCentre", 0f, 1f), ("StratTop", 0f, 1f), ("StratSurvive", 0f, 1f), ("StratAttack", 0f, 1f),
         ("NoShoot", 0f, 1f), ("Acrobat", 0f, 1f), ("Speed", 0f, 10f), ("HyperOnly", 0f, 1f), ("Hyper", 0f, 2000f), ("Still", 0f, 100f), ("WrapDown", 0f, 2000f),
         ("Taunt", 0f, 10f), ("TauntNear", 10f, 100f), ("TauntFar", 40f, 200f),
+        ("High", 0f, 3f), ("Hole", 0f, 3f), ("Hunt", 0f, 3f), ("HyperFar", 0f, 10f), ("Across", 0f, 600f), ("Tink", 0f, 600f),
     };
 
     /// <summary>The value network's input counts (layouts 1 and 2).</summary>

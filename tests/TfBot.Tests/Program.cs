@@ -464,7 +464,9 @@ static class Program
         Check(read.Select(f => f.Name).OrderBy(n => n, StringComparer.Ordinal).SequenceEqual(new[] { "BERSERK", "NOVA", "ORACLE", "SHIMMER", "SLEDGE", "SWIRL", "SYNAPSE", "WARDEN" }), "one bot per algorithm and style");
         Check(policies.Select(f => f.Name).SequenceEqual(new[] { "SYNAPSE" }), "one direct policy");
         Check(incremental.Select(f => f.Name).SequenceEqual(new[] { "SHIMMER" }), "one incremental evaluator");
-        Check(read.Where(f => f.Brain.Params.TryGetValue("NoShoot", out var n) && n >= 1f).Select(f => f.Name).OrderBy(n => n, StringComparer.Ordinal).SequenceEqual(new[] { "SLEDGE", "SWIRL" }), "the two bots that never shoot");
+        Check(read.Where(f => f.Brain.Params.TryGetValue("NoShoot", out var n) && n >= 1f).Select(f => f.Name).OrderBy(n => n, StringComparer.Ordinal).SequenceEqual(new[] { "SLEDGE" }), "one bot never shoots");
+        // User, 24/12: SWIRL makes long hyperdashes, shoots across them and shoots arrows down to defend itself.
+        Check(read.Single(f => f.Name == "SWIRL").Brain.Params is var w && w.GetValueOrDefault("HyperFar") > 0 && w.GetValueOrDefault("Across") > 0 && w.GetValueOrDefault("Tink") > 0, "SWIRL's own ways");
         var nova = read.Find(f => f.Id == "lili.nova");
         Check(nova is { Name: "NOVA", ReactionMs: 0, Modes: TfBotModes.Versus, License: null } && nova.Brain.Kind == TfBotReader.NovaKind
             && nova.Author == "ebe1kenobi" && nova.Description!.Contains("tf-mod-fortrise-ai-nova"), "NOVA: its author named, no licence claimed, 0 ms, Versus");

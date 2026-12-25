@@ -54,6 +54,9 @@ internal sealed class BotRun
     /// <summary>Encased in a prism (ModelsSpecials with Prism) over frames FrozenFrom..FrozenTo - 1:
     /// frozen, out of the arrows' and stomps' reach (FrozenFrom H: never).</summary>
     public int FrozenFrom, FrozenTo;
+    /// <summary>Enemy arrows its own shot met (BotParams.Tink), and whether that shot left across its hyperdash (BotParams.Across).</summary>
+    public int Tinks;
+    public bool Across;
     public bool Frozen(int t) => t >= FrozenFrom && t < FrozenTo;
 }
 
@@ -422,6 +425,17 @@ internal sealed partial class BotSearch
         else if (P.LeafNet && !Legacy) { leaf = BotValueNet.Shipped; leafWeight = BotValueNet.ShippedWeight; leafScale = BotValueNet.ShippedScale; }
         else leaf = null;
         ctx = new BotEval.Context { P = P, WrapsX = !Legacy && world.WrapsX, World = miasma ? world : null, OtherFoes = Math.Max(0, foeCount - 1), Hurry = Hurry };
+        if (P.Hole > 0f && foeCount > 0)
+        {
+            ctx.Below = BotWorld.Delta(foeStart[0].Pos.Y - meStart.Pos.Y, BotWorld.Height) < AbovePx;
+            ctx.Holes = holes;
+            // Open at the bottom and right under it at the top: 10 px columns.
+            for (int c = 0; c < BotWorld.W; c++)
+            {
+                float x = c * 10f + 5f;
+                if (!world.SolidAt(x, BotWorld.Height - 5f) && !world.SolidAt(x, 5f)) holes[ctx.HoleCount++] = x;
+            }
+        }
         if (P.Taunt > 0f && foeCount > 0)
         {
             float gap = ArrowPath.Distance(meStart.Pos, foeStart[0].Pos);
@@ -441,6 +455,14 @@ internal sealed partial class BotSearch
         // The navigation's step next (scored before a budget cut-off), then the fixed order.
         bool navFirst = !Legacy && goTo is BotMacro nav && (nav.What != BotMacro.Kind.Shoot || shoots);
         if (navFirst) AddCand(goTo!.Value, 0);
+        // In a hyperdash: the two shots across it that keep it going (first: a budget cut-off must not drop them).
+        if (P.Across > 0f && shoots && InHyper(meStart))
+        {
+            int k = meStart.Speed.X > 0f ? 2 : 0;
+            var (ax, ay) = AcrossOf(meStart.Speed);
+            AddCand(new BotMacro(BotMacro.Kind.ShootOn, ax, ay, k), 0);
+            AddCand(new BotMacro(BotMacro.Kind.ShootOn, -ax, -ay, k), 0);
+        }
         foreach (var m in Macros)
             if ((m.What != BotMacro.Kind.Shoot || shoots) && !(navFirst && Same(m, goTo!.Value))) AddCand(m, 0);
 
@@ -516,7 +538,7 @@ internal sealed partial class BotSearch
                 Interact(run, others[f], ref meDie, out _, ref baseScore);
             othersStamp[c] = planStamp; othersDie[c] = meDie; othersScore[c] = baseScore;
         }
-        float score, own = BotEval.Own(run, ctx);
+        float score, own = BotEval.Own(run, ctx) + run.Tinks * P.Tink;
         if (useValue && meDie == H) ValueMine(run);
         float advice = useValue && Advice != null && meDie == H && replyCount > 0 ? AdviceWeight * Advise(run) : 0f;
         bool killsSometimes = false, shotKills = false, encasesSometimes = false;
@@ -562,6 +584,7 @@ internal sealed partial class BotSearch
         // A shot into a teammate (AddAlly): P.AllyHitFrac of the bot's own death (1.0 before 13/12: a
         // teammate in the line made the whole team passive; see BotParams.AllyHitFrac).
         if (run.AllyHitAt < H) score += P.Death * P.AllyHitFrac;
+        if (run.Across && killsSometimes) score += P.Across;
         // A shot that kills in no reply is an arrow given away (the enemy can pick it up).
         if (run.ShotAt >= 0 && !killsSometimes && !encasesSometimes) score -= P.WastedShot;
         // Into a wall right in front of the bot (docs/bot.md, "Wall shots (10/12)"): unless
@@ -775,6 +798,29 @@ internal sealed partial class BotSearch
         return steps >= 0;
     }
 
+    /// <summary>Over the enemy by this much, the bot needs no way up (BotParams.Hole).</summary>
+    const float AbovePx = 16f;
+    readonly float[] holes = new float[BotWorld.W];
+
+    /// <summary>Off the ground and faster sideways than any run or jump: a hyperdash's speed.</summary>
+    static bool InHyper(in SimArcher a) => !a.OnGround && !a.Dodging && Math.Abs(a.Speed.X) > BotEval.HyperPx;
+
+    /// <summary>The direction (of eight) nearest to a right angle with <paramref name="v"/>.</summary>
+    static (int dx, int dy) AcrossOf(Vector2 v) =>
+        // Steeper than 22.5 degrees off sideways: along a diagonal, the other diagonal is across.
+        Math.Abs(v.Y) > 0.41421357f * Math.Abs(v.X) ? (v.X > 0f) == (v.Y > 0f) ? (1, -1) : (1, 1) : (0, -1);
+
+    /// <summary>Two arrows over one frame (from, to) come within Arrow's otherArrowHitbox of each other, head on. The game
+    /// moves one, tests, moves the other, tests.</summary>
+    static bool ArrowsMeet(Vector2 a0, Vector2 a1, Vector2 b0, Vector2 b1)
+    {
+        float ax = BotWorld.Delta(a1.X - a0.X, BotWorld.Width), ay = BotWorld.Delta(a1.Y - a0.Y, BotWorld.Height);
+        float bx = BotWorld.Delta(b1.X - b0.X, BotWorld.Width), by = BotWorld.Delta(b1.Y - b0.Y, BotWorld.Height);
+        if (ax * bx + ay * by > -0.4f) return false;
+        return Near(a1, b1) || Near(a1, b0) || Near(a0, b1);
+        static bool Near(Vector2 p, Vector2 q) => Math.Abs(BotWorld.Delta(p.X - q.X, BotWorld.Width)) < 3f && Math.Abs(BotWorld.Delta(p.Y - q.Y, BotWorld.Height)) < 3f;
+    }
+
     static bool Same(BotMacro a, BotMacro b) => a.What == b.What && a.Dx == b.Dx && a.Dy == b.Dy && a.K == b.K;
 
     /// <summary>BotParams.HyperOnly: the moves a bot that only hyperdashes may start from where it stands.</summary>
@@ -828,7 +874,7 @@ internal sealed partial class BotSearch
         Vector2[] myPos = mine.Pos, foePos = foe.Pos;
         bool[] myDodging = mine.Dodging, foeDodging = foe.Dodging;
         const float HalfW = BotWorld.Width / 2f, HalfH = BotWorld.Height / 2f;
-        bool ended = false;
+        bool ended = false, tinks = P.Tink > 0f && myFrom < H && foeFrom < H;
 #if HF_ARENA
         // Bot.Arena (native): only the frames where something can happen are visited, in order
         // (NearFrames: a shot in flight within reach of the other body, the bodies within 8 px
@@ -840,6 +886,7 @@ internal sealed partial class BotSearch
         if (myFrom < H) visit |= NearFrames(myShot, foePos, false) & FrameBits(myFrom, myTo);
         if (foeFrom < H) visit |= NearFrames(foeShot, myPos, false) & FrameBits(foeFrom, foeTo);
         if (stomps) visit |= NearFrames(myPos, foePos, true);
+        if (tinks) for (int f = Math.Max(myFrom, foeFrom) + 1; f < end; f++) if (myAlive[f] && foeAlive[f] && ArrowsMeet(myShot[f - 1], myShot[f], foeShot[f - 1], foeShot[f])) visit |= 1u << f;
         visit &= FrameBits(from, end);
         for (; visit != 0; visit &= visit - 1)
         {
@@ -849,6 +896,8 @@ internal sealed partial class BotSearch
         for (; t < to && t < meDie && t < foeDie; t++)
         {
 #endif
+            // The two shots meet: both fall.
+            if (tinks && t > myFrom && t > foeFrom && !myShotGone && !foeShotGone && myAlive[t] && foeAlive[t] && ArrowsMeet(myShot[t - 1], myShot[t], foeShot[t - 1], foeShot[t])) { myShotGone = foeShotGone = true; score += P.Tink; }
             if (t >= myFrom && t < myTo && !myShotGone && myAlive[t] && !foe.Frozen(t))
             {
                 float bx = foePos[t].X, by = foePos[t].Y, sx = myShot[t].X - bx;
@@ -1071,7 +1120,7 @@ internal sealed partial class BotSearch
     /// already flying arrows, pickups. <paramref name="foe"/> is the enemy's slot (arrows it can be hurt by).</summary>
     void Simulate(SimArcher a, bool prevJump, bool prevDodge, BotMacro m, int offset, BotRun run, bool isMe, int foe = 0)
     {
-        run.ShotAt = -1; run.DeathAt = H; run.Gain = 0; run.OpenedChest = false; run.WallShot = false; run.ShotBlast = BlastKind.None; run.BrambleAt = H; run.ShotCaughtAt = H; run.ShotKind = ArrowKind.Normal; run.AllyHitAt = H;
+        run.ShotAt = -1; run.DeathAt = H; run.Gain = 0; run.OpenedChest = false; run.WallShot = false; run.ShotBlast = BlastKind.None; run.BrambleAt = H; run.ShotCaughtAt = H; run.ShotKind = ArrowKind.Normal; run.AllyHitAt = H; run.Tinks = 0; run.Across = false;
         var shotBlast = !ModelsBlasts ? BlastKind.None : isMe ? meShot : foeShot[foe];
         Vector2 shotPos = default, shotSpeed = default, shotStart = default; float shotCounter = 0f; bool shotFlying = false;
         // A special shot (ModelsSpecials): its kind, a laser's bounces, a drill's state, a bolt's turn cooldown, whom it seeks.
@@ -1155,7 +1204,20 @@ internal sealed partial class BotSearch
                 var dir = input.Aim == Vector2.Zero ? new Vector2(a.Facing, 0f) : BotSim.EightWay(input.Aim);
                 shotPos = shotStart = shotFrom + new Vector2(0f, -1f); shotSpeed = shotKind == ArrowKind.Normal ? dir * 4f : BotSpecials.ShotSpeed(shotKind, dir); shotCounter = 25f; shotFlying = true;
                 run.ShotBlast = shotBlast; run.ShotKind = shotKind; run.ShotFrom = shotStart; run.ShotSpeed0 = shotSpeed;
+                if (isMe && P.Across > 0f) run.Across = InHyper(a) && Math.Abs(a.Speed.X * dir.X + a.Speed.Y * dir.Y) <= 0.5f * (float)Math.Sqrt(a.Speed.X * a.Speed.X + a.Speed.Y * a.Speed.Y);
                 run.ValueKind = shotBlast == BlastKind.Bomb ? ArrowKind.Bomb : shotBlast == BlastKind.Super ? ArrowKind.SuperBomb : isMe ? meShotRaw : foeShotRaw[foe];
+            }
+            // Its shot against the arrows flying at it: both fall (Arrow.Update).
+            if (isMe && P.Tink > 0f && shotAlive && run.ShotAt < t && arrowCount > 0)
+            {
+                pairFrames += arrowCount;
+                for (uint live = arrowAliveAt[t] & ~seekingArrows & hurts & ~caught; live != 0; live &= live - 1)
+                {
+                    int k = System.Numerics.BitOperations.TrailingZeroCount(live);
+                    if (!ArrowsMeet(runShot[t - 1], shotPos, arrowPos[k * H + t - 1], arrowPos[k * H + t])) continue;
+                    caught |= 1u << k; run.Tinks++; shotFlying = shotAlive = false;
+                    break;
+                }
             }
             runShot[t] = shotPos; runShotAlive[t] = shotAlive;
             runPos[t] = a.Pos; runVy[t] = a.Speed.Y; runDodging[t] = a.Dodging; runDucking[t] = a.Ducking;
