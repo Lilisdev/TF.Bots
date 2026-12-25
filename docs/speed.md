@@ -34,7 +34,12 @@ of 20 s each, in turn, load 3 to 8:
 | on the game's thread, nothing made ready | 58, 60, 61.5, 62, 122 ms |
 | on another core, made ready | 5.8, 6.2, 10.1, 11.0, 12.5 ms |
 
-- The level's first two updates still take 28 to 75 ms, bots or not made ready: nobody can move yet.
+- **Not reproduced in longer matches** (40 s, one each, load 4 to 8, the same evening): worst update once the bots move 68 ms on another core and made
+  ready, 85 ms in the run that makes every plan twice, 78 ms on the game's thread with nothing made ready.
+  - The 68 ms one: 48 ms of .NET compiling code on its first use, later in the match than the first plan.
+  - The 85 ms one: no compiling and no collection; its cause is not known (the machine was shared).
+  - The bot's own share did shrink there: worst reading 15 ms instead of 51, worst plan 10 ms instead of 35. One match each: not a proof.
+- The level's first two updates still take 28 to 142 ms, bots or not made ready: nobody can move yet.
 - Both changes are compared together, on .NET for desktop. An interpreter compiles nothing: a phone's gain may differ, and is not measured.
 
 ## Two of the same bot in Versus, in the real game
