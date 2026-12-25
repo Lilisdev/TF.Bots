@@ -51,11 +51,14 @@ internal sealed class NeuralScene
     public Vector2 BlastCentre;
     public float BlastRadius;
     public int BlastLeft;
+    /// <summary>The level's dangers (null: none read) and the archer's seat: no input of the network, only NeuralGuard's.</summary>
+    public BotHazards? Hazards;
+    public int Seat = -1;
 
     public void Clear()
     {
         FoeCount = 0; Arrows.Clear(); Pending.Clear(); PrevJump = PrevDodge = false;
-        Task = 0; Array.Clear(TaskBlock); Blast = false;
+        Task = 0; Array.Clear(TaskBlock); Blast = false; Hazards = null; Seat = -1;
     }
 
     public void AddFoe(in SimArcher foe) { if (FoeCount < MaxFoes) Foes[FoeCount++] = foe; }
@@ -621,6 +624,8 @@ internal sealed class NeuralBrain
     /// <summary>The buttons played (<see cref="Played"/>), as the history block reads them.</summary>
     public readonly NeuralHistory History = new();
 
+    /// <summary>Decisions changed because they ran into a danger of the level (<see cref="NeuralGuard"/>).</summary>
+    public int Guarded { get; private set; }
     public int Repeat => net.Repeat;
     /// <summary>The last decision's logits and observation.</summary>
     public ReadOnlySpan<float> LastLogits => act[^1];
@@ -666,6 +671,7 @@ internal sealed class NeuralBrain
             for (int j = 1; j < HeadSizes[h]; j++) if (!NeuralMask.Masked(mask, h, j) && logits[o + j] > logits[o + pick]) pick = j;
             choice[h] = pick;
         }
+        if (NeuralGuard.Apply(scene, choice, logits, mask, Repeat)) Guarded++;
         Array.Copy(Last, 0, Last, Heads, Last.Length - Heads);
         Array.Copy(choice, Last, Heads);
         var input = Input(choice, 0);

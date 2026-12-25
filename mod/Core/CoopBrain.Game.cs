@@ -21,7 +21,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
 
     internal static bool Plays(Level level) => level.Session?.MatchSettings?.Mode is Modes.Quest or Modes.DarkWorld;
 
-    struct Foe { public Entity Who; public Vector2 Pos, Speed; public float L, T, R, B, HL, HT, HR, HB; public bool Stompable, Attack, Stays, Lava; }
+    struct Foe { public Entity Who; public Vector2 Pos, Speed; public float L, T, R, B, HL, HT, HR, HB; public bool Stompable, Attack, Stays, Lava, Flashing; }
 
     static readonly BotMacro[] Next =
     {
@@ -29,12 +29,12 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
         new(BotMacro.Kind.JumpHeld, 1), new(BotMacro.Kind.Dodge, -1), new(BotMacro.Kind.Dodge, 1),
     };
 
-    readonly List<Foe> foes = new(); readonly List<List<Vector2>> flights = new(); readonly List<Vector2> allies = new(), shotPath = new();
+    readonly List<Foe> foes = new(); readonly List<List<Vector2>> flights = new(); readonly List<Vector2> allies = new();
     BotMacro current = new(BotMacro.Kind.Idle); int clock, sincePlan = Every; SimInput sent; float accum; bool started;
     readonly System.Diagnostics.Stopwatch watch = new(); double worstMs;   // for the log line only
     Entity? shotAt; int shotWait, sinceLog, shots;
 
-    public void Reset() { current = new BotMacro(BotMacro.Kind.Idle); clock = 0; sincePlan = Every; sent = default; accum = 0f; started = false; shotAt = null; shotWait = 0; chases.Clear(); given.Clear(); }
+    public void Reset() { Drop(); ticked = false; current = new BotMacro(BotMacro.Kind.Idle); clock = 0; sincePlan = Every; sent = default; accum = 0f; started = false; shotAt = null; shotWait = 0; chases.Clear(); given.Clear(); }
 
     public TF.Bots.BotButtons Decide(in TF.Bots.BotView view)
     {
@@ -42,7 +42,8 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
         if (!started || accum >= 0.999f)
         {
             accum = started ? 0f : accum; started = true;
-            sent = view.Me.State == Player.PlayerStates.Frozen ? default : Frame(view.Level, view.Me);
+            if (view.Me.State == Player.PlayerStates.Frozen) { Drop(); sent = default; }
+            else sent = Frame(view.Level, view.Me);
         }
         return new TF.Bots.BotButtons
         {
@@ -54,11 +55,50 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
     // A shot needs its aim frame and its release, a dodge or a jump its press.
     static int Locked(BotMacro m) => m.What switch { BotMacro.Kind.Shoot or BotMacro.Kind.Hyper => 2, BotMacro.Kind.Idle or BotMacro.Kind.Walk => 0, _ => 1 };
 
+    // ------------------------------------------------------------ on another core (BotWork), as the search bots
+    // Read: the level, on the game's thread. Think: the plan, from what was read alone. Settle: what it changes, on the game's.
+    BotWork? work; bool thinking, ticked; BotWorld? own;
+    double thinkMs, worstReadMs, worstWaitMs; static int same, different;
+    BotMacro? nav; Vector2? goal; Vector2 where; SimArcher start; string why = ""; bool canShoot, calm, dodging; int seat, arrowsLeft;
+    readonly List<Vector2>[] shotPaths = new List<Vector2>[BotMacro.All.Length];
+    (float Best, BotMacro Move, int At, Entity? Aimed) found;
+
+    bool Due => clock >= Locked(current) && (sincePlan >= Every || clock >= current.Length);
+    void Tick() { if (shotWait > 0) shotWait--; now++; ticked = true; }
+
+    /// <summary>The level's update is over: the plan the next frame needs starts now, from the level as it was left.</summary>
+    internal void Ahead(Level level, Player me)
+    {
+        if (thinking || !started || me.State == Player.PlayerStates.Frozen) return;
+        if (accum + (Engine.TimeMult > 0f ? Engine.TimeMult : 1f) < 0.999f) return;   // the next update plays no whole frame
+        if (!ticked) Tick();
+        if (!Due) return;
+        Read(level, me);
+        thinking = true; (work ??= new BotWork(Think)).Start();
+    }
+
+    void Finish()
+    {
+        thinking = false; worstWaitMs = Math.Max(worstWaitMs, work!.Wait());
+        if (BotWork.Checks)
+        {
+            var first = found; Think();
+            bool ok = BitConverter.SingleToInt32Bits(first.Best) == BitConverter.SingleToInt32Bits(found.Best) && first.At == found.At && first.Move.ToString() == found.Move.ToString() && ReferenceEquals(first.Aimed, found.Aimed);
+            if (ok) same++; else different++;
+            if ((same + different) % 120 == 0 || !ok && different < 10) Console.WriteLine($"[TF.Bots] co-op plan check: {same} the same, {different} different");
+        }
+        Settle();
+    }
+
+    /// <summary>Leaves the plan started, if any.</summary>
+    void Drop() { if (!thinking) return; thinking = false; try { work!.Wait(); } catch (InvalidOperationException) { } }
+
     SimInput Frame(Level level, Player me)
     {
-        if (shotWait > 0) shotWait--;
-        now++;
-        if (clock >= Locked(current) && (sincePlan >= Every || clock >= current.Length)) { watch.Restart(); Plan(level, me); worstMs = Math.Max(worstMs, watch.Elapsed.TotalMilliseconds); sincePlan = 0; }
+        if (!ticked) Tick();
+        ticked = false;
+        if (thinking) Finish();
+        else if (Due) { Read(level, me); Think(); Settle(); }
         var i = current.Input(clock); clock++; sincePlan++; sinceLog++;
         return i;
     }
@@ -67,8 +107,11 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
     static readonly System.Reflection.FieldInfo? miasmaState = HarmonyLib.AccessTools.Field(typeof(FloorMiasma), "state");
     const int MiasmaLit = 3; // FloorMiasma.States: Activating, then Dangerous
 
+    /// <summary>Spikeballs, orbs, icicles, tornadoes, lava at the borders: where they will be, as the Versus search has them.</summary>
+    readonly BotHazards dangers = new();
+
     static bool Deadly(Entity e) => e is EnemyAttack or AmaranthShot or BrambleSpore or Brambles or CataclysmBlade or CataclysmBullet
-        or CyclopsShot or DreadTentacle or Icicle or Spikeball or Tornado;
+        or CyclopsShot or DreadTentacle;
 
     void Look(Level level, Player me)
     {
@@ -77,7 +120,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
             if (e is Enemy m && m.Alive && m.Collidable && m.Collider is Collider c)
             {
                 var h = m.TargetCollider ?? c;
-                foes.Add(new Foe { Who = m, Pos = m.Position, Speed = m.Speed, L = c.Left, T = c.Top, R = c.Right, B = c.Bottom, HL = h.Left, HT = h.Top, HR = h.Right, HB = h.Bottom, Stompable = m.CanBounceOn });
+                foes.Add(new Foe { Who = m, Pos = m.Position, Speed = m.Speed, L = c.Left, T = c.Top, R = c.Right, B = c.Bottom, HL = h.Left, HT = h.Top, HR = h.Right, HB = h.Bottom, Stompable = m.CanBounceOn, Flashing = m.Flashing });
             }
         foreach (var e in level[GameTags.PlayerCollider])
             if (Deadly(e) && e.Collidable && e.Collider is Collider c && ArrowPath.Distance(e.Position, me.Position) < 160f)
@@ -97,13 +140,23 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
     // ------------------------------------------------------------ one line played forward
     /// <summary>Plays <paramref name="m"/> from its frame <paramref name="from"/> over frames t0..t1; false when the archer dies.
     /// <paramref name="score"/> takes the stomps, the near misses and the death.</summary>
-    bool Run(BotWorld w, ref SimArcher a, BotMacro m, int from, int t0, int t1, ref SimInput last, ref float score, ref ulong gone)
+    bool Run(BotWorld w, ref SimArcher a, BotMacro m, int from, int t0, int t1, ref SimInput last, ref float score, ref ulong gone, ref BotHazards.Met met, int seat)
     {
         for (int t = t0; t < t1; t++)
         {
             var i = m.Input(from + t - t0);
             i.JumpPressed = i.Jump && !last.Jump; i.DodgePressed = i.DodgeCheck && !last.DodgeCheck; last = i;
+            // Moving blocks carry the archer, or crush it, dodging or not.
+            w.T = t;
+            if (w.HasMovers)
+            {
+                if (w.RiddenBy(a.Pos.X - 4f, a.Pos.X + 4f, a.Pos.Y + 8f, t, out var carried) >= 0) a.Pos += carried;
+                w.T = t + 1;
+                if (w.MoverBox(a.Pos.X - 3f, a.Pos.Y - 5f, a.Pos.X + 3f, a.Pos.Y + 7f, t + 1)) { score -= Death - 60f * t; return false; }
+            }
             BotSim.Step(w, ref a, i, out _);
+            // Before the dodge's rule below: an exploding ball or orb kills a dodging archer too, the others throw it.
+            if (dangers.Meet(ref a, t, seat, i.MoveX, ref met) || (met.BlastAt > 0 && t == met.BlastAt && BotBlast.Kills(w, met.Blast, a.Pos, false, a.Ducking))) { score -= Death - 60f * t; return false; }
             if (a.Dodging) continue;   // nothing hurts a dodging archer, lava included (Player.CanHurt)
             if (w.InMiasma(a.Pos.X, t)) { score -= Death - 60f * t; return false; }
             float top = a.Ducking ? 2f : -6f;
@@ -136,28 +189,23 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
 
     // ------------------------------------------------------------ the shot
     /// <summary>What a shot along (dx, dy) is worth now: 0 when it meets no monster, or a teammate first.</summary>
-    float ShotWorth(Level level, Player me, int dx, int dy, out Entity? target)
+    float ShotWorth(List<Vector2> shotPath, out Entity? target)
     {
         target = null;
-        ArrowPath.PredictShot(level, me.PlayerIndex, me.Position + new Vector2(0f, -1f), (float)Math.Atan2(dy, dx), ShotFrames, 1f).ForEach(shotPath.Add);
-        try
+        for (int k = 0; k < shotPath.Count; k++)
         {
-            for (int k = 0; k < shotPath.Count; k++)
+            var p = shotPath[k];
+            foreach (var ally in allies)
+                if (Math.Abs(BotWorld.Delta(ally.X - p.X, BotWorld.Width)) < 9f + 0.4f * Math.Min(k, 20) && Math.Abs(BotWorld.Delta(ally.Y + 1f - p.Y, BotWorld.Height)) < 12f + 0.4f * Math.Min(k, 20)) return 0f;
+            foreach (var foe in foes)
             {
-                var p = shotPath[k];
-                foreach (var ally in allies)
-                    if (Math.Abs(BotWorld.Delta(ally.X - p.X, BotWorld.Width)) < 9f + 0.4f * Math.Min(k, 20) && Math.Abs(BotWorld.Delta(ally.Y + 1f - p.Y, BotWorld.Height)) < 12f + 0.4f * Math.Min(k, 20)) return 0f;
-                foreach (var foe in foes)
-                {
-                    if (foe.Attack || (foe.Who == shotAt && shotWait > 0) || (foe.Who is Enemy { Flashing: true })) continue;
-                    float dt = Math.Min(k + 2, 30);
-                    float x = BotWorld.Delta(foe.Pos.X + foe.Speed.X * dt - p.X, BotWorld.Width), y = BotWorld.Delta(foe.Pos.Y + foe.Speed.Y * dt - p.Y, BotWorld.Height);
-                    if (x + foe.HL < 1f && x + foe.HR > -1f && y + foe.HT < 1f && y + foe.HB > -1f) { target = foe.Who; return Shot - 28f * k; }
-                }
+                if (foe.Attack || (foe.Who == shotAt && shotWait > 0) || foe.Flashing) continue;
+                float dt = Math.Min(k + 2, 30);
+                float x = BotWorld.Delta(foe.Pos.X + foe.Speed.X * dt - p.X, BotWorld.Width), y = BotWorld.Delta(foe.Pos.Y + foe.Speed.Y * dt - p.Y, BotWorld.Height);
+                if (x + foe.HL < 1f && x + foe.HR > -1f && y + foe.HT < 1f && y + foe.HB > -1f) { target = foe.Who; return Shot - 28f * k; }
             }
-            return 0f;
         }
-        finally { shotPath.Clear(); }
+        return 0f;
     }
 
     // ------------------------------------------------------------ where to go
@@ -260,43 +308,59 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
         return best;
     }
 
-    void Plan(Level level, Player me)
+    void Read(Level level, Player me)
     {
+        watch.Restart();
         Look(level, me);
-        var world = BotWorld.For(level); world.T = 0;
-        var start = BotSearch.SnapshotFull(me);
+        // Its own copy: the level's is read again while the plan runs.
+        own = BotWorld.For(level).CopyInto(own); own.T = 0;
+        dangers.Read(level, own, null);
+        start = BotSearch.SnapshotFull(me); seat = me.PlayerIndex; dodging = me.State == Player.PlayerStates.Dodging;
         Map(BotPaths.For(level));
-        var goal = Goal(level, me, out string why);
-        BotMacro? nav = null;
+        goal = Goal(level, me, out why);
+        nav = null;
         if (goal is Vector2 g && me.OnGround && BotPaths.For(level).FirstStep(BotPaths.CellOf(me.Position), BotPaths.CellOf(g)) is BotPaths.Step s) nav = BotPaths.ToMacro(s, me.Position);
-        bool canShoot = me.Arrows.HasArrows && me.State == Player.PlayerStates.Normal;
-        bool calm = flights.Count == 0 && !foes.Exists(f => f.Stays || ArrowPath.Distance(f.Pos, me.Position) < 110f);
+        canShoot = me.Arrows.HasArrows && me.State == Player.PlayerStates.Normal;
+        calm = flights.Count == 0 && !dangers.Any && dangers.GhostTarget < 0 && !foes.Exists(f => f.Stays || ArrowPath.Distance(f.Pos, me.Position) < 110f);
+        for (int c = 0; c < shotPaths.Length; c++)
+        {
+            (shotPaths[c] ??= new()).Clear(); var m = BotMacro.All[c];
+            if (canShoot && m.What == BotMacro.Kind.Shoot) shotPaths[c].AddRange(ArrowPath.PredictShot(level, seat, me.Position + new Vector2(0f, -1f), (float)Math.Atan2(m.Dy, m.Dx), ShotFrames, 1f));
+        }
+        where = me.Position; arrowsLeft = me.Arrows.Count;
+        worstReadMs = Math.Max(worstReadMs, watch.Elapsed.TotalMilliseconds);
+    }
+
+    /// <summary>The best move from what <see cref="Read"/> left: nothing of the game is touched, so it runs on any thread.</summary>
+    void Think()
+    {
+        watch.Restart(); var world = own!; world.T = 0;
         float best = float.MinValue; var chosen = current; int at = clock; Entity? aimed = null;
         for (int c = -1; c < BotMacro.All.Length; c++)
         {
             // First the running move, kept when nothing is clearly better.
             var m = c < 0 ? current : BotMacro.All[c]; int from = c < 0 ? clock : 0;
             if (c < 0 && (m.What == BotMacro.Kind.Shoot || clock == 0 || clock >= m.Length)) continue;
-            if (m.What is BotMacro.Kind.Dodge or BotMacro.Kind.Hyper && from == 0 && (me.State == Player.PlayerStates.Dodging || start.DodgeCooldown)) continue;
+            if (m.What is BotMacro.Kind.Dodge or BotMacro.Kind.Hyper && from == 0 && (dodging || start.DodgeCooldown)) continue;
             float score = c < 0 ? 30f : 0f; Entity? target = null;
             if (m.What == BotMacro.Kind.Shoot)
             {
-                float worth = canShoot ? ShotWorth(level, me, m.Dx, m.Dy, out target) : 0f;
+                float worth = canShoot ? ShotWorth(shotPaths[c], out target) : 0f;
                 if (worth <= 0f) continue;
                 score += worth;
             }
             else if (m.What is BotMacro.Kind.Dodge or BotMacro.Kind.Hyper) score -= 70f;
             if (nav is BotMacro n && n.What == m.What && n.Dx == m.Dx) score += 120f;
-            var a = start; var last = sent; ulong gone = 0; int cut = Math.Min(Horizon, m.Length - from);
-            if (Run(world, ref a, m, from, 0, cut, ref last, ref score, ref gone))
+            var a = start; var last = sent; ulong gone = 0; var met = dangers.Start(); int cut = Math.Min(Horizon, m.Length - from);
+            if (Run(world, ref a, m, from, 0, cut, ref last, ref score, ref gone, ref met, seat))
             {
                 float follow = float.MinValue;
                 foreach (var n2 in Next)
                 {
                     if (calm && n2.What == BotMacro.Kind.Dodge) continue;
                     if (n2.What == BotMacro.Kind.Dodge && (a.DodgeCooldown || a.Dodging)) continue;
-                    var b = a; var l = last; ulong g2 = gone; float s2 = 0f;
-                    if (Run(world, ref b, n2, 0, cut, Horizon, ref l, ref s2, ref g2) && goal is Vector2 to) s2 -= Left(b.Pos, to);
+                    var b = a; var l = last; ulong g2 = gone; var met2 = met; float s2 = 0f;
+                    if (Run(world, ref b, n2, 0, cut, Horizon, ref l, ref s2, ref g2, ref met2, seat) && goal is Vector2 to) s2 -= Left(b.Pos, to);
                     if (n2.What == BotMacro.Kind.Dodge) s2 -= 70f;
                     if (s2 > follow) follow = s2;
                 }
@@ -304,12 +368,19 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
             }
             if (score > best) { best = score; chosen = m; at = from; aimed = target; }
         }
+        found = (best, chosen, at, aimed); thinkMs = watch.Elapsed.TotalMilliseconds;
+    }
+
+    void Settle()
+    {
+        var (best, chosen, at, aimed) = found;
+        worstMs = Math.Max(worstMs, thinkMs); sincePlan = 0;
         if (at == 0) { current = chosen; clock = 0; }
         if (current.What == BotMacro.Kind.Shoot && at == 0) { shotAt = aimed; shotWait = 40; shots++; }
         if (sinceLog >= 60)
         {
             sinceLog = 0;
-            Console.WriteLine($"[TF.Bots] co-op bot P{me.PlayerIndex + 1}: {current} = {best:0}, at {me.X:0},{me.Y:0} arrows {me.Arrows.Count}, monsters and blows {foes.Count}, goal {why} {goal?.X:0},{goal?.Y:0}, shots {shots}, goal changes {changes}, worst plan {worstMs:0.0} ms"); worstMs = 0; changes = 0;
+            Console.WriteLine($"[TF.Bots] co-op bot P{seat + 1}: {current} = {best:0}, at {where.X:0},{where.Y:0} arrows {arrowsLeft}, monsters and blows {foes.Count}, goal {why} {goal?.X:0},{goal?.Y:0}, shots {shots}, goal changes {changes}, worst plan {worstMs:0.0} ms, the game waited {worstWaitMs:0.0} ms and read {worstReadMs:0.0} ms at most"); worstMs = worstWaitMs = worstReadMs = 0; changes = 0;
         }
     }
 }

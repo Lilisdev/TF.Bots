@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using TF.Bots.Core;
@@ -22,6 +23,22 @@ static class Program
     static int Main(string[] args)
     {
         if (args.Length > 0 && args[0] == "bench") return Bench.Go(args);
+        if (args.Length > 2 && args[0] == "triggers")
+        {
+            foreach (bool b in new[] { true, false }) TriggerDuel.Run(int.Parse(args[1]), int.Parse(args[2]), true, b);
+            return 0;
+        }
+        if (args.Length > 2 && args[0] == "guard")
+        {
+            foreach (int cap in new[] { 2000, 4000, 8000, 1000000 })
+                foreach (int ping in new[] { 0, 6 })
+                {
+                    NeuralGuard.MaxSteps = cap; int n = int.Parse(args[1]), seed = int.Parse(args[2]);
+                    var g = Guard.Play(n, seed, true, false, ping);
+                    Console.WriteLine($"guard cap {cap} ping {ping}: {g.Deaths} deaths in {n} (without: {Guard.Play(n, seed, false, false, ping).Deaths}), {g.Guarded} of {g.Frames / 4} decisions changed, at most {g.WorstSteps} steps, {g.WorstMs:0.0} ms");
+                }
+            return 0;
+        }
         if (args.Length > 1 && args[0] == "anymap")
         {
             var wrong = AnyMap.Run(int.Parse(args[1]), 100000); wrong.AddRange(AnyMap.Neural(int.Parse(args[1]), 100000)); wrong.AddRange(AnyMap.Nova(int.Parse(args[1]) / 10, 100000)); foreach (var l in wrong) Console.WriteLine(l);
@@ -84,6 +101,57 @@ static class Program
         // vSpeed 0.2, 0.4, 0.6: 1.2 px in 3 frames; the floor at 230 stops its box of 4 px below.
         int n = BotMotion.Fall(Room(), new Vector2(50, 200), 0f, 0.2f, 4f, -6f, -4f, 6f, 4f, true, 80, p, out var broke);
         Check(Is(p[2].Y, 201.2f) && n is > 14 and < 18 && broke.Y <= 226f && broke.Y > 221f, $"a falling orb: {p[2].Y} after 3 frames, broken after {n} at {broke.Y}");
+    }
+
+    /// <summary>When a bot sets off its trigger arrows.</summary>
+    static void Triggers()
+    {
+        var w = Room(); var at = new[] { new Vector2(140, 215) };
+        static SimArcher Goes(float x, float speed) { var a = Standing(x); a.Speed = new Vector2(speed, 0f); return a; }
+        bool Worth(SimArcher me, params SimArcher[] foes) => BotTriggers.Worth(w, at, new[] { me }, foes);
+        Check(Worth(Standing(60), Standing(150)), "trigger arrows: set off beside an enemy");
+        Check(!Worth(Standing(60), Standing(200)), "trigger arrows: not with nobody near");
+        Check(!Worth(Standing(100), Standing(150)), "trigger arrows: not with the bot beside them");
+        Check(!Worth(Goes(92, 5.5f), Standing(150)), "trigger arrows: not with the bot rushing into the blast");
+        Check(!Worth(Standing(60), Goes(177, 5.5f)) && Worth(Standing(60), Goes(177, 0f)), "trigger arrows: not on an enemy already leaving");
+        var two = new[] { new Vector2(140, 215), new Vector2(60, 215) };
+        Check(!BotTriggers.Worth(w, two, new[] { Standing(60) }, new[] { Standing(150) }), "trigger arrows: all go off, the one beside the bot too");
+        var wall = new bool[768]; for (int y = 0; y < 24; y++) wall[y * 32 + 14] = true;
+        Check(!BotTriggers.Worth(new BotWorld(wall, new bool[768]), at, new[] { Standing(60) }, new[] { Standing(157) }), "trigger arrows: not through a wall");
+    }
+
+    /// <summary>What the guard may and may not change, on one decision each.</summary>
+    static void GuardRules()
+    {
+        var w = Room(); var p = new Vector2[H]; var logits = new float[12];
+        (bool changed, int[] c) Ask(HazardKind kind, uint spared, int mask, int from = 120)
+        {
+            var h = new BotHazards(); var s = new NeuralScene { World = w, Me = Standing(140), Hazards = h, Seat = 0 };
+            BotMotion.Constant(new Vector2(from, 222), new Vector2(4f, 0f), p); h.Add(kind, p, -7f, -7f, 7f, 7f, spared);
+            int[] c = { 1, 1, 0, 1, 0 }; return (NeuralGuard.Apply(s, c, logits, mask, 4), c);
+        }
+        for (int j = 0; j < 12; j++) logits[j] = j is 1 or 4 or 6 or 9 or 10 ? 1f : 0f;
+        var ball = Ask(HazardKind.Deadly, 0, 0);
+        Check(ball.changed && ball.c[3] == 1, "the guard: a ball about to arrive changes the move, never the shot");
+        Check(!Ask(HazardKind.Deadly, 0, 0, 112).changed, "the guard: silent while the next decision can still save the archer");
+        Check(!Ask(HazardKind.Deadly, 1, 0).changed, "the guard: a danger that spares this seat changes nothing");
+        // ECHO's hands: an aim of its own, a dodge held ten frames, an earlier dodge still held.
+        (bool changed, int[] c) Echo(Vector2 aim, int dodge, int held)
+        {
+            var h = new BotHazards(); var s = new NeuralScene { World = w, Me = Standing(140), Hazards = h, Seat = 0, PrevDodge = held > 0 };
+            BotMotion.Constant(new Vector2(128, 222), Vector2.Zero, p); h.Add(HazardKind.Explosive, p, -7f, -7f, 7f, 7f);
+            int[] c = { 1, 1, 0, 0, dodge }; return (NeuralGuard.Apply(s, c, logits, 0, 2, aim, 10, held), c);
+        }
+        Check(Echo(new Vector2(-1, 0), 1, 0).changed && !Echo(new Vector2(1, 0), 1, 0).changed, "the guard: ECHO's dodge goes where it aims, into the danger or away from it");
+        var busy = new BotHazards();
+        int[] Press(int held) { int[] c = { 1, 1, 0, 0, 0 }; var only = new float[12]; only[11] = 9f; NeuralGuard.Apply(new NeuralScene { World = w, Me = Standing(140), Hazards = busy, Seat = 0, PrevDodge = held > 0 }, c, only, 0, 2, Vector2.Zero, 10, held); return c; }
+        BotMotion.Constant(new Vector2(118, 222), new Vector2(4f, 0f), p); busy.Add(HazardKind.Deadly, p, -7f, -7f, 7f, 7f);
+        Check(Press(0)[0] == 1 && Press(10)[0] == 2, "the guard: a dodge button still held is not a new dodge: it runs at once, instead of waiting to dodge");
+        int cap = NeuralGuard.MaxSteps, free, held; Ask(HazardKind.Deadly, 0, 0, 132); free = NeuralGuard.Steps;
+        try { NeuralGuard.MaxSteps = 40; Ask(HazardKind.Deadly, 0, 0, 132); held = NeuralGuard.Steps; } finally { NeuralGuard.MaxSteps = cap; }
+        Check(free > 40 + H && held <= 40 + H, $"the guard: its work stops at the cap ({held} frames for 40, {free} without)");
+        var tied = Ask(HazardKind.Deadly, 0, NeuralMask.Jump | NeuralMask.Dodge);
+        Check(tied.c[2] == 0 && tied.c[4] == 0, "the guard: a masked button stays unpressed");
     }
 
     static readonly BotMacro Idle = new(BotMacro.Kind.Idle);
@@ -180,6 +248,15 @@ static class Program
         var wrong = AnyMap.Run(60, 1);
         foreach (var l in wrong) Console.WriteLine("     " + l);
         Check(wrong.Count == 0, $"any map: a plan for every shipped search bot on drawn levels of {AnyMap.Shapes.Length} shapes ({wrong.Count} failures)");
+        foreach (int ping in new[] { 0, 6 })
+        {
+            Guard.Result blind = Guard.Play(60, 1, false, false, ping), sees = Guard.Play(60, 1, true, false, ping);
+            Check(blind.Deaths >= 20 && sees.Deaths * 4 <= blind.Deaths && sees.WorstSteps <= NeuralGuard.MaxSteps + BotBoxes.Horizon, $"SYNAPSE among moving balls, buttons {ping} frames late: dies {sees.Deaths} times in 60, {blind.Deaths} without the guard ({sees.Guarded} decisions changed, {sees.Frames} frames, slowest {sees.WorstMs:0.0} ms)");
+        }
+        Guard.Result none = Guard.Play(5, 1, false, true), far = Guard.Play(5, 1, true, true);
+        Check(none.Buttons == far.Buttons && far.Guarded == 0, "SYNAPSE plays the same buttons when no danger is near");
+        GuardRules();
+        Triggers();
         foreach (var (who, bad) in new[] { ("the policy network", AnyMap.Neural(60, 1)), ("NOVA", AnyMap.Nova(20, 1)) })
         {
             foreach (var l in bad) Console.WriteLine("     " + l);

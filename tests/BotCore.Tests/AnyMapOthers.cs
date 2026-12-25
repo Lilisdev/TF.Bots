@@ -34,10 +34,14 @@ static partial class AnyMap
             for (int k = 0; k < (crowded ? 70 : rng.Next(5)); k++)
                 s.Arrows.Add(new NeuralArrow { Pos = Anywhere(rng), Speed = new Vector2(rng.Next(-6, 7), rng.Next(-6, 7)), Counter = rng.Next(30), Flying = rng.Next(2) == 0, HurtsMe = rng.Next(2) == 0, HurtsFoes = (uint)rng.Next(8) });
             for (int k = rng.Next(6); k > 0; k--) s.Pending.Add(new SimInput { MoveX = rng.Next(-1, 2), Jump = rng.Next(2) == 0 });
+            var h = new BotHazards(); var kinds = Enum.GetValues<HazardKind>();
+            for (int k = crowded ? 60 : rng.Next(4); k > 0; k--) h.Add(kinds[rng.Next(kinds.Length)], Path(rng), -7f, -7f, 7f, 7f, 0, rng.Next(3) == 0 ? 14 : 0, Anywhere(rng));
+            if (rng.Next(4) == 0) { h.GhostTarget = 0; h.GhostAt = Anywhere(rng); h.GhostPush = 0.1f; h.GhostMax = 2f; }
+            s.Hazards = h; s.Seat = 0;
             brain.Reset(); brain.Played(brain.Decide(s)); brain.Decide(s);
             foreach (float v in brain.LastObservation) if (!float.IsFinite(v)) return "sees " + v;
             foreach (float v in brain.LastLogits) if (!float.IsFinite(v)) return "answers " + v;
-            return null;
+            return NeuralGuard.Steps > NeuralGuard.MaxSteps + BotBoxes.Horizon ? NeuralGuard.Steps + " steps" : null;
         });
     }
 

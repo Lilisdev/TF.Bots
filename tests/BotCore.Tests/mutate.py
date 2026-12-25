@@ -35,6 +35,18 @@ MUTANTS = [
     ('BotPaths.cs', 'for (int k = 0; k < H; k++)\n        {\n            int yy = y + k;', 'for (int k = 0; k < H; k++)\n        {\n            int yy = y + k; if (yy > 40) throw new System.InvalidOperationException("no floor");', 'travel times are made'),
     ('NeuralBrain.cs', 'if (FoeCount < MaxFoes) Foes', 'Foes', 'the policy network gives buttons'),
     ('Nova.cs', 'world.Enemies.Count > 0 ? Nearest(state, world.Enemies) : new Vector2(state.X, state.Y)', 'Nearest(state, world.Enemies)', 'NOVA gives buttons'),
+    ('NeuralGuard.cs', 'hands.Aim is { } aim) i.Aim = aim;', 'hands.Aim is { } aim) i.Aim = -aim;', 'goes where it aims'),
+    ('NeuralGuard.cs', 'own < hands.Held || ', '', 'still held is not a new dodge'),
+    ('BotTriggers.cs', 'return !Hurts(w, blasts, friends);', 'return true;', 'not with the bot beside them'),
+    ('BotTriggers.cs', ' || BotBlast.Pushes(w, blast, next, false, a.Ducking)', '', 'rushing into the blast'),
+    ('BotTriggers.cs', ' && BotBlast.Kills(w, blast, next, false, a.Ducking)', '', 'already leaving'),
+    ('NeuralGuard.cs', 'if (best >= H) return false;', 'return false;', 'SYNAPSE among moving balls'),
+    ('NeuralGuard.cs', 'if (lives <= best) continue;', 'if (lives >= best) continue;', 'SYNAPSE among moving balls'),
+    ('NeuralGuard.cs', 'if (NeuralMask.Masked(mask, 2, c[2]) || NeuralMask.Masked(mask, 4, c[4])) continue;', '', 'a masked button stays unpressed'),
+    ('NeuralGuard.cs', 'c[3] = choice[3];', 'c[3] = 0;', 'never the shot'),
+    ('NeuralGuard.cs', 't, s.Seat, i.MoveX', 't, -1, i.MoveX', 'spares this seat'),
+    ('NeuralGuard.cs', 'own < 0 ? s.Pending[t] : ', '', 'buttons 6 frames late'),
+    ('NeuralGuard.cs', 'best < H && steps < MaxSteps; n++) best', 'best < H; n++) best', 'SYNAPSE among moving balls'),
 ]
 
 
@@ -54,6 +66,8 @@ def main():
             run = subprocess.run([*DOTNET, 'run', '--project', str(project), '-c', 'Release'], capture_output=True, text=True)
             target.write_text(code)
             fails = [l for l in run.stdout.splitlines() if l.startswith('FAIL ')]
+            if 'checks passed' not in run.stdout and run.returncode == 75:
+                raise SystemExit('not run: the machine refused (75), nothing proved')
             if check is None:
                 print(f'unchanged: exit {run.returncode}', flush=True)
                 if run.returncode:
