@@ -28,7 +28,7 @@ static partial class AnyMap
         var brain = new NeuralBrain(NeuralNet.Read(new System.IO.MemoryStream(bot.FileBytes[bot.Brain.PolicyNet!]))); var s = new NeuralScene();
         return Each("network", each, seed, (shape, rng, crowded) =>
         {
-            var (solid, thru) = Tiles(shape, rng); var w = new BotWorld(solid, thru); int many = crowded ? 60 : rng.Next(4);
+            var (solid, thru) = Tiles(shape, rng); var w = new BotWorld(solid, thru) { SeekTurn = rng.Next(4) == 0 ? 2f : 1f, DrillsOn = rng.Next(4) == 0 }; int many = crowded ? 60 : rng.Next(4);
             for (int k = 0; k < many; k++) w.AddMover(Path(rng), 0f, 0f, rng.Next(0, 60), rng.Next(0, 60));
             s.Clear(); s.World = w; s.Paths = new BotPaths(solid, thru); s.Me = Archer(w, rng); s.RoundTime = (float)rng.NextDouble();
             for (int k = 0; k < (crowded ? 9 : rng.Next(4)); k++) s.AddFoe(Archer(w, rng));
@@ -59,7 +59,7 @@ static partial class AnyMap
         var mind = new EchoMind(own ?? EchoNet(1)); mind.Begin(seed); var s = new NeuralScene(); var arrows = Enum.GetValues<ArrowKind>(); var kinds = Enum.GetValues<HazardKind>();
         return Each("ECHO", each, seed, (shape, rng, crowded) =>
         {
-            var (solid, thru) = Tiles(shape, rng); var w = new BotWorld(solid, thru);
+            var (solid, thru) = Tiles(shape, rng); var w = new BotWorld(solid, thru) { SeekTurn = rng.Next(4) == 0 ? 2f : 1f, DrillsOn = rng.Next(4) == 0 };
             for (int k = crowded ? 60 : rng.Next(4); k > 0; k--) w.AddMover(Path(rng), 0f, 0f, rng.Next(0, 60), rng.Next(0, 60));
             var h = new BotHazards(); for (int k = crowded ? 60 : rng.Next(4); k > 0; k--) h.Add(kinds[rng.Next(kinds.Length)], Path(rng), -7f, -7f, 7f, 7f, 0, rng.Next(3) == 0 ? 14 : 0, Anywhere(rng));
             Vector2? Lying() => rng.Next(3) == 0 ? null : Anywhere(rng);
