@@ -54,6 +54,9 @@ Reaction time: blocks and dangers are read as they are now, as blocks always wer
   a blast now and a frame later, and neither the bot nor a teammate it can hurt is even pushed. In a dodge SHOOT sets them off too: held
   back when the bot stands beside one. Not with a host's match or a button delay. Not run in the game.
 
+- An enemy's trigger arrows are not avoided: two ways of foreseeing them were tried in the model (`dotnet run --project tests/BotCore.Tests --
+  triggers 500 100000`), ORACLE against itself, 1,000 rounds each: 51.8 % +- 4.7, then 49.2 % +- 5.4 of the decided ones. Neither is on.
+
 ## Checks
 
 - Without the game: `dotnet run --project tests/BotCore.Tests`; `mutate.py` beside it breaks the core one line at a time.
