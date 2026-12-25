@@ -17,7 +17,7 @@ internal sealed partial class BotSearch
     static readonly System.Reflection.FieldInfo dodgeCooldownField = AccessTools.Field(typeof(Player), "dodgeCooldown"),
         canVarJumpField = AccessTools.Field(typeof(Player), "canVarJump"), graceField = AccessTools.Field(typeof(Player), "jumpGraceCounter"),
         lastPlatformField = AccessTools.Field(typeof(Player), "lastPlatform"), autoBounceField = AccessTools.Field(typeof(Player), "autoBounce"), slipperyField = AccessTools.Field(typeof(Player), "slipperyControl"),
-        dodgeEndField = AccessTools.Field(typeof(Player), "dodgeEndCounter"), dodgeStallField = AccessTools.Field(typeof(Player), "dodgeStallCounter"),
+        dodgeEndField = AccessTools.Field(typeof(Player), "dodgeEndCounter"), catchField = AccessTools.Field(typeof(Player), "dodgeCatchCounter"), dodgeStallField = AccessTools.Field(typeof(Player), "dodgeStallCounter"),
         // Walls (SimArcher.Walls; read only when the search models them).
         wallStickField = AccessTools.Field(typeof(Player), "wallStickMax"), autoMoveField = AccessTools.Field(typeof(Player), "autoMove"),
         graceLedgeField = AccessTools.Field(typeof(Player), "graceLedgeDir"), jumpBufferField = AccessTools.Field(typeof(Player), "jumpBufferCounter");
@@ -50,7 +50,8 @@ internal sealed partial class BotSearch
     /// <summary>The forward model's view of a live archer (private counters read by reflection).</summary>
     internal static SimArcher Snapshot(Player p) => new()
     {
-        Pos = p.Position, Speed = p.Speed, OnGround = p.OnGround, Facing = (int)p.Facing,
+        // The floor as its next update will find it: OnGround is the last one's, from before its move.
+        Pos = p.Position, Speed = p.Speed, OnGround = p.State == Player.PlayerStates.LedgeGrab ? p.OnGround : p.CheckBelow(), Facing = (int)p.Facing,
         Aiming = p.Aiming, Arrows = p.Arrows.Count, Sliding = p.DodgeSliding,
         Dodging = p.State == Player.PlayerStates.Dodging,
         DodgeCooldown = dodgeCooldownRef(p), CanVarJump = canVarJumpRef(p),
@@ -58,6 +59,7 @@ internal sealed partial class BotSearch
         // The game's cooldown is a scheduled action: its frames left read from the scheduler (the
         // full 25 when unreadable: worst case for the bot); see AddFoe for the enemy's.
         // While dodging the cooldown is not counting yet (BotSim starts it when the dodge ends).
+        Held = (int)Math.Ceiling(CounterValue(catchField, p)),
         CooldownLeft = p.State == Player.PlayerStates.Dodging ? 0 : CooldownLeft(p),
         Pad = lastPlatformField?.GetValue(p) is JumpPad, AutoBounce = autoBounceField?.GetValue(p) is true,
         Slip = slipperyField?.GetValue(p) is float hold ? Math.Clamp(1f - hold, 0f, 1f) : 0f,

@@ -505,7 +505,7 @@ internal sealed partial class BotSearch
         float best = float.NegativeInfinity;
         // With the value network on the top K only (ValueTopK), the first pass ranks by BotEval.
         bool valueEverywhere = leaf != null && ValueTopK <= 0;
-        bool seekWork = seekingArrows != 0;
+        bool seekWork = (seekingArrows & ~homingArrows) != 0;
         for (int f = 0; f < foeCount; f++) seekWork |= Seeks(foeShotKind[f]);
         int budget = seekWork && SeekCap ? NodeBudget - SeekReserve : NodeBudget;
         // Runs that start with the ping's pending buttons meet the replies more often (more pair
@@ -1295,6 +1295,7 @@ internal sealed partial class BotSearch
                         {
                             caught |= 1u << k;
                             if (PrismKills && (prismArrows & (1u << k)) != 0) BotSim.Cage(ref a); else { a.Arrows++; run.Gain++; }
+                            a.Held = BotSim.CatchHold;
                         }
                     }
                     else
@@ -1407,7 +1408,7 @@ internal sealed partial class BotSearch
         if (shotFlying && run.ShotAt >= 0 && t - run.ShotAt >= OwnShotSafeFrames)
         {
             pairFrames++;
-            if (a.Dodging) { if (BotSim.ArrowCaught(a.Pos, shotPos)) { shotFlying = false; run.ShotAlive[t] = false; run.ShotCaughtAt = t; a.Arrows++; } }
+            if (a.Dodging) { if (BotSim.ArrowCaught(a.Pos, shotPos)) { shotFlying = false; run.ShotAlive[t] = false; run.ShotCaughtAt = t; a.Arrows++; a.Held = BotSim.CatchHold; } }
             // Its own prism encases rather than kills (seen as no harm).
             else if (BotSim.ArrowHits(a.Pos, shotPos, a.Ducking) && (shotKind != ArrowKind.Prism || PrismKills)) { run.DeathAt = t; return; }
         }
@@ -1702,12 +1703,21 @@ internal sealed partial class BotSearch
     {
         int frames = Modelled(kind) is ArrowKind.Laser or ArrowKind.Drill ? H : Math.Min(H, (int)Math.Ceiling(counter));
         for (int t = 0; t < frames && (arrowAliveAt[t] >> k & 1u) != 0; t++)
+        {
+            var at = arrowPos[k * H + t]; var way = t > 0 ? at - arrowPos[k * H + t - 1] : default; float fast = way.Length();
             for (int a = 0; a <= foeCount; a++)
-                if ((who >> a & 1u) != 0 && ArrowPath.Distance(arrowPos[k * H + t], a == 0 ? meStart.Pos : foeStart[a - 1].Pos) < BotSpecials.HomeRadius + HomeRun * t) return true;
+            {
+                if ((who >> a & 1u) == 0) continue;
+                var to = a == 0 ? meStart.Pos : foeStart[a - 1].Pos; var d = new Vector2(BotWorld.Delta(to.X - at.X, BotWorld.Width), BotWorld.Delta(to.Y - at.Y, BotWorld.Height)); float far = d.Length();
+                if (far >= BotSpecials.HomeRadius + HomeRun * t) continue;
+                // Ahead of it, with room for what the archer does meanwhile.
+                if (fast <= 0f || fast > 10f || far < 30f || way.X * d.X + way.Y * d.Y > HomeAhead * fast * far) return true;
+            }
+        }
         return false;
     }
-    /// <summary>What an archer runs or falls in a frame, about.</summary>
-    const float HomeRun = 2.8f;
+    /// <summary>What an archer runs in a frame, and the cosine of 65 degrees: 40 of homing, 25 for where it goes.</summary>
+    const float HomeRun = 1.5f, HomeAhead = 0.42f;
 
     /// <summary>Player.FindAutoLockAngle: an enemy within 36 px of the bow, 65 degrees of the aim and in sight is shot at whatever the
     /// aim. The other archer <paramref name="t"/> frames from now: on its course.</summary>
