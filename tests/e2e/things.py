@@ -5,6 +5,7 @@ Usage: things.py {arrows,triggers,maps,duel} --game DIR --launcher DLL --dotnet 
   arrows    every kind of arrow, boots and wings: how far the bots' own rules are from the game (TFBOTS_BOT_CHECK=1)
   triggers  six trigger arrows each: detonations, and whom they kill
   maps      a drawn level a round (the shapes of tests/BotCore.Tests/AnyMap.cs, a way dug between the archers, loose decor)
+  coop      the same levels with the co-op bot, and the waves of monsters of the first Quest, 40 s on each, lives given back
   duel      ORACLE knowing how the arrows of --kinds fly against ORACLE as it was before (TFBOTS_PREVIEW=oldarrows), half on each seat;
             judged by the rounds only one of them survived, and only if both halves were played to the end without a failure
 Build first: mod, tests/e2e/Player1, tests/e2e/Things. Exit 0 when every match ends, no bot reports a failure, leaves its seat or
@@ -30,7 +31,10 @@ W, H = 32, 24
 STILL_PX = 12     # an archer that never went farther than this from where it began did not play
 
 
-def level(shape, rng):
+SPAWNERS = ['TopLeft', 'TopMid', 'TopRight', 'MidLeft', 'MidRight', 'BotLeft', 'BotLeftMid', 'BotRightMid', 'BotRight']   # the names the Quest's waves ask for
+
+
+def level(shape, rng, quest=False):
     solid = [[False] * W for _ in range(H)]
     thru = []
     for y in range(H):
@@ -60,9 +64,9 @@ def level(shape, rng):
             solid[(y + 1) % H][i] = True
     out = []
 
-    def add(name, x, y, node=None, **more):
+    def add(kind, x, y, node=None, /, **more):
         attrs = ''.join(f' {k}="{v}"' for k, v in more.items())
-        out.append(f'<{name} x="{x}" y="{y}"{attrs}>' + (f'<node x="{node[0]}" y="{node[1]}" />' if node else '') + f'</{name}>')
+        out.append(f'<{kind} x="{x}" y="{y}"{attrs}>' + (f'<node x="{node[0]}" y="{node[1]}" />' if node else '') + f'</{kind}>')
     for x, y in spots:
         add('PlayerSpawn', x * 10 + 10, y * 10)      # 10 px over its floor
         for team in 'AB':
@@ -89,6 +93,9 @@ def level(shape, rng):
             add(name, x * 10, y * 10, width=20)
         else:
             add(name, x * 10, y * 10)
+    for n, name in enumerate(SPAWNERS if quest else []):     # out of anywhere, as long as each has a place and a way in
+        x, y = free[n % len(free)] if free else spots[n % 2]
+        add('Spawner', x * 10 + 5, y * 10, (spots[n % 2][0] * 10 + 10, spots[n % 2][1] * 10), name=name)
     bits = '\n'.join(''.join('01'[c] for c in r) for r in solid)
     return ('<level width="320" height="240" Darkness="0" WrapMode="Both" CanUnlockMoonstone="False" CanUnlockPurple="False">'
             f'<BG exportMode="Bitstring"></BG><BGTiles></BGTiles><Solids exportMode="Bitstring">{bits}</Solids><SolidTiles></SolidTiles>'
@@ -124,8 +131,12 @@ def play(args, bot, label, extra, levels=()):
             for n, (shape, xml) in enumerate(levels):
                 (work / 'levels' / f'{n:03} {shape}.xml').write_text(xml)
             extra = {**extra, 'E2E_LEVELS': str(work / 'levels')}
+        if args.file:
+            (work / 'game/Bots').mkdir(exist_ok=True)
+            for file in args.file:
+                shutil.copy2(file, work / 'game/Bots' / file.name)
         if args.what == 'duel':
-            (work / 'game/Bots').mkdir()
+            (work / 'game/Bots').mkdir(exist_ok=True)
             for name in ('new', 'old'):
                 renamed(run.REPO / 'mod/bots/oracle.tfbot', work / f'game/Bots/{name}.tfbot', 'duel.' + name)
         run.settings(work, {'Kind': bot, 'Seat3': args.against or bot, 'Learn': False, 'SendMatches': False, 'LookForUpdates': False})
@@ -155,13 +166,14 @@ def play(args, bot, label, extra, levels=()):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('what', choices=['arrows', 'triggers', 'maps', 'duel'])
+    p.add_argument('what', choices=['arrows', 'triggers', 'maps', 'coop', 'duel'])
     for name in ('launcher', 'dotnet', 'xvfb'):
         p.add_argument('--' + name, required=True)
     p.add_argument('--game', type=Path, required=True)
     p.add_argument('--bots', default='')
     p.add_argument('--against', default='', help='the bot of the other seat (default: the same)')
     p.add_argument('--build', type=Path, help="another TF.Bots build's folder")
+    p.add_argument('--file', type=Path, action='append', default=[], help="a .tfbot put in the game's Bots folder")
     p.add_argument('--rounds', type=int, default=0)
     p.add_argument('--seed', type=int, default=1)
     p.add_argument('--limit', type=int, default=560)
@@ -190,11 +202,12 @@ def main():
     ok = True
     for bot in (args.bots or (','.join(run.shipped_ids()) if args.what == 'maps' else run.ORACLE)).split(','):
         label = f'{args.what}-{bot}-{args.seed}'
-        if args.what == 'maps':
+        if args.what in ('maps', 'coop'):
             args.rounds = args.rounds or len(SHAPES)
             rng = random.Random(f'{bot} {args.seed}')
             names = [SHAPES[(args.seed + n) % len(SHAPES)] for n in range(args.rounds)]
-            ok = play(args, bot, label, {}, [(s, level(s, rng)) for s in names])[2] and ok
+            quest = args.what == 'coop'
+            ok = play(args, bot, label, {'E2E_QUEST': '40'} if quest else {}, [(s, level(s, rng, quest)) for s in names])[2] and ok
             continue
         args.rounds = args.rounds or 11
         extra = {'E2E_ARROWS': args.kinds, 'E2E_WORN': '-,boots,wings,-,wings+boots', 'TFBOTS_BOT_CHECK': '1'} if args.what == 'arrows' else {'E2E_ARROWS': 'Trigger'}

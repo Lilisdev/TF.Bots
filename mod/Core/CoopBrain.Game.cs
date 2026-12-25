@@ -34,7 +34,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
     readonly System.Diagnostics.Stopwatch watch = new(); double worstMs;   // for the log line only
     Entity? shotAt; int shotWait, sinceLog, shots;
 
-    public void Reset() { Drop(); ticked = false; current = new BotMacro(BotMacro.Kind.Idle); clock = 0; sincePlan = Every; sent = default; accum = 0f; started = false; shotAt = null; shotWait = 0; chases.Clear(); given.Clear(); }
+    public void Reset() { Drop(); ticked = false; current = new BotMacro(BotMacro.Kind.Idle); clock = 0; sincePlan = Every; sent = default; accum = 0f; started = false; shotAt = null; shotWait = 0; chases.Clear(); given.Clear(); dying.Clear(); bats.Clear(); }
 
     public TF.Bots.BotButtons Decide(in TF.Bots.BotView view)
     {
@@ -148,6 +148,81 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
     /// what foreseeing them is worth.</summary>
     static readonly bool Blind = (Environment.GetEnvironmentVariable("TFBOTS_PREVIEW") ?? "").Contains("botblind");
 
+    /// <summary>Trials only (TFBOTS_PREVIEW=blastblind): the blasts to come are not foreseen, as before.</summary>
+    static readonly bool BlastBlind = Blind || (Environment.GetEnvironmentVariable("TFBOTS_PREVIEW") ?? "").Contains("blastblind");
+    readonly BotFuses fuses = new();
+    static readonly System.Reflection.FieldInfo? exploderTween = HarmonyLib.AccessTools.Field(typeof(Exploder), "explodeTween"), batKind = HarmonyLib.AccessTools.Field(typeof(Bat), "batType");
+    static readonly (System.Reflection.FieldInfo? Heading, System.Reflection.FieldInfo? Speed, System.Reflection.FieldInfo? Slides, System.Reflection.FieldInfo? Safe, System.Reflection.FieldInfo? Target)
+        mageMissile = MissileFields(typeof(TechnoMage.TechnoMissile)), cataclysmMissile = MissileFields(typeof(CataclysmMissile));
+    static (System.Reflection.FieldInfo?, System.Reflection.FieldInfo?, System.Reflection.FieldInfo?, System.Reflection.FieldInfo?, System.Reflection.FieldInfo?) MissileFields(Type t) =>
+        (HarmonyLib.AccessTools.Field(t, "normal"), HarmonyLib.AccessTools.Field(t, "speed"), HarmonyLib.AccessTools.Field(t, "explodeCounter"), HarmonyLib.AccessTools.Field(t, "collidableCounter"), HarmonyLib.AccessTools.Field(t, "target"));
+    const int ExploderKilled = 3, ExploderArmed = 4;   // Exploder's states
+    // When a monster with no clock to read was first seen dead: up to Every frames late.
+    readonly Dictionary<Enemy, float> dying = new();
+    /// <summary>The bomb bats met: a dead one leaves the level's list of monsters at once, and blows up 10 frames later.</summary>
+    readonly List<Bat> bats = new();
+
+    /// <summary>What is about to blow up: monsters, lit arrows, bombs out of chests, exploding orbs on their way down.</summary>
+    void Fuses(Level level, BotWorld world)
+    {
+        fuses.Clear();
+        if (BlastBlind) return;
+        foreach (var e in level[GameTags.Enemy])
+            switch (e)
+            {
+                case Exploder { State: ExploderKilled or ExploderArmed } m:
+                {
+                    int left = exploderTween?.GetValue(m) is Tween { Active: true } clock ? (int)Math.Ceiling(clock.FramesLeft) : 0;
+                    fuses.Add(BotFuses.Slowing(world, m.Position, m.Speed, m.State == ExploderArmed ? BotFuses.ArmedSlowing : BotFuses.KilledSlowing, left), left);
+                    break;
+                }
+                case Bat m when batKind?.GetValue(m) is Bat.BatType.Bomb or Bat.BatType.SuperBomb: if (!bats.Contains(m)) bats.Add(m); break;
+                case TechnoMage { Alive: false } m:
+                {
+                    int left = Left(m, BotFuses.Mage);
+                    fuses.Add(BotFuses.Slowing(world, m.Position, m.Speed, 0f, left), left, false, Every);
+                    break;
+                }
+            }
+        bats.RemoveAll(m => !ReferenceEquals(m.Scene, level));
+        foreach (var m in bats)
+        {
+            if (m.Alive) continue;
+            int left = Left(m, BotFuses.Bat);
+            fuses.Add(BotFuses.Falling(world, m.Position, m.Speed, left), left, batKind!.GetValue(m) is Bat.BatType.SuperBomb, Every);
+        }
+        foreach (var e in level[GameTags.Arrow])
+            if (e is Arrow a && BotSearch.FuseLeft(a) is >= 0 and <= Horizon) fuses.Add(BotSearch.BlastOf(level, world, a), BotSearch.FuseLeft(a), a is SuperBombArrow);
+
+        // What flies and blows up when touched, a dodge or not.
+        foreach (var e in level[GameTags.PlayerCollider])
+            switch (e)
+            {
+                case TechnoMage.TechnoMissile: Missile(e, mageMissile, BotFuses.MageTurn); break;
+                case CataclysmMissile: Missile(e, cataclysmMissile, BotFuses.CataclysmTurn); break;
+                case KingReaper.ReaperBomb b:
+                {
+                    int left = -1;
+                    foreach (var part in b.Components) if (part is Tween { Active: true } clock) left = (int)Math.Ceiling(clock.FramesLeft);
+                    fuses.ReaperBomb(world, b.Position, b.Speed, left, Horizon);
+                    break;
+                }
+            }
+
+        void Missile(Entity e, (System.Reflection.FieldInfo? Heading, System.Reflection.FieldInfo? Speed, System.Reflection.FieldInfo? Slides, System.Reflection.FieldInfo? Safe, System.Reflection.FieldInfo? Target) of, float turn)
+        {
+            if (of.Heading?.GetValue(e) is not Vector2 heading || of.Speed?.GetValue(e) is not float speed) return;
+            fuses.Missile(world, e.Position, heading, speed, Frames(of.Slides), Frames(of.Safe), turn, of.Target?.GetValue(e) is Player { Dead: false } p ? p.Position : null, Horizon);
+            int Frames(System.Reflection.FieldInfo? f) => f?.GetValue(e) is Counter c ? (int)Math.Ceiling(Math.Max(0f, c.Value)) : 0;
+        }
+
+        int Left(Enemy m, int whole)
+        {
+            if (!dying.TryGetValue(m, out float since)) dying[m] = since = level.FrameCounter;
+            return Math.Max(0, whole - (int)(level.FrameCounter - since));
+        }
+    }
+
     static bool Deadly(Entity e) => e is EnemyAttack or AmaranthShot or BrambleSpore or Brambles or CataclysmBlade or CataclysmBullet
         or CyclopsShot or DreadTentacle || Blind && e is Icicle or Spikeball or Tornado;
 
@@ -195,6 +270,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
             BotSim.Step(w, ref a, i, out _);
             // Before the dodge's rule below: an exploding ball or orb kills a dodging archer too, the others throw it.
             if (dangers.Meet(ref a, t, seat, i.MoveX, ref met) || (met.BlastAt > 0 && t == met.BlastAt && BotBlast.Kills(w, met.Blast, a.Pos, false, a.Ducking))) { score -= Death - 60f * t; return false; }
+            if (fuses.Count > 0 && fuses.Kills(w, a.Pos, a.Ducking, t)) { score -= Death - 60f * t; return false; }
             if (a.Dodging) continue;   // nothing hurts a dodging archer, lava included (Player.CanHurt)
             if (w.InMiasma(a.Pos.X, t)) { score -= Death - 60f * t; return false; }
             float top = a.Ducking ? 2f : -6f;
@@ -323,9 +399,9 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
         // Dark World, level cleared: the way out, after what is left to pick up nearby.
         foreach (var e in level[GameTags.LightSource]) if (e is DarkWorldPortal { Collidable: true }) Offer(e.Position, foes.Count == 0 ? 60f : 400f, "portal");
         foreach (var e in level[GameTags.Arrow])
-            if (e is Arrow { State: Arrow.ArrowStates.Stuck or Arrow.ArrowStates.LayingOnGround }) Offer(e.Position, me.Arrows.Count == 0 ? -120f : me.Arrows.Count < 3 ? 20f : 120f, "arrow");
-        foreach (var e in level[GameTags.TreasureChest]) if (e is TreasureChest { State: TreasureChest.States.Closed }) Offer(e.Position, 0f, "chest");
-        foreach (var e in level[GameTags.PlayerCollectible]) if (e is Pickup && e.Collidable) Offer(e.Position, 0f, "pickup");
+            if (e is Arrow lying && BotLootGame.Lies(lying)) Offer(e.Position, me.Arrows.Count == 0 ? -120f : me.Arrows.Count < 3 ? 20f : 120f, "arrow");
+        foreach (var e in level[GameTags.TreasureChest]) if (BotLootGame.Closed(e)) Offer(e.Position, 0f, "chest");
+        foreach (var e in level[GameTags.PlayerCollectible]) if (BotLootGame.Takes(e, me)) Offer(e.Position, 0f, "pickup");
         if (me.Arrows.HasArrows || best == null) foreach (var f in foes) if (!f.Attack) Offer(f.Pos, 40f, "monster");
         why = kind;
         if (best is not Vector2 to) return null;
@@ -353,7 +429,8 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
         // Its own copy: the level's is read again while the plan runs.
         var shared = BotWorld.For(level); Lap(1);
         own = shared.CopyInto(own); own.T = 0; Lap(2);
-        if (Blind) dangers.Clear(); else dangers.Read(level, own, null); Lap(3);
+        Fuses(level, own);
+        if (Blind) dangers.Clear(); else dangers.Read(level, own, BlastBlind ? null : (at, frames) => fuses.Add(at, frames)); Lap(3);
         start = BotSearch.SnapshotFull(me); seat = me.PlayerIndex; dodging = me.State == Player.PlayerStates.Dodging;
         var paths = BotPaths.For(level); Lap(4);
         Map(paths); Lap(5);
@@ -362,7 +439,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
         if (goal is Vector2 g && me.OnGround && paths.FirstStep(BotPaths.CellOf(me.Position), BotPaths.CellOf(g)) is BotPaths.Step s) nav = BotPaths.ToMacro(s, me.Position);
         Lap(7);
         canShoot = me.Arrows.HasArrows && me.State == Player.PlayerStates.Normal;
-        calm = flights.Count == 0 && !dangers.Any && dangers.GhostTarget < 0 && !foes.Exists(f => f.Stays || ArrowPath.Distance(f.Pos, me.Position) < 110f);
+        calm = flights.Count == 0 && fuses.Count == 0 && !dangers.Any && dangers.GhostTarget < 0 && !foes.Exists(f => f.Stays || ArrowPath.Distance(f.Pos, me.Position) < 110f);
         for (int c = 0; c < shotPaths.Length; c++)
         {
             (shotPaths[c] ??= new()).Clear(); var m = BotMacro.All[c];

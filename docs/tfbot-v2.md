@@ -1,6 +1,6 @@
 # The `.tfbot` format, version 2 (draft)
 
-Status: **draft**, being prototyped (decision: [ADR 0008](adr/0008-tfbot-v2-portable-code.md)). Version 1 ([`tfbot.md`](tfbot.md)) stays valid and readable.
+Status: **draft**. Written: the records below (`src/TfBot/BrainRecords.cs`), without any host: no TF.Bots plays such a file yet (decision: [ADR 0008](adr/0008-tfbot-v2-portable-code.md)). Version 1 ([`tfbot.md`](tfbot.md)) stays valid and readable.
 
 A `tfbot/2` file is one bot: its identity, its **code** (a WebAssembly module) and its **data** (neural networks, weights, anything its code reads). The same file plays in the game (TF.Bots) and where it is trained, with the same decisions.
 
@@ -76,15 +76,13 @@ It exports `memory` and:
 
 | Export | Signature | Called |
 |---|---|---|
-| `tfbot_init(cfg_ptr, cfg_len) -> i32` | once per match | Match setup (seat, players, mode, tower, tick rate, goal, seed) as a byte record; returns 0, or a negative error code (the bot is then not seated). |
+| `tfbot_init(cfg_ptr, cfg_len) -> i32` | once per match | The match record (below); returns 0, or a negative error code (the bot is then not seated). |
 | `tfbot_observe(view_ptr, view_len)` | every frame | The view of that frame. Cheap: the brain stores it. |
 | `tfbot_think(steps) -> i32` | whenever the host has spare time | Do up to `steps` units of work (the brain defines a unit: a few simulated candidates, a batch of network evaluations). Returns 1 if a new plan is ready, 0 otherwise. The host calls it as often as its CPU share allows; tests and the data factory call it a fixed number of times per frame so play is reproducible. |
-| `tfbot_plan() -> ptr` | after `think` returned 1 | The plan record: `first_frame`, `count`, then `count` inputs (16 × i32 each, in the order of the game's `InputState`), then `think_until` (frame until which the brain intends to keep thinking before the next plan; may be far ahead) and `urgency` (0 = calm, 1 = wants more CPU now). A new plan replaces the old one from `max(first_frame, next unplayed frame)`. |
+| `tfbot_plan() -> ptr` | after `think` returned 1 | The plan record (below). |
 | `tfbot_alloc(len) -> ptr` | as needed | The host asks the module for a buffer to copy data into. |
 | `tfbot_learn(res_ptr, res_len)` | optional, match end | Result of the match (scores, winner, frames). |
 | `tfbot_save() -> ptr`, `tfbot_save_len() -> i32` | optional, after `learn` | Blob the host stores as the live copy's state. |
-
-At each frame the host plays the current plan's input for that frame. If the plan does not cover it, it holds the last input (or neutral after `hold_max` frames, manifest field, default 6) and logs it. The plans published during a match can be recorded with it.
 
 Imports (module `tfbot`), all optional:
 
@@ -96,14 +94,50 @@ Imports (module `tfbot`), all optional:
 
 No clock, no randomness, no file system, no network: given the same views and the same number of `think` steps, a brain makes the same plans, so a match can be replayed exactly.
 
-### The view
+## The records
 
-Little-endian byte record, versioned (`view/1`), built by the host:
-- frame number, tick rate, round state;
-- the level as a tile grid (solid, jump-through, spikes) and its size, sent once per level then only on change;
-- objects by **family** (static block, moving block with velocity, breakable block, hazard, bouncer, chest/pickup with type, passage), with boxes;
-- every archer: seat, team, position, speed, state, facing, arrows held (types), shield, wings, alive, ducking, aiming;
-- every arrow: owner, type, position, speed, stuck or flying;
+Little-endian; `i` is a 32-bit integer, `f` a 32-bit float, both on 4-byte boundaries. Pixels and frames are the game's (320 x 240, y down, borders
+wrap). The first field of each record is its version, 1.
+
+**Match** (`tfbot_init`, 48 bytes): `i` version, seat (0 to 3), players, mode (0 last man standing, 1 headhunters, 2 team deathmatch, 3 Quest,
+4 Dark World), goal, ticks a second, seed, 0; then `i` the team of each of the four seats, -1 for an empty one. Without teams each seat is its own.
+
+**View** (`tfbot_observe`): a header, then the archers, the arrows, the boxes and the tiles, each part right after the other.
+
+| Part | Fields |
+|---|---|
+| Header, 48 bytes | `i` version, frame, round, state (0 waiting, 1 playing, 2 over); `f` the miasma's width from the left and from the right; `i` whether it kills; `i` how many archers, arrows, boxes and bytes of tiles follow; `i` 0 |
+| Archer, 64 bytes, 8 at most | `i` seat, team; `f` x, y, speed x, speed y; `i` state (0 normal, 1 on a ledge, 2 ducking, 3 dodging, 4 dead, 5 other), facing (-1 or 1), flags (1 on the ground, 2 aiming, 4 shield, 8 wings, 16 sliding on a wall), arrows held, frames before the next dodge; then the kinds of the first 20 arrows held, a byte each, the next one to be shot first, 255 for none |
+| Arrow, 32 bytes, 128 at most | `i` kind, owner's seat (-1: none); `f` x, y, speed x, speed y; `i` stuck, frames before it blasts (-1: never) |
+| Box, 32 bytes, 256 at most | `i` family (1 block, 2 jump-through that moves, 3 jump pad, 4 hot coals, 5 ice, 6 mud, 7 danger, 8 closed chest, 9 arrow to pick up, 10 other pickup), `i` detail (the arrow's kind for 9, else 0); `f` left, top, right, bottom, speed x, speed y |
+| Tiles, 768 bytes or none | 32 x 24 of 10 px, a byte each, row by row: 0 empty, 1 solid, 2 jump-through. Sent with a level's first view and when they change; none: as before |
+
+Kinds of arrows: 0 normal, 1 bomb, 2 super bomb, 3 laser, 4 bramble, 5 drill, 6 bolt, 7 toy, 8 feather, 9 trigger, 10 prism. Past a limit the host
+leaves out what matters least. A number that is not finite is written as 0.
+
+**Plan** (`tfbot_plan`): `i` version, the first frame, how many inputs (1 to 120), `think_until` (the frame until which the brain means to think before
+its next plan), urgency (0 calm, 1 wants more time now); then 8 bytes an input, one a frame:
+
+| Byte | Content |
+|---|---|
+| 0, 1 | move x, move y: -1, 0 or 1, signed |
+| 2 | buttons held: 1 JUMP, 2 SHOOT, 4 DODGE; 8 JUMP and 16 DODGE pressed anew though already held (only with 1 and 4) |
+| 3 | 0 |
+| 4, 5 | aim, 16 bits: 256ths of a turn, 0 to the right, 64 down; 65535 where the archer faces |
+| 6, 7 | 0 |
+
+Example, from frame 300: right with JUMP, then SHOOT held, aimed up and right; thinking until 320, calm:
+`01000000 2c010000 02000000 40010000 00000000 01000100ffff0000 00000200e0000000`.
+
+The host copies a plan out and trusts none of it: a pointer outside the memory, an unknown version or button, a count out of its limits, and the whole
+plan is refused; the running one goes on.
+
+### Playing the plans
+
+A new plan replaces the running one from its first frame, or from the next frame if that one is past: a late plan is taken at the frame it is for, not from
+its beginning. Until then the running plan goes on. When no plan covers a frame, the last input is held for `hold_max` frames, without pressing
+anything anew, then nothing is pressed; both are counted. A new round or a new life forgets the plans. The plans published during a match can be
+recorded with it.
 
 The map view is the same for every tower, known or new ([ADR 0004](adr/0004-bots-never-leave-any-map.md)).
 
@@ -119,6 +153,11 @@ The map view is the same for every tower, known or new ([ADR 0004](adr/0004-bots
 |---|---|---|
 | TF.Bots (FortRise, .NET desktop) | Wasmtime for .NET, or WACS (ADR 0008) | to do, after timing both |
 | TF.Bots on a phone | none that is known to be fast enough | open |
+
+## Checks
+
+`dotnet run --project tests/TfBot.Tests` compares the records with bytes written by hand and gives the plan reader 20,000 spoilt plans; `mutate.py`
+beside it breaks them one line at a time.
 
 ## Versioning
 

@@ -28,7 +28,7 @@ def match(path, order, winner, middle_seat, frames=400):
 
 def refused(duel, folder):
     try:
-        style.compare(duel, folder)
+        style.compare((duel, folder))
     except SystemExit as e:
         return 'ERROR' in str(e)
     return False
@@ -44,16 +44,27 @@ def main():
                 who = 'a' if pair else 'b'
                 match(folder / f'{9 - 2 * pair - side}.tfmatch', 1000 + 2 * pair + side, side if who == 'a' else 1 - side, side)
                 rounds.append([str(pair), str(side), who, '410', 'level', '0'])
-        n, out = style.compare({'rounds': rounds}, folder)
+        n, out = style.compare(({'rounds': rounds}, folder))
         got = {name: (a, b, low, high) for name, a, b, _, low, high in out}
         middle, column, chests, arrows, gap = [got[name] for name, _ in style.FIGURES]
         checks += [('three pairs', n == 3), ('A is in the middle, B is not', middle[:2] == (100, 0) and middle[2] > 0), ('columns', column[:2] == (0, 140)),
                    ('the chest is A\'s', chests[0] > 0 and chests[1] == 0), ('the arrow is B\'s', arrows[0] == 0 and arrows[1] > 0), ('the same gap for both', gap[0] == gap[1] and gap[2] == gap[3] == 0)]
         checks.append(('borders wrap', abs(style.far((5, 10), (315, 230)) - math_hypot(10, 20)) < 1e-6))
         checks.append(('a wrong winner is refused', refused({'rounds': [[*rounds[0][:2], 'a', *rounds[0][3:]], *rounds[1:]]}, folder)))
-        checks.append(('another length is refused', refused({'rounds': [[*rounds[0][:3], '300', *rounds[0][4:]], *rounds[1:]]}, folder)))
-        checks.append(('a missing match is refused', refused({'rounds': [*rounds, rounds[0]]}, folder)))
-        checks.append(('a draw has no match', style.compare({'rounds': [['9', '0', 'draw', '9', 'level', '0'], *rounds]}, folder)[0] == 3))
+        def lasting(frames, many=1):
+            return {'rounds': [[*r[:3], frames, *r[4:]] if k < many else r for k, r in enumerate(rounds)]}
+        # 400 updates recorded: a time orb makes them last less than 400 frames, never less than 200.
+        checks.append(('a round slowed by an orb is read', not refused(lasting('300'), folder)))
+        checks.append(('half a frame an update is the least', not refused(lasting('200'), folder) and refused(lasting('199'), folder)))
+        checks.append(('a round far longer than its record is refused', refused(lasting('1001'), folder)))
+        checks.append(('mostly slowed rounds are refused', not refused(lasting('300', 3), folder) and refused(lasting('300', 4), folder)))
+        checks.append(('the last round may have no match', not refused({'rounds': [*rounds, ['3', '0', 'a', '50', 'level', '0']]}, folder)))
+        checks.append(('two missing matches are refused', refused({'rounds': [*rounds, rounds[0], rounds[1]]}, folder)))
+        checks.append(('a missing match before the end is refused', refused({'rounds': [rounds[1], *rounds]}, folder)))
+        checks.append(('nor one before a last draw', refused({'rounds': [*rounds, rounds[0], ['9', '0', 'draw', '9', 'level', '0']]}, folder)))
+        checks.append(('a draw has no match', style.compare(({'rounds': [['9', '0', 'draw', '9', 'level', '0'], *rounds]}, folder))[0] == 3))
+        two = style.compare(({'rounds': rounds}, folder), ({'rounds': rounds}, folder))
+        checks.append(('two duels add their pairs up, the same numbers being other pairs', two[0] == 6 and [r[:4] for r in two[1]] == [r[:4] for r in out]))
     for name, ok in checks:
         print(('ok   ' if ok else 'FAIL ') + name)
     print(f'{sum(ok for _, ok in checks)}/{len(checks)} checks passed')
