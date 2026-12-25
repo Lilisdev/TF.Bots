@@ -270,7 +270,7 @@ public sealed class BotInput : PlayerInput
         if (ReferenceEquals(kind, TF.Bots.BotRegistry.Coop) && TFGame.Instance?.Scene is Level v && !CoopBrain.Plays(v)) kind = TF.Bots.BotRegistry.Selected;
         if (TFGame.Instance?.Scene is Level && ReactionMs != saidReaction) { saidReaction = ReactionMs; Console.WriteLine($"[TF.Bots] bot P{Index + 1} {kind.Name} plays with a reaction time of {ReactionMs} ms"); }
         // A search style or a registered search bot: the same search with its weights, value network and models.
-        if (!brain.Busy) { (kind.Search ?? BotSearchSetup.Mod).Apply(brain.Search); brain.Search.Strategy.Contest = BotStrategy.ContestFor(kind.Id); }
+        if (!brain.Busy) { (kind.Search ?? BotSearchSetup.Mod).Apply(brain.Search); brain.Search.Strategy.Contest = BotStrategy.ContestFor(kind.Id); brain.Search.Homing = brain.Search.PrismKills = !BotStrategy.OldArrows(kind.Id); }
         // Without another core a plan can only be made while the game waits: as before.
         int lead = BotWork.Threads ? BotWork.Lead : -1;
         if (brain.Lead != lead) { brain.Drop(); brain.Lead = lead; }
@@ -425,10 +425,8 @@ public sealed class BotInput : PlayerInput
                 Hold(default); frameAccum = 1f;   // a plan on the first free frame
                 return;
             }
-            frameAccum += tm;
-            if (frameAccum >= 1f - FrameSlack || held == null)
+            if (BotFrames.Over(ref frameAccum, tm) || held == null)
             {
-                frameAccum = 0f;
                 // The buttons' delay in 60 Hz frames (as Late and NeuralBot): the search leads its teammates by it.
                 int delay = (int)Math.Round((BotHost.InMatch() ? BotHost.InputDelay() : BotHost.Delay()) * tm);
                 if (brain.Lead >= 0)
@@ -573,19 +571,10 @@ public sealed class BotInput : PlayerInput
     }
     SimInput? held; float frameAccum; bool heldJump, heldDodge;
 
-    /// <summary>The brain drives at 60 steps a second and at whole fractions of it (240/s: 4 steps
-    /// per frame), each within <see cref="FrameSlack"/>; other rates (a round's slow start) keep
-    /// the older steering. Before 11/12 the test was exact (within 0.001 of 1): TowerFall's
-    /// variable step (TimeMult 1.008 when a frame runs late, 0.98-0.99 when early) left the search
-    /// brain out of most browser frames (the alpha's probe logged one plan in 90 s).</summary>
-    internal static bool BrainRate(float tm)
-    {
-        // Monocle caps the variable step at 1 + 1/120 (Engine.Update: DeltaTime <= 1/60 * (1 + 1/120)).
-        if (tm <= 0f || tm > 1.0084f) return false;
-        float steps = 1f / tm;
-        return Math.Abs(steps - (float)Math.Round(steps)) <= FrameSlack * (float)Math.Round(steps);
-    }
-    internal const float FrameSlack = 0.05f;
+    /// <summary>The brain drives at any step of the game (BotFrames). Before 25/12 only at 60 steps a second and whole multiples: at 75, 100,
+    /// 144 or 165 Hz the older steering played.</summary>
+    internal static bool BrainRate(float tm) => BotFrames.Playable(tm);
+    internal const float FrameSlack = BotFrames.Slack;
     // The path step is computed only when the brain plans (one delegate, made once).
     Func<BotMacro?>? goToStep;
     bool brainUsed;
@@ -621,14 +610,14 @@ public sealed class BotInput : PlayerInput
     {
         if (sight != null) return SeenGoal(level, me, sight);
         Vector2 goal = new(160f, me.Y);
-        if (!me.Arrows.HasArrows && Nearest(level, me.Position, e => e is Arrow a && (a.State == Arrow.ArrowStates.Stuck || a.State == Arrow.ArrowStates.LayingOnGround)) is Entity pick)
+        if (!me.Arrows.HasArrows && Nearest(level, me.Position, e => e is Arrow a && BotLootGame.Lies(a)) is Entity pick)
             goal = pick.Position;
         else
         {
             var foe = Nearest(level, me.Position, e => e is Player p && p != me && !p.Dead && (p.Allegiance == Allegiance.Neutral || p.Allegiance != me.Allegiance));
             float foeD = foe == null ? float.MaxValue : ArrowPath.Distance(me.Position, foe.Position);
             // A closed chest or a pickup (shield, wings, arrows…) near us and nearer than the enemy.
-            var loot = NearestTagged(level, me.Position, e => (e is TreasureChest c && c.State == TreasureChest.States.Closed) || (e is Pickup && e.Collidable), GameTags.TreasureChest, GameTags.PlayerCollectible);
+            var loot = NearestTagged(level, me.Position, e => BotLootGame.Closed(e) || BotLootGame.Takes(e, me), GameTags.TreasureChest, GameTags.PlayerCollectible);
             if (BotStrategy.ContestFor(Kind.Id) && foe != null && loot is TreasureChest && ContestedChest(level, me, foe) is { } raced && raced != loot)
             {
                 if (raced != lastLoot) Log($"races for the chest at {raced.X:0},{raced.Y:0}, not the nearest at {loot.X:0},{loot.Y:0}");
@@ -738,7 +727,7 @@ public sealed class BotInput : PlayerInput
     /// <summary>The chest worth racing for (BotChests), null when the map knows no way to one.</summary>
     static Entity? ContestedChest(Level level, Player me, Entity foe)
     {
-        var chests = new List<Entity>(); foreach (var e in level[GameTags.TreasureChest]) if (e is TreasureChest { State: TreasureChest.States.Closed }) chests.Add(e);
+        var chests = new List<Entity>(); foreach (var e in level[GameTags.TreasureChest]) if (BotLootGame.Closed(e)) chests.Add(e);
         if (chests.Count < 2) return null;
         var at = chests.ConvertAll(e => e.Position).ToArray(); var all = new bool[at.Length]; Array.Fill(all, true);
         var paths = BotPaths.For(level); long began = System.Diagnostics.Stopwatch.GetTimestamp();

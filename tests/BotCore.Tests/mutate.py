@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Breaks the core one line at a time, in a scratch copy: BotCore.Tests must fail each time, by a check of its own (a build error
-or a crash does not count). Usage: mutate.py [command that runs dotnet, default: dotnet]"""
+or a crash does not count). Usage: mutate.py [command that runs dotnet, default: dotnet]; MUTANTS=text: only those of that file or check."""
+import os
 import shutil
 import subprocess
 import sys
@@ -8,6 +9,7 @@ import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+ONLY = os.environ.get('MUTANTS', '')
 DOTNET = sys.argv[1:] or ['dotnet']
 C = 'mod/Core/'
 # file, line, replacement, the check that must fail (part of its text)
@@ -61,11 +63,44 @@ MUTANTS = [
     ('NeuralGuard.cs', 'c[3] = choice[3];', 'c[3] = 0;', 'never the shot'),
     ('NeuralGuard.cs', 't, s.Seat, i.MoveX', 't, -1, i.MoveX', 'spares this seat'),
     ('NeuralGuard.cs', 'own < 0 ? s.Pending[t] : ', '', 'buttons 6 frames late'),
+    ('BotFrames.cs', 'since = Math.Max(0f, since - 1f);', 'since = 0f;', 'on a 144 Hz screen'),
+    ('BotFrames.cs', 'if (since < 1f - Slack)', 'if (since < 1f)', 'a little short of a frame'),
+    ('BotLoot.cs', 'LootKind.Shield => !shield, ', '', 'a second shield'),
+    ('BotLoot.cs', 'LootKind.Wings => !wings, ', '', 'second wings'),
+    ('BotLoot.cs', 'LootKind.Boots => !boots, ', '', 'second boots'),
+    ('BotLoot.cs', 'LootKind.Arrows => room, ', '', 'arrows want room'),
+    ('BotLoot.cs', '=> !lit, ', '=> true, ', 'a lit bomb arrow'),
+    ('BotLoot.cs', 'ArrowKind.Bramble => !used, ', '', 'among its brambles'),
+    ('BotLoot.cs', 'ArrowKind.Trigger => !armed, ', '', 'still armed'),
+    ('BotLoot.cs', '(unpacking ? BombFuse : 0)', '0', '30 frames to come out'),
+    ('BotHazards.cs', 'k >= frame - 1 ? blastAt', 'true ? blastAt', 'a bomb kills who is near when'),
+    ('BotSpecials.cs', 'HomeTurn = MathF.PI / 90f', 'HomeTurn = 0f', 'a Normal arrow turns 2 degrees'),
+    ('BotSpecials.cs', 'targets, HomeRadius, HomeCone, LaserTurn, 5f)', 'targets, HomeRadius, HomeCone, HomeTurn, 5f)', 'a laser turns 1 degree'),
+    ('BotSpecials.cs', 'if (c < cosCone || ', 'if (', 'more than 40 degrees off'),
+    ('BotSpecials.cs', '|| (!through && !Sees(w, pos, d, dist))) continue;', ') continue;', 'toward one behind a wall'),
+    ('BotSpecials.cs', 'if (d.Y > 0f && w.ThruCrossed(x, x + 1f, y - d.Y / n, y, out _)) return false;', '', 'below a jump-through'),
+    ('BotSpecials.cs', '|| !Sees(w, pos, d, dist)) continue;\n            speed = d', ') continue;\n            speed = d', 'toward one it does not see'),
+    ('BotSpecials.cs', 'drill = 1; speed *= DrillStart;', 'drill = 1;', 'a drill goes slowly'),
+    ('BotSearch.cs', 'if (!Homing || !Reaches(k, counter, who, kind)) return;', 'return;', 'an arrow that homes kills'),
+    ('BotSearch.cs', 'best = far; to = d / l;', '', 'goes straight at it'),
+    ('BotSearch.cs', 'if (!PrismKills && (prismArrows', 'if ((prismArrows', 'prism: it kills'),
+    ('BotSearch.cs', 'if (PrismKills && (prismArrows & (1u << k)) != 0) BotSim.Cage(ref a); else ', '', 'prism: who catches it'),
+    ('BotSim.cs', 'if (a.CageLeft > 0) Caged(ref a);', '', 'does not leave the cage'),
+    ('BotSim.cs', 'a.CageLeft--;', '', 'until it breaks'),
+    ('BotSim.cs', 'if (a.Boots) run *= BootsRun;', '', 'speed boots'),
+    ('BotSim.cs', 'a.Wings && input.Jump && vy >= GlideFrom ? GlideFall : MaxFall', 'MaxFall', 'JUMP held glides'),
+    ('BotSim.cs', 'a.Speed.Y = FlapSpeed; a.CanVarJump = true; a.Flap = 1f;', '', 'is a flap'),
+    ('BotSim.cs', 'if (a.Speed.Y > 0f) a.Speed.X *= 1f - LandLoss * a.Speed.Y / MaxFall;', '', 'landing: a full fall'),
+    ('BotSim.cs', 'if (a.Held > 0) a.Held--; else Move', 'Move', 'hangs there 10 frames'),
+    ('BotSim.cs', 'if (walls != null && !a.Wings && moveX', 'if (walls != null && moveX', 'no sliding down'),
+    ('BotHazards.cs', 'if (frame >= BotBoxes.Horizon) return;', '', 'later than the bots look'),
     ('NeuralGuard.cs', 'best < H && steps < MaxSteps; n++) best', 'best < H; n++) best', 'SYNAPSE among moving balls'),
 ]
 
 
 def main():
+    global MUTANTS
+    MUTANTS = [m for m in MUTANTS if ONLY in m[0] + m[3]]
     survivors = 0
     with tempfile.TemporaryDirectory(prefix='botcore-mutants-') as tmp:
         copy = Path(tmp) / 'repo'

@@ -32,8 +32,9 @@ internal sealed partial class BotHazards
     const int Look = BotSearch.H + BotSearch.LateBlastFrames;
     readonly Vector2[] path = new Vector2[BotBoxes.Horizon];
 
-    /// <summary>Reads the level. <paramref name="blasts"/> takes where and when an exploding orb already falling goes off.</summary>
-    public void Read(Level level, BotWorld world, Action<Vector2, int>? blasts)
+    /// <summary>Reads the level. <paramref name="blasts"/> takes where and when an exploding orb already falling, or a bomb out of a
+    /// chest, goes off. <paramref name="bombs"/>: for a brain without blasts, those bombs and the lit arrows are dangers here.</summary>
+    public void Read(Level level, BotWorld world, Action<Vector2, int>? blasts, bool bombs = false)
     {
         Clear();
         if (!ReferenceEquals(shakingIn, level)) { shakingIn = level; shaking.Clear(); }
@@ -95,7 +96,16 @@ internal sealed partial class BotHazards
                 case ChaliceGhost ghost: Ghost(level, ghost); break;
             }
         }
-        foreach (var e in level[GameTags.LightSource]) if (e is Lava lava) Rise(lava);
+        foreach (var e in level[GameTags.LightSource])
+        {
+            if (e is Lava lava) Rise(lava);
+            else if (e is BombPickup bomb)
+            {
+                int left = BotLootGame.BombIn(bomb);
+                if (blasts != null) blasts(bomb.Position, left); else if (bombs) AddBomb(bomb.Position, left);
+            }
+        }
+        if (bombs && blasts == null) foreach (var e in level[GameTags.Arrow]) if (e is Arrow a && BotSearch.FuseLeft(a) is >= 0 and < BotBoxes.Horizon) AddBomb(BotSearch.BlastOf(level, world, a), BotSearch.FuseLeft(a));
     }
 
     /// <summary>The seats the owner of a danger cannot hurt (no friendly fire).</summary>

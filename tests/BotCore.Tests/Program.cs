@@ -8,7 +8,7 @@ namespace BotCore.Tests;
 
 /// <summary>What the search knows of a level's blocks, dangers and floors, checked without the game: the motions against figures
 /// worked out from the game's rules, then a danger met by the archer's model, then the search's own choice.</summary>
-static class Program
+static partial class Program
 {
     static int failures, checks;
     const int H = BotBoxes.Horizon;
@@ -28,9 +28,15 @@ static class Program
             foreach (bool b in new[] { true, false }) TriggerDuel.Run(int.Parse(args[1]), int.Parse(args[2]), true, b);
             return 0;
         }
+        // arrows KIND PAIRS SEED: that kind flying as in the game, ORACLE knowing it against ORACLE as it was.
+        if (args.Length > 3 && args[0] == "arrows")
+        {
+            foreach (var k in args[1].Split(',')) TriggerDuel.Run(int.Parse(args[2]), int.Parse(args[3]), true, false, Enum.Parse<ArrowKind>(k));
+            return 0;
+        }
         if (args.Length > 2 && args[0] == "guard")
         {
-            foreach (int cap in new[] { 2000, 4000, 8000, 1000000 })
+            foreach (int cap in args.Length > 3 ? new[] { int.Parse(args[3]) } : new[] { 2000, 4000, 8000, 1000000 })
                 foreach (int ping in new[] { 0, 6 })
                 {
                     NeuralGuard.MaxSteps = cap; int n = int.Parse(args[1]), seed = int.Parse(args[2]);
@@ -44,7 +50,7 @@ static class Program
             var wrong = AnyMap.Run(int.Parse(args[1]), 100000); wrong.AddRange(AnyMap.Neural(int.Parse(args[1]), 100000)); wrong.AddRange(AnyMap.Echo(int.Parse(args[1]), 100000, args.Length > 2 ? NeuralNet.Read(System.IO.File.OpenRead(args[2])) : null)); wrong.AddRange(AnyMap.Nova(int.Parse(args[1]) / 10, 100000)); foreach (var l in wrong) Console.WriteLine(l);
             Console.WriteLine($"{wrong.Count} failures"); return wrong.Count == 0 ? 0 : 1;
         }
-        Blocks(); Motions(); Dangers(); Floors(); Rafts(); Choices(); Unknown(); DangerChecks.Run(Check); RouteChecks.Run(Check); EchoChecks.Run(Check);
+        Blocks(); Motions(); Dangers(); Floors(); Rafts(); Choices(); Things(); Unknown(); DangerChecks.Run(Check); RouteChecks.Run(Check); EchoChecks.Run(Check);
         Console.WriteLine($"{checks - failures}/{checks} checks passed");
         return failures == 0 ? 0 : 1;
     }
@@ -252,8 +258,8 @@ static class Program
         Check(wrong.Count == 0, $"any map: a plan for every shipped search bot on drawn levels of {AnyMap.Shapes.Length} shapes ({wrong.Count} failures)");
         foreach (int ping in new[] { 0, 6 })
         {
-            Guard.Result blind = Guard.Play(60, 1, false, false, ping), sees = Guard.Play(60, 1, true, false, ping);
-            Check(blind.Deaths >= 20 && sees.Deaths * 4 <= blind.Deaths && sees.WorstSteps <= NeuralGuard.MaxSteps + BotBoxes.Horizon, $"SYNAPSE among moving balls, buttons {ping} frames late: dies {sees.Deaths} times in 60, {blind.Deaths} without the guard ({sees.Guarded} decisions changed, {sees.Frames} frames, slowest {sees.WorstMs:0.0} ms)");
+            Guard.Result blind = Guard.Play(400, 1, false, false, ping), sees = Guard.Play(400, 1, true, false, ping);
+            Check(blind.Deaths >= 20 && sees.Deaths * 4 <= blind.Deaths && sees.WorstSteps <= NeuralGuard.MaxSteps + BotBoxes.Horizon, $"SYNAPSE among moving balls, buttons {ping} frames late: dies {sees.Deaths} times in 400, {blind.Deaths} without the guard ({sees.Guarded} decisions changed, {sees.Frames} frames, slowest {sees.WorstMs:0.0} ms)");
         }
         Guard.Result none = Guard.Play(5, 1, false, true), far = Guard.Play(5, 1, true, true);
         Check(none.Buttons == far.Buttons && far.Guarded == 0, "SYNAPSE plays the same buttons when no danger is near");

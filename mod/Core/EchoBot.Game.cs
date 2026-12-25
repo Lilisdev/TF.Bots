@@ -64,7 +64,7 @@ internal sealed class EchoBot : TF.Bots.IBotBrain
         arrows.Clear(); bombs.Clear(); brambles.Clear();
         var world = BotWorld.For(level);
         var mine = Archer(me);
-        dangers.Read(level, world, null);
+        dangers.Read(level, world, null, true);
         scene.Clear(); scene.World = world; scene.Me = mine; scene.Hazards = dangers; scene.Seat = me.PlayerIndex;
         scene.PrevJump = current.Jump; scene.PrevDodge = current.Dodge;
         SimArcher foe = default; ArrowKind foeNext = ArrowKind.Normal; Player? who = null; float near = float.MaxValue;
@@ -105,7 +105,7 @@ internal sealed class EchoBot : TF.Bots.IBotBrain
                 var kind = BotSearch.KindOf(a); int fuse = BotSearch.FuseLeft(a);
                 if (fuse >= 0) bombs.Add(new ValueHazard { Pos = a.Position, Frames = fuse });
                 if (ArrowPath.Flying(a)) Flying(kind, a.Position, a.Speed, fuse, a.CannotHit is Player p ? p.PlayerIndex : -1);
-                else if (a.State is Arrow.ArrowStates.Stuck or Arrow.ArrowStates.LayingOnGround) Lying(kind, a.Position, fuse);
+                else if (a.State is Arrow.ArrowStates.Stuck or Arrow.ArrowStates.LayingOnGround && BotLootGame.Lies(a)) Lying(kind, a.Position, fuse);
             }
             foreach (var layer in level.Layers.Values)
                 foreach (var piece in layer.GetList<Brambles>())

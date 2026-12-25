@@ -45,14 +45,15 @@ Reaction time: blocks and dangers are read as they are now, as blocks always wer
   next saves the archer, the choice it likes best among those that live is played instead. SHOOT is never touched; without a danger
   coming, the buttons are the network's. At most about 4,000 simulated frames a decision, one decision every 4 frames.
   In the model only, 300 drawn rooms of 10 s with three balls (`dotnet run --project tests/BotCore.Tests -- guard 300 500000`):
-  31 deaths instead of 222; with buttons 6 frames late, 33 instead of 214. Enemy arrows are not in that test. Those numbers are SYNAPSE's: for ECHO only its
+  21 deaths instead of 221; with buttons 6 frames late, 42 instead of 226. In 1,000 other rooms (seed 1): 75 for 740, 131 for 708. Enemy arrows are not in that test. Those numbers are SYNAPSE's: for ECHO only its
   aim, its held dodge and that it answers on any drawn level are checked. Not run in the game.
 
 - The co-op brain (Quest, Dark World) plays its moves against the same dangers and moving blocks as the search. Built only: it reads the
   game itself, so nothing but the real game can check it.
 - `BotTriggers`: no brain has an output for the button that sets off trigger arrows, so the mod presses it for every bot: when an enemy is in
   a blast now and a frame later, and neither the bot nor a teammate it can hurt is even pushed. In a dodge SHOOT sets them off too: held
-  back when the bot stands beside one. Not with a host's match or a button delay. Not run in the game.
+  back when the bot stands beside one. Not with a host's match or a button delay. In the game (25/12, ORACLE against itself, 13 rounds with
+  trigger arrows): 19 detonations, 11 enemies killed by them, no shooter by its own.
 
 - An enemy's trigger arrows are not avoided: two ways of foreseeing them were tried in the model (`dotnet run --project tests/BotCore.Tests --
   triggers 500 100000`), ORACLE against itself, 1,000 rounds each: 51.8 % +- 4.7, then 49.2 % +- 5.4 of the decided ones. Neither is on.

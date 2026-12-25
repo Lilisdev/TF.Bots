@@ -77,7 +77,7 @@ internal sealed class NeuralBot : TF.Bots.IBotBrain
         scene.Paths = BotPaths.For(level);
         scene.Me = Snapshot(me);
         // The level's dangers, seen at once as the blocks are (docs/decor.md).
-        dangers.Read(level, scene.World, null);
+        dangers.Read(level, scene.World, null, true);
         scene.Hazards = dangers; scene.Seat = me.PlayerIndex;
         scene.RoundTime = Math.Min(1f, frame / (float)RoundFrames);
         Span<int> foeIndex = stackalloc int[NeuralScene.MaxFoes];
@@ -92,7 +92,7 @@ internal sealed class NeuralBot : TF.Bots.IBotBrain
         {
             if (e is not Arrow arrow) continue;
             bool flying = ArrowPath.Flying(arrow);
-            if (!flying && arrow.State != Arrow.ArrowStates.Stuck && arrow.State != Arrow.ArrowStates.LayingOnGround) continue;
+            if (!flying && !BotLootGame.Lies(arrow)) continue;
             var a = new NeuralArrow
             {
                 Pos = arrow.Position, Speed = arrow.Speed, Counter = ArrowPath.ShootingCounter(arrow), Flying = flying,

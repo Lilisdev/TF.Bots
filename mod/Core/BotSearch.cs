@@ -164,6 +164,17 @@ internal sealed partial class BotSearch
     /// flight come from <see cref="AddBramble"/>. 0 (the default): every arrow flies as a normal
     /// one, the search as before.</summary>
     public uint ModelsSpecials;
+    /// <summary>Every arrow homes a little (BotSpecials.HomeTurn), and a shot at an enemy within 36 px goes straight at it
+    /// (Player.FindAutoLockAngle). The arrows in flight are flown again in each run that they could turn to; the shots of the two
+    /// archers only get the aim, their homing would cost a flight a pair. Off: straight flights, as the search was before.</summary>
+    public bool Homing = true;
+    /// <summary>The game's prism arrow: it kills like any other, and cages who catches it in a dodge (SimArcher.CageLeft). Off: the
+    /// rule the search had, wrongly: it cages who it hits, unhurt, and is caught like any other.</summary>
+    public bool PrismKills = true;
+    const float LockReach = 36f;
+    static readonly float LockCone = MathF.Cos(MathF.PI * 13f / 36f);
+    /// <summary>Of the arrows flown again, those that only home (not a bolt, nor a feather): where they go changes little.</summary>
+    uint homingArrows;
     internal static uint SpecialBit(ArrowKind k) => 1u << (int)k;
     /// <summary>The bot's own laser is followed this many frames past the horizon (its way back).</summary>
     internal const int LateLaserFrames = 15;
@@ -219,7 +230,7 @@ internal sealed partial class BotSearch
     // A run's own flight of the seeking arrows (Simulate's scratch).
     readonly Vector2[] seekCur = new Vector2[MaxArrows], seekCurSpeed = new Vector2[MaxArrows], seekTargets = new Vector2[MaxFoes + 1];
     readonly float[] seekCurCounter = new float[MaxArrows];
-    readonly int[] seekCurTurnCd = new int[MaxArrows];
+    readonly int[] seekCurTurnCd = new int[MaxArrows], seekBounces0 = new int[MaxArrows], seekDrill0 = new int[MaxArrows], seekCurBounces = new int[MaxArrows], seekCurDrill = new int[MaxArrows];
     // A seeking shot flown against one reply (Interact's scratch).
     readonly Vector2[] pairShotMine = new Vector2[H], pairShotFoe = new Vector2[H];
     readonly bool[] pairAliveMine = new bool[H], pairAliveFoe = new bool[H];
@@ -494,7 +505,7 @@ internal sealed partial class BotSearch
         float best = float.NegativeInfinity;
         // With the value network on the top K only (ValueTopK), the first pass ranks by BotEval.
         bool valueEverywhere = leaf != null && ValueTopK <= 0;
-        bool seekWork = seekingArrows != 0;
+        bool seekWork = (seekingArrows & ~homingArrows) != 0;
         for (int f = 0; f < foeCount; f++) seekWork |= Seeks(foeShotKind[f]);
         int budget = seekWork && SeekCap ? NodeBudget - SeekReserve : NodeBudget;
         // Runs that start with the ping's pending buttons meet the replies more often (more pair
@@ -919,7 +930,7 @@ internal sealed partial class BotSearch
                     float sy = myShot[t].Y - (by + (duck ? 5f : 1f));
                     if (sy > HalfH) sy -= BotWorld.Height; else if (sy < -HalfH) sy += BotWorld.Height;
                     // A prism encases (BotRun.FrozenFrom): neither a kill nor a death in the pair.
-                    if (Math.Abs(sx) <= 5f && Math.Abs(sy) <= (duck ? 4f : 8f)) { if (mine.ShotKind == ArrowKind.Prism) myShotGone = myShotEncased = true; else { foeDie = t; myShotKilled = true; } }
+                    if (Math.Abs(sx) <= 5f && Math.Abs(sy) <= (duck ? 4f : 8f)) { if (mine.ShotKind == ArrowKind.Prism && !PrismKills) myShotGone = myShotEncased = true; else { foeDie = t; myShotKilled = true; } }
                 }
             }
             if (t < foeDie && t >= foeFrom && t < foeTo && !foeShotGone && foeAlive[t] && !mine.Frozen(t))
@@ -937,7 +948,7 @@ internal sealed partial class BotSearch
                     bool duck = mine.Ducking[t];
                     float sy = foeShot[t].Y - (by + (duck ? 5f : 1f));
                     if (sy > HalfH) sy -= BotWorld.Height; else if (sy < -HalfH) sy += BotWorld.Height;
-                    if (Math.Abs(sx) <= 5f && Math.Abs(sy) <= (duck ? 4f : 8f)) { if (foe.ShotKind == ArrowKind.Prism) foeShotGone = true; else meDie = t; }
+                    if (Math.Abs(sx) <= 5f && Math.Abs(sy) <= (duck ? 4f : 8f)) { if (foe.ShotKind == ArrowKind.Prism && !PrismKills) foeShotGone = true; else meDie = t; }
                 }
             }
             // A death ends the pair (a stomp needs both alive; the bot's hit is checked first, as before).
@@ -1052,7 +1063,7 @@ internal sealed partial class BotSearch
     {
         int at = shooter.ShotAt, last = Math.Min(H, shooter.ShotCaughtAt);
         int n = last > at + 1 ? last - at - 1 : 0;
-        int flew = BotSpecials.Track(world, shooter.ShotKind, shooter.ShotFrom, shooter.ShotSpeed0, 25f, 0, 0, target.Pos.AsSpan(at + 1, n), into.AsSpan(at + 1, n), at + 1);
+        int flew = BotSpecials.Track(world, shooter.ShotKind, shooter.ShotFrom, shooter.ShotSpeed0, 25f, 0, FirstTurn(shooter.ShotKind), target.Pos.AsSpan(at + 1, n), into.AsSpan(at + 1, n), at + 1);
         pairFrames += flew + 1;
         into[at] = shooter.ShotFrom; alive[at] = false;
         for (int t = at + 1; t < H; t++)
@@ -1159,9 +1170,9 @@ internal sealed partial class BotSearch
         Vector2 shotPos = default, shotSpeed = default, shotStart = default; float shotCounter = 0f; bool shotFlying = false;
         // A special shot (ModelsSpecials): its kind, a laser's bounces, a drill's state, a bolt's turn cooldown, whom it seeks.
         var shotKind = isMe ? meShotKind : foeShotKind[foe];
-        int shotBounces = 0, shotDrill = 0, shotTurnCd = 0;
+        int shotBounces = 0, shotDrill = 0, shotTurnCd = FirstTurn(shotKind);
         // The bot's own bolt or feather flies straight (no seeking): see OwnShotsSeek.
-        ReadOnlySpan<Vector2> seek = isMe ? (Seeks(shotKind) && !OwnShotsSeek ? default : seekFoes.AsSpan(0, foeCount)) : seekMe;
+        ReadOnlySpan<Vector2> seek = !Seeks(shotKind) ? default : isMe ? (OwnShotsSeek ? seekFoes.AsSpan(0, foeCount) : default) : seekMe;
         uint taken = 0;
         // Arrows this archer caught: gone from flight in the game (CatchArrow drops it), counted once.
         uint caught = 0; // MaxArrows (24) fits
@@ -1172,7 +1183,7 @@ internal sealed partial class BotSearch
         for (uint sm = seekLive; sm != 0; sm &= sm - 1)
         {
             int k = System.Numerics.BitOperations.TrailingZeroCount(sm);
-            seekCur[k] = seekPos0[k]; seekCurSpeed[k] = seekSpeed0[k]; seekCurCounter[k] = seekCounter0[k]; seekCurTurnCd[k] = seekTurnCd0[k];
+            seekCur[k] = seekPos0[k]; seekCurSpeed[k] = seekSpeed0[k]; seekCurCounter[k] = seekCounter0[k]; seekCurTurnCd[k] = seekTurnCd0[k]; seekCurBounces[k] = seekBounces0[k]; seekCurDrill[k] = seekDrill0[k];
         }
         // Triggers that can blast this archer and that it may reach within the horizon (a stuck one
         // more than TriggerFarPx from its start cannot be).
@@ -1238,7 +1249,7 @@ internal sealed partial class BotSearch
             if (released && run.ShotAt < 0)
             {
                 run.ShotAt = t;
-                var dir = input.Aim == Vector2.Zero ? new Vector2(a.Facing, 0f) : BotSim.EightWay(input.Aim);
+                var dir = Locked(input.Aim == Vector2.Zero ? new Vector2(a.Facing, 0f) : BotSim.EightWay(input.Aim), shotFrom + new Vector2(0f, -1f), isMe, t);
                 shotPos = shotStart = shotFrom + new Vector2(0f, -1f); shotSpeed = shotKind == ArrowKind.Normal ? dir * 4f : BotSpecials.ShotSpeed(shotKind, dir); shotCounter = 25f; shotFlying = true;
                 run.ShotBlast = shotBlast; run.ShotKind = shotKind; run.ShotFrom = shotStart; run.ShotSpeed0 = shotSpeed; run.ShotFacing = a.Facing;
                 if (isMe && P.Across > 0f) run.Across = InHyper(a) && Math.Abs(a.Speed.X * dir.X + a.Speed.Y * dir.Y) <= 0.5f * (float)Math.Sqrt(a.Speed.X * a.Speed.X + a.Speed.Y * a.Speed.Y);
@@ -1248,7 +1259,7 @@ internal sealed partial class BotSearch
             if (isMe && P.Tink > 0f && shotAlive && run.ShotAt < t && arrowCount > 0)
             {
                 pairFrames += arrowCount;
-                for (uint live = arrowAliveAt[t] & ~seekingArrows & hurts & ~caught; live != 0; live &= live - 1)
+                for (uint live = arrowAliveAt[t] & ~(seekingArrows & ~homingArrows) & hurts & ~caught; live != 0; live &= live - 1)
                 {
                     int k = System.Numerics.BitOperations.TrailingZeroCount(live);
                     if (!ArrowsMeet(runShot[t - 1], shotPos, arrowPos[k * H + t - 1], arrowPos[k * H + t])) continue;
@@ -1280,7 +1291,12 @@ internal sealed partial class BotSearch
                         float cx = ap.X - ax, cy = ap.Y - ay;
                         if (cx > BotWorld.Width / 2f) cx -= BotWorld.Width; else if (cx < -BotWorld.Width / 2f) cx += BotWorld.Width;
                         if (cy > BotWorld.Height / 2f) cy -= BotWorld.Height; else if (cy < -BotWorld.Height / 2f) cy += BotWorld.Height;
-                        if (Math.Abs(cx) <= 7f && Math.Abs(cy) <= 9f) { a.Arrows++; run.Gain++; caught |= 1u << k; }
+                        if (Math.Abs(cx) <= 7f && Math.Abs(cy) <= 9f) 
+                        {
+                            caught |= 1u << k;
+                            if (PrismKills && (prismArrows & (1u << k)) != 0) BotSim.Cage(ref a); else { a.Arrows++; run.Gain++; }
+                            a.Held = BotSim.CatchHold;
+                        }
                     }
                     else
                     {
@@ -1289,7 +1305,7 @@ internal sealed partial class BotSearch
                         if (hyd > BotWorld.Height / 2f) hyd -= BotWorld.Height; else if (hyd < -BotWorld.Height / 2f) hyd += BotWorld.Height;
                         if (Math.Abs(hx) <= 5f && Math.Abs(hyd) <= hh)
                         {
-                            if ((prismArrows & (1u << k)) != 0) { if (t + 1 < H) { run.FrozenFrom = t + 1; run.FrozenTo = H; } a.Speed = default; caught |= 1u << k; break; }
+                            if (!PrismKills && (prismArrows & (1u << k)) != 0) { if (t + 1 < H) { run.FrozenFrom = t + 1; run.FrozenTo = H; } a.Speed = default; caught |= 1u << k; break; }
                             run.DeathAt = t; break;
                         }
                     }
@@ -1361,7 +1377,7 @@ internal sealed partial class BotSearch
         {
             // The release is this macro's, or one of the buttons already sent (the same for every shot).
             var aim = !isMe ? m.Input(at).Aim : at < pendingCount ? pending[at].Aim : m.Input(at - pendingCount).Aim;
-            var dir = aim == Vector2.Zero ? new Vector2(first.ShotFacing, 0f) : BotSim.EightWay(aim);
+            var dir = Locked(aim == Vector2.Zero ? new Vector2(first.ShotFacing, 0f) : BotSim.EightWay(aim), run.ShotFrom, isMe, at);
             pos = run.ShotFrom; speed = dir * 4f; counter = 25f; flying = true; run.ShotSpeed0 = speed;
             Vector2[] shot = run.Shot; bool[] alive = run.ShotAlive;
             for (int t = 0; t < at; t++) { shot[t] = default; alive[t] = false; }
@@ -1392,9 +1408,9 @@ internal sealed partial class BotSearch
         if (shotFlying && run.ShotAt >= 0 && t - run.ShotAt >= OwnShotSafeFrames)
         {
             pairFrames++;
-            if (a.Dodging) { if (BotSim.ArrowCaught(a.Pos, shotPos)) { shotFlying = false; run.ShotAlive[t] = false; run.ShotCaughtAt = t; a.Arrows++; } }
+            if (a.Dodging) { if (BotSim.ArrowCaught(a.Pos, shotPos)) { shotFlying = false; run.ShotAlive[t] = false; run.ShotCaughtAt = t; a.Arrows++; a.Held = BotSim.CatchHold; } }
             // Its own prism encases rather than kills (seen as no harm).
-            else if (BotSim.ArrowHits(a.Pos, shotPos, a.Ducking) && shotKind != ArrowKind.Prism) { run.DeathAt = t; return; }
+            else if (BotSim.ArrowHits(a.Pos, shotPos, a.Ducking) && (shotKind != ArrowKind.Prism || PrismKills)) { run.DeathAt = t; return; }
         }
         if (a.Dodging) return;
         if (run.BrambleAt <= t && BotSpecials.InBrambles(run.BrambleCentre, a.Pos)) { run.DeathAt = t; return; }
@@ -1482,8 +1498,7 @@ internal sealed partial class BotSearch
                 seekTargets[n++] = b == selfBit ? self : b == 1u ? meStart.Pos : foeStart[System.Numerics.BitOperations.TrailingZeroCount(b) - 1].Pos;
             }
             pairFrames++;
-            int bounces = 0, drill = 0;
-            if (!BotSpecials.Fly(world, seekKind[k], ref seekCur[k], ref seekCurSpeed[k], ref seekCurCounter[k], ref bounces, ref drill, seekAge0[k] + t + 1, seekTargets.AsSpan(0, n), ref seekCurTurnCd[k]))
+            if (!BotSpecials.Fly(world, seekKind[k], ref seekCur[k], ref seekCurSpeed[k], ref seekCurCounter[k], ref seekCurBounces[k], ref seekCurDrill[k], seekAge0[k] + t + 1, seekTargets.AsSpan(0, n), ref seekCurTurnCd[k]))
                 live &= ~(1u << k);
         }
         return live;
@@ -1627,7 +1642,7 @@ internal sealed partial class BotSearch
         foeCount = 0; allyCount = 0; arrowCount = 0; pendingCount = 0; pickupCount = 0; blastCount = 0; meShot = BlastKind.None; Array.Clear(foeShot);
         brambleCount = 0; meShotKind = ArrowKind.Normal; Array.Clear(foeShotKind); seekMe[0] = me.Pos;
         meShotRaw = ArrowKind.Normal; Array.Clear(foeShotRaw);
-        Array.Clear(arrowAliveAt); arrowHurtsMe = 0; Array.Clear(arrowHurtsFoe); seekingArrows = 0; triggerCount = 0; prismArrows = 0; meFrozen = 0; Array.Clear(foeFrozen);
+        Array.Clear(arrowAliveAt); arrowHurtsMe = 0; Array.Clear(arrowHurtsFoe); seekingArrows = homingArrows = 0; triggerCount = 0; prismArrows = 0; meFrozen = 0; Array.Clear(foeFrozen);
     }
 
     /// <summary>The next enemy, nearest first (the first one replies); <paramref name="shotKind"/>:
@@ -1667,12 +1682,63 @@ internal sealed partial class BotSearch
     /// one of a modelled kind (bolt, feather; ModelsSpecials): its state now, <paramref name="age"/>
     /// frames flown, and whom it seeks (<paramref name="who"/>: bit 0 the bot, 1 + f enemy f). Each
     /// run it can hurt flies it again toward that run's archer (its added path stays for the rest).</summary>
-    internal void AddSeekingArrow(int k, ArrowKind kind, Vector2 pos, Vector2 speed, float counter, int age, int turnCd, uint who)
+    internal void AddSeekingArrow(int k, ArrowKind kind, Vector2 pos, Vector2 speed, float counter, int age, int turnCd, uint who, int bounces = 0, int drill = 0)
     {
-        if (k < 0 || !Seeks(Modelled(kind))) return;
+        if (k < 0) return;
+        if (!Seeks(Modelled(kind)))
+        {
+            if (!Homing || !Reaches(k, counter, who, kind)) return;
+            homingArrows |= 1u << k; kind = Modelled(kind);
+        }
+        seekBounces0[k] = bounces; seekDrill0[k] = drill;
         seekKind[k] = kind; seekPos0[k] = pos; seekSpeed0[k] = speed; seekCounter0[k] = counter; seekAge0[k] = age; seekTurnCd0[k] = turnCd;
         seekWho[k] = who & ((2u << foeCount) - 1u);
         seekingArrows |= 1u << k;
+    }
+
+    static int FirstTurn(ArrowKind kind) => kind == ArrowKind.Bolt ? BotSpecials.BoltFirstTurn : 0;
+
+    /// <summary>Whether arrow <paramref name="k"/> may turn to one of <paramref name="who"/> before gravity takes it.</summary>
+    bool Reaches(int k, float counter, uint who, ArrowKind kind)
+    {
+        int frames = Modelled(kind) is ArrowKind.Laser or ArrowKind.Drill ? H : Math.Min(H, (int)Math.Ceiling(counter));
+        for (int t = 0; t < frames && (arrowAliveAt[t] >> k & 1u) != 0; t++)
+        {
+            var at = arrowPos[k * H + t]; var way = t > 0 ? at - arrowPos[k * H + t - 1] : default; float fast = way.Length();
+            for (int a = 0; a <= foeCount; a++)
+            {
+                if ((who >> a & 1u) == 0) continue;
+                var to = a == 0 ? meStart.Pos : foeStart[a - 1].Pos; var d = new Vector2(BotWorld.Delta(to.X - at.X, BotWorld.Width), BotWorld.Delta(to.Y - at.Y, BotWorld.Height)); float far = d.Length();
+                if (far >= BotSpecials.HomeRadius + HomeRun * t) continue;
+                // Ahead of it, with room for what the archer does meanwhile.
+                if (fast <= 0f || fast > 10f || far < 30f || way.X * d.X + way.Y * d.Y > HomeAhead * fast * far) return true;
+            }
+        }
+        return false;
+    }
+    /// <summary>What an archer runs in a frame, and the cosine of 65 degrees: 40 of homing, 25 for where it goes.</summary>
+    const float HomeRun = 1.5f, HomeAhead = 0.42f;
+
+    /// <summary>Player.FindAutoLockAngle: an enemy within 36 px of the bow, 65 degrees of the aim and in sight is shot at whatever the
+    /// aim. The other archer <paramref name="t"/> frames from now: on its course.</summary>
+    Vector2 Locked(Vector2 dir, Vector2 from, bool isMe, int t)
+    {
+        if (!Homing) return dir;
+        float best = LockReach * LockReach; var to = dir;
+        for (int f = 0; f < (isMe ? foeCount : 1); f++)
+        {
+            ref readonly var it = ref (isMe ? ref foeStart[f] : ref meStart);
+            var d = new Vector2(BotWorld.Delta(it.Pos.X + it.Speed.X * t - from.X, BotWorld.Width), BotWorld.Delta(it.Pos.Y + (it.OnGround ? 0f : it.Speed.Y * t) - from.Y, BotWorld.Height));
+            float far = d.LengthSquared();
+            if (far >= best || far <= 0f) continue;
+            float l = MathF.Sqrt(far);
+            if ((d.X * dir.X + d.Y * dir.Y) / l < LockCone) continue;
+            bool sees = true;
+            for (float s = 5f; s < l && sees; s += 5f) sees = !world.SolidAt(BotWorld.WrapX(from.X + d.X * s / l), BotWorld.WrapY(from.Y + d.Y * s / l));
+            if (!sees) continue;
+            best = far; to = d / l;
+        }
+        return to;
     }
 
     /// <summary>An archer encased in a prism for <paramref name="frames"/> more frames (ModelsSpecials
