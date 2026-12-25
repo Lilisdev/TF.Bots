@@ -17,6 +17,7 @@ import shutil
 import sys
 import tempfile
 import time
+from collections import Counter
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -90,6 +91,7 @@ def play(args, first, pairs, number):
         return None
     if '[harness] nothing said' in text or '[duel] FAIL' in text or 'No supported FNA3D' in text or '[duel] ' not in text:
         raise SystemExit('ERROR: ' + '\n'.join([l for l in text.splitlines() if '[duel]' in l][-3:] or text.splitlines()[-5:]))
+    args.deaths.extend(re.findall(r'\[duel\] death (\d+) ([01]) (a|b) (\w+) (a|b|-) (\d+)', text))
     return re.findall(r'\[duel\] round (\d+) ([01]) (a|b|draw) (\d+) (\S+) (\d+)', text)
 
 
@@ -132,13 +134,16 @@ def main():
     p.add_argument('--record', type=Path, help='write each round won as a match (tfmatch) in this folder')
     p.add_argument('--out', type=Path)
     args = p.parse_args()
+    args.deaths = []
     parts = [(k, min(args.part, args.pairs - k), n) for n, k in enumerate(range(0, args.pairs, args.part))]
     with ThreadPoolExecutor(args.jobs) as pool:
         rounds = [r for got in pool.map(lambda x: part(args, *x), parts) for r in got]
     n, mean, low, high = judge(rounds)
+    for (who, cause, by), times in Counter((d[2], d[3], d[4]) for d in args.deaths).most_common():
+        print(f'  {who.upper()} died of {cause} by {"the level" if by == "-" else "itself" if by == who else by.upper()}: {times}')
     wins = sum(r[2] == 'a' for r in rounds), sum(r[2] == 'draw' for r in rounds), sum(r[2] == 'b' for r in rounds)
     print(f'{n} pairs: A {wins[0]} won, {wins[1]} drawn, {wins[2]} lost; score {100 * mean:.1f} %, 95 % interval {100 * low:.1f} to {100 * high:.1f}; {sum(int(r[3]) for r in rounds) / len(rounds) / 60:.1f} s a round')
-    result = {'pairs': n, 'asked': args.pairs, 'score': mean, 'low': low, 'high': high, 'seed': args.seed, 'rounds': rounds}
+    result = {'pairs': n, 'asked': args.pairs, 'score': mean, 'low': low, 'high': high, 'seed': args.seed, 'rounds': rounds, 'deaths': args.deaths}
     if args.out:
         args.out.write_text(json.dumps(result))
     if n < args.pairs:

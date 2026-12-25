@@ -114,6 +114,14 @@ internal static class Duel
         if (frames > MostFrames || updates > MostFrames * 2) Over(level.Session, true);
     }
 
+    /// <summary>Who died, of what, by whom (a, b or - for the level): "[duel] death PAIR SIDE WHO CAUSE BY FRAME".</summary>
+    internal static void Death(int who, DeathCause cause, int by)
+    {
+        if (!running || decided) return;
+        bool swapped = round % 2 == 1; string Name(int i) => i is not (0 or 1) ? "-" : (i == 0) != swapped ? "a" : "b";
+        Say(FormattableString.Invariant($"death {first + round / 2} {(swapped ? 1 : 0)} {Name(who)} {cause} {Name(by)} {(int)frames}"));
+    }
+
     /// <summary>The round is over by the game's own rules (or by the clock).</summary>
     internal static void Over(Session session, bool late)
     {
@@ -138,6 +146,8 @@ static class LevelPatch { static bool Prefix(ref XmlElement __result, ref int ra
 static class PlayedPatch { [HarmonyPriority(Priority.Last)] static void Postfix(Level __instance) => Duel.Safe(() => Duel.Played(__instance)); }
 [HarmonyPatch(typeof(Session), nameof(Session.EndRound))]
 static class OverPatch { static bool Prefix(Session __instance) { Duel.Safe(() => Duel.Over(__instance, false)); return false; } }
+[HarmonyPatch(typeof(Player), nameof(Player.Die), typeof(DeathCause), typeof(int), typeof(bool), typeof(bool))]
+static class DeathPatch { static void Prefix(Player __instance, DeathCause __0, int __1) => Duel.Safe(() => Duel.Death(__instance.PlayerIndex, __0, __1)); }
 /// <summary>The first round's title waits for somebody to press CONFIRM: two bots never do.</summary>
 [HarmonyPatch(typeof(MenuInput), nameof(MenuInput.Confirm), MethodType.Getter)]
 static class ConfirmPatch { static void Postfix(ref bool __result) { if (Duel.Fast) __result = true; } }
