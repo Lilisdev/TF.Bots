@@ -189,7 +189,14 @@ public sealed class BotInput : PlayerInput
     {
         if (!BotWork.Early || !ReferenceEquals(TFGame.Instance?.Scene, level) || BotHost.Replaying()) return;
         // Only after an update that read the last decision: nothing is thought twice for one frame.
-        if (readTick != BotDeaths.UpdateTick - 1 || CoopBrain.Plays(level) || !TF.Bots.BotRegistry.IsSearch(Kind)) return;
+        if (readTick != BotDeaths.UpdateTick - 1) return;
+        if (CoopBrain.Plays(level))
+        {
+            if (external is CoopBrain coop && externalMe is { Dead: false } me && ReferenceEquals(level.GetPlayer(Index), me))
+                try { coop.Ahead(level, me); } catch (Exception e) { Say(e); }
+            return;
+        }
+        if (!TF.Bots.BotRegistry.IsSearch(Kind)) return;
         DropAhead();
         starting = true;
         try { DecideButtons(); } finally { starting = false; }
