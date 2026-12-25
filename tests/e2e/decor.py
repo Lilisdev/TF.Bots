@@ -5,10 +5,11 @@ The level is made here (nothing of TowerFall's in it), as TowerFall's editor wri
 a sensor block (the blocks after the 16th were not seen), 4 spikeballs, 2 exploding orbs, 2 icicles, hot coals, a jump pad.
 Player 1 is shut in a cell, so a death of player 2 is the level's doing, its own arrow's, or the miasma's.
 
-Usage: decor.py --game DIR --launcher DLL --dotnet DIR --xvfb DIR [--before DIR] [--rounds 40] [--seconds 280]
-                [--bot lili.oracle] [--out FILE] [--first before]
+Usage: decor.py --game DIR --launcher DLL --dotnet DIR --xvfb DIR [--before DIR] [--before-preview WORD] [--rounds 40] [--seconds 280]
+                [--bot lili.oracle] [--file BOT.tfbot] [--out FILE] [--first before]
        decor.py --sum FILE...
   --before  the TF.Bots build to compare with: a folder with its TF.Bots.dll and meta.json (none: only this build)
+  --before-preview  TFBOTS_PREVIEW for the "before" half (echoblind: ECHO without its guard; guardflat: the guard without walls)
   --seconds at most for each game: two of them, the lock of the real game is held ten minutes at most
   --out     one line added per game; a long trial is played in several runs, --first before and after in turn
   --sum     the counts of those lines added up, with the probability, per bot
@@ -68,7 +69,7 @@ def level():
             '<Entities>' + ''.join(out) + '</Entities></level>')
 
 
-def play(args, build, label):
+def play(args, build, label, preview=''):
     work = Path(tempfile.mkdtemp(prefix=f'tfbots-decor-{label}-'))
     try:
         run.RELEASE = build
@@ -80,11 +81,14 @@ def play(args, build, label):
         for name in ('TfBotsE2E.Decor.dll', 'meta.json'):
             shutil.copy2(DECOR / name, mod / name)
         (work / 'level.xml').write_text(level())
+        for file in args.file:
+            (work / 'game/Bots').mkdir(exist_ok=True)
+            shutil.copy2(file, work / 'game/Bots' / file.name)
         run.settings(work, {'Kind': args.bot})
         text = run.run_game(args, work / 'game', work / 'launcher', work / 'game.log', args.seconds,
-                            {'E2E_DECOR': str(work / 'level.xml'), 'E2E_ROUNDS': str(args.rounds), 'TFBOTS_BOT_CHECK': '1',
+                            {'E2E_DECOR': str(work / 'level.xml'), 'E2E_ROUNDS': str(args.rounds), 'TFBOTS_BOT_CHECK': '1', 'TFBOTS_PREVIEW': preview,
                              # Traces of each death cost time: not when two builds are compared.
-                             'TFBOTS_BOT_TRACE': '0' if args.before else '1'})
+                             'TFBOTS_BOT_TRACE': '0' if args.before or args.before_preview else '1'})
         shutil.copy2(work / 'game.log', args.logs / f'decor-{label}-{args.bot}.log')
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -141,7 +145,9 @@ def main():
     p.add_argument('--launcher')
     p.add_argument('--dotnet')
     p.add_argument('--xvfb')
-    p.add_argument('--before', type=Path)
+    p.add_argument('--before', type=Path, help='default with --before-preview: this build')
+    p.add_argument('--before-preview', default='')
+    p.add_argument('--file', type=Path, action='append', default=[], help='a .tfbot put in the game\'s Bots folder')
     p.add_argument('--rounds', type=int, default=40)
     p.add_argument('--seconds', type=int, default=280, help='at most, for each of the two')
     p.add_argument('--bot', default=run.ORACLE)
@@ -155,11 +161,11 @@ def main():
     if not (args.game and args.launcher and args.dotnet and args.xvfb):
         p.error('--game, --launcher, --dotnet and --xvfb are needed to play')
     sides = {'after': run.RELEASE}
-    if args.before:
-        sides['before'] = args.before.resolve()
+    if args.before or args.before_preview:
+        sides['before'] = args.before.resolve() if args.before else run.RELEASE
     order = sorted(sides, key=lambda side: side != args.first)
-    played = {side: play(args, sides[side], side) for side in order}
-    if not args.before:
+    played = {side: play(args, sides[side], side, args.before_preview if side == 'before' else '') for side in order}
+    if 'before' not in sides:
         return
     b, tb, a, ta = played['before']['bad'], played['before']['seconds'], played['after']['bad'], played['after']['seconds']
     if a + b == 0:
