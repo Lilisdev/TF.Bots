@@ -17,6 +17,11 @@ public sealed class BotSettings : ModuleSettings
     /// <summary>Learning bots learn from the matches played here. Off: they play what they know.</summary>
     public bool Learn { get; set; } = true;
 
+    /// <summary>Local matches with bots go to the TF.Bots server. Null: the player was not asked yet, and nothing is sent.</summary>
+    public bool? SendMatches { get; set; }
+    /// <summary>Looks for newer bots once a start. Nothing is installed without a yes.</summary>
+    public bool LookForUpdates { get; set; } = true;
+
     /// <summary>The bot chosen for a seat (0 to 3), or null.</summary>
     internal string? Seat(int index) => index switch { 1 => Kind, 2 => Seat3, 3 => Seat4, _ => null };
 
@@ -39,6 +44,14 @@ public sealed class BotSettings : ModuleSettings
         }
         settings.CreateHeader("Learning");
         settings.CreateOnOff("Bots learn", Learn, on => { Learn = on; TfBotsMod.Instance?.Scan(true); }, "BOTS MADE TO LEARN IMPROVE FROM YOUR MATCHES");
+        settings.CreateHeader("Server");
+        // Without a server the choice is shown, and says why it does nothing.
+        string none = Online.Server == null ? "THERE IS NO SERVER YET" : "";
+        settings.CreateOnOff("Send my matches", SendMatches == true, Online.Choose, none != "" ? none : "MOVES AND RESULTS ONLY: NO NAME, NO ACCOUNT");
+        settings.CreateOnOff("Look for bot updates", LookForUpdates, on => LookForUpdates = on, none != "" ? none : "ONCE A START. YOU CHOOSE WHAT IS INSTALLED");
+        if (Online.Server != null) settings.CreateButton("Look now", () => Online.Look(true), "THE ANSWER COMES IN THE MAIN MENU");
+        foreach (var bot in TfBotsMod.Instance?.Updated() ?? [])
+            settings.CreateButton("Former " + bot.Name, () => TfBotsMod.Instance?.GoBack(bot.Id), "PLAYS THE VERSION BEFORE THE LAST UPDATE");
     }
 }
 

@@ -8,3 +8,4 @@
 - The ids of the built-in bots in `BotRegistry` do not change.
 - Environment variables for tests begin with `TFBOTS_`, log lines with `[TF.Bots]`.
 - Options: a bot for each of the seats 2, 3 and 4, their reaction time (each bot's own, 0, 50 or 100 ms), and whether learning bots learn. The former "Player 2 bot" choice is kept.
+- Written, waiting for a server to be opened: sending local matches (asked once, no by default) and bot updates (signed, accepted by the player, the former version one option away).

@@ -17,5 +17,8 @@ static class OptionChecks
         check(BotOptions.NameOf("gone.bot", bots) == "OFF", "options: a bot whose file is gone shows OFF");
         check(BotOptions.Reactions.SequenceEqual(new[] { -1, 0, 50, 100 }) && BotOptions.ReactionNames.SequenceEqual(new[] { "ITS OWN", "0 MS", "50 MS", "100 MS" }), "options: the reaction times offered");
         check(BotOptions.Reaction(50) == 50 && BotOptions.Reaction(9999) == -1 && BotOptions.Reaction(-7) == -1, "options: a reaction time written by hand outside the list is each bot's own");
+        var dir = new System.IO.DirectoryInfo(AppContext.BaseDirectory); while (dir != null && !System.IO.File.Exists(System.IO.Path.Combine(dir.FullName, "mod", "meta.json"))) dir = dir.Parent;
+        string mod = System.IO.Path.Combine(dir!.FullName, "mod"), meta = (string)System.Text.Json.Nodes.JsonNode.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(mod, "meta.json")))!["version"]!;
+        check(System.IO.File.ReadAllText(System.IO.Path.Combine(mod, "TF.Bots.csproj")).Contains($"<Version>{meta}</Version>"), $"the mod's version is the same in its two files ({meta})");
     }
 }

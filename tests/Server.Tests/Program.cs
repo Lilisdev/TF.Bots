@@ -28,7 +28,7 @@ static partial class Checks
         for (int t = 0; t < updates; t++)
         {
             r.Buttons.Add([new(-1, 1, true, false, t % 2 == 0, false, 0), new(1, 0, false, true, false, true, (byte)t)]);
-            if (t % 4 == 0) r.Snapshots.Add(new([new(true, 800, -5, 12, -300, 2, 3, 1, true, false, true), new(false, 0, 0, 0, 0, 0, 0, 0, false, true, false)], [new(3, 2, 100, 200, -1280, 5)]));
+            if (t % 4 == 0) r.Snapshots.Add(new([new(true, 800, -5, 12, -300, 2, 3, 1, true, false, true, true, 9), new(false, 0, 0, 0, 0, 0, 0, 0, false, true, false)], [new(3, 2, 100, 200, -1280, 5, 40)], [new(true, 640, 80), new(false, 8, 9)], new(true, 30, 12)));
         }
         m.Rounds.Add(r); return m;
     }
@@ -41,21 +41,24 @@ static partial class Checks
         Check(r.ToBytes().SequenceEqual(b), "a match read back gives the same bytes");
         Check(r.Id == m.Id && r.Day == m.Day && r.Seats.SequenceEqual(m.Seats) && r.Winner == 2 && r.Scores[2] == 1 && r.Rounds[0].Solid[3] == 0x81, "its header and result are the ones written");
         Check(r.Rounds[0].Buttons.Count == 21 && r.Rounds[0].Buttons[20].SequenceEqual(m.Rounds[0].Buttons[20]) && r.Rounds[0].Snapshots.Count == 6
-            && r.Rounds[0].Snapshots[5].Archers.SequenceEqual(m.Rounds[0].Snapshots[5].Archers) && r.Rounds[0].Snapshots[5].Arrows.SequenceEqual(m.Rounds[0].Snapshots[5].Arrows), "so are its buttons, archers and arrows");
+            && r.Rounds[0].Snapshots[5].Archers.SequenceEqual(m.Rounds[0].Snapshots[5].Archers) && r.Rounds[0].Snapshots[5].Arrows.SequenceEqual(m.Rounds[0].Snapshots[5].Arrows)
+            && r.Rounds[0].Snapshots[5].Items.SequenceEqual(m.Rounds[0].Snapshots[5].Items) && r.Rounds[0].Snapshots[5].Miasma == new MatchMiasma(true, 30, 12), "so are its buttons, archers and arrows");
         Check(TfMatchFile.Read(Match(mode: MatchMode.TeamDeathmatch).ToBytes()).Winner == 1, "a team match reads");
 
-        bool cut = true; for (int n = 0; n < b.Length; n++) try { TfMatchFile.Read(b[..n]); cut = false; } catch (TfMatchException) { } catch { cut = false; } catch (Exception) { cut = false; }
+        bool cut = true;
+        for (int n = 0; n < b.Length; n++) { try { TfMatchFile.Read(b[..n]); cut = false; } catch (TfMatchException) { } catch (Exception) { cut = false; } }
         Check(cut, "cut anywhere, it is refused");
         int odd = 0; var rng = new Random(1);
         for (int k = 0; k < 20000; k++) { var c = (byte[])b.Clone(); for (int j = rng.Next(1, 4); j > 0; j--) c[rng.Next(c.Length)] = (byte)rng.Next(256); try { TfMatchFile.Read(c); } catch (TfMatchException) { } catch { odd++; } }
         Check(odd == 0, $"20,000 damaged copies: read or refused, never another failure ({odd})");
         Refused("a byte after the end", [.. b, 0], "after the end");
         Refused("another file", "PK not a match at all"u8.ToArray(), "not tfmatch/1");
-        int seats = 8 + 16 + 4 + 1 + 5 + 1;   // magic, id, day, "0.3.0", mode
+        int seats = 8 + 16 + 4 + 1 + 5 + 1 + 1;   // magic, id, day, "0.3.0", mode, variants
         Check(b[seats] == 2, "the offsets used below are the right ones");
         Refused("9 seats", With(b, seats, 9), "9 seats");
-        Refused("an unknown mode", With(b, seats - 1, 7), "mode");
-        Refused("a control character in a text", With(b, seats - 3, 7), "characters");
+        Refused("an unknown mode", With(b, seats - 2, 7), "mode");
+        Refused("a control character in a text", With(b, seats - 4, 7), "characters");
+        Refused("variants neither on nor off", With(b, seats - 1, 2), "a flag");
         Refused("seats out of order", With(b, seats + 4, 0), "out of order");
         Refused("a team outside a team match", With(b, seats + 2, 1), "team");
         Refused("a winner who does not play", With(b, b.Length - 9, 1), "nobody");
@@ -123,6 +126,7 @@ static partial class Checks
     {
         string root = Path.Combine(Path.GetTempPath(), "tfbots-server-" + Guid.NewGuid().ToString("N")[..8]);
         try { FormatChecks(); StoreChecks(Path.Combine(root, "a")); await HttpChecks(Path.Combine(root, "b")); await ClientChecks.Run(Path.Combine(root, "c"), Check, Match); }
+        catch (Exception e) { Check(false, $"the checks stopped: {e.GetType().Name} {e.Message}"); }
         finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
         Console.WriteLine($"{checks - failures}/{checks} checks passed"); return failures == 0 ? 0 : 1;
     }

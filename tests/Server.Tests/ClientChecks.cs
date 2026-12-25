@@ -79,7 +79,7 @@ static class ClientChecks
         check((await Fails(() => Updates.Ask(http, server)))?.Contains("not signed") == true, "updates: a list signed by someone else is refused");
         bool again = false; try { published.Publish(v2, "0.3.0", key); } catch (TfMatchException) { again = true; } check(again, "server: it does not sign over a list that is not its own");
         File.WriteAllText(published.IndexPath, "{}"); check(await Fails(() => Updates.Ask(http, server)) != null, "updates: an empty answer is refused");
-        File.WriteAllBytes(published.IndexPath, new byte[BotIndex.MaxBytes + 1]); check((await Fails(() => Updates.Ask(http, server)))?.Contains("too large") == true, "updates: an endless answer is cut");
+        File.WriteAllBytes(published.IndexPath, new byte[BotIndex.MaxBytes + 1]); check((await Fails(() => Updates.Ask(http, server)))?.Contains("the answer is too large") == true, "updates: an endless answer is cut");
         check((await http.GetAsync(new Uri(server.Url, "/v1/bots/..%2F..%2Fmatches/1"))).StatusCode == HttpStatusCode.NotFound, "server: no path leaves the published bots");
         await app.StopAsync();
     }

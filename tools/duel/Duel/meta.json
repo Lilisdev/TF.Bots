@@ -1,0 +1,9 @@
+{
+  "name": "TfBotsDuel",
+  "displayName": "TF.Bots duel (tool, never shipped)",
+  "version": "0.1.0",
+  "author": "Lilisdev",
+  "description": "With TFBOTS_DUEL set, two bots play rounds in the real game, without drawing, as fast as the machine allows.",
+  "dll": "TfBotsDuel.dll",
+  "dependencies": [ { "name": "FortRise", "version": "5.5.0-beta.4" }, { "name": "TF.Bots", "version": "0.3.0" } ]
+}

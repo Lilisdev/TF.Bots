@@ -34,6 +34,30 @@ public sealed class TfBotsMod : Mod
     readonly Dictionary<string, TfBotLive> live = new(StringComparer.Ordinal);
     /// <summary>The learners of learning search bots, by id.</summary>
     readonly Dictionary<string, TfBotLearn> learners = new(StringComparer.Ordinal);
+    /// <summary>The shipped files chosen, by id, and what plays in their place (an update, or themselves).</summary>
+    readonly Dictionary<string, TfBotFile> shipped = new(StringComparer.Ordinal), published = new(StringComparer.Ordinal);
+    static readonly Version version = typeof(TfBotsMod).Assembly.GetName().Version ?? new(0, 0, 0);
+    internal static string VersionText => version.ToString(3);
+    readonly Updates updates = new(Path.Combine(PlayerFolder, ".updates"), version);
+
+    /// <summary>The file TF.Bots published that plays under this id; null for a player's own bot.</summary>
+    internal TfBotFile? Published(string id) => published.GetValueOrDefault(id);
+    internal IReadOnlyList<TfMatch.BotOffer> Offers(IReadOnlyList<TfMatch.BotOffer> index) => updates.Offers(index, shipped);
+    internal void Install(TfMatch.BotOffer offer, byte[] bytes) { updates.Install(offer, bytes, shipped[offer.Id]); Scan(true); }
+    internal IEnumerable<TfBotFile> Updated() => shipped.Values.Where(updates.CanGoBack).ToList();
+    internal void GoBack(string id)
+    {
+        if (!shipped.TryGetValue(id, out var bot)) return;
+        try { updates.GoBack(bot); log.LogInformation("{id}: back to the version before", id); Scan(true); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log.LogWarning("{id}: {why}", id, e.Message); }
+    }
+
+    void Record(Action<Level> what, Level level)
+    {
+        try { what(level); }
+        catch (Exception e) { log.LogWarning("the match is not recorded: {why}", e.Message); }
+    }
+
     /// <summary>The session whose result was reported (a match reports once).</summary>
     Session? reported;
     /// <summary>The bot kind id of each seat playing <see cref="seatsSession"/> (null: not a bot, or not playing), read at its levels' start.</summary>
@@ -53,8 +77,8 @@ public sealed class TfBotsMod : Mod
         BotRegistry.Listing += () => Scan(false);
         // A match ends when its last level ends (REMATCH, ARCHER SELECT, QUIT ...) with a winner. The seats are
         // read when a level starts: QUIT and ARCHER SELECT clear TFGame.Players before the level ends (seen in game 17/12).
-        context.Events.Level.LevelEntered += (_, level) => SeatsPlaying(level);
-        context.Events.Level.LevelExited += (_, level) => MatchEnded(level);
+        context.Events.Level.LevelEntered += (_, level) => { SeatsPlaying(level); Record(MatchRecorder.Enter, level); };
+        context.Events.Level.LevelExited += (_, level) => { MatchEnded(level); Record(MatchRecorder.Exit, level); };
         logger.LogInformation("TF.Bots loaded ({count} bots from {player} and {shipped})",
             registered.Count, PlayerFolder, ShippedFolder ?? "-");
     }
@@ -83,6 +107,17 @@ public sealed class TfBotsMod : Mod
         lastStamp = stamp;
 
         var chosen = BotFiles.Choose(files, BrowserUpdates, log.LogWarning);
+        shipped.Clear(); published.Clear();
+        foreach (var id in chosen.Keys.ToList())
+        {
+            // An update replaces the shipped bot only: a file the player placed is the player's choice.
+            if (ShippedFolder == null || Path.GetDirectoryName(chosen[id].Source) != ShippedFolder) continue;
+            shipped[id] = chosen[id];
+            if (updates.For(shipped[id]) is { } newer)
+                try { chosen[id] = TfBotReader.Read(newer); }
+                catch (Exception e) when (e is TfBotException or IOException or UnauthorizedAccessException) { log.LogWarning("{id}: its update is not readable, the shipped bot plays: {why}", id, e.Message); }
+            published[id] = chosen[id];
+        }
         foreach (var (id, placed) in chosen)
         {
             try { Register(placed); }

@@ -13,12 +13,14 @@ Usage: run.py --game DIR --launcher DLL --dotnet DIR --xvfb DIR [--only NAME] [-
 Exit 0 only when every scenario passes.
 """
 import argparse
+import gzip
 import hashlib
 import json
 import os
 import re
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -42,7 +44,8 @@ def require(what, ok):
 
 
 def copy_game(src, dst):
-    # Hard links keep the copy cheap; the original is never written (Mods, Bots and Saves are new dirs).
+    # Hard links keep the copy cheap. Not for the patched game: the launcher writes it again in place at each start,
+    # through a link into the original and every other copy, even one being read.
     skip = {'Mods', 'Bots', 'Saves', '_RelinkerCache'}
     for item in src.iterdir():
         if item.name in skip:
@@ -50,6 +53,8 @@ def copy_game(src, dst):
         target = dst / item.name
         if item.is_dir():
             shutil.copytree(item, target, copy_function=os.link, symlinks=True)
+        elif item.name.startswith('TowerFall.Patch.'):
+            shutil.copy2(item, target)
         else:
             try:
                 os.link(item, target)
@@ -78,13 +83,15 @@ def settings(work, data):
     path.write_text(json.dumps(data))
 
 
-def run_game(args, game, launcher, log, seconds, extra=None):
+def run_game(args, game, launcher, log, seconds, extra=None, end='[e2e] exit', display=91):
     """One game start; returns the log text. Kills the game and the display at the end."""
+    # The software renderer's drivers come from the toolchain, for the game and for the display.
+    gl = {'LIBGL_DRIVERS_PATH': f'{args.xvfb}/root/usr/lib/x86_64-linux-gnu/dri'}
     env = {
         'PATH': '/usr/bin:/bin', 'HOME': str(launcher.parent),
-        'E2E_PLAYER1': '1', 'DISPLAY': ':91', 'XAUTHORITY': '/dev/null', 'SDL_AUDIODRIVER': 'dummy',
+        'E2E_PLAYER1': '1', 'DISPLAY': f':{display}', 'XAUTHORITY': '/dev/null', 'SDL_AUDIODRIVER': 'dummy',
         'DOTNET_ROOT': args.dotnet, 'DOTNET_ROLL_FORWARD': 'Major', 'DOTNET_SYSTEM_GLOBALIZATION_INVARIANT': '1',
-        'LD_LIBRARY_PATH': f'{game}:{args.xvfb}/root/usr/lib/x86_64-linux-gnu', 'LIBGL_ALWAYS_SOFTWARE': '1',
+        'LD_LIBRARY_PATH': f'{game}:{args.xvfb}/root/usr/lib/x86_64-linux-gnu', 'FNA3D_FORCE_DRIVER': 'OpenGL', **gl, 'LIBGL_ALWAYS_SOFTWARE': '1',
         **(extra or {}),
     }
     # The virtual display. Its keyboard maps come from the toolchain when the system has none.
@@ -94,24 +101,24 @@ def run_game(args, game, launcher, log, seconds, extra=None):
         (xdir / 'xkbbin').symlink_to(Path(args.xvfb) / 'xkbbin')
     xkb = [] if Path('/usr/share/X11/xkb').is_dir() else ['-xkbdir', f'{args.xvfb}/root/usr/share/X11/xkb']
     xlog = open(xdir / 'xvfb.log', 'w')
-    xvfb = subprocess.Popen([f'{args.xvfb}/Xvfb-local', ':91', *xkb, '-nolock', '-screen', '0', '640x480x24', '-nolisten', 'tcp', '-ac'],
-                            cwd=xdir, env={'LD_LIBRARY_PATH': f'{args.xvfb}/root/usr/lib/x86_64-linux-gnu'},
+    xvfb = subprocess.Popen([f'{args.xvfb}/Xvfb-local', f':{display}', *xkb, '-nolock', '-screen', '0', '640x480x24', '-nolisten', 'tcp', '-ac'],
+                            cwd=xdir, env={'LD_LIBRARY_PATH': f'{args.xvfb}/root/usr/lib/x86_64-linux-gnu', **gl},
                             stdout=xlog, stderr=subprocess.STDOUT, start_new_session=True)
     for _ in range(30):
-        if Path('/tmp/.X11-unix/X91').exists() or xvfb.poll() is not None:
+        if Path(f'/tmp/.X11-unix/X{display}').exists() or xvfb.poll() is not None:
             break
         time.sleep(0.2)
-    if xvfb.poll() is not None or not Path('/tmp/.X11-unix/X91').exists():
+    if xvfb.poll() is not None or not Path(f'/tmp/.X11-unix/X{display}').exists():
         raise RuntimeError('the virtual display did not start: ' + (xdir / 'xvfb.log').read_text()[-400:])
     with open(log, 'w') as out:
         proc = subprocess.Popen(['nice', '-n', '19', f'{args.dotnet}/dotnet', str(launcher / Path(args.launcher).name), str(game), str(game / 'TowerFall.exe'),
                                  str(game / 'TowerFall.Patch.dll'), '--run'],
                                 cwd=launcher, env=env, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
-        end = time.time() + seconds
+        limit = time.time() + seconds
         try:
-            while time.time() < end and proc.poll() is None:
+            while time.time() < limit and proc.poll() is None:
                 time.sleep(2)
-                if '[e2e] exit' in Path(log).read_text(errors='replace'):
+                if end in Path(log).read_text(errors='replace'):
                     time.sleep(3)
                     break
         finally:
@@ -124,6 +131,14 @@ def run_game(args, game, launcher, log, seconds, extra=None):
                 except subprocess.TimeoutExpired:
                     os.killpg(p.pid, signal.SIGKILL)
     return Path(log).read_text(errors='replace')
+
+
+def in_menu(text):
+    """The mods load before the window opens: a game that dies there has loaded its bots too, and proves nothing."""
+    if 'No supported FNA3D driver' in text:
+        raise RuntimeError('the game has no graphics driver here')
+    require('the game reached its main menu', any('[e2e] scene MainMenu' in l for l in text.splitlines()))
+    require('no unhandled exception', 'Unhandled exception' not in text)
 
 
 def lines(text, prefix):
@@ -166,6 +181,7 @@ def registered(text):
 def standalone_load(args, work):
     settings(work, {'Kind': None})
     text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 150)
+    in_menu(text)
     loaded = [l.strip() for l in text.splitlines() if l.strip().endswith('has been loaded.')]
     require('FortRise loads TF.Bots', any(l.startswith('TF.Bots ') for l in loaded))
     ours = ('FortRise', 'TF.Bots ', 'TF.Bots.dll ', 'E2E ', 'TfBotsE2E')
@@ -178,6 +194,7 @@ def standalone_load(args, work):
 def oracle_plays(args, work):
     settings(work, {'Kind': ORACLE})
     text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900)
+    in_menu(text)
     seat2 = [l.split('[e2e] seat 2 controller: ', 1)[1] for l in lines(text, '[e2e] seat 2 controller: ')]
     require(f'seat 2 is played by a bot ({seat2})', len(seat2) == 1 and seat2[0].startswith('BotInput '))
     over = [l for l in lines(text, '[e2e] match over: ')]
@@ -198,6 +215,7 @@ def player_file(args, work):
     shutil.copy2(REPO / 'mod/bots/oracle.tfbot', copy)
     settings(work, {'Kind': None})
     text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 150)
+    in_menu(text)
     require("the player's copy is the one registered", registered(text).get(ORACLE, '').endswith('/Bots/my-oracle.tfbot'))
 
 
@@ -209,6 +227,7 @@ def refused_file(args, work):
     (bots / 'broken.tfbot').write_bytes(bytes(data))
     settings(work, {'Kind': None})
     text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 150)
+    in_menu(text)
     require('the broken file is refused with its name', any(m.startswith('refused ') and 'broken.tfbot' in m for m in mod_messages(text)))
     require('the shipped bots still load', set(shipped_ids()) <= set(registered(text)))
 
@@ -219,13 +238,94 @@ def removed_file(args, work):
     shutil.copy2(REPO / 'mod/bots/oracle.tfbot', bots / 'my-oracle.tfbot')
     settings(work, {'Kind': None})
     first = run_game(args, work / 'game', work / 'launcher', work / 'first.log', 150)
+    in_menu(first)
     require('first start uses the copy', registered(first).get(ORACLE, '').endswith('/Bots/my-oracle.tfbot'))
     (bots / 'my-oracle.tfbot').unlink()
     second = run_game(args, work / 'game', work / 'launcher', work / 'second.log', 150)
+    in_menu(second)
     require('second start falls back to the shipped bot', '/Lili.TF.Bots/bots/' in registered(second).get(ORACLE, ''))
 
 
-SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, oracle_plays, player_file, refused_file, removed_file)}
+class Server:
+    """The real TF.Bots server on this machine, with a key of its own and a newer ORACLE published."""
+    DLL = REPO / 'server/bin/Release/net10.0/TfBots.Server.dll'
+
+    def __init__(self, args, work, version):
+        if not self.DLL.is_file():
+            raise RuntimeError('build server first')
+        self.data = work / 'server'
+        self.data.mkdir()
+        self.run = [f'{args.dotnet}/dotnet', str(self.DLL)]
+        self.env = {'PATH': '/usr/bin:/bin', 'HOME': str(work), 'DOTNET_ROOT': args.dotnet}
+        pem = work / 'private.pem'
+        key = subprocess.run([*self.run, 'key', '--out', str(pem)], env=self.env, capture_output=True, text=True, check=True).stdout.strip()
+        with zipfile.ZipFile(REPO / 'mod/bots/oracle.tfbot') as z:
+            entries = {n: z.read(n) for n in z.namelist()}
+        manifest = json.loads(entries['bot.json'])
+        manifest['version'] = version
+        entries['bot.json'] = json.dumps(manifest).encode()
+        self.bot = work / 'newer.tfbot'
+        with zipfile.ZipFile(self.bot, 'w', zipfile.ZIP_DEFLATED) as z:
+            for n, b in entries.items():
+                z.writestr(n, b)
+        self.identity = hashlib.sha256(entries['bot.json'] + entries['value.hfnn']).hexdigest()
+        subprocess.run([*self.run, 'publish', '--data', str(self.data), '--bot', str(self.bot), '--key', str(pem)], env=self.env, capture_output=True, check=True)
+        self.client = {'TFBOTS_SERVER': 'http://127.0.0.1:8790', 'TFBOTS_SERVER_KEY': key}
+
+    def __enter__(self):
+        self.proc = subprocess.Popen([*self.run, 'serve', '--data', str(self.data), '--port', '8790'], env=self.env, start_new_session=True)
+        for _ in range(60):
+            try:
+                socket.create_connection(('127.0.0.1', 8790), 1).close()
+                return self
+            except OSError:
+                time.sleep(0.5)
+        raise RuntimeError('the server did not start')
+
+    def __exit__(self, *_):
+        os.killpg(self.proc.pid, signal.SIGTERM)
+        self.proc.wait(10)
+
+    def matches(self):
+        return [gzip.decompress(f.read_bytes()) for f in self.data.glob('matches/*/*.tfmatch')]
+
+
+def server_yes(args, work):
+    """A match played here reaches the server, and a newer bot reaches the game: both only after a yes."""
+    settings(work, {'Kind': ORACLE})
+    with Server(args, work, 'e2e2') as server:
+        text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900,
+                        {**server.client, 'E2E_ANSWERS': 'YES,INSTALL,OK', 'E2E_WAIT': '900'})
+        in_menu(text)
+        got = server.matches()
+    require('the player was asked, once', len(lines(text, '[e2e] answered YES')) == 1)
+    require('the newer bot was offered and accepted', len(lines(text, '[e2e] answered INSTALL')) == 1)
+    installed = work / 'game/Bots/.updates' / ORACLE / 'current.tfbot'
+    require('the file installed is the one published', installed.is_file() and installed.read_bytes() == server.bot.read_bytes())
+    require('the match reached a winner', bool(lines(text, '[e2e] match over: ')))
+    require(f'the server has the match ({len(got)})', len(got) == 1)
+    require('it was played by the new bot', bytes.fromhex(server.identity) in got[0])
+    saved = json.loads((work / 'launcher/Saves/TF.Bots/TF.Bots.settings.json').read_text())
+    require('the answer is kept', saved.get('SendMatches') is True)
+    require('nothing waits any more', not list((work / 'game/Bots').glob('.waiting/*.tfmatch')))
+
+
+def server_no(args, work):
+    """After a no, nothing leaves and nothing is kept to leave later; the update refused is not installed."""
+    settings(work, {'Kind': ORACLE})
+    with Server(args, work, 'e2e2') as server:
+        text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900,
+                        {**server.client, 'E2E_ANSWERS': 'NO,LATER,OK', 'E2E_WAIT': '900'})
+        in_menu(text)
+        got = server.matches()
+    require('the player said no', len(lines(text, '[e2e] answered NO')) == 1)
+    require('the match reached a winner', bool(lines(text, '[e2e] match over: ')))
+    require('the server has nothing', not got)
+    require('nothing waits', not list((work / 'game/Bots').glob('.waiting/*')))
+    require('the update was refused, the shipped bot stays', len(lines(text, '[e2e] answered LATER')) == 1 and not (work / 'game/Bots/.updates' / ORACLE / 'current.tfbot').exists())
+
+
+SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, oracle_plays, player_file, refused_file, removed_file, server_yes, server_no)}
 
 
 def main():
