@@ -41,7 +41,7 @@ static class Program
         }
         if (args.Length > 1 && args[0] == "anymap")
         {
-            var wrong = AnyMap.Run(int.Parse(args[1]), 100000); wrong.AddRange(AnyMap.Neural(int.Parse(args[1]), 100000)); wrong.AddRange(AnyMap.Nova(int.Parse(args[1]) / 10, 100000)); foreach (var l in wrong) Console.WriteLine(l);
+            var wrong = AnyMap.Run(int.Parse(args[1]), 100000); wrong.AddRange(AnyMap.Neural(int.Parse(args[1]), 100000)); wrong.AddRange(AnyMap.Echo(int.Parse(args[1]), 100000, args.Length > 2 ? NeuralNet.Read(System.IO.File.OpenRead(args[2])) : null)); wrong.AddRange(AnyMap.Nova(int.Parse(args[1]) / 10, 100000)); foreach (var l in wrong) Console.WriteLine(l);
             Console.WriteLine($"{wrong.Count} failures"); return wrong.Count == 0 ? 0 : 1;
         }
         Blocks(); Motions(); Dangers(); Floors(); Rafts(); Choices(); Unknown(); DangerChecks.Run(Check); RouteChecks.Run(Check); EchoChecks.Run(Check);
@@ -259,7 +259,7 @@ static class Program
         Check(none.Buttons == far.Buttons && far.Guarded == 0, "SYNAPSE plays the same buttons when no danger is near");
         GuardRules();
         Triggers();
-        foreach (var (who, bad) in new[] { ("the policy network", AnyMap.Neural(60, 1)), ("NOVA", AnyMap.Nova(20, 1)) })
+        foreach (var (who, bad) in new[] { ("the policy network", AnyMap.Neural(60, 1)), ("ECHO", AnyMap.Echo(60, 1)), ("NOVA", AnyMap.Nova(20, 1)) })
         {
             foreach (var l in bad) Console.WriteLine("     " + l);
             Check(bad.Count == 0, $"any map: {who} gives buttons on every shape ({bad.Count} failures)");

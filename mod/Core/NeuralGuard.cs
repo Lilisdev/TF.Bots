@@ -8,7 +8,7 @@ namespace TF.Bots.Core;
 /// <summary>The level's dangers for a network that has no input for them (SYNAPSE, ECHO: docs/decor.md). It only speaks when the
 /// network's own buttons leave no way out: held for the decision, then whatever simple move follows, the archer dies of the
 /// level. The decision then becomes the one the network likes best among those that live (else that live longest). SHOOT stays
-/// the network's. Without a danger in the level nothing is read and nothing changes.</summary>
+/// the network's, as is any choice after the dodge (ECHO's aim). Without a danger in the level nothing is read and nothing changes.</summary>
 internal static class NeuralGuard
 {
     const int H = BotBoxes.Horizon;
@@ -41,7 +41,7 @@ internal static class NeuralGuard
         if (best >= H) return false;
         bool changed = false;
         Span<int> c = stackalloc int[NeuralBrain.Heads], keep = stackalloc int[NeuralBrain.Heads];
-        choice.CopyTo(keep); c[3] = choice[3];
+        choice[..NeuralBrain.Heads].CopyTo(keep); c[3] = choice[3];
         Span<float> likes = stackalloc float[36];
         for (int k = 0; k < 36; k++) likes[k] = logits[k % 3] + logits[3 + k / 3 % 3] + logits[6 + k / 9 % 2] + logits[10 + k / 18];
         // The network's favourites first: the first that lives through is the one.

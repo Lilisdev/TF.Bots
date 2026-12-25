@@ -1,4 +1,5 @@
 using System;
+using Microsoft.Xna.Framework;
 using TF.Bots.Core;
 
 namespace BotCore.Tests;
@@ -23,6 +24,15 @@ static class EchoChecks
         // The recorded player's usual dodge: pressed, pressed again two frames later, held ten frames in all.
         h = default; bool one = h.Dodge(true, 2, out bool first), two = h.Dodge(true, 2, out bool second); int rows = 2; bool more = false;
         while (h.Dodge(false, 2, out bool again)) { rows++; more |= again; }
+        // The same still scene, round after round (25/12: the same draws came back at each round's start).
+        var mind = new EchoMind(AnyMap.EchoNet(2)); var w = new BotWorld(new bool[768], new bool[768]); var a = new SimArcher { Pos = new Vector2(100, 100), Arrows = 3 };
+        string Round()
+        {
+            mind.Begin(7919); mind.Reset(); var s = new System.Text.StringBuilder(); var scene = new NeuralScene { World = w, Me = a };
+            for (int k = 0; k < 40; k++) { mind.See(w, a, ArrowKind.Normal, null, a, ArrowKind.Normal, null); var b = mind.Decide(scene, false, out _); s.Append(b.MoveX).Append(b.MoveY).Append(b.Jump).Append(b.Shoot); }
+            return s.ToString();
+        }
+        check(Round() != Round(), "ECHO: a new round has draws of its own");
         check(one && two && !first && second && !more && rows == EchoHands.DodgeHold / 2, $"ECHO: a second dodge press cuts the first short, the button held {rows * 2} frames");
     }
 }
