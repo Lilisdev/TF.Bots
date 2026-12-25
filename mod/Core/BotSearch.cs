@@ -786,7 +786,7 @@ internal sealed partial class BotSearch
             return v.Full(x, valueAct);
         }
         float[] acc = valueAcc, accMe = valueAccMe;
-        for (int j = 0; j < hidden; j++) acc[j] = accMe[j] + accFoe[foeAt + j];
+        v.Sum(accMe, accFoe, foeAt, acc);
         v.Block(pair, layout.PairSize, 2 * layout.ArcherSize, acc, 0);
         return v.Finish(acc, valueAct, valueOn);
     }

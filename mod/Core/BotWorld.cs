@@ -236,6 +236,16 @@ internal sealed partial class BotWorld
         return SolidTile(tx, ty);
     }
 
+    /// <summary>The <paramref name="size"/> × <paramref name="size"/> tiles from (<paramref name="x"/>, <paramref name="y"/>), row by
+    /// row: solid 1, jump-through 0.5, else 0. The whole square lies within the padding.</summary>
+    internal void Tiles(int x, int y, int size, Span<float> into)
+    {
+        bool[] s = solidPad, t = thruPad;
+        int k = 0;
+        for (int row = (y + Pad) * PadW + Pad + x, end = row + size * PadW; row < end; row += PadW)
+            for (int i = row; i < row + size; i++) into[k++] = s[i] ? 1f : t[i] ? 0.5f : 0f;
+    }
+
     int wrapsX = -1;
     /// <summary>The left and right borders are open somewhere (a row where the archer's two
     /// cells are free in both the first and the last column): the arena wraps across, its side

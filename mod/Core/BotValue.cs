@@ -106,10 +106,8 @@ internal static class ValueFeatures
             o[19] = 1f; o[20] = dx / 160f; o[21] = dy / 120f; o[22] = (float)Math.Sqrt(dx * dx + dy * dy) / 200f;
         }
         else { o[19] = 0f; o[20] = 0f; o[21] = 0f; o[22] = 0f; }
-        int cx = (int)Math.Floor(x / BotWorld.Cell), cy = (int)Math.Floor(y / BotWorld.Cell), k = 23;
-        for (int gy = -Grid / 2; gy <= Grid / 2; gy++)
-            for (int gx = -Grid / 2; gx <= Grid / 2; gx++)
-                o[k++] = w.SolidTile(cx + gx, cy + gy) ? 1f : w.ThruTile(cx + gx, cy + gy) ? 0.5f : 0f;
+        int cx = (int)Math.Floor(x / BotWorld.Cell), cy = (int)Math.Floor(y / BotWorld.Cell);
+        w.Tiles(cx - Grid / 2, cy - Grid / 2, Grid, o.Slice(23, Grid * Grid));
     }
 
     /// <summary>The next shot's one-hot slot: bomb 0, super bomb 1, laser 2, bramble 3, drill 4, bolt 5, any other special 6; -1 for a normal arrow.</summary>
@@ -433,6 +431,15 @@ internal sealed class BotValueNet
         }
     }
 
+    /// <summary>Both archers' accumulators added into <paramref name="acc"/> (the enemy's from <paramref name="foeAt"/>).</summary>
+    public void Sum(float[] me, float[] foe, int foeAt, float[] acc)
+    {
+        int hidden = Hidden;
+        if (Kernel == ValueKernel.Scalar) { for (int j = 0; j < hidden; j++) acc[j] = me[j] + foe[foeAt + j]; return; }
+        ref float m = ref me[0], f = ref foe[foeAt], a = ref acc[0];
+        for (int j = 0; j < hidden; j += 4) Vector128.Add(Vector128.LoadUnsafe(ref m, (nuint)j), Vector128.LoadUnsafe(ref f, (nuint)j)).StoreUnsafe(ref a, (nuint)j);
+    }
+
     /// <summary>The incremental update (chess NNUE's): <paramref name="acc"/> (from
     /// <paramref name="accAt"/>) holds the first layer of <paramref name="prev"/>'s inputs at input
     /// index <paramref name="at"/>; it becomes that of <paramref name="x"/>'s by adding only the
@@ -496,7 +503,17 @@ internal sealed class BotValueNet
     {
         var h = act[1];
         int hidden = Hidden, nz = 0;
-        for (int j = 0; j < hidden; j++) { float a = acc[j]; if (a > 0f) { h[j] = a; on[nz++] = j; } else h[j] = 0f; }
+        if (Kernel != ValueKernel.Scalar)
+        {
+            // Four units a step, none on in many: the units on one by one, as the loop below. Finish's vector paths read only those.
+            ref float accRef = ref acc[0];
+            for (int j = 0; j < hidden; j += 4)
+            {
+                uint m = Vector128.GreaterThan(Vector128.LoadUnsafe(ref accRef, (nuint)j), Vector128<float>.Zero).ExtractMostSignificantBits();
+                for (int i = j; m != 0; i++, m >>= 1) if ((m & 1) != 0) { h[i] = acc[i]; on[nz++] = i; }
+            }
+        }
+        else for (int j = 0; j < hidden; j++) { float a = acc[j]; if (a > 0f) { h[j] = a; on[nz++] = j; } else h[j] = 0f; }
         var p = Net.P;
         var output = act[2];
         int nout = Net.Sizes[2], w = Net.WeightOffset(1), b = Net.BiasOffset(1);
