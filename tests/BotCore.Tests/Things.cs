@@ -14,7 +14,21 @@ static partial class Program
         Check(!BotLives.Takes(false, new[] { 3, 0, 0, 0 }) && !BotLives.Takes(true, new int[4]), "co-op: no life taken before the game allows it, or when there is none");
     }
 
-    static void Things() { Lives(); Loot(); Bombs(); Arrows(); Prisms(); Worn(); Steps(); }
+    static void Bosses()
+    {
+        var b = new BotBeams(); var at = new Vector2(160, 100);
+        b.Add(at, new Vector2(1f, 0f), false, 10);
+        Check(!b.Kills(new Vector2(220, 100), false, 9) && b.Kills(new Vector2(220, 100), false, 10), "co-op: a beam burns once its time has come");
+        Check(!b.Kills(new Vector2(100, 100), false, 10), "co-op: a beam to one side leaves the other alone");
+        Check(!b.Kills(new Vector2(220, 80), false, 10) && !b.Kills(new Vector2(220, 115), false, 10) && b.Kills(new Vector2(220, 90), false, 10), "co-op: over and under a beam one is safe");
+        Check(b.Kills(new Vector2(220, 109), false, 10) && !b.Kills(new Vector2(220, 109), true, 10), "co-op: a beam passes over a ducking archer");
+        b.Clear(); b.Add(at, new Vector2(0f, 1f), true, 0);
+        Check(b.Kills(new Vector2(165, 40), false, 0) && b.Kills(new Vector2(165, 180), false, 0) && !b.Kills(new Vector2(175, 40), false, 0), "co-op: a beam to both sides, straight up and down");
+        Check(BotBeams.ShieldKills(new Vector2(30, 0), 0f) && !BotBeams.ShieldKills(new Vector2(-30, 0), 0f) && !BotBeams.ShieldKills(new Vector2(40, 0), 0f), "co-op: a boss's shield kills on its side only, and close");
+        Check(BotBeams.ShieldKills(new Vector2(-30, 1), -MathF.PI + 0.1f) && BotBeams.Covered(new Vector2(-30, 1), 7f * MathF.PI) && !BotBeams.Covered(new Vector2(30, 1), 7f * MathF.PI), "co-op: a shield that has turned round more than once");
+    }
+
+    static void Things() { Lives(); Bosses(); Loot(); Bombs(); Arrows(); Prisms(); Worn(); Steps(); }
 
     static void Steps()
     {
