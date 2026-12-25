@@ -44,7 +44,7 @@ public sealed class TfBotBrain
     /// <summary><c>hyperfold.search</c>: the weights given (the others keep the brain's defaults).</summary>
     public IReadOnlyDictionary<string, float> Params { get; init; } = new Dictionary<string, float>();
     public TfBotValueNet? ValueNet { get; init; }
-    /// <summary><c>hyperfold.neural</c>: the policy network's entry.</summary>
+    /// <summary><c>hyperfold.neural</c>, <c>hyperfold.echo</c>: the policy network's entry.</summary>
     public string? PolicyNet { get; init; }
     public TfBotModels? Models { get; init; }
 }

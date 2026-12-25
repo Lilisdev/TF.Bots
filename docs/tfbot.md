@@ -85,7 +85,7 @@ Which brain plays the bot, and with what data.
 | `version` | The brain's version. A reader refuses a version it does not know. |
 | `params` | For `hyperfold.search`: the search weights, named after the fields of `BotParams` (`TF.Bots/mod/Core/BotParams.cs`). Any field not given keeps its default, any unknown name is refused, and each value must lie within its `BotParamRange`. The `Strat…` weights choose a goal beyond the search's horizon (a chest, an arrow, the centre, a height, safety, the enemy): `StratPull` is how hard it draws the bot, 0 (the default) turns it off, and the others weigh each goal against the rest. A TF.Bots from before 25/12/2026 refuses a file that names them. |
 | `value_net` | Optional. The leaf network: the zip `file`, its blend `weight` (0 to 1) and `scale`, `top_k` candidates rescored (0 means every candidate, at most 48), and whether the accumulator is updated `incremental`ly; all five fields are required. It must be in layout 1 or 2 (130 or 178 inputs). |
-| `policy_net` | For `hyperfold.neural`: `{ "file": "policy.hfnn" }`, a policy network with 12 button outputs, or 16 with the hold head (4 durations). |
+| `policy_net` | For `hyperfold.echo` (a bot that imitates a player): the same, 184 inputs and 21 outputs. For `hyperfold.neural`: `{ "file": "policy.hfnn" }`, a policy network with 12 button outputs, or 16 with the hold head (4 durations). |
 | `models` | What the search predicts: `walls`, bomb `blasts` (booleans), `specials`: any of `laser`, `bramble`, `drill`, `bolt`, `toy`, `feather`, `trigger`, `prism`. Without `models`, the brain's own defaults. |
 
 Kinds known in v1:

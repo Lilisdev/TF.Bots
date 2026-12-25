@@ -157,6 +157,19 @@ public static class BotRegistry
         return Add(new BotKind(Checked(id), Shown(id, name), () => new TF.Bots.Core.NeuralBot(net, reactionMs), () => v) { Modes = Modes(modes), ReactionMs = Reaction(reactionMs), Neural = true });
     }
 
+    /// <summary>Adds a bot that imitates a player (TF.Bots: a .tfbot of brain hyperfold.echo): <paramref name="net"/>
+    /// as <see cref="TF.Bots.Core.EchoBot"/> reads it. Throws ArgumentException for another network.</summary>
+    public static BotKind RegisterEcho(string id, string name, string version, byte[] net, BotModes modes = BotModes.Versus, int reactionMs = 0)
+    {
+        if (net == null) throw new ArgumentNullException(nameof(net));
+        TF.Bots.Core.NeuralNet read;
+        try { read = TF.Bots.Core.NeuralNet.Read(new System.IO.MemoryStream(net, false)); }
+        catch (Exception e) when (e is System.IO.IOException or System.IO.InvalidDataException) { throw new ArgumentException("policy network: " + e.Message); }
+        _ = new TF.Bots.Core.EchoBot(read);
+        string v = version ?? "";
+        return Add(new BotKind(Checked(id), Shown(id, name), () => new TF.Bots.Core.EchoBot(read, reactionMs), () => v) { Modes = Modes(modes), ReactionMs = Reaction(reactionMs), Neural = true });
+    }
+
     static int Reaction(int ms) => ms >= 0 && ms <= TF.Bots.Core.BotEyes.MaxMs ? ms : throw new ArgumentException($"reaction time {ms} ms outside [0, {TF.Bots.Core.BotEyes.MaxMs}]");
 
     /// <summary>Removes a kind another mod registered (TF.Bots: a .tfbot taken out of the folder); false

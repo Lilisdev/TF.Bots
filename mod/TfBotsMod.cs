@@ -151,6 +151,8 @@ public sealed class TfBotsMod : Mod
         }
         else if (plays.Brain.Kind == TfBotReader.NeuralKind)
             BotRegistry.RegisterNeural(plays.Id, plays.Name, plays.Version, plays.FileBytes[plays.Brain.PolicyNet!], modes, plays.ReactionMs);
+        else if (plays.Brain.Kind == TfBotReader.EchoKind)
+            BotRegistry.RegisterEcho(plays.Id, plays.Name, plays.Version, plays.FileBytes[plays.Brain.PolicyNet!], modes, plays.ReactionMs);
         else if (plays.Brain.Kind == TfBotReader.NovaKind)
             BotRegistry.Register(plays.Id, plays.Name, () => new TF.Bots.Core.NovaBot(), plays.Version, modes);
         else return;

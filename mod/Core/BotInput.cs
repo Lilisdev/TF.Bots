@@ -309,6 +309,7 @@ public sealed class BotInput : PlayerInput
         if (me == null || me.Dead) { externalMe = null; return true; }
         if (!ReferenceEquals(kind, externalKind) || external == null) { externalKind = kind; external = kind.Create(); externalMe = null; }
         if (external is NeuralBot own) own.ReactionMs = ReactionMs;
+        if (external is EchoBot echo) echo.ReactionMs = ReactionMs;
         if (!ReferenceEquals(me, externalMe)) { externalMe = me; external.Reset(); }
         var b = external.Decide(new TF.Bots.BotView(level, me, Index, Engine.TimeMult > 0f ? Engine.TimeMult : 1f));
         moveX = Math.Sign(b.MoveX); moveY = Math.Sign(b.MoveY); aim = b.Aim;

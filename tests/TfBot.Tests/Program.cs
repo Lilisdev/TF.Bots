@@ -230,6 +230,17 @@ static class Program
             ["format"] = "tfbot/1", ["id"] = "lili.neural", ["name"] = "NEURAL", ["version"] = "1", ["modes"] = new JsonArray("versus"),
             ["brain"] = new JsonObject { ["kind"] = "hyperfold.neural", ["version"] = 1 },
         }, new Dictionary<string, byte[]>())), "policy_net");
+        JsonObject Echo(int version) => new()
+        {
+            ["format"] = "tfbot/1", ["id"] = "lili.echo", ["name"] = "ECHO", ["version"] = "1", ["modes"] = new JsonArray("versus"),
+            ["brain"] = new JsonObject { ["kind"] = "hyperfold.echo", ["version"] = version, ["policy_net"] = new JsonObject { ["file"] = "p.hfnn" } },
+        };
+        Dictionary<string, byte[]> EchoNet(int inputs, int outputs) => new() { ["p.hfnn"] = Net(new[] { inputs, 8, outputs }, false) };
+        var ef = TfBotReader.Read(TfBotWriter.Pack(Echo(1), EchoNet(184, 21)));
+        Check(ef.Brain.Known && ef.Brain.Kind == TfBotReader.EchoKind && ef.Brain.PolicyNet == "p.hfnn", "an Echo file reads");
+        Refused("an Echo network of 178 inputs", () => TfBotReader.Read(TfBotWriter.Pack(Echo(1), EchoNet(178, 21))), "Echo network");
+        Refused("an Echo network of 12 outputs", () => TfBotReader.Read(TfBotWriter.Pack(Echo(1), EchoNet(184, 12))), "Echo network");
+        Refused("Echo version 2", () => TfBotReader.Read(TfBotWriter.Pack(Echo(2), EchoNet(184, 21))), "not known");
         Refused("a policy of 13 outputs", () => TfBotReader.Read(TfBotWriter.Pack(new JsonObject
         {
             ["format"] = "tfbot/1", ["id"] = "lili.neural", ["name"] = "NEURAL", ["version"] = "1", ["modes"] = new JsonArray("versus"),
