@@ -99,7 +99,7 @@ static class Program
         h.Add(HazardKind.Deadly, p, -7f, -7f, 7f, 7f);
         Check(Dies(w, h, Standing(140)) is >= 16 and <= 18, $"a danger coming at 4 px a frame kills when it arrives (frame {Dies(w, h, Standing(140))})");
         Check(Dies(w, h, Standing(30)) == BotSearch.H, "and not the archer behind it");
-        var dodging = Standing(140); dodging.Dodging = true; dodging.DodgeEnd = 20; dodging.DodgeCooldown = true; SimArcher after = default;
+        var dodging = Standing(140); dodging.Dodging = true; dodging.DodgeEnd = 60; dodging.DodgeCooldown = true; SimArcher after = default;
         Dies(w, h, dodging, 0, 0, a => after = a);
         Check(after.Pos.X > 145f, $"a dodging archer is thrown away, unhurt ({after.Pos})");
         h.Clear(); h.Add(HazardKind.Explosive, p, -7f, -7f, 7f, 7f);

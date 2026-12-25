@@ -14,7 +14,7 @@ C = 'mod/Core/'
 MUTANTS = [
     ('BotBoxes.cs', 'if (Count == source.Length) {', 'if (Count == 16) return; if (Count == source.Length) {', '40 blocks'),
     ('BotBoxes.cs', 'for (int sx = -1; sx <= 1; sx++)', 'for (int sx = 0; sx <= 0; sx++)', 'across the right border'),
-    ('BotWorld.cs', 'if (blocked && MoverBox(x, y, x, y, T)) return true;', '', 'an arrow stops on a block'),
+    ('BotWorld.cs', 'if (blocked && MoverBox(x, y, x + 0.01f, y + 0.01f, T)) return true;', '', 'an arrow stops on a block'),
     ('BotMotion.cs', 'pos = from + (to - from) * CubeIn(lerp);', 'pos = from + (to - from) * lerp;', 'crusher: slow'),
     ('BotMotion.cs', 'float t = !up ? 20f * MathF.Cbrt(done)', 'float t = !up ? 20f * done', 'its time read'),
     ('BotMotion.cs', 'angle = dir > 0 ?', 'angle = dir < 0 ?', 'spikeball: from the top'),

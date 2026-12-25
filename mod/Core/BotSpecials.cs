@@ -110,16 +110,19 @@ internal static class BotSpecials
     /// (its centre after its move at each frame: the arena flies arrows after the archers): the
     /// arrow's centres into <paramref name="into"/> frame by frame. <paramref name="age"/>: frames
     /// it has flown. Returns the frames it flew (fewer than the track's when it sticks). The search
-    /// flies the bolt and feather shots of each pair by it (BotSearch.SeekingShot).</summary>
-    public static int Track(BotWorld w, ArrowKind kind, Vector2 pos, Vector2 speed, float counter, int age, int turnCd, ReadOnlySpan<Vector2> track, Span<Vector2> into)
+    /// flies the bolt and feather shots of each pair by it (BotSearch.SeekingShot). <paramref name="from"/>: the track's first
+    /// frame of the horizon (where the blocks are).</summary>
+    public static int Track(BotWorld w, ArrowKind kind, Vector2 pos, Vector2 speed, float counter, int age, int turnCd, ReadOnlySpan<Vector2> track, Span<Vector2> into, int from = 0)
     {
-        int bounces = 0, drill = 0;
-        for (int t = 0; t < track.Length; t++)
+        int bounces = 0, drill = 0, keep = w.T, flew = 0;
+        for (; flew < track.Length; flew++)
         {
-            if (!Fly(w, kind, ref pos, ref speed, ref counter, ref bounces, ref drill, age + t + 1, track.Slice(t, 1), ref turnCd)) return t;
-            into[t] = pos;
+            w.T = from + flew;
+            if (!Fly(w, kind, ref pos, ref speed, ref counter, ref bounces, ref drill, age + flew + 1, track.Slice(flew, 1), ref turnCd)) break;
+            into[flew] = pos;
         }
-        return track.Length;
+        w.T = keep;
+        return flew;
     }
 
     static bool StraightStep(BotWorld w, ref Vector2 pos, Vector2 v)

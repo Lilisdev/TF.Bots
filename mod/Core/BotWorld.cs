@@ -244,7 +244,7 @@ internal sealed partial class BotWorld
     /// else SolidTile's modulo); the same as SolidTile(Floor(x / Cell), Floor(y / Cell)) on a level without blocks.</summary>
     public bool SolidAt(float x, float y)
     {
-        if (blocked && MoverBox(x, y, x, y, T)) return true;
+        if (blocked && MoverBox(x, y, x + 0.01f, y + 0.01f, T)) return true;
         float q = x / Cell; int tx = (int)q; if (q < tx) tx--;
         q = y / Cell; int ty = (int)q; if (q < ty) ty--;
         if (tx >= -Pad && tx < W + Pad && ty >= -Pad && ty < H + Pad) return solidPad[(ty + Pad) * PadW + tx + Pad];

@@ -1038,7 +1038,7 @@ internal sealed partial class BotSearch
     {
         int at = shooter.ShotAt, last = Math.Min(H, shooter.ShotCaughtAt);
         int n = last > at + 1 ? last - at - 1 : 0;
-        int flew = BotSpecials.Track(world, shooter.ShotKind, shooter.ShotFrom, shooter.ShotSpeed0, 25f, 0, 0, target.Pos.AsSpan(at + 1, n), into.AsSpan(at + 1, n));
+        int flew = BotSpecials.Track(world, shooter.ShotKind, shooter.ShotFrom, shooter.ShotSpeed0, 25f, 0, 0, target.Pos.AsSpan(at + 1, n), into.AsSpan(at + 1, n), at + 1);
         pairFrames += flew + 1;
         into[at] = shooter.ShotFrom; alive[at] = false;
         for (int t = at + 1; t < H; t++)
