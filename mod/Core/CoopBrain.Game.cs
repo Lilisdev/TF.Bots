@@ -42,7 +42,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
         if (!started || accum >= 0.999f)
         {
             accum = started ? 0f : accum; started = true;
-            if (view.Me.State == Player.PlayerStates.Frozen) { Drop(); sent = default; }
+            if (view.Me.State == Player.PlayerStates.Frozen) { if (!warming) Drop(); sent = default; }
             else sent = Frame(view.Level, view.Me);
         }
         return new TF.Bots.BotButtons
@@ -69,8 +69,10 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
     /// <summary>The level's update is over: the plan the next frame needs starts now, from the level as it was left.</summary>
     internal void Ahead(Level level, Player me)
     {
-        if (thinking || !started) return;
-        if (me.State == Player.PlayerStates.Frozen) { Warm(level, me); return; }
+        if (!started) return;
+        if (me.State == Player.PlayerStates.Frozen) { if (!thinking) Warm(level, me); return; }
+        if (warming) Drop();
+        if (thinking) return;
         if (accum + (Engine.TimeMult > 0f ? Engine.TimeMult : 1f) < 0.999f) return;   // the next update plays no whole frame
         if (!ticked) Tick();
         if (!Due) return;
@@ -78,7 +80,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
         thinking = true; (work ??= new BotWork(Think)).Start();
     }
 
-    Level? warmFor; int warmed;
+    Level? warmFor; int warmed; bool warming;
 
     /// <summary>The archer cannot move yet (a level's start). The first reading of a level is slow (44 to 79 ms at once, 25/12): its
     /// parts are gone through now, one an update, and what they found is thrown away.</summary>
@@ -98,7 +100,8 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
             case 6: Goal(level, me, out _); Spread(me.Position); _ = Left(me.Position, me.Position); break;
             case 7: BotPaths.For(level).FirstStep(BotPaths.CellOf(me.Position), BotPaths.CellOf(me.Position + new Vector2(80f, 0f))); ArrowPath.PredictShot(level, me.PlayerIndex, me.Position, 0f, ShotFrames, 1f); break;
             case 8:
-                Read(level, me); thinking = true; (work ??= new BotWork(Think)).Start(); Drop();
+                // Left to run: its first time is slow, and nothing waits for it before the archer moves.
+                Read(level, me); thinking = warming = true; (work ??= new BotWork(Think)).Start();
                 break;
         }
         // Nothing of it is kept for the real plans.
@@ -121,12 +124,13 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
     }
 
     /// <summary>Leaves the plan started, if any.</summary>
-    void Drop() { if (!thinking) return; thinking = false; try { work!.Wait(); } catch (InvalidOperationException) { } }
+    void Drop() { warming = false; if (!thinking) return; thinking = false; try { work!.Wait(); } catch (InvalidOperationException) { } }
 
     SimInput Frame(Level level, Player me)
     {
         if (!ticked) Tick();
         ticked = false;
+        if (warming) Drop();
         if (thinking) Finish();
         else if (Due) { Read(level, me); Think(); Settle(); }
         var i = current.Input(clock); clock++; sincePlan++; sinceLog++;

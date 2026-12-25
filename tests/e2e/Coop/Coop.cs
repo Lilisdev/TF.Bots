@@ -44,7 +44,7 @@ static class StartPatch
 [HarmonyPatch(typeof(TFGame), "Update")]
 static class TimePatch
 {
-    static long from; static int gc0, gc1, gc2, all; static double compiled; static readonly List<double> took = new(); static bool done;
+    static long from; static int gc0, gc1, gc2, all, moving; static double worstMoving; static double compiled; static readonly List<double> took = new(); static bool done;
     [HarmonyPriority(Priority.First)] static void Prefix()
     {
         gc0 = GC.CollectionCount(0); gc1 = GC.CollectionCount(1); gc2 = GC.CollectionCount(2);
@@ -60,10 +60,11 @@ static class TimePatch
         double ms = Stopwatch.GetElapsedTime(from).TotalMilliseconds; took.Add(ms); all++;
         // Where a long one comes from: the game's code compiled on first use, or a collection.
         if (ms >= 16) CoopMod.Say(FormattableString.Invariant($"long update {all}, frame {(int)level.FrameCounter}: {ms:0.0} ms, of which {System.Runtime.JitInfo.GetCompilationTime(true).TotalMilliseconds - compiled:0.0} compiling; collections {GC.CollectionCount(0) - gc0}/{GC.CollectionCount(1) - gc1}/{GC.CollectionCount(2) - gc2}"));
-        if (took.Count < CoopMod.Seconds * 60) return;
+        if (level.GetPlayer(1).State != Player.PlayerStates.Frozen) { moving++; worstMoving = Math.Max(worstMoving, ms); }
+        if (moving < CoopMod.Seconds * 60) return;
         done = true; took.Sort();
         string At(double q) => took[(int)(q * (took.Count - 1))].ToString("0.00", CultureInfo.InvariantCulture);
-        CoopMod.Say($"updates {took.Count}: median {At(.5)} ms, 90 % {At(.9)}, 99 % {At(.99)}, worst {At(1)}, mean {took.Average().ToString("0.00", CultureInfo.InvariantCulture)}");
+        CoopMod.Say($"updates {took.Count}: median {At(.5)} ms, 90 % {At(.9)}, 99 % {At(.99)}, worst {At(1)}, mean {took.Average().ToString("0.00", CultureInfo.InvariantCulture)}; worst of the {moving} once the bots move {worstMoving.ToString("0.0", CultureInfo.InvariantCulture)}");
         Console.WriteLine("[e2e] exit"); Engine.Instance.Exit();
     }
 }
