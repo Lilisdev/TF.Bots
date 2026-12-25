@@ -271,6 +271,8 @@ public sealed class BotInput : PlayerInput
         if (TFGame.Instance?.Scene is Level && ReactionMs != saidReaction) { saidReaction = ReactionMs; Console.WriteLine($"[TF.Bots] bot P{Index + 1} {kind.Name} plays with a reaction time of {ReactionMs} ms"); }
         // A search style or a registered search bot: the same search with its weights, value network and models.
         if (!brain.Busy) { (kind.Search ?? BotSearchSetup.Mod).Apply(brain.Search); brain.Search.Strategy.Contest = BotStrategy.ContestFor(kind.Id); }
+        // botbudget sets it from the plans' own times (BotBrain.Spare).
+        if (!BotWork.Budget) brain.ReplanEvery = BotBrain.ReplanFor(kind.Id);
         // Without another core a plan can only be made while the game waits: as before.
         int lead = BotWork.Threads ? BotWork.Lead : -1;
         if (brain.Lead != lead) { brain.Drop(); brain.Lead = lead; }

@@ -84,9 +84,28 @@ static class Program
     static int Main()
     {
         Section(Setting, "setting"); Section(AsBefore, "as before"); Section(Predicted, "predicted state"); Section(NeverWaits, "never waits");
-        Section(Counts, "counts"); Section(Neutral, "neutral"); Section(LateStartsWhole, "late start"); Section(Voided, "voided"); Section(Failure, "failure"); Section(RealThread, "real thread");
+        Section(Counts, "counts"); Section(Neutral, "neutral"); Section(LateStartsWhole, "late start"); Section(Voided, "voided"); Section(Failure, "failure"); Section(RealThread, "real thread"); Section(Spacing, "replan words");
         Console.WriteLine($"{checks - failures}/{checks} checks passed");
         return failures == 0 ? 0 : 1;
+    }
+
+    static void Spacing()
+    {
+        Check(BotBrain.ReplanIn([""], "duel.a") == 1 && BotBrain.ReplanIn(["botsync", "replan"], "duel.a") == 1, "a plan every frame by default");
+        Check(BotBrain.ReplanIn(["replan2"], "duel.a") == 2 && BotBrain.ReplanIn(["botsync", "replan4"], "duel.b") == 4, "replan2 and replan4 are every bot's");
+        Check(BotBrain.ReplanIn(["replan4:duel.a"], "duel.a") == 4 && BotBrain.ReplanIn(["replan4:duel.a"], "duel.b") == 1, "replan4:ID is one kind's alone");
+        Check(BotBrain.ReplanIn(["replan4", "replan2:duel.a"], "duel.a") == 2 && BotBrain.ReplanIn(["replan4", "replan2:duel.a"], "duel.b") == 4, "a kind's own word wins over the one for all");
+        // A still scene: the script ends or the frames are up.
+        foreach (int every in new[] { 1, 2, 4 })
+        {
+            var s = new Scene(-1, 0, null); s.Brain.ReplanEvery = every; int plans = 0, last = 0, widest = 0;
+            for (int f = 0; f < 200; f++)
+            {
+                if (s.Brain.PlanDue(0)) { s.Load(); s.Brain.Plan(s.PrevJump, s.PrevDodge, null, s.Seed, 0); plans++; widest = Math.Max(widest, f - last); last = f; }
+                s.Move(s.Brain.Advance());
+            }
+            Check(widest <= Math.Max(every, BotMacro.HyperCancel + 2) && (every == 1 ? plans > 150 : plans < 200 / every + 40), $"a plan every {every}: {plans} plans in 200 frames, {widest} frames apart at most");
+        }
     }
 
     static void Setting()
