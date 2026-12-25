@@ -4,7 +4,8 @@ using System.Diagnostics;
 using Microsoft.Xna.Framework;
 using TF.Bots.Core;
 
-namespace BotCore.Tests;
+namespace BotCore.Tests
+{
 
 /// <summary>Plans over drawn positions: their time, and a sum of every score to compare two builds of the core.
 /// Scenes: "plain" (tiles only: both builds must give the same sum), "blocks" (12 still blocks, as Darkfang), then, for
@@ -69,7 +70,7 @@ internal static class Bench
         for (int k = 0; k < 6; k++)
         {
             var w = Tiles(k + 1); var rng = new Random(100 + k);
-            if (scene != "plain") for (int b = 0; b < (scene == "decor" ? 24 : 12); b++) Block(w, new Vector2(rng.Next(30) * 10, 30 + rng.Next(18) * 10), 20f, 20f);
+            if (scene != "plain") for (int b = 0; b < (scene == "decor" ? 24 : 12); b++) Block(w, new Vector2(10 + rng.Next(28) * 10, 30 + rng.Next(18) * 10), 20f, 20f);
 #if !BEFORE
             if (scene == "decor") { w.AddFloor(BotWorld.Floor.Coals, 0f, 60f, 230f); w.AddFloor(BotWorld.Floor.Ice, 200f, 320f, 230f); }
 #endif
@@ -106,3 +107,20 @@ internal static class Bench
     /// <summary>bench SCENE PLANS ROUNDS</summary>
     internal static int Go(string[] args) { Run(args[1], int.Parse(args[2]), int.Parse(args[3])); return 0; }
 }
+}
+
+#if BEFORE
+namespace TF.Bots.Core
+{
+    /// <summary>A still block in the core before BotBoxes.</summary>
+    internal sealed partial class BotWorld
+    {
+        internal void AddStill(float l, float t, float r, float b)
+        {
+            if (moverCount >= MaxMovers) return;
+            for (int k = 0; k < Horizon; k++) { int i = moverCount * Horizon + k; moverBox[i, 0] = l; moverBox[i, 1] = t; moverBox[i, 2] = r; moverBox[i, 3] = b; }
+            moverCount++;
+        }
+    }
+}
+#endif

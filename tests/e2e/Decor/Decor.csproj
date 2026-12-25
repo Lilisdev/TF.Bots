@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Test harness only, never shipped. References the game and FortRise, never TF.Bots:
+         dotnet build tests/e2e/Decor -c Release -p:TowerFallRefs=DIR -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>TfBotsE2E.Decor</AssemblyName>
+    <TowerFallRefs Condition="'$(TowerFallRefs)' == ''">$(MSBuildThisFileDirectory)../../../.refs/towerfall</TowerFallRefs>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="TowerFall"><HintPath>$(TowerFallRefs)/TowerFall.Patch.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="FNA"><HintPath>$(TowerFallRefs)/FNA.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(TowerFallRefs)/0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Microsoft.Extensions.Logging.Abstractions"><HintPath>$(TowerFallRefs)/Microsoft.Extensions.Logging.Abstractions.dll</HintPath><Private>false</Private></Reference>
+    <None Include="meta.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -21,6 +21,7 @@ internal sealed partial class BotHazards
         ghostOwner = Of(typeof(ChaliceGhost), "ownerIndex"), ghostSpeed = Of(typeof(ChaliceGhost), "speed"), ghostLerp = Of(typeof(ChaliceGhost), "lerp"), ghostTeam = Of(typeof(ChaliceGhost), "team");
 
     static T Get<T>(FieldInfo? f, object of, T other) => f?.GetValue(of) is T v ? v : other;
+    internal static bool Falls(Icicle ice) => Get(iceFalling, ice, false);
     static uint Seat(Entity? e) => e is Player p ? 1u << p.PlayerIndex : 0u;
 
     /// <summary>Icicle.FallRoutine: 5 times (1 + 2) frames of shaking. The game keeps no clock to read: from when it was first seen shaking.</summary>

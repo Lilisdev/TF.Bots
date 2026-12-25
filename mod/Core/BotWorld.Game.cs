@@ -47,6 +47,9 @@ internal sealed partial class BotWorld
         return cached;
     }
 
+    /// <summary>The blocks as last read (BotDecorCheck).</summary>
+    internal void MoversInto(BotBoxes to) => movers.CopyTo(to);
+
     BotWorld? copyOf;
 
     /// <summary>This world as it is now, for one search alone (its forward model moves <see cref="T"/>, and it may run on

@@ -78,13 +78,14 @@ def settings(work, data):
     path.write_text(json.dumps(data))
 
 
-def run_game(args, game, launcher, log, seconds):
+def run_game(args, game, launcher, log, seconds, extra=None):
     """One game start; returns the log text. Kills the game and the display at the end."""
     env = {
         'PATH': '/usr/bin:/bin', 'HOME': str(launcher.parent),
         'E2E_PLAYER1': '1', 'DISPLAY': ':91', 'XAUTHORITY': '/dev/null', 'SDL_AUDIODRIVER': 'dummy',
         'DOTNET_ROOT': args.dotnet, 'DOTNET_ROLL_FORWARD': 'Major', 'DOTNET_SYSTEM_GLOBALIZATION_INVARIANT': '1',
         'LD_LIBRARY_PATH': f'{game}:{args.xvfb}/root/usr/lib/x86_64-linux-gnu', 'LIBGL_ALWAYS_SOFTWARE': '1',
+        **(extra or {}),
     }
     # The virtual display. Its keyboard maps come from the toolchain when the system has none.
     xdir = launcher.parent / 'xvfb'
