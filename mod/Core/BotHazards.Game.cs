@@ -29,6 +29,10 @@ internal sealed partial class BotHazards
     static readonly Dictionary<Icicle, float> shaking = new();
     static Level? shakingIn;
 
+    static readonly System.Reflection.FieldInfo? bodyLit = AccessTools.Field(typeof(PlayerCorpse), "explodingCounter");
+    /// <summary>Trials only (TFBOTS_PREVIEW=bodyblind): bodies that blow up not foreseen, as before.</summary>
+    static readonly bool BodyBlind = (Environment.GetEnvironmentVariable("TFBOTS_PREVIEW") ?? "").Contains("bodyblind");
+
     const int Look = BotSearch.H + BotSearch.LateBlastFrames;
     readonly Vector2[] path = new Vector2[BotBoxes.Horizon];
 
@@ -105,6 +109,18 @@ internal sealed partial class BotHazards
                 if (blasts != null) blasts(bomb.Position, left); else if (bombs) AddBomb(bomb.Position, left);
             }
         }
+        // The variants whose bodies blow up: a second after the death, or while the dead archer holds a button for 40 frames.
+        if (!BodyBlind && (blasts != null || bombs) && level.Session.MatchSettings.Variants is { } variants)
+            foreach (var e in level[GameTags.Corpse])
+            {
+                if (e is not PlayerCorpse { PlayerIndex: >= 0, PrismHit: false } body || body.Squished != Vector2.Zero) continue;
+                bool held = variants.TriggerCorpses[body.PlayerIndex]; float lit = Get(bodyLit, body, 0f);
+                if (held ? lit <= 0f : !variants.ExplodingCorpses[body.PlayerIndex]) continue;
+                int left = Math.Max(1, (int)MathF.Ceiling((1f - lit) * (held ? 40f : 60f) - 0.01f)); if (left >= Look) continue;
+                // It goes off before it moves.
+                var where = body.Pinned || body.Ledge != 0 ? body.Position : BotMotion.Body(world, body.Position, body.Speed, left - 1);
+                if (blasts != null) blasts(where, left); else AddBomb(where, left);
+            }
         if (bombs && blasts == null) foreach (var e in level[GameTags.Arrow]) if (e is Arrow a && BotSearch.FuseLeft(a) is >= 0 and < BotBoxes.Horizon) AddBomb(BotSearch.BlastOf(level, world, a), BotSearch.FuseLeft(a));
     }
 

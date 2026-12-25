@@ -19,6 +19,8 @@ MUTANTS = [
     ('BotWorld.cs', 'if (blocked && MoverBox(x, y, x + 0.01f, y + 0.01f, T)) return true;', '', 'an arrow stops on a block'),
     ('BotMotion.cs', 'pos = from + (to - from) * CubeIn(lerp);', 'pos = from + (to - from) * lerp;', 'crusher: slow'),
     ('BotMotion.cs', 'float t = !up ? 20f * MathF.Cbrt(done)', 'float t = !up ? 20f * done', 'its time read'),
+    ('BotMotion.cs', 'ground ? 0.2f : 0.02f', '0.02f', 'on the ground slides and stops'),
+    ('BotMotion.cs', 'at.X + speed.X + 4f, at.Y + 8f)) speed.X = 0f; else ', 'at.X + speed.X + 4f, at.Y + 8f)) { } ', 'against a wall'),
     ('BotMotion.cs', 'angle = dir > 0 ?', 'angle = dir < 0 ?', 'spikeball: from the top'),
     ('BotHazards.cs', 'if (what == HazardKind.Explosive || !a.Dodging) return true;', 'if (!a.Dodging) return true;', 'an exploding ball'),
     ('BotHazards.cs', 'if (Spares(m, seat)) continue;', '', 'spares one seat'),

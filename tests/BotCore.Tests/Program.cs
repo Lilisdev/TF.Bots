@@ -107,6 +107,14 @@ static partial class Program
         // vSpeed 0.2, 0.4, 0.6: 1.2 px in 3 frames; the floor at 230 stops its box of 4 px below.
         int n = BotMotion.Fall(Room(), new Vector2(50, 200), 0f, 0.2f, 4f, -6f, -4f, 6f, 4f, true, 80, p, out var broke);
         Check(Is(p[2].Y, 201.2f) && n is > 14 and < 18 && broke.Y <= 226f && broke.Y > 221f, $"a falling orb: {p[2].Y} after 3 frames, broken after {n} at {broke.Y}");
+        var body = BotMotion.Body(Room(), new Vector2(100, 222), new Vector2(3f, 0f), 60);
+        Check(body.X is > 118f and < 126f && Is(body.Y, 222f), $"a body on the ground slides and stops ({body})");
+        body = BotMotion.Body(Room(), new Vector2(100, 100), new Vector2(2f, -2f), 10);
+        Check(body.X is > 118f and < 120f && body.Y < 98f, $"a body thrown up flies on ({body})");
+        body = BotMotion.Body(Room(), new Vector2(100, 100), Vector2.Zero, 120);
+        Check(Is(body.X, 100f) && body.Y is > 221f and <= 222f, $"a body falls to the floor and stays there ({body})");
+        var walled = Room(); walled.AddMover(Still(120, 200), 0f, 0f, 20f, 30f);
+        Check(BotMotion.Body(walled, new Vector2(100, 222), new Vector2(5f, 0f), 60).X is > 104f and <= 116f, "a body stops against a wall");
     }
 
     /// <summary>When a bot sets off its trigger arrows.</summary>

@@ -24,6 +24,7 @@ inputs fixed when they were trained: they have no input for a danger, only the b
 | Ghost platform | 8/3 | a jump-through that sinks 2 px | where it is | the same | no |
 | Brambles, miasma | | kill | yes | the same | miasma |
 | A body covered in brambles | | kills | no | yes | yes |
+| A body that blows up (Exploding Corpses, Trigger Corpses) | slides and falls; a second after the death, or 40 frames of a button held by the dead archer | its blast kills, a dodge or not | no | yes, not run in the game | yes, not run in the game |
 | Chalice's ghost (editor) | | follows an archer and kills | no | yes, turning after the run's archer | where it is |
 | Tornado (Dark World's Birdman; mods) | | kills | no | yes, at the speed it was seen to have | yes |
 | Snow, big mushroom, bones, lantern, chain, water drop, cobweb, fake wall, banner | | nothing (a lantern falls; it hurts nobody) | - | - | - |

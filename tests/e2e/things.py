@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Two bots in the real game, with arrows and worn items given to them, or on levels nobody made.
 
-Usage: things.py {arrows,triggers,maps,duel} --game DIR --launcher DLL --dotnet DIR --xvfb DIR [--bots ID,ID] [--rounds N] [--seed N]
+Usage: things.py {arrows,triggers,maps,duel,bodies} --game DIR --launcher DLL --dotnet DIR --xvfb DIR [--bots ID,ID] [--rounds N] [--seed N]
   arrows    every kind of arrow, boots and wings: how far the bots' own rules are from the game (TFBOTS_BOT_CHECK=1)
   triggers  six trigger arrows each: detonations, and whom they kill
   maps      a drawn level a round (the shapes of tests/BotCore.Tests/AnyMap.cs, a way dug between the archers, loose decor)
   duel      ORACLE knowing how the arrows of --kinds fly against ORACLE as it was before (TFBOTS_PREVIEW=oldarrows), half on each seat;
             judged by the rounds only one of them survived, and only if both halves were played to the end without a failure
+  bodies    bodies that blow up (a variant): the winners their victim's body kills, foreseen and not, 100 rounds of each
 Build first: mod, tests/e2e/Player1, tests/e2e/Things. Exit 0 when every match ends, no bot reports a failure, leaves its seat or
 stays where it was a whole round. The strength of the bots is not judged.
 """
@@ -153,9 +154,30 @@ def play(args, bot, label, extra, levels=()):
     return text, rounds, whole and not failures and not still and not left
 
 
+def bodies(args):
+    """Bodies that blow up (a variant): the winners their victim's body kills, foreseen and not, in turn, plain arrows."""
+    # Fixed before the first match: proven if fewer winners die of it, one-sided, under 5 % by chance (Fisher), every round played.
+    args.rounds, counts, ok = args.rounds or 25, {}, True
+    for part in range(4):
+        for word in (('', 'bodyblind'), ('bodyblind', ''))[part % 2]:
+            text, rounds, whole = play(args, args.bots or run.ORACLE, f'bodies-{word or "seen"}-{part}', {'E2E_BODIES': '1', 'E2E_ARROWS': 'Normal', 'TFBOTS_PREVIEW': word})
+            ok = ok and whole and '[things] bodies blow up: True' in text
+            both = collections.defaultdict(list)
+            for r in rounds:
+                both[r[0]].append(r)
+            killed = sum(any(re.fullmatch(rf'blast by seat {o[1]}', r[10]) for r, o in ((p[0], p[1]), (p[1], p[0]))) for p in both.values() if len(p) == 2)
+            won = sum(any(r[10] != 'alive' for r in p) for p in both.values())
+            a, n = counts.get(word, (0, 0))
+            counts[word] = a + killed, n + won
+    (a, n), (b, m) = counts[''], counts['bodyblind']
+    chance = sum(math.comb(n, k) * math.comb(m, a + b - k) for k in range(max(0, a + b - m), a + 1)) / math.comb(n + m, a + b)
+    print(f'winners killed by the body: {a} of {n} rounds foreseen, {b} of {m} not; by chance {chance:.4f} ->', 'NOT FINISHED' if not ok else 'nothing to prove' if not b else 'PROVEN' if chance < .05 else 'not proven')
+    raise SystemExit(0 if ok else 1)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('what', choices=['arrows', 'triggers', 'maps', 'duel'])
+    p.add_argument('what', choices=['arrows', 'triggers', 'maps', 'duel', 'bodies'])
     for name in ('launcher', 'dotnet', 'xvfb'):
         p.add_argument('--' + name, required=True)
     p.add_argument('--game', type=Path, required=True)
@@ -168,6 +190,8 @@ def main():
     p.add_argument('--hz', type=int, default=60, help='the screen pretended')
     p.add_argument('--kinds', default=','.join(KINDS))
     args = p.parse_args()
+    if args.what == 'bodies':
+        bodies(args)
     if args.what == 'duel':
         args.rounds = args.rounds or 15
         won = collections.Counter()

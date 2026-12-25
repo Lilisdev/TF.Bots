@@ -43,6 +43,8 @@ static class StartPatch
         for (int i = 0; i < 4; i++) { TFGame.Players[i] = i is 1 or 2; TFGame.Characters[i] = i; }
         ThingsMod.Say("seats: " + string.Join(", ", TFGame.PlayerInputs.Take(3).Select(p => p?.GetType().Name ?? "none")));
         MainMenu.CurrentMatchSettings = MatchSettings.GetDefaultVersus();
+        // E2E_BODIES=1: every body blows up a second after the death.
+        if (Environment.GetEnvironmentVariable("E2E_BODIES") == "1") { MainMenu.CurrentMatchSettings.Variants.ExplodingCorpses.Value = true; ThingsMod.Say("bodies blow up: " + MainMenu.CurrentMatchSettings.Variants.ExplodingCorpses[1]); }
         new Session(MainMenu.CurrentMatchSettings).StartGame();
     }
 }
