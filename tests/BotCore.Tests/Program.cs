@@ -98,6 +98,23 @@ static class Program
         Check(Is(p[2].Y, 201.2f) && n is > 14 and < 18 && broke.Y <= 226f && broke.Y > 221f, $"a falling orb: {p[2].Y} after 3 frames, broken after {n} at {broke.Y}");
     }
 
+    /// <summary>When a bot sets off its trigger arrows.</summary>
+    static void Triggers()
+    {
+        var w = Room(); var at = new[] { new Vector2(140, 215) };
+        static SimArcher Goes(float x, float speed) { var a = Standing(x); a.Speed = new Vector2(speed, 0f); return a; }
+        bool Worth(SimArcher me, params SimArcher[] foes) => BotTriggers.Worth(w, at, new[] { me }, foes);
+        Check(Worth(Standing(60), Standing(150)), "trigger arrows: set off beside an enemy");
+        Check(!Worth(Standing(60), Standing(200)), "trigger arrows: not with nobody near");
+        Check(!Worth(Standing(100), Standing(150)), "trigger arrows: not with the bot beside them");
+        Check(!Worth(Goes(92, 5.5f), Standing(150)), "trigger arrows: not with the bot rushing into the blast");
+        Check(!Worth(Standing(60), Goes(177, 5.5f)) && Worth(Standing(60), Goes(177, 0f)), "trigger arrows: not on an enemy already leaving");
+        var two = new[] { new Vector2(140, 215), new Vector2(60, 215) };
+        Check(!BotTriggers.Worth(w, two, new[] { Standing(60) }, new[] { Standing(150) }), "trigger arrows: all go off, the one beside the bot too");
+        var wall = new bool[768]; for (int y = 0; y < 24; y++) wall[y * 32 + 14] = true;
+        Check(!BotTriggers.Worth(new BotWorld(wall, new bool[768]), at, new[] { Standing(60) }, new[] { Standing(157) }), "trigger arrows: not through a wall");
+    }
+
     /// <summary>What the guard may and may not change, on one decision each.</summary>
     static void GuardRules()
     {
@@ -234,6 +251,7 @@ static class Program
         Guard.Result none = Guard.Play(5, 1, false, true), far = Guard.Play(5, 1, true, true);
         Check(none.Buttons == far.Buttons && far.Guarded == 0, "SYNAPSE plays the same buttons when no danger is near");
         GuardRules();
+        Triggers();
         foreach (var (who, bad) in new[] { ("the policy network", AnyMap.Neural(60, 1)), ("NOVA", AnyMap.Nova(20, 1)) })
         {
             foreach (var l in bad) Console.WriteLine("     " + l);

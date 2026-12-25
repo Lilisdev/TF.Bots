@@ -281,13 +281,26 @@ public sealed class BotInput : PlayerInput
     {
         // One line a press, whatever decided it (search, reflex or network): the tests count them.
         if (shoot && !prevShoot) Console.WriteLine($"[TF.Bots] bot P{Index + 1} presses SHOOT");
-        return new InputState
+        var buttons = new InputState
         {
             MoveX = moveX, MoveY = moveY, AimAxis = aim,
             JumpCheck = jump, JumpPressed = jump && (!prevJump || pressAgain),
             ShootCheck = shoot, ShootPressed = shoot && !prevShoot,
             DodgeCheck = dodge, DodgePressed = dodge && (!prevDodge || pressAgain),
         };
+        // Buttons that reach the archer later (a host's match, the bot ping) would go off at the wrong time: without it there.
+        if (!BotHost.InMatch() && BotHost.Delay() <= 0 && TFGame.Instance?.Scene is Level l && l.GetPlayer(Index) is { Dead: false, AmountOfTriggerArrowsActive: > 0 }) detonator.Press(ref buttons, Index, DetonatorSight());
+        return buttons;
+    }
+
+    readonly BotDetonator detonator = new();
+    /// <summary>What this bot knows of the others for its detonator: null, all of it.</summary>
+    BotSight? DetonatorSight()
+    {
+        int lag = BotEyes.Frames(ReactionMs);
+        if (lag <= 0 || TFGame.Instance?.Scene is not Level level || level.GetPlayer(Index) is not { Dead: false } me) return null;
+        (ownSight ??= new BotSight()).Look(level, me, lag);
+        return ownSight;
     }
 
     /// <summary>JUMP and DODGE held are pressed again this update (NovaBot).</summary>
