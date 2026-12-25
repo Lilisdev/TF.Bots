@@ -83,7 +83,7 @@ What the versus bots know of the variants that change the rules. Written from th
 | Exploding Corpses, Trigger Corpses, Return As Ghosts | the table above; a dead bot flies its own ghost |
 | Anti-Gravity Arrows, No Seeking Arrows | known (docs/things.md) |
 | Wings, boots, shields, quivers, starting arrows | read from the archer |
-| Double Jumping, Super Seeking Arrows | move and foresee arrows by them; no plan is made of a second jump |
+| Double Jumping, Super Seeking Arrows | move and foresee arrows by them; the searching bots jump again in the air when it is their best move |
 | Infinite Lasers, Infinite Drills, Clumsy Archers | known |
 | Infinite Brambles | nothing to know: brambles are read from the level |
 | Start Invisible, Stealth Archers, Always Dark | they see everything all the same |

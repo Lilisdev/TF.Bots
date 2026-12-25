@@ -353,6 +353,10 @@ static partial class Program
         var orb = Search(w, Standing(140), s => { s.ModelsBlasts = true; s.Hazards.Add(HazardKind.Orb, Still(140, 195), -6f, -4f, 6f, 4f, 0, 14, new Vector2(140, 215)); });
         int jump = Array.FindIndex(orb.Cands, m => m.What == BotMacro.Kind.JumpHeld && m.Dx == 0);
         Check(orb.RunOf(jump).DeathAt < BotSearch.H && Judge(orb).bestDeath == BotSearch.H, $"the search: jumping into an exploding orb is death (frame {orb.RunOf(jump).DeathAt})");
+        // Falling on a floor that kills, the dodge spent: only a second jump in the air is a way out.
+        (float, int bestDeath, int idleDeath) Falls(byte air) => Judge(Search(Room(), new SimArcher { Pos = new Vector2(140, 170), Speed = new Vector2(0f, 2f), Facing = 1, DodgeCooldown = true, NoDodge = true, AirJump = air }, s => s.Hazards.Add(HazardKind.Deadly, Still(160, 226), -160f, 0f, 160f, 14f)));
+        var once = Falls(1); var again2 = Falls(2);
+        Check(once.bestDeath < BotSearch.H && again2.idleDeath < BotSearch.H && again2.bestDeath == BotSearch.H, $"the search: it jumps again in the air to save itself (the best line {once.bestDeath} without, {again2.bestDeath} with)");
         // Two dangers side by side, an enemy that ignores nothing either: the enemy's run dies of the level too.
         w = Room();
         var foe = Search(w, Standing(40), s => { s.AddFoe(Standing(240), seat: 1); s.Hazards.Add(HazardKind.Deadly, Still(240, 222), -7f, -7f, 7f, 7f); });
