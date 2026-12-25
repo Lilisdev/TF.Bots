@@ -12,7 +12,7 @@ namespace TF.Bots.Core;
 internal sealed class BotSight
 {
     internal struct Archer { public Player Who; public int Index; public SimArcher A; public BlastKind Blast; public ArrowKind Shot; }
-    internal struct Flight { public BotEyes.Arrow E; public int CannotHit; public bool Dangerous, Pickup, AntiGravity; public Vector2 Heading; }
+    internal struct Flight { public BotEyes.Arrow E; public int CannotHit; public bool Dangerous, Pickup, AntiGravity, Homes; public Vector2 Heading; }
     internal struct Patch { public Vector2 At, Half; public int From; public float Radius; }
 
     sealed class Record
@@ -69,10 +69,10 @@ internal sealed class BotSight
             E = new BotEyes.Arrow
             {
                 Pos = a.Position, Speed = a.Speed, Counter = ArrowPath.ShootingCounter(a), Kind = kind, Flying = ArrowPath.Flying(a) || drilling, Owner = a.PlayerIndex,
-                Fuse = BotSearch.FuseLeft(a), Bounces = BotSearch.BouncesOf(a), Drill = kind != ArrowKind.Drill ? 0 : drilling ? 1 : a.HasDrilled ? 2 : 0,
+                Fuse = BotSearch.FuseLeft(a), Bounces = BotSearch.BouncesOf(a), Drill = BotSearch.DrillOf(a), TurnCd = BotSearch.TurnOf(a),
             },
             Heading = new Vector2((float)Math.Cos(a.Direction), (float)Math.Sin(a.Direction)),
-            CannotHit = a.CannotHit is Player p ? p.PlayerIndex : -1, Dangerous = a.Dangerous, Pickup = BotLootGame.Lies(a),
+            CannotHit = a.CannotHit is Player p ? p.PlayerIndex : -1, Dangerous = a.Dangerous && a is not ToyArrow, Homes = BotSearch.Homes(level, a), Pickup = BotLootGame.Lies(a),
             AntiGravity = a.PlayerIndex >= 0 && level.Session.MatchSettings.Variants.AntiGravityArrows[a.PlayerIndex],
         };
     }
@@ -111,8 +111,8 @@ internal sealed class BotSight
             for (int k = 0; k < Arrows.Count; k++)
             {
                 var a = Arrows[k]; float counter = a.E.Counter; int n = 0;
-                if (a.E.Owner != me.PlayerIndex) targets[n++] = me.Position;
-                foreach (var o in Others) if (o.Index != a.E.Owner && n < targets.Length) targets[n++] = o.A.Pos;
+                if (a.Homes && a.E.Owner != me.PlayerIndex) targets[n++] = me.Position;
+                if (a.Homes) foreach (var o in Others) if (o.Index != a.E.Owner && n < targets.Length) targets[n++] = o.A.Pos;
                 if (a.AntiGravity && a.E.Flying) a.E.Counter = 25f;
                 if (!BotEyes.Carry(world, ref a.E, targets.AsSpan(0, n), out bool stuck)) { Arrows.RemoveAt(k--); continue; }
                 if (a.AntiGravity) a.E.Counter = counter;

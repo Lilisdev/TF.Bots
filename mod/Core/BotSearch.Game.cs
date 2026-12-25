@@ -61,7 +61,17 @@ internal sealed partial class BotSearch
         CooldownLeft = p.State == Player.PlayerStates.Dodging ? 0 : CooldownLeft(p),
         Pad = lastPlatformField?.GetValue(p) is JumpPad, AutoBounce = autoBounceField?.GetValue(p) is true,
         Slip = slipperyField?.GetValue(p) is float hold ? Math.Clamp(1f - hold, 0f, 1f) : 0f,
+        Boots = p.HasSpeedBoots, Wings = p.HasWings, Flap = p.HasWings && flapField?.GetValue(p) is float flap ? Math.Clamp(1f - flap, 0f, 1f) : 0f,
+        // Past its time any jump or dodge breaks the cage, and 30 frames later it breaks by itself.
+        CageAt = p.Prism?.Position ?? default, CageLeft = p.Prism != null && cageField?.GetValue(p.Prism) is float cage ? Math.Max(1, (int)cage) : 0,
     };
+    static readonly System.Reflection.FieldInfo? flapField = AccessTools.Field(typeof(Player), "flapGravity"), cageField = AccessTools.Field(typeof(Prism), "counter"),
+        boltTurnField = AccessTools.Field(typeof(BoltArrow), "canTurnCounter");
+    /// <summary>Frames before a bolt may turn sharply again.</summary>
+    internal static int TurnOf(Arrow arrow) => arrow is BoltArrow && boltTurnField?.GetValue(arrow) is Counter c ? Math.Max(0, (int)Math.Ceiling(c.Value)) : 0;
+    internal static int DrillOf(Arrow arrow) => arrow is not DrillArrow ? 0 : arrow.State == Arrow.ArrowStates.Drilling ? 1 : arrow.HasDrilled ? 2 : 0;
+    /// <summary>This arrow turns toward archers (the "no seeking arrows" variant stops it).</summary>
+    internal static bool Homes(Level level, Arrow arrow) => arrow.PlayerIndex < 0 || !level.Session.MatchSettings.Variants.NoSeekingArrows[arrow.PlayerIndex];
 
     /// <summary>The wall and ledge state of a live archer (SimArcher.Walls): the ledge hang, the
     /// wall stick, the autoMove with its frames left (the scheduler's FinishAutoMove), the
@@ -207,7 +217,7 @@ internal sealed partial class BotSearch
             // A drill inside a solid is still on its way (ArrowStates.Drilling).
             bool flying = ArrowPath.Flying(arrow) || (kind == ArrowKind.Drill && arrow.State == Arrow.ArrowStates.Drilling);
             int index = -1;
-            if (arrow.Dangerous && flying)
+            if (arrow.Dangerous && flying && arrow is not ToyArrow)
             {
                 var path = kind == ArrowKind.Normal ? ArrowPath.Predict(level, arrow, H, 1f, pathBuffer) : PredictSpecial(level, arrow, kind);
                 uint hurts = arrow.CannotHit != me ? 1u : 0u;
@@ -215,11 +225,12 @@ internal sealed partial class BotSearch
                 index = AddArrow(path, hurts, raw);
                 if (kind == ArrowKind.Prism) MarkPrism(index);
                 // A bolt or feather is flown again in each run toward that run's archer.
-                if (Seeks(kind))
+                // (and any arrow, toward one that it passes near).
+                if (Homes(level, arrow))
                 {
                     uint who = arrow.PlayerIndex != me.PlayerIndex ? 1u : 0u;
                     for (int f = 0; f < foeCount; f++) if (arrow.PlayerIndex != foes[f].PlayerIndex) who |= 2u << f;
-                    AddSeekingArrow(index, kind, arrow.Position, arrow.Speed, ArrowPath.ShootingCounter(arrow), 0, 0, who);
+                    AddSeekingArrow(index, kind, arrow.Position, arrow.Speed, ArrowPath.ShootingCounter(arrow), 0, TurnOf(arrow), who, BouncesOf(arrow), DrillOf(arrow));
                 }
                 n++;
             }
@@ -238,7 +249,7 @@ internal sealed partial class BotSearch
     // Special arrows (ModelsSpecials; docs/bot.md, "Special arrows in the search"): LaserArrow's
     // Bounced (bounces made, of LaserBounces), Brambles' delayAlarm (frames before a patch hurts).
     static readonly System.Reflection.PropertyInfo? laserBouncedProp = AccessTools.Property(typeof(LaserArrow), "Bounced");
-    static readonly System.Reflection.FieldInfo? brambleDelayField = AccessTools.Field(typeof(Brambles), "delayAlarm");
+    static readonly System.Reflection.FieldInfo? brambleDelayField = AccessTools.Field(typeof(Brambles), "delayAlarm"), brambleOutField = AccessTools.Field(typeof(Brambles), "tweenedOut");
     readonly Vector2[] seekBuffer = new Vector2[4];
 
     static bool OwnerAlive(Level level, int index)
@@ -262,13 +273,12 @@ internal sealed partial class BotSearch
     /// BrambleDelay frames later: approximated).</summary>
     List<Vector2> PredictSpecial(Level level, Arrow arrow, ArrowKind kind)
     {
-        int bounces = kind == ArrowKind.Laser && laserBouncedProp?.GetValue(arrow) is int b ? b : 0;
-        int drill = kind != ArrowKind.Drill ? 0 : arrow.State == Arrow.ArrowStates.Drilling ? 1 : arrow.HasDrilled ? 2 : 0;
+        int bounces = BouncesOf(arrow), drill = DrillOf(arrow);
         int n = 0;
         if (kind is ArrowKind.Bolt or ArrowKind.Feather)
             foreach (var e in level[GameTags.Player])
                 if (e is Player p && !p.Dead && p.PlayerIndex != arrow.PlayerIndex && n < seekBuffer.Length) seekBuffer[n++] = p.Position;
-        bool stuck = BotSpecials.Predict(world, kind, arrow.Position, arrow.Speed, ArrowPath.ShootingCounter(arrow), bounces, drill, 0, 0, seekBuffer.AsSpan(0, n), H, pathBuffer);
+        bool stuck = BotSpecials.Predict(world, kind, arrow.Position, arrow.Speed, ArrowPath.ShootingCounter(arrow), bounces, drill, 0, TurnOf(arrow), seekBuffer.AsSpan(0, n), H, pathBuffer);
         if (stuck && kind == ArrowKind.Bramble)
             AddBramble(pathBuffer.Count > 0 ? pathBuffer[^1] : arrow.Position, pathBuffer.Count + BotSpecials.BrambleDelay, BotSpecials.BrambleRadius);
         return pathBuffer;
@@ -289,10 +299,14 @@ internal sealed partial class BotSearch
     internal static BotSight.Patch? BramblePatch(Brambles piece)
     {
         if (piece.Collider == null) return null;
-        bool growing = brambleDelayField?.GetValue(piece) is Alarm delay && delay.Active;
-        // Not collidable and not growing: dying or gone (harmless).
-        if (!growing && !piece.Collidable) return null;
-        int from = growing ? (int)Math.Ceiling(((Alarm)brambleDelayField!.GetValue(piece)!).FramesLeft) - 1 : 0;
+        int from = 0;
+        if (!piece.Collidable)
+        {
+            // Not yet: a delay, then BrambleGrowth frames of growing. Shrinking, or gone: harmless.
+            if (brambleOutField?.GetValue(piece) is true) return null;
+            if (brambleDelayField?.GetValue(piece) is Alarm { Active: true } delay) from = (int)Math.Ceiling(delay.FramesLeft) + BotSpecials.BrambleGrowth - 1;
+            else foreach (var part in piece.Components) if (part is Tween { Active: true } growth) from = Math.Max(0, (int)Math.Ceiling(growth.FramesLeft) - 1);
+        }
         var c = piece.Collider;
         return new BotSight.Patch { At = new Vector2(c.AbsoluteLeft + c.Width / 2f, c.AbsoluteTop + c.Height / 2f), From = from, Half = new Vector2(c.Width / 2f, c.Height / 2f) };
     }
@@ -342,7 +356,7 @@ internal sealed partial class BotSearch
                 }
                 index = AddArrow(pathBuffer, Others(a.CannotHit), a.E.Kind);
                 if (kind == ArrowKind.Prism) MarkPrism(index);
-                if (Seeks(kind)) AddSeekingArrow(index, kind, a.E.Pos, a.E.Speed, a.E.Counter, 0, a.E.TurnCd, Others(a.E.Owner));
+                if (a.Homes) AddSeekingArrow(index, kind, a.E.Pos, a.E.Speed, a.E.Counter, 0, a.E.TurnCd, Others(a.E.Owner), a.E.Bounces, a.E.Drill);
                 arrows++;
             }
             if (ModelsBlasts && a.E.Fuse >= 0 && a.E.Fuse < H + LateBlastFrames && a.E.Kind is ArrowKind.Bomb or ArrowKind.SuperBomb && a.E.Fuse >= 0)
