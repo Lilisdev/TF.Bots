@@ -152,6 +152,10 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
     static readonly bool BlastBlind = Blind || (Environment.GetEnvironmentVariable("TFBOTS_PREVIEW") ?? "").Contains("blastblind");
     readonly BotFuses fuses = new();
     static readonly System.Reflection.FieldInfo? exploderTween = HarmonyLib.AccessTools.Field(typeof(Exploder), "explodeTween"), batKind = HarmonyLib.AccessTools.Field(typeof(Bat), "batType");
+    static readonly (System.Reflection.FieldInfo? Heading, System.Reflection.FieldInfo? Speed, System.Reflection.FieldInfo? Slides, System.Reflection.FieldInfo? Safe, System.Reflection.FieldInfo? Target)
+        mageMissile = MissileFields(typeof(TechnoMage.TechnoMissile)), cataclysmMissile = MissileFields(typeof(CataclysmMissile));
+    static (System.Reflection.FieldInfo?, System.Reflection.FieldInfo?, System.Reflection.FieldInfo?, System.Reflection.FieldInfo?, System.Reflection.FieldInfo?) MissileFields(Type t) =>
+        (HarmonyLib.AccessTools.Field(t, "normal"), HarmonyLib.AccessTools.Field(t, "speed"), HarmonyLib.AccessTools.Field(t, "explodeCounter"), HarmonyLib.AccessTools.Field(t, "collidableCounter"), HarmonyLib.AccessTools.Field(t, "target"));
     const int ExploderKilled = 3, ExploderArmed = 4;   // Exploder's states
     // When a monster with no clock to read was first seen dead: up to Every frames late.
     readonly Dictionary<Enemy, float> dying = new();
@@ -189,6 +193,28 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
         }
         foreach (var e in level[GameTags.Arrow])
             if (e is Arrow a && BotSearch.FuseLeft(a) is >= 0 and <= Horizon) fuses.Add(BotSearch.BlastOf(level, world, a), BotSearch.FuseLeft(a), a is SuperBombArrow);
+
+        // What flies and blows up when touched, a dodge or not.
+        foreach (var e in level[GameTags.PlayerCollider])
+            switch (e)
+            {
+                case TechnoMage.TechnoMissile: Missile(e, mageMissile, BotFuses.MageTurn); break;
+                case CataclysmMissile: Missile(e, cataclysmMissile, BotFuses.CataclysmTurn); break;
+                case KingReaper.ReaperBomb b:
+                {
+                    int left = -1;
+                    foreach (var part in b.Components) if (part is Tween { Active: true } clock) left = (int)Math.Ceiling(clock.FramesLeft);
+                    fuses.ReaperBomb(world, b.Position, b.Speed, left, Horizon);
+                    break;
+                }
+            }
+
+        void Missile(Entity e, (System.Reflection.FieldInfo? Heading, System.Reflection.FieldInfo? Speed, System.Reflection.FieldInfo? Slides, System.Reflection.FieldInfo? Safe, System.Reflection.FieldInfo? Target) of, float turn)
+        {
+            if (of.Heading?.GetValue(e) is not Vector2 heading || of.Speed?.GetValue(e) is not float speed) return;
+            fuses.Missile(world, e.Position, heading, speed, Frames(of.Slides), Frames(of.Safe), turn, of.Target?.GetValue(e) is Player { Dead: false } p ? p.Position : null, Horizon);
+            int Frames(System.Reflection.FieldInfo? f) => f?.GetValue(e) is Counter c ? (int)Math.Ceiling(Math.Max(0f, c.Value)) : 0;
+        }
 
         int Left(Enemy m, int whole)
         {
