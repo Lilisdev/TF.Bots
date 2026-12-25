@@ -23,6 +23,7 @@ static class Program
     static int Main(string[] args)
     {
         if (args.Length > 0 && args[0] == "bench") return Bench.Go(args);
+        if (args.Length > 1 && args[0] == "cost") return CostChecks.Time(int.Parse(args[1]));
         if (args.Length > 2 && args[0] == "triggers")
         {
             foreach (bool b in new[] { true, false }) TriggerDuel.Run(int.Parse(args[1]), int.Parse(args[2]), true, b);
@@ -44,7 +45,7 @@ static class Program
             var wrong = AnyMap.Run(int.Parse(args[1]), 100000); wrong.AddRange(AnyMap.Neural(int.Parse(args[1]), 100000)); wrong.AddRange(AnyMap.Nova(int.Parse(args[1]) / 10, 100000)); foreach (var l in wrong) Console.WriteLine(l);
             Console.WriteLine($"{wrong.Count} failures"); return wrong.Count == 0 ? 0 : 1;
         }
-        Blocks(); Motions(); Dangers(); Floors(); Rafts(); Choices(); Unknown();
+        Blocks(); Motions(); Dangers(); Floors(); Rafts(); Choices(); Unknown(); CostChecks.Run(Check);
         Console.WriteLine($"{checks - failures}/{checks} checks passed");
         return failures == 0 ? 0 : 1;
     }

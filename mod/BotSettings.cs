@@ -25,6 +25,8 @@ public sealed class BotSettings : ModuleSettings
     /// <summary>The bot chosen for a seat (0 to 3), or null.</summary>
     internal string? Seat(int index) => index switch { 1 => Kind, 2 => Seat3, 3 => Seat4, _ => null };
 
+    internal static string SeatTitle(int index) => $"Player {index + 1} bot";
+
     public override void OnVerify() => ReactionMs = BotOptions.Reaction(ReactionMs);
 
     public override void Create(ISettingsCreate settings)
@@ -36,9 +38,9 @@ public sealed class BotSettings : ModuleSettings
             BotRegistry.RaiseListing();
             var bots = BotOptions.Offered(BotRegistry.For(BotModes.Versus).Select(k => (k.Id, k.Name, BotRegistry.IsBuiltIn(k.Id))).ToArray(), [Kind, Seat3, Seat4]);
             var names = BotOptions.Names(bots);
-            settings.CreateOptions("Player 2 bot", BotOptions.NameOf(Kind, bots), names, pick => { Kind = BotOptions.IdAt(pick.Item2, bots); BotSeats.Apply(); }, "A CONTROLLER PLUGGED IN THIS SEAT PLAYS INSTEAD");
-            settings.CreateOptions("Player 3 bot", BotOptions.NameOf(Seat3, bots), names, pick => { Seat3 = BotOptions.IdAt(pick.Item2, bots); BotSeats.Apply(); }, "A CONTROLLER PLUGGED IN THIS SEAT PLAYS INSTEAD");
-            settings.CreateOptions("Player 4 bot", BotOptions.NameOf(Seat4, bots), names, pick => { Seat4 = BotOptions.IdAt(pick.Item2, bots); BotSeats.Apply(); }, "A CONTROLLER PLUGGED IN THIS SEAT PLAYS INSTEAD");
+            settings.CreateOptions(SeatTitle(1), BotOptions.NameOf(Kind, bots), names, pick => { Kind = BotOptions.IdAt(pick.Item2, bots); BotSeats.Apply(); }, "A CONTROLLER PLUGGED IN THIS SEAT PLAYS INSTEAD");
+            settings.CreateOptions(SeatTitle(2), BotOptions.NameOf(Seat3, bots), names, pick => { Seat3 = BotOptions.IdAt(pick.Item2, bots); BotSeats.Apply(); }, "A CONTROLLER PLUGGED IN THIS SEAT PLAYS INSTEAD");
+            settings.CreateOptions(SeatTitle(3), BotOptions.NameOf(Seat4, bots), names, pick => { Seat4 = BotOptions.IdAt(pick.Item2, bots); BotSeats.Apply(); }, "A CONTROLLER PLUGGED IN THIS SEAT PLAYS INSTEAD");
             settings.CreateOptions("Reaction time", BotOptions.ReactionName(BotOptions.Reaction(ReactionMs)), BotOptions.ReactionNames,
                 pick => { ReactionMs = BotOptions.Reactions[pick.Item2]; BotSeats.Apply(); }, "HOW LATE BOTS SEE WHAT YOU DO");
         }

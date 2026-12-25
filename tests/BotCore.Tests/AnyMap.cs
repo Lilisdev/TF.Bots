@@ -76,6 +76,15 @@ static partial class AnyMap
         return read;
     }
 
+    /// <summary>A shipped search bot as the mod registers it.</summary>
+    internal static BotSearchSetup Setup(TfBot.TfBotFile bot)
+    {
+        var net = bot.Brain.ValueNet;
+        return BotSearchSetup.From(new TF.Bots.SearchBotSpec {
+            Params = bot.Brain.Params, ValueNet = net != null ? bot.FileBytes[net.File] : null, ValueWeight = net?.Weight ?? 0f, ValueScale = net?.Scale ?? 1f, ValueTopK = net?.TopK ?? 0,
+            ValueIncremental = net?.Incremental ?? false, Walls = bot.Brain.Models?.Walls, Blasts = bot.Brain.Models?.Blasts, Specials = bot.Brain.Models?.Specials });
+    }
+
     /// <summary>Per shape, the first thing wrong (empty: nothing).</summary>
     internal static List<string> Run(int each, int seed)
     {
@@ -87,10 +96,7 @@ static partial class AnyMap
         foreach (bool all in new[] { false, true })
         {
             string name = bot.Name + (all ? " (every arrow)" : "");
-            var s = new BotSearch { PlansFromNow = true }; var net = bot.Brain.ValueNet;
-            BotSearchSetup.From(new TF.Bots.SearchBotSpec {
-                Params = bot.Brain.Params, ValueNet = net != null ? bot.FileBytes[net.File] : null, ValueWeight = net?.Weight ?? 0f, ValueScale = net?.Scale ?? 1f, ValueTopK = net?.TopK ?? 0,
-                ValueIncremental = net?.Incremental ?? false, Walls = bot.Brain.Models?.Walls, Blasts = bot.Brain.Models?.Blasts, Specials = bot.Brain.Models?.Specials }).Apply(s);
+            var s = new BotSearch { PlansFromNow = true }; Setup(bot).Apply(s);
             if (all) foreach (var k in Enum.GetValues<ArrowKind>()) if (k != ArrowKind.Normal) s.ModelsSpecials |= BotSearch.SpecialBit(k);
             foreach (var shape in Shapes)
                 for (int n = 0; n < each; n++)
