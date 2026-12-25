@@ -130,8 +130,12 @@ def play(args, bot, label, extra, levels=()):
             for n, (shape, xml) in enumerate(levels):
                 (work / 'levels' / f'{n:03} {shape}.xml').write_text(xml)
             extra = {**extra, 'E2E_LEVELS': str(work / 'levels')}
+        if args.file:
+            (work / 'game/Bots').mkdir(exist_ok=True)
+            for file in args.file:
+                shutil.copy2(file, work / 'game/Bots' / file.name)
         if args.what == 'duel':
-            (work / 'game/Bots').mkdir()
+            (work / 'game/Bots').mkdir(exist_ok=True)
             for name in ('new', 'old'):
                 renamed(run.REPO / 'mod/bots/oracle.tfbot', work / f'game/Bots/{name}.tfbot', 'duel.' + name)
         run.settings(work, {'Kind': bot, 'Seat3': args.against or bot, 'Learn': False, 'SendMatches': False, 'LookForUpdates': False})
@@ -168,6 +172,7 @@ def main():
     p.add_argument('--bots', default='')
     p.add_argument('--against', default='', help='the bot of the other seat (default: the same)')
     p.add_argument('--build', type=Path, help="another TF.Bots build's folder")
+    p.add_argument('--file', type=Path, action='append', default=[], help="a .tfbot put in the game's Bots folder")
     p.add_argument('--rounds', type=int, default=0)
     p.add_argument('--seed', type=int, default=1)
     p.add_argument('--limit', type=int, default=560)
