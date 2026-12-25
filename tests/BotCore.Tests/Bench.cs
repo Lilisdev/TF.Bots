@@ -38,8 +38,10 @@ internal static class Bench
         return a;
     }
 
-    static void Setup(BotSearch s)
+    static void Setup(BotSearch s, string? net)
     {
+        // ORACLE's own network, blended as its file says.
+        if (net != null) { using var f = System.IO.File.OpenRead(net); s.Value = new BotValueNet(NeuralNet.Read(f)); s.ValueWeight = 0.5f; s.ValueScale = 5000f; s.ValueTopK = 6; }
         s.ModelsWalls = true; s.Macros = BotMacro.WithAerial(BotMacro.Aerial.None, walls: true); s.ModelsBlasts = s.ScoresBlastKills = true; s.PlansFromNow = true;
         s.ModelsSpecials = BotSearch.SpecialBit(ArrowKind.Drill) | BotSearch.SpecialBit(ArrowKind.Bramble) | BotSearch.SpecialBit(ArrowKind.Laser) | BotSearch.SpecialBit(ArrowKind.Bolt) | BotSearch.SpecialBit(ArrowKind.Feather) | BotSearch.SpecialBit(ArrowKind.Prism);
     }
@@ -63,9 +65,9 @@ internal static class Bench
 #endif
 
     /// <summary>Milliseconds a plan for each round, and the sum.</summary>
-    internal static void Run(string scene, int plans, int rounds)
+    internal static void Run(string scene, int plans, int rounds, string? net = null)
     {
-        var s = new BotSearch(); Setup(s);
+        var s = new BotSearch(); Setup(s, net);
         var worlds = new List<BotWorld>(); var maps = new List<int>();
         for (int k = 0; k < 6; k++)
         {
@@ -104,8 +106,8 @@ internal static class Bench
 #if BEFORE
     static int Main(string[] args) => Go(args);
 #endif
-    /// <summary>bench SCENE PLANS ROUNDS</summary>
-    internal static int Go(string[] args) { Run(args[1], int.Parse(args[2]), int.Parse(args[3])); return 0; }
+    /// <summary>bench SCENE PLANS ROUNDS [NETWORK.hfnn]</summary>
+    internal static int Go(string[] args) { Run(args[1], int.Parse(args[2]), int.Parse(args[3]), args.Length > 4 ? args[4] : null); return 0; }
 }
 }
 
@@ -118,7 +120,9 @@ namespace TF.Bots.Core
         internal void AddStill(float l, float t, float r, float b)
         {
             if (moverCount >= MaxMovers) return;
-            for (int k = 0; k < Horizon; k++) { int i = moverCount * Horizon + k; moverBox[i, 0] = l; moverBox[i, 1] = t; moverBox[i, 2] = r; moverBox[i, 3] = b; }
+            // One line of floats or a table of four columns, by the version: the same bytes.
+            var still = new float[Horizon * 4]; for (int k = 0; k < still.Length; k += 4) { still[k] = l; still[k + 1] = t; still[k + 2] = r; still[k + 3] = b; }
+            System.Buffer.BlockCopy(still, 0, moverBox, moverCount * Horizon * 16, Horizon * 16);
             moverCount++;
         }
     }
