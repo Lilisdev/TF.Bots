@@ -90,7 +90,7 @@ Refused("tfbot_init says no", () => Load(Brain(init: "(i32.const -3)")), "answer
 // Two places are asked for, the match's then the view's: one bad, the other good, each in turn.
 Refused("the match's place outside its memory", () => Load(Brain(alloc: "(global.set $top (i32.add (global.get $top) (i32.const 1))) (select (i32.const -16) (i32.const 2048) (i32.eq (global.get $top) (i32.const 1025)))")), "outside the memory");
 Refused("the view's place outside its memory", () => Load(Brain(alloc: "(global.set $top (i32.add (global.get $top) (i32.const 1))) (select (i32.const 2048) (i32.const -16) (i32.eq (global.get $top) (i32.const 1025)))")), "outside the memory");
-Refused("it never ends starting", () => Load(Brain(more: "(func $s (loop (br 0))) (start $s)"), new WasmLimits(InitWork: 100_000_000)), "OutOfFuel");
+Refused("it never ends starting", () => Load(Brain(more: "(func $s (loop (br 0))) (start $s)"), new WasmLimits(InitWork: 5_000_000)), "OutOfFuel");
 
 // Little work allowed: on a loaded machine the default 200 million steps once lasted longer than the 2 s limit, which stopped it first.
 Stopped("an endless loop", Brain("(loop (br 0)) (i32.const 1)"), "OutOfFuel", new WasmLimits(CallWork: 10_000_000));
