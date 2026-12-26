@@ -381,6 +381,7 @@ internal sealed partial class BotSearch
     /// <summary>A score already given in this plan to the same two archers and the same pair block, bit for bit, is given again (off: the tests
     /// compare). Archers alike share a number: the first candidate's, or the first reply's, whose accumulator is the same.</summary>
     internal bool SharesScores = true;
+    /// <summary>A plan scores a candidate twice at most.</summary>
     float[] valueMeKept = Array.Empty<float>();
     int valueMeCount, valueMeId;
     readonly int[] valueFoeId = new int[MaxCand];
@@ -726,7 +727,7 @@ internal sealed partial class BotSearch
         int hidden = leaf!.Hidden;
         if (valueAcc.Length != hidden || valueAct.Length == 0 || valueAct[0].Length != leaf.Net.Inputs)
         {
-            valueMeKept = new float[MaxCand * hidden]; valueAccMe = new float[hidden]; valueAccFoe = new float[MaxCand * hidden]; valueAcc = new float[hidden]; valueOn = new int[hidden];
+            valueMeKept = new float[2 * MaxCand * hidden]; valueAccMe = new float[hidden]; valueAccFoe = new float[MaxCand * hidden]; valueAcc = new float[hidden]; valueOn = new int[hidden];
             valueAct = leaf.Net.NewActivations();
         }
         Array.Clear(valueFoeReady);
