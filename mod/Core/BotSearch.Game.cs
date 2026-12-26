@@ -124,6 +124,7 @@ internal sealed partial class BotSearch
     public void Prepare(Level level, Player me)
     {
         this.me = me;
+        Drags = !BotStrategy.NoDrags && level.Session?.MatchSettings is { SoloMode: false } ? Dragging(level.FrameCounter) : 0f;
         var start = Snapshot(me);
         if (ModelsWalls) SnapshotWalls(me, ref start);
         Begin(ownWorld = BotWorld.For(level).CopyInto(ownWorld), start);

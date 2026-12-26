@@ -73,8 +73,11 @@ static class TriggerDuel
     }
 
     /// <summary>One round of 20 s at most: the seat that won, -1 for a draw; <paramref name="how"/>: "blast", "arrow", "stomp".</summary>
-    static int Round(BotSearch[] brains, int seed, out string how)
+    static int Round(BotSearch[] brains, int seed, out string how) => Round(brains, seed, out how, out _);
+    static int frames = 1200;
+    static int Round(BotSearch[] brains, int seed, out string how, out int lasted)
     {
+        lasted = frames;
         var r = new Random(seed); var w = Bench.Tiles(seed); var paths = new BotPaths(Enumerable.Range(0, 768).Select(i => w.SolidAt(i % 32 * 10 + 5, i / 32 * 10 + 5)).ToArray(), new bool[768]);
         var side = new Side[2]; var arrows = new List<Flying>(); how = "";
         for (int k = 0; k < 2; k++)
@@ -83,7 +86,7 @@ static class TriggerDuel
             side[k] = new Side { S = brains[k], A = new SimArcher { Pos = p, Facing = k == 0 ? 1 : -1, Walls = true } };
             side[k].Quiver.AddRange(real is { } all ? new[] { all, all, all } : new[] { ArrowKind.Trigger, ArrowKind.Trigger, ArrowKind.Normal, ArrowKind.Normal });
         }
-        for (int f = 0; f < 1200; f++)
+        for (int f = 0; f < frames; f++)
         {
             var i = new SimInput[2];
             for (int k = 0; k < 2; k++) { side[k].A.Arrows = side[k].Quiver.Count; i[k] = Think(w, paths, side[k], side[1 - k], k, arrows); }
@@ -126,9 +129,53 @@ static class TriggerDuel
                 foreach (var a in mine) arrows.Remove(a);
                 side[1 - k].Dead = true; how = "blast";
             }
+            if (side[0].Dead || side[1].Dead) lasted = f + 1;
             if (side[0].Dead || side[1].Dead) return side[0].Dead && side[1].Dead ? -1 : side[0].Dead ? 1 : 0;
         }
         return -1;
+    }
+
+    /// <summary>A round that drags: nothing before the miasma is long gone, then bolder and bolder; the referee's own numbers.</summary>
+    internal static void Dragging(Action<bool, string> check)
+    {
+        check(BotSearch.Dragging(0f) == 0f && BotSearch.Dragging(1500f + 1620f) == 0f && BotSearch.Dragging(3900f) is > 0.4f and < 0.6f && BotSearch.Dragging(60000f) == 1f, "a round drags only once the miasma is gone, then more and more");
+        var w = Bench.Tiles(4); var bot = AnyMap.Shipped().Single(x => x.Name == "ORACLE"); var s = Oracle(bot, true); s.ValueTopK = 0; // every move keeps its score
+        // An enemy in line, both armed; every plan's own score compared: a missed shot costs less, and the kill is worth more.
+        float Best(float drags, bool shots)
+        {
+            float best = float.NegativeInfinity;
+            {
+                w.T = 0; s.Drags = drags;
+                s.Begin(w, new SimArcher { Pos = new Vector2(60f, 222f), OnGround = true, Facing = 1, Arrows = 3, Grace = 6 }); s.AddFoe(new SimArcher { Pos = new Vector2(200f, 222f), OnGround = true, Facing = -1, Arrows = 3, Grace = 6 });
+                s.Run(false, false, null, 0, null);
+                for (int c = 0; c < s.CandCount; c++) if (s.Searched[c] && (s.Cands[c].What == BotMacro.Kind.Shoot) == shots && s.Score[c] > best) best = s.Score[c];
+            }
+            return best;
+        }
+        float calm = Best(0f, true) - Best(0f, false), late = Best(1f, true) - Best(1f, false);
+        check(calm > -5000f && late > calm + 50f, $"in a round that drags a shot gains on the other moves ({calm:0} to {late:0})");
+    }
+
+    /// <summary>standoff ROUNDS SEED: ORACLE against itself, no miasma, 60 s a round at most, with and without BotSearch.Drags from the
+    /// start: how many rounds nobody ends. The same drawn places for both.</summary>
+    internal static void Standoff(int rounds, int seed)
+    {
+        real = ArrowKind.Normal; frames = 3600; var bot = AnyMap.Shipped().Single(x => x.Name == "ORACLE");
+        var none = new int[2]; var both = new int[2, 2];
+        var open = new bool[2][];
+        for (int d = 0; d < 2; d++)
+        {
+            BotSearch a = Oracle(bot, true), b = Oracle(bot, true); a.Drags = b.Drags = d; var last = new List<int>(); open[d] = new bool[rounds]; int draws = 0;
+            for (int n = 0; n < rounds; n++)
+            {
+                int who = Round(new[] { a, b }, seed + n, out _, out int lasted); last.Add(lasted);
+                if (lasted >= frames) { none[d]++; open[d][n] = true; } else if (who < 0) draws++;
+            }
+            last.Sort();
+            Console.WriteLine($"standoff, drags {d}: {none[d]} of {rounds} rounds nobody ended in {frames / 60} s, {draws} both dead; median {last[rounds / 2] / 60f:0.0} s");
+        }
+        for (int n = 0; n < rounds; n++) both[open[0][n] ? 1 : 0, open[1][n] ? 1 : 0]++;
+        Console.WriteLine($"standoff, the same places: ended only with it {both[1, 0]}, only without it {both[0, 1]}");
     }
 
     /// <summary>Player.FindAutoLockAngle, the referee's own.</summary>

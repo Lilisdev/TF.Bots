@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Two bots in the real game, with arrows and worn items given to them, or on levels nobody made.
 
-Usage: things.py {arrows,triggers,maps,duel} --game DIR --launcher DLL --dotnet DIR --xvfb DIR [--bots ID,ID] [--rounds N] [--seed N]
+Usage: things.py {arrows,triggers,maps,duel,standoff} --game DIR --launcher DLL --dotnet DIR --xvfb DIR [--bots ID,ID] [--rounds N] [--seed N]
   arrows    every kind of arrow, boots and wings: how far the bots' own rules are from the game (TFBOTS_BOT_CHECK=1)
   triggers  six trigger arrows each: detonations, and whom they kill
   maps      a drawn level a round (the shapes of tests/BotCore.Tests/AnyMap.cs, a way dug between the archers, loose decor)
+  standoff  ORACLE against itself without a time limit, --rounds (2) with what it does in a round that drags and the same ones without
+            (TFBOTS_PREVIEW=nodrags); a round nobody ended in 7,200 frames is cut and counted;
   duel      ORACLE knowing how the arrows of --kinds fly against ORACLE as it was before (TFBOTS_PREVIEW=oldarrows), half on each seat;
             judged by the rounds only one of them survived, and only if both halves were played to the end without a failure
 Build first: mod, tests/e2e/Player1, tests/e2e/Things. Exit 0 when every match ends, no bot reports a failure, leaves its seat or
@@ -131,6 +133,9 @@ def play(args, bot, label, extra, levels=()):
         run.settings(work, {'Kind': bot, 'Seat3': args.against or bot, 'Learn': False, 'SendMatches': False, 'LookForUpdates': False})
         text = run.run_game(args, work / 'game', work / 'launcher', work / 'game.log', args.limit, {'E2E_THINGS': str(args.rounds), 'E2E_HZ': str(args.hz), **extra}, silence=150)
         shutil.copy2(work / 'game.log', f'things-{label}.log')
+        for log in work.rglob('error_log.txt'):
+            shutil.copy2(log, f'things-{label}-error.log')
+            print('  the game wrote an error: ' + ' | '.join(l.strip() for l in log.read_text(errors='replace').splitlines() if l.strip())[:1500], flush=True)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     rounds = re.findall(r'\[things\] round (\d+) seat (\d) \((\w+)\) arrows (\w+): (\d+) frames, went (\d+) px over (\d+) cells, moved (\d+), shot (\d+), detonated (\d+), end (.*)', text)
@@ -155,7 +160,7 @@ def play(args, bot, label, extra, levels=()):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('what', choices=['arrows', 'triggers', 'maps', 'duel'])
+    p.add_argument('what', choices=['arrows', 'triggers', 'maps', 'duel', 'standoff'])
     for name in ('launcher', 'dotnet', 'xvfb'):
         p.add_argument('--' + name, required=True)
     p.add_argument('--game', type=Path, required=True)
@@ -168,6 +173,27 @@ def main():
     p.add_argument('--hz', type=int, default=60, help='the screen pretended')
     p.add_argument('--kinds', default=','.join(KINDS))
     args = p.parse_args()
+    if args.what == 'standoff':
+        args.rounds = args.rounds or 2
+        fine, both, ways = True, {}, {}
+        for old in ((0, 1) if args.seed % 2 else (1, 0)):
+            name = 'without' if old else 'with'
+            text, rounds, whole = play(args, run.ORACLE, f'standoff-{name}-{args.seed}', {'E2E_CUT': '7200', 'E2E_DRAW': str((args.seed - 1) * args.rounds), 'TFBOTS_PREVIEW': 'botsync' + (',nodrags' if old else '')})
+            frames = sorted(int(r[4]) for r in rounds[::2])
+            print(f'standoff {name}: {sum(r[10] == "cut" for r in rounds[::2])} cut of {len(rounds) // 2}, {sum(n > 3300 for n in frames)} past 3300 frames; frames {frames}', flush=True)
+            fine = fine and whole
+            ways[name] = {(int(r), int(s)): w for r, s, w in re.findall(r'\[things\] way (\d+) (\d+) (\w+)', text)}
+            both[name] = [(int(r[4]), r[10] == 'cut', r[4:] + s[4:]) for r, s in zip(rounds[::2], rounds[1::2])]
+        # Until 3,300 frames of the level nothing differs: both must be the same round, step by step.
+        for n, (a, b) in enumerate(zip(both['with'], both['without'])):
+            same = a[2] == b[2]
+            print(f'pair {(args.seed - 1) * args.rounds + n}: with {a[0]}{" cut" if a[1] else ""}, without {b[0]}{" cut" if b[1] else ""}, {"the same round" if same else "not the same"}', flush=True)
+            seen = [{s: w for (r, s), w in ways[k].items() if r == n + 1} for k in ('with', 'without')]
+            first = min((s for s in seen[0].keys() | seen[1].keys() if seen[0].get(s) != seen[1].get(s)), default=None)
+            print(f'  the same way for {len(seen[0].keys() & seen[1].keys()) * 300} frames' if first is None else f'  FAIL: not the same way within {first} frames')
+            if first is not None or (not seen[0] and not same):
+                fine = False
+        raise SystemExit(0 if fine else 1)
     if args.what == 'duel':
         args.rounds = args.rounds or 15
         won = collections.Counter()

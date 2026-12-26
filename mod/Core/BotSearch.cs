@@ -424,6 +424,13 @@ internal sealed partial class BotSearch
 
     /// <summary>Team games: the extra value of a kill because the round drags (BotParams.HurryKill).</summary>
     public float Hurry;
+    /// <summary>A round nothing ends any more: 0, then up to 1 (<see cref="Dragging"/>). The game's miasma passes once; two bots that both
+    /// live through it kept out of each other's line for ever, their arrows in hand (seen in the game: 15 minutes, neither dead).
+    /// A kill is worth more, a missed shot and a line of fire cost less, and coming closer pays. At 0 nothing changes.</summary>
+    public float Drags;
+    /// <summary>Frames of a level: the miasma comes at 1,500 of the round and is gone 1,620 later; the intro takes some more.</summary>
+    internal const float DragsFrom = 3300f, DragsFully = 4500f;
+    internal static float Dragging(float frames) => Math.Clamp((frames - DragsFrom) / (DragsFully - DragsFrom), 0f, 1f);
     /// <summary>The weights of the search and the evaluation (the mod: always the defaults).</summary>
     public BotParams P = BotParams.Default;
     /// <summary>The bot's candidate set (the mod: BotMacro.All; Bot.Arena's duel --aerial-a adds
@@ -483,7 +490,7 @@ internal sealed partial class BotSearch
         if (Value != null) { leaf = Value; leafWeight = ValueWeight; leafScale = ValueScale; }
         else if (P.LeafNet && !Legacy) { leaf = BotValueNet.Shipped; leafWeight = BotValueNet.ShippedWeight; leafScale = BotValueNet.ShippedScale; }
         else leaf = null;
-        ctx = new BotEval.Context { P = P, WrapsX = !Legacy && world.WrapsX, World = miasma ? world : null, OtherFoes = Math.Max(0, foeCount - 1), Hurry = Hurry };
+        ctx = new BotEval.Context { P = P, WrapsX = !Legacy && world.WrapsX, World = miasma ? world : null, OtherFoes = Math.Max(0, foeCount - 1), Hurry = Hurry + DragsKill * Drags, Drags = Drags };
         if (P.Hole > 0f && foeCount > 0)
         {
             ctx.Below = BotWorld.Delta(foeStart[0].Pos.Y - meStart.Pos.Y, BotWorld.Height) < AbovePx;
@@ -647,7 +654,7 @@ internal sealed partial class BotSearch
         if (run.AllyHitAt < H) score += P.Death * P.AllyHitFrac;
         if (run.Across && killsSometimes) score += P.Across;
         // A shot that kills in no reply is an arrow given away (the enemy can pick it up).
-        if (run.ShotAt >= 0 && !killsSometimes && !encasesSometimes) score -= P.WastedShot;
+        if (run.ShotAt >= 0 && !killsSometimes && !encasesSometimes) score -= P.WastedShot * (1f - Drags);
         // Into a wall right in front of the bot (docs/bot.md, "Wall shots (10/12)"): unless
         // the shot itself kills in some reply (killsSometimes also counts the enemy dying of
         // arrows already flying, which let a wall shot go free).
@@ -655,6 +662,7 @@ internal sealed partial class BotSearch
         return score;
     }
 
+    const float DragsKill = 2f;
     internal const float OutsideTopK = -1e9f;
     readonly int[] topOrder = new int[MaxCand];
     readonly bool[] inTop = new bool[MaxCand];

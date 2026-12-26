@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Reflection.Emit;
 using System.Xml;
 using FortRise;
 using HarmonyLib;
@@ -14,13 +16,18 @@ namespace TfBotsE2E;
 
 /// <summary>Test-only (E2E_THINGS=rounds): seats 2 and 3 play Versus against each other. E2E_LEVELS: a folder of levels, one a round
 /// (none: the game's). E2E_ARROWS: the kinds given, one a round (Trigger,Prism...), six to each. E2E_WORN: what both wear, one of
-/// them a round (boots, wings, shield, wings+boots, -). It says what became of each round and knows nothing about TF.Bots.</summary>
+/// them a round (boots, wings, shield, wings+boots, -). E2E_CUT: no time limit (the game's variant), and a round still going after that
+/// many frames is ended, both archers dead. E2E_DRAW=N: round r is played on level N + r of all the towers' (in one fixed order), its places,
+/// treasures and balls drawn from that number: the same rounds each time. It says what became of each round and knows nothing about TF.Bots.</summary>
 public sealed class ThingsMod : Mod
 {
     internal static readonly int Rounds = int.TryParse(Environment.GetEnvironmentVariable("E2E_THINGS"), out int n) ? n : 0;
     static string[] List(string name) => (Environment.GetEnvironmentVariable(name) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
     internal static readonly string[] Arrows = List("E2E_ARROWS"), Worn = List("E2E_WORN");
     internal static readonly string[] Levels = Environment.GetEnvironmentVariable("E2E_LEVELS") is { Length: > 0 } dir ? Directory.GetFiles(dir, "*.xml").Order(StringComparer.Ordinal).ToArray() : [];
+
+    internal static readonly int Draw = int.TryParse(Environment.GetEnvironmentVariable("E2E_DRAW"), out int d) ? d : -1;
+    internal static readonly int Cut = int.TryParse(Environment.GetEnvironmentVariable("E2E_CUT"), out int n) ? n : 0;
 
     public ThingsMod(IModContent content, IModuleContext context, ILogger logger) : base(content, context, logger)
     {
@@ -43,6 +50,7 @@ static class StartPatch
         for (int i = 0; i < 4; i++) { TFGame.Players[i] = i is 1 or 2; TFGame.Characters[i] = i; }
         ThingsMod.Say("seats: " + string.Join(", ", TFGame.PlayerInputs.Take(3).Select(p => p?.GetType().Name ?? "none")));
         MainMenu.CurrentMatchSettings = MatchSettings.GetDefaultVersus();
+        if (ThingsMod.Cut > 0) { MainMenu.CurrentMatchSettings.Variants.NoTimeLimit.Value = true; ThingsMod.Say($"no time limit: {(bool)MainMenu.CurrentMatchSettings.Variants.NoTimeLimit}, cut at {ThingsMod.Cut} frames"); }
         new Session(MainMenu.CurrentMatchSettings).StartGame();
     }
 }
@@ -55,6 +63,8 @@ static class StepPatch
     /// <summary>E2E_HZ: the screen pretended (60).</summary>
     static readonly int Hz = int.TryParse(Environment.GetEnvironmentVariable("E2E_HZ"), out int n) ? n : 60;
     static int updates;
+    /// <summary>Which updates are drawn no longer depends on how long the menu took.</summary>
+    internal static void Restart() => updates = 0;
     internal static volatile string At = "before the first update"; static long since = Environment.TickCount64;
     internal static void Mark(string at) { At = at; System.Threading.Volatile.Write(ref since, Environment.TickCount64); }
 
@@ -88,6 +98,17 @@ static class OwnLevelPatch
     static int given;
     static void Postfix(ref XmlElement __result, ref int randomSeed)
     {
+        if (ThingsMod.Draw >= 0)
+        {
+            var all = GameData.VersusTowers.Where(t => !t.Procedural).SelectMany(t => t.GetLevels(MainMenu.CurrentMatchSettings), (t, l) => (Tower: t, Path: l)).DistinctBy(x => x.Path).OrderBy(x => x.Path, StringComparer.Ordinal).ToArray();
+            new Random(20261226).Shuffle(all);
+            int n = ThingsMod.Draw + given++; var (tower, path) = all[n % all.Length];
+            // The level's own tower: its theme, its background and its treasures.
+            MainMenu.CurrentMatchSettings.LevelSystem = tower.GetLevelSystem();
+            __result = Calc.LoadXML(path)["level"]!; randomSeed = path.Sum(c => c); FixedPatch.Begin(n);
+            ThingsMod.Say($"draw {n} of {all.Length}: {Path.GetFileName(Path.GetDirectoryName(path))}/{Path.GetFileNameWithoutExtension(path)}");
+            return;
+        }
         if (ThingsMod.Levels.Length == 0) return;
         string file = ThingsMod.Levels[given++ % ThingsMod.Levels.Length];
         var doc = new XmlDocument(); doc.Load(file); __result = doc["level"]!; randomSeed = given;
@@ -95,11 +116,48 @@ static class OwnLevelPatch
     }
 }
 
+/// <summary>With E2E_DRAW, what the game draws on the clock (places, treasures, balls) is drawn from the round's number (as tools/duel does).</summary>
+[HarmonyPatch]
+static class FixedPatch
+{
+    static int of = -1, drawn;
+    internal static void Begin(int n)
+    {
+        of = n; drawn = 0; Calc.Random = new Random(n * 7919 + 1); StepPatch.Restart();
+    }
+    /// <summary>The match keeps one drawer of treasures, made before its first level is chosen: a new one each round.</summary>
+    internal static void Treasures(Session session)
+    {
+        if (of < 0) return;
+        var spawner = session.MatchSettings.LevelSystem.GetTreasureSpawner(session);
+        AccessTools.PropertySetter(typeof(Session), "TreasureSpawner").Invoke(session, [spawner]);
+        AccessTools.PropertySetter(typeof(TreasureSpawner), "Random").Invoke(spawner, [new Random(unchecked(of * 1000003 + 500009))]);
+        ThingsMod.Say("treasures drawn from the round's number");
+    }
+    internal static Random Fixed() => of >= 0 ? new Random(unchecked(of * 1000003 + ++drawn)) : new Random();
+    static readonly ConstructorInfo clock = AccessTools.Constructor(typeof(Random), Type.EmptyTypes);
+    static bool Draws(MethodBase m) => PatchProcessor.GetOriginalInstructions(m).Any(i => i.Is(OpCodes.Newobj, clock));
+    static IEnumerable<MethodBase> TargetMethods() =>
+        AccessTools.GetDeclaredConstructors(typeof(TreasureSpawner)).Concat(AccessTools.GetDeclaredConstructors(typeof(Spikeball))).Where(Draws).Cast<MethodBase>()
+            .Append(AccessTools.Method(typeof(RoundLogic), "SpawnPlayersFFA"));
+    static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> code)
+    {
+        foreach (var i in code)
+        {
+            if (i.Is(OpCodes.Newobj, clock)) { i.opcode = OpCodes.Call; i.operand = AccessTools.Method(typeof(FixedPatch), nameof(Fixed)); }
+            yield return i;
+        }
+    }
+}
+
+[HarmonyPatch(typeof(Session), nameof(Session.LevelLoadStart))]
+static class TreasurePatch { static void Prefix(Session __instance) => FixedPatch.Treasures(__instance); }
+
 [HarmonyPatch(typeof(Level), nameof(Level.Update))]
 static class RoundPatch
 {
     sealed class Seat { public Vector2 From; public float Far; public int Shot, Set, Moved; public string End = "alive"; public readonly HashSet<(int, int)> Cells = new(); public Vector2 Was; }
-    static Level? seen; static readonly Seat[] seats = { new(), new() }; static float frames; static int round; static bool exited, told = true;
+    static Level? seen; static readonly Seat[] seats = { new(), new() }; static float frames; static int round, way, steps; static bool exited, told = true;
     static Seat? Of(int player) => player is 1 or 2 ? seats[player - 1] : null;
 
     static void Postfix() => StepPatch.Mark("after the level's update");
@@ -112,7 +170,13 @@ static class RoundPatch
             if (__instance.GetPlayer(1) is not { } a || __instance.GetPlayer(2) is not { } b) return;
             Tell(); seen = __instance; told = false; frames = 0f;
             for (int k = 0; k < 2; k++) { var p = k == 0 ? a : b; seats[k] = new Seat { From = p.Position, Was = p.Position }; Give(p); }
-            round++;
+            round++; way = steps = 0;
+        }
+        // Both archers' ways so far, to tell whether two games are the same one (until 3,300 frames of the level, when a round begins to drag).
+        if (ThingsMod.Draw >= 0 && __instance.FrameCounter < 3300)
+        {
+            for (int k = 1; k < 3; k++) { var at = __instance.GetPlayer(k)?.Position ?? new Vector2(-1f, -1f); way = unchecked(((way * 31 + BitConverter.SingleToInt32Bits(at.X)) * 31) + BitConverter.SingleToInt32Bits(at.Y)); }
+            if (++steps % 300 == 0) ThingsMod.Say($"way {round} {steps} {way:x8}");
         }
         if (__instance.Paused || __instance.Frozen || !(__instance.Session.RoundLogic?.RoundStarted ?? false)) return;
         if (__instance.GetPlayer(1) is { Dead: false } && __instance.GetPlayer(2) is { Dead: false }) frames += Engine.TimeMult;
@@ -121,6 +185,11 @@ static class RoundPatch
             if (__instance.GetPlayer(k + 1) is not { Dead: false } p) continue;
             var s = seats[k]; s.Far = Math.Max(s.Far, WrapMath.WrapDistance(s.From, p.Position));
             if (p.Position != s.Was) s.Moved++; s.Was = p.Position; s.Cells.Add(((int)p.X / 10, (int)p.Y / 10));
+        }
+        if (ThingsMod.Cut > 0 && frames >= ThingsMod.Cut && __instance.GetPlayer(1) is { Dead: false } one && __instance.GetPlayer(2) is { Dead: false } two)
+        {
+            seats[0].End = seats[1].End = "cut";
+            one.Die(DeathCause.Miasma, -1, false, false); two.Die(DeathCause.Miasma, -1, false, false);
         }
         if (round <= ThingsMod.Rounds) return;
         exited = true; ThingsMod.Say("done"); Console.WriteLine("[e2e] exit"); Engine.Instance.Exit();

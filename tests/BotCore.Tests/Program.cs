@@ -24,6 +24,7 @@ static partial class Program
     {
         if (args.Length > 0 && args[0] is "bench" or "versus" or "sees") return Bench.Go(args);
         if (args.Length > 1 && args[0] == "cost") return CostChecks.Time(int.Parse(args[1]));
+        if (args.Length > 2 && args[0] == "standoff") { TriggerDuel.Standoff(int.Parse(args[1]), int.Parse(args[2])); return 0; }
         if (args.Length > 2 && args[0] == "triggers")
         {
             foreach (bool b in new[] { true, false }) TriggerDuel.Run(int.Parse(args[1]), int.Parse(args[2]), true, b);
@@ -57,7 +58,7 @@ static partial class Program
             ("Blocks", Blocks), ("Motions", Motions), ("Dangers", Dangers), ("Floors", Floors), ("Rafts", Rafts), ("Choices", Choices), ("Things", Things), ("BlastPoint", BlastPoint), ("Unknown", Unknown),
             ("DangerChecks", () => DangerChecks.Run(Check)), ("RouteChecks", () => RouteChecks.Run(Check)), ("EchoChecks", () => EchoChecks.Run(Check)),
             ("Flights", () => CheapChecks.Flights(Check)), ("Fours", () => CheapChecks.Fours(Check)), ("Scores", () => CheapChecks.Scores(Check)), ("Boxes", () => CheapChecks.Boxes(Check)),
-            ("Sight", () => CheapChecks.Sight(Check)), ("Allocations", () => CheapChecks.Allocations(Check)), ("CostChecks", () => CostChecks.Run(Check)), ("Learnt", Learnt),
+            ("Sight", () => CheapChecks.Sight(Check)), ("Allocations", () => CheapChecks.Allocations(Check)), ("CostChecks", () => CostChecks.Run(Check)), ("Learnt", Learnt), ("Dragging", () => TriggerDuel.Dragging(Check)),
         };
         if (args.Length > 0 && args[0] == "groups") { Console.WriteLine("groups " + string.Join(' ', groups.Select(g => g.Name))); return 0; }
         var only = args.Length > 1 && args[0] == "only" ? args[1..] : null;
