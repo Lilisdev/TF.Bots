@@ -1,6 +1,6 @@
 # 0012. A bot's character may come in its `.tfbot`
 
-- Status: Proposed (2026-12-25). The reader is written (`src/TfBot/TfBotCharacter.cs`, 26/12); the mod's side too (`mod/BotLooks.cs`), not yet seen in the game.
+- Status: Proposed (2026-12-25). The reader is written (`src/TfBot/TfBotCharacter.cs`, 26/12); the mod's side too (`mod/BotLooks.cs`). Seen in the game on 26/12 with ORACLE, one Versus match on a desktop; with a spoilt picture it played as a free archer.
 - Date: 2026-12-25
 
 ## Context
