@@ -45,7 +45,7 @@ static class CostChecks
         {
             var trial = new BotTrial(AnyMap.Setup(bot)); var same = new BotTrial(AnyMap.Setup(bot)); int least = int.MaxValue; bool again = true;
             for (int k = 0; k < 40; k++) { int n = trial.Plan(); least = Math.Min(least, n); again &= n == same.Plan(); }
-            check(least > 0 && again, $"cost: {bot.Name} can be tried, the same plans each time ({least} scores at least)");
+            check(least > 1000 && again, $"cost: {bot.Name} can be tried, the same plans each time ({least} scores at least)");
         }
     }
 }
