@@ -244,6 +244,11 @@ internal sealed partial class BotSearch
     /// <summary>The same by frame: where arrow k is after frame t (k * H + t), and as bits those that fly on after it, those this archer may turn in it.</summary>
     readonly Vector2[] sharedAt = new Vector2[MaxArrows * H];
     readonly uint[] sharedLive = new uint[H], sharedTurns = new uint[H];
+    /// <summary>Where every arrow is, side by side, to look at four at once: arrow k before frame t at t * MaxArrows + k, after it a row further;
+    /// one that homes, on its shared way. And how far each looks for an archer, squared.</summary>
+    readonly float[] laneX = new float[(H + 1) * MaxArrows], laneY = new float[(H + 1) * MaxArrows], laneReach = new float[MaxArrows];
+    /// <summary>Four arrows at once (the tests also look at them one by one).</summary>
+    internal bool Lanes = true;
     /// <summary>The archer the shared flights leave out (its bit in seekWho), 0: none flown yet.</summary>
     uint sharedFor;
     // A seeking shot flown against one reply (Interact's scratch).
@@ -1340,10 +1345,12 @@ internal sealed partial class BotSearch
                 if (seekLive != 0) seekLive = StepSeeking(seekLive & ~caught, ref seekShared, selfBit, a.Pos, t);
                 // BotSim.ArrowCaught / ArrowHits inline, over the live arrows that can hurt it (lowest first).
                 uint live = ((arrowAliveAt[t] & ~seekingArrows) | seekLive) & hurts & ~caught;
+                // Only those that may be on it; the ones turned in this run are not in the lanes.
+                if (live != 0) live &= NearLanes(t + 1, a.Pos, false) | (seekingArrows & ~seekShared);
                 float ax = a.Pos.X, ay = a.Pos.Y, hy = a.Ducking ? ay + 5f : ay + 1f, hh = a.Ducking ? 4f : 8f;
-                for (int k = 0; live != 0; k++, live >>= 1)
+                for (; live != 0; live &= live - 1)
                 {
-                    if ((live & 1u) == 0) continue;
+                    int k = System.Numerics.BitOperations.TrailingZeroCount(live);
                     ref readonly var ap = ref (seekShared >> k & 1u) != 0 ? ref sharedAt[k * H + t] : ref (seekingArrows >> k & 1u) != 0 ? ref seekCur[k].Pos : ref arrowPos[k * H + t];
                     if (a.Dodging)
                     {
@@ -1550,8 +1557,10 @@ internal sealed partial class BotSearch
     {
         pairFrames += System.Numerics.BitOperations.PopCount(live);
         // On the shared way, and nothing this archer does turns them in this frame.
-        uint own = live & ~(common & ~sharedTurns[t]);
-        live &= ~common | sharedTurns[t] | sharedLive[t];
+        uint turns = live & common & sharedTurns[t];
+        if (turns != 0) turns &= NearLanes(t, self, true);
+        uint own = live & (~common | turns);
+        live &= ~common | turns | sharedLive[t];
         for (uint m = own; m != 0; m &= m - 1)
         {
             int k = System.Numerics.BitOperations.TrailingZeroCount(m);
@@ -1573,6 +1582,25 @@ internal sealed partial class BotSearch
             if (was && ((live >> k & 1u) == 0 || sharedEnd[k] == t || !Same(seekCur[k], shared[k * (H + 1) + t + 1]))) common &= ~(1u << k);
         }
         return live;
+    }
+
+    /// <summary>The arrows of lane row <paramref name="row"/> near enough to an archer at <paramref name="at"/> to touch it, or
+    /// (<paramref name="turn"/>) to look at it: never one too few, sometimes one too many. Every bit where the machine has no lanes.</summary>
+    uint NearLanes(int row, Vector2 at, bool turn)
+    {
+        if (!Vector128.IsHardwareAccelerated || !Lanes) return ~0u;
+        ref float x = ref laneX[row * MaxArrows], y = ref laneY[row * MaxArrows], far = ref laneReach[0];
+        var ax = Vector128.Create(at.X); var ay = Vector128.Create(at.Y); var w = Vector128.Create((float)BotWorld.Width); var h = Vector128.Create((float)BotWorld.Height);
+        var boxX = Vector128.Create(7.5f); var boxY = Vector128.Create(10f); uint near = 0;
+        for (int k = 0; k < arrowCount; k += 4)
+        {
+            var dx = Vector128.Abs(Vector128.LoadUnsafe(ref x, (nuint)k) - ax); var dy = Vector128.Abs(Vector128.LoadUnsafe(ref y, (nuint)k) - ay);
+            // The short way round the arena.
+            dx = Vector128.Min(dx, Vector128.Abs(w - dx)); dy = Vector128.Min(dy, Vector128.Abs(h - dy));
+            var hit = turn ? Vector128.LessThanOrEqual(dx * dx + dy * dy, Vector128.LoadUnsafe(ref far, (nuint)k)) : Vector128.LessThanOrEqual(dx, boxX) & Vector128.LessThanOrEqual(dy, boxY);
+            near |= hit.ExtractMostSignificantBits() << k;
+        }
+        return near;
     }
 
     /// <summary>The archers of <paramref name="who"/> into seekTargets: the one of <paramref name="selfBit"/> at
@@ -1622,6 +1650,7 @@ internal sealed partial class BotSearch
             int k = System.Numerics.BitOperations.TrailingZeroCount(m);
             shared[k * (H + 1)] = seek0[k];
             sharedEnd[k] = H;
+            laneX[k] = seek0[k].Pos.X; laneY[k] = seek0[k].Pos.Y; float reach = BotSpecials.SeekReach(seekKind[k]); laneReach[k] = reach * reach + 2f;
             for (int t = 0; t < H && sharedEnd[k] == H; t++)
             {
                 world.T = t + moved;
@@ -1629,7 +1658,8 @@ internal sealed partial class BotSearch
                 ref readonly var now = ref shared[k * (H + 1) + t];
                 if ((seekWho[k] & selfBit) != 0 && Turns(now, seekKind[k])) sharedTurns[t] |= 1u << k;
                 if (sharedEnd[k] == t) break;
-                sharedLive[t] |= 1u << k; sharedAt[k * H + t] = shared[k * (H + 1) + t + 1].Pos;
+                sharedLive[t] |= 1u << k; var at = sharedAt[k * H + t] = shared[k * (H + 1) + t + 1].Pos;
+                laneX[(t + 1) * MaxArrows + k] = at.X; laneY[(t + 1) * MaxArrows + k] = at.Y;
             }
         }
         world.T = keep;
@@ -1811,7 +1841,8 @@ internal sealed partial class BotSearch
         for (int t = 0; t < H; t++)
         {
             if (t < path.Count) arrowAliveAt[t] |= bit; else arrowAliveAt[t] &= ~bit;
-            arrowPos[k * H + t] = t < path.Count ? path[t] : default;
+            var at = arrowPos[k * H + t] = t < path.Count ? path[t] : default;
+            laneX[(t + 1) * MaxArrows + k] = at.X; laneY[(t + 1) * MaxArrows + k] = at.Y;
         }
         if ((hurts & 1u) != 0) arrowHurtsMe |= bit; else arrowHurtsMe &= ~bit;
         for (int f = 0; f < MaxFoes; f++)
