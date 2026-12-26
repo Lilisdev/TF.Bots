@@ -32,6 +32,9 @@ internal sealed partial class BotPaths
     static BotPaths? cached;
     static Level? cachedFor;
 
+    /// <summary>The cached map (BotWorld.Glance puts it back).</summary>
+    internal static (BotPaths?, Level?) Kept { get => (cached, cachedFor); set => (cached, cachedFor) = value; }
+
     /// <summary>The level's map, made once per level (the bot only reads it).</summary>
     public static BotPaths For(Level level)
     {

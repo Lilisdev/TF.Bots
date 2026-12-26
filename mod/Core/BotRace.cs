@@ -36,4 +36,17 @@ internal static class BotRace
             ? Sig(-0.217f * Gap(dist, foeDist, 40f) + 3.232f * Gap(dist, foeDist, 120f) + 0.548f * Gap(f, g, 20f) + 1.838f * Gap(f, g, 60f))
             : Sig(-0.626f * Gap(dist, foeDist, 40f) + 3.881f * Gap(dist, foeDist, 120f) + 0.543f * Gap(f, g, 20f) + 1.479f * Gap(f, g, 60f));
     }
+
+    /// <summary>Which enemy matters most for this item: the one this archer is least likely to beat to it (-1: no enemy). Fitted with
+    /// one enemy; against several, the answers for that one are at most optimistic: the others can only take more.</summary>
+    internal static int Rival(bool chest, int frames, float dist, ReadOnlySpan<int> foeFrames, ReadOnlySpan<float> foeDist)
+    {
+        int rival = -1; float least = float.MaxValue;
+        for (int k = 0; k < foeFrames.Length; k++)
+        {
+            float first = First(chest, frames, foeFrames[k], dist, foeDist[k]);
+            if (first < least) { least = first; rival = k; }
+        }
+        return rival;
+    }
 }

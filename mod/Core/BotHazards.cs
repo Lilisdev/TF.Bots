@@ -69,15 +69,30 @@ internal sealed partial class BotHazards
     const float Near = 1f;
     const float Push = 3.2f;
 
+    /// <summary>A bomb that goes off at <paramref name="blastAt"/> after <paramref name="frame"/> frames, for the brains that have no
+    /// blast of their own to look at (the search does: BotSearch.AddBlast): a box as wide as the blast kills, walls left out, there
+    /// around that frame only.</summary>
+    public void AddBomb(Vector2 blastAt, int frame)
+    {
+        if (frame >= BotBoxes.Horizon) return;
+        Span<Vector2> path = stackalloc Vector2[Math.Min(BotBoxes.Horizon, frame + 2)];
+        for (int k = 0; k < path.Length; k++) path[k] = k >= frame - 1 ? blastAt : new Vector2(blastAt.X, -1000f);
+        Add(HazardKind.Explosive, path, -BombHalf, -BombHalf, BombHalf, BombHalf);
+    }
+    /// <summary>The blast is round (BotBlast.Kill): the side of a box between the one inside it and the one around it.</summary>
+    const float BombHalf = 30f;
+
     /// <summary>The archer of seat <paramref name="seat"/> after its move <paramref name="t"/> (0: the first): true when it dies.
     /// It may be thrown or bounce instead.</summary>
     public bool Meet(ref SimArcher a, int t, int seat, int moveX, ref Met met)
     {
         if (GhostTarget >= 0 && GhostTarget == seat && Ghost(a, ref met)) return true;
         float x0 = a.Pos.X - 4f, x1 = a.Pos.X + 4f, y0 = a.Pos.Y + (a.Ducking ? 2f : -6f), y1 = a.Pos.Y + 8f;
-        if (Boxes.Count == 0 || !Boxes.Near(x0 - Near, y0 - Near, x1 + Near, y1 + Near)) return false;
+        if (Boxes.Count == 0) return false;
+        ulong some = Boxes.Near(x0 - Near, y0 - Near, x1 + Near, y1 + Near);
+        if (some == 0) return false;
         t = Math.Min(t, BotBoxes.Horizon - 1);
-        for (int m = Boxes.Hit(x0 - Near, y0 - Near, x1 + Near, y1 + Near, t); m >= 0; m = Boxes.Hit(x0 - Near, y0 - Near, x1 + Near, y1 + Near, t, m + 1))
+        for (int m = Boxes.Hit(some, x0 - Near, y0 - Near, x1 + Near, y1 + Near, t); m >= 0; m = Boxes.Hit(some, x0 - Near, y0 - Near, x1 + Near, y1 + Near, t, m + 1))
         {
             if (Spares(m, seat)) continue;
             var what = KindOf(m);

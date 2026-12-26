@@ -49,6 +49,22 @@ orbs, icicles, coals, a jump pad), player 1 shut in a cell, with two builds of T
 the same; then the time of the game's updates, with the plans on the game's thread and on another core. The times are printed, not judged.
 Run on 25/12: 1,080 plans the same. A plan made to depend on its thread fails it.
 
+## Arrows, items, unknown levels
+
+`things.py` gives seats 2 and 3 arrows and worn items, or a level nobody made each round (`tests/e2e/Things`, `docs/things.md`). Every update is one
+frame there, as fast as the machine goes: without a graphics card the game steps by uneven parts of a frame.
+
+- `arrows`: each arrow flown beside the real one, each archer's next frame worked out, by the bots' own rules; how many were off is printed.
+- `triggers`: detonations, and whom they kill. `duel`: ORACLE against itself without the arrows' new rules.
+- `maps`: fails when a match does not end, a bot reports a failure, leaves its seat or stays where it was a whole round.
+- `--hz 144`: another screen.
+
+Run so far (25/12): `arrows`, 11 rounds, no failure; `triggers`, 13 rounds in two parts; the others not yet.
+
+`--one PREVIEW...` plays matches without that check, in turn over several `TFBOTS_PREVIEW` values, `--mods NAME=DIR` builds and
+`--towers`. `E2E_JIT=1` names what .NET compiled during long updates. `E2E_STATS=1` plays one tower (`E2E_TOWER=quest:N` or `dark:N`)
+with the game's own lives and says waves, deaths by cause and monsters killed; not run in the game yet.
+
 ## Mutation check
 
 `mutate.py` rebuilds TF.Bots with one injected fault at a time, in a scratch copy, and requires the

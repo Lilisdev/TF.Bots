@@ -28,6 +28,8 @@ internal static class BotEval
         public int OtherFoes;
         /// <summary>Team games: how much a kill is worth extra because the round drags (BotParams.HurryKill).</summary>
         public float Hurry;
+        /// <summary>BotSearch.Drags.</summary>
+        public float Drags;
         /// <summary>BotParams.Taunt: the bot is on its way out, not in.</summary>
         public bool Leaving;
         /// <summary>BotParams.Hole: the bot is not above the enemy, and the arena's bottom is open at the first HoleCount x of Holes.</summary>
@@ -110,6 +112,8 @@ internal static class BotEval
     /// BotParams.MiasmaRoom a pixel short of MiasmaRoomPx (BotWorld.MiasmaHorizon covers it).</summary>
     internal const int MiasmaLook = 30;
     internal const float MiasmaRoomPx = 40f;
+    /// <summary>Per pixel to the enemy in a round that drags.</summary>
+    const float DragsApproach = 1f;
 
     public static float Score(BotWorld w, BotRun me, int meDie, BotRun? foe, int foeDie, in Context ctx, float own)
     {
@@ -137,9 +141,10 @@ internal static class BotEval
             if (line)
             {
                 // The enemy can shoot us along it; we can shoot it (the one with arrows wins).
-                if (foe.Arrows > 0) s -= P.LineThreat * (dist < P.LineNear ? 1f : P.LineFar);
+                if (foe.Arrows > 0) s -= P.LineThreat * (dist < P.LineNear ? 1f : P.LineFar) * (1f - ctx.Drags);
                 if (me.Arrows > 0 && P.NoShoot < 1f) s += P.LineChance;
             }
+            if (ctx.Drags > 0f) s -= dist * DragsApproach * ctx.Drags;
             // Above the enemy and close: a stomp threat; under it: the reverse.
             if (adx < P.StompDx) s += Math.Clamp(dy, -P.StompClamp, P.StompClamp) * P.StompHeight;
             if (foe.Arrows == 0) s -= dist * P.Hunt;

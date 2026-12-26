@@ -27,7 +27,7 @@ internal sealed partial class BotBrain
     /// <summary>Reads the level and starts the plan if one is due; <paramref name="ahead"/>: on the bots' thread.</summary>
     public void Start(Level level, Player me, int index, bool prevJump, bool prevDodge, Func<BotMacro?> goTo, bool ahead)
     {
-        if (warming) { Drop(); warming = false; warmed = 0; Interrupt(); }
+        EndWarm();
         // A plan is due, or a teammate stepped into the running shot's line before its release (BotSearch.AllyReplan).
         if (!PlanDue(search.Sight?.FlyingCount() ?? ArrowSignature(level)) && !(ReleaseNext && search.ReleaseMeetsAlly(level, me, prevJump, prevDodge, Current, Clock))) return;
         askedAt = System.Diagnostics.Stopwatch.GetTimestamp(); askedFrame = (int)level.FrameCounter; askedRound = level.Session?.RoundIndex ?? 0;
@@ -42,7 +42,7 @@ internal sealed partial class BotBrain
     /// <summary>With <see cref="Lead"/>, once an update is over: the plan for the frame after the promised ones starts, when the last one is over.</summary>
     public void StartAhead(Level level, Player me, int index, int delay, Func<BotMacro?> goTo)
     {
-        if (warming) { warming = started = false; warmed = 0; Interrupt(); }
+        EndWarm();
         if (!Look(delay, search.Sight?.FlyingCount() ?? ArrowSignature(level))) return;
         long from = System.Diagnostics.Stopwatch.GetTimestamp();
         search.Prepare(level, me);
@@ -51,19 +51,33 @@ internal sealed partial class BotBrain
         if (LogPlans && readMs >= SlowMs) Console.WriteLine(FormattableString.Invariant($"[TF.Bots] bot ahead P{index + 1}: reading the level held the game {readMs:0.0} ms, frame {(int)level.FrameCounter}"));
     }
 
-    bool warming; int warmed;
+    int warmed;
 
-    /// <summary>The archer is frozen (a round's start, a prism): its buttons do nothing, so nothing waits for a plan. The
-    /// first ones are slow (up to 141 ms, 25/12): a few are made meanwhile on the other thread, and thrown away.</summary>
-    public void Warm(Level level, Player me, int index, Func<BotMacro?> goTo)
+    /// <summary>The archer is frozen (a round's start): its buttons do nothing, so nothing waits for a plan. The first
+    /// reading of a level and the first plans are slow (up to 141 ms, 25/12): a few are made meanwhile and thrown away.
+    /// Decisions stay the same as without it: the plans are another search's, the level is only glanced at
+    /// (BotWorld.Glance), and <paramref name="rehearse"/> goes through the path to the goal without keeping anything.</summary>
+    public void Warm(Level level, Player me, int index, BotSearchSetup setup, Action rehearse)
     {
-        if (!warming) { Drop(); warming = true; warmed = 0; }
+        if (!warming) { warming = true; warmed = 0; }
         if (warmed >= 3 || Busy) return;
-        Drop(); warmed++;
-        search.Prepare(level, me);
-        asked = (false, false, null, 0, goTo());
-        seat = index; started = true;
+        spare ??= new BotSearch { PlansFromNow = true };
+        setup.Apply(spare); spare.Sight = search.Sight;
+        bool once = warmed++ == 0;
+        BotWorld.Glance(() => { if (once) rehearse(); spare.Prepare(level, me); });
+        asked = (false, false, null, 0, null);
         (work ??= Worker(Run)).Start();
+    }
+
+    /// <summary>Waits for the warm-up's last plan, if any; nothing of it is left but the compiled code.</summary>
+    void EndWarm()
+    {
+        if (!warming) return;
+        warming = false;
+        // Over before the spare search goes: a thread that only starts now would take the real one instead. A failure of a
+        // plan nobody plays is nobody's.
+        try { work?.Wait(); } catch (InvalidOperationException) { }
+        spare = null;
     }
 
     /// <summary>The buttons, once the plan started is over.</summary>
@@ -102,6 +116,7 @@ internal sealed partial class BotBrain
     /// <summary>Leaves the plan started, if any (another level, or no archer to play it). With <see cref="Lead"/> it ends by itself, unread.</summary>
     public void Drop()
     {
+        EndWarm();
         if (Lead >= 0) Interrupt(); else if (started) work?.Wait();
         started = false;
     }

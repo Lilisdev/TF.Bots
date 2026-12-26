@@ -58,6 +58,7 @@ internal sealed partial class BotWorld
     {
         Array.Copy(from.solid, solid, solid.Length); Array.Copy(from.thru, thru, thru.Length);
         Array.Copy(from.solidPad, solidPad, solidPad.Length); Array.Copy(from.thruPad, thruPad, thruPad.Length); Array.Copy(from.boxPad, boxPad, boxPad.Length);
+        Array.Copy(from.solidSum, solidSum, solidSum.Length); Array.Copy(from.thruSum, thruSum, thruSum.Length);
     }
 
     // ---------------------------------------------------------------- padded grids
@@ -65,8 +66,33 @@ internal sealed partial class BotWorld
     /// borders read one flat array without the modulo (the browser interprets every call and
     /// division; out of the margin they fall back on SolidTile/ThruTile).</summary>
     internal const int Pad = 8, PadW = W + 2 * Pad, PadH = H + 2 * Pad;
+    /// <summary>The rules a network's inputs were worked out with when it learnt (before 26/12): arrows go through jump-throughs, landing slows
+    /// nobody, a caught arrow holds nobody, no boots nor wings. On only while those inputs are written (NeuralObservation).</summary>
+    public bool AsLearnt;
+
     /// <summary>solid and thru with their wrapped copies around: tile (x, y) at (y + Pad) * PadW + x + Pad.</summary>
     readonly bool[] solidPad = new bool[PadW * PadH], thruPad = new bool[PadW * PadH];
+
+    /// <summary>How many tiles of the padded grids lie above and left of a corner: whether a whole box of them is empty, in four reads.</summary>
+    readonly int[] solidSum = new int[(PadW + 1) * (PadH + 1)], thruSum = new int[(PadW + 1) * (PadH + 1)];
+
+    static void Sum(bool[] tiles, int[] sum)
+    {
+        for (int y = 0; y < PadH; y++)
+            for (int x = 0, row = 0; x < PadW; x++)
+            {
+                if (tiles[y * PadW + x]) row++;
+                sum[(y + 1) * (PadW + 1) + x + 1] = sum[y * (PadW + 1) + x + 1] + row;
+            }
+    }
+
+    /// <summary>None of <paramref name="sum"/>'s tiles from (x0, y0) to (x1, y1), both included. False as well when the padded grids do not reach that far.</summary>
+    static bool Empty(int[] sum, int x0, int y0, int x1, int y1)
+    {
+        if (x0 < -Pad || y0 < -Pad || x1 >= W + Pad || y1 >= H + Pad) return false;
+        int above = (y0 + Pad) * (PadW + 1) + Pad, below = (y1 + Pad + 1) * (PadW + 1) + Pad;
+        return sum[below + x1 + 1] - sum[below + x0] - sum[above + x1 + 1] + sum[above + x0] == 0;
+    }
 
     void BuildPadded()
     {
@@ -90,6 +116,7 @@ internal sealed partial class BotWorld
                 }
                 boxPad[y * PadW + x] = (byte)bits;
             }
+        Sum(solidPad, solidSum); Sum(thruPad, thruSum);
     }
 
     /// <summary>The solid tiles of three rows from padded tile (x, y) down (bit 0 the first), wrapped past the padding.</summary>
@@ -130,7 +157,7 @@ internal sealed partial class BotWorld
 
     /// <summary>A dynamic solid overlaps the box at frame <paramref name="t"/>.</summary>
     public bool MoverBox(float x0, float y0, float x1, float y1, int t) =>
-        blocked && movers.Near(x0, y0, x1, y1) && movers.Hit(x0, y0, x1, y1, Math.Clamp(t, 0, BotBoxes.Horizon - 1)) >= 0;
+        blocked && movers.Near(x0, y0, x1, y1) is not 0 and var some && movers.Hit(some, x0, y0, x1, y1, Math.Clamp(t, 0, BotBoxes.Horizon - 1)) >= 0;
 
     /// <summary>The dynamic solid or moving platform the box stands on at frame t (its top at the box's bottom),
     /// and how far it moves to the next frame; -1 if none.</summary>
@@ -146,8 +173,9 @@ internal sealed partial class BotWorld
 
     static int Under(BotBoxes movers, float x0, float x1, float bottom, int t, bool padsOnly)
     {
-        if (movers.Count == 0 || !movers.Near(x0, bottom - 1f, x1, bottom + 1f)) return -1;
-        for (int m = 0; m < movers.Count; m++)
+        if (movers.Count == 0) return -1;
+        ulong some = movers.Near(x0, bottom - 1f, x1, bottom + 1f);
+        for (int m = movers.Next(some); m >= 0; m = movers.Next(some, m + 1))
             if (x0 < movers.Right(m, t) && x1 > movers.Left(m, t) && Math.Abs(movers.Top(m, t) - bottom) <= 1f && (!padsOnly || movers.SourceOf(m) == JumpPad)) return m;
         return -1;
     }
@@ -229,8 +257,8 @@ internal sealed partial class BotWorld
     public bool ThruCrossed(float x0, float x1, float fromBottom, float toBottom, out float top)
     {
         top = 0f;
-        if (rafted && rafts.Near(x0, fromBottom - 1f, x1, toBottom + 1f))
-            for (int m = 0, now = Math.Clamp(T, 0, BotBoxes.Horizon - 1); m < rafts.Count; m++)
+        if (rafted && rafts.Near(x0, fromBottom - 1f, x1, toBottom + 1f) is not 0 and var some)
+            for (int m = rafts.Next(some), now = Math.Clamp(T, 0, BotBoxes.Horizon - 1); m >= 0; m = rafts.Next(some, m + 1))
                 // A pixel of slack: it may come up to meet the feet.
                 if (x0 < rafts.Right(m, now) && x1 > rafts.Left(m, now) && rafts.Top(m, now) > fromBottom - 1f && rafts.Top(m, now) <= toBottom) { top = rafts.Top(m, now); return true; }
         float q = x0 / Cell; int tx0 = (int)q; if (q < tx0) tx0--;
@@ -253,6 +281,15 @@ internal sealed partial class BotWorld
                     if (ThruTile(tx, ty)) { top = t; return true; }
         }
         return false;
+    }
+
+    /// <summary>An arrow (2 x 2 px) at (<paramref name="x"/>, <paramref name="y"/>) going <paramref name="down"/> px down meets a jump-through's
+    /// top: it sticks there, as in a wall; going up, or in from a side, it passes (Actor.MoveV).</summary>
+    internal bool ThruUnder(float x, float y, float down)
+    {
+        float from = y + 0.99f, to = from + down;
+        // Tiles have their top on a multiple of 10: most steps cross none.
+        return (rafted || (int)(from / Cell) != (int)(to / Cell)) && ThruCrossed(x - 1f, x + 1f, from, to, out _);
     }
 
     /// <summary>Standing on a jump-through: its top edge exactly at the box's bottom.</summary>
@@ -285,6 +322,85 @@ internal sealed partial class BotWorld
         q = y / Cell; int ty = (int)q; if (q < ty) ty--;
         if (tx >= -Pad && tx < W + Pad && ty >= -Pad && ty < H + Pad) return solidPad[(ty + Pad) * PadW + tx + Pad];
         return SolidTile(tx, ty);
+    }
+
+    /// <summary>No solid from <paramref name="from"/> to <paramref name="d"/> further, looked for at <paramref name="n"/> points (the last one aside), nor a
+    /// jump-through crossed downwards. What <see cref="SolidAt"/> and <see cref="ThruCrossed"/> say at each point, asked once a tile: a bolt looks along
+    /// 160 px at every frame of every flight.</summary>
+    internal bool Sees(Vector2 from, Vector2 d, int n)
+    {
+        bool down = d.Y > 0f; int wasX = int.MinValue, wasY = 0; ulong some = 0;
+        for (int i = 1; i <= n; i++)
+        {
+            float x = WrapX(from.X + d.X * i / n), y = WrapY(from.Y + d.Y * i / n);
+            if (i < n)
+            {
+                int tx = Tile(x), ty = Tile(y);
+                if (tx != wasX || ty != wasY)
+                {
+                    if (tx >= -Pad && tx < W + Pad && ty >= -Pad && ty < H + Pad ? solidPad[(ty + Pad) * PadW + tx + Pad] : SolidTile(tx, ty)) return false;
+                    wasX = tx; wasY = ty; some = blocked ? movers.Near(x, y, x, y) : 0;
+                }
+                if (blocked)
+                {
+                    // On a tile's edge the point's box, 0.01 px wide, reaches into the next one.
+                    if (Tile(x + 0.01f) != tx || Tile(y + 0.01f) != ty) { if (MoverBox(x, y, x + 0.01f, y + 0.01f, T)) return false; }
+                    else if (some != 0 && movers.Hit(some, x, y, x + 0.01f, y + 0.01f, Math.Clamp(T, 0, BotBoxes.Horizon - 1)) >= 0) return false;
+                }
+            }
+            // Tiles have their top on a multiple of 10: most steps cross none.
+            if (down && (rafted || (int)Math.Ceiling((y - d.Y / n) / Cell) <= Tile(y)) && ThruCrossed(x, x + 1f, y - d.Y / n, y, out _)) return false;
+        }
+        return true;
+
+        static int Tile(float v) { float q = v / Cell; int c = (int)q; return q < c ? c - 1 : c; }
+    }
+
+    /// <summary>What an arrow that homes sees of the tiles between it and <paramref name="d"/> further (a bolt's sharp turn asks <see cref="Sees"/> too): one cell a
+    /// column, or a row when it is steeper, rounded, and nothing outside the arena. Across a border the line is looked at from both sides.</summary>
+    internal bool TilesClear(Vector2 from, Vector2 d)
+    {
+        var to = from + d; var there = new Vector2(WrapX(to.X), WrapY(to.Y));
+        return CellsClear(from, to) && (there == to || CellsClear(there - d, there));
+    }
+
+    bool CellsClear(Vector2 from, Vector2 to)
+    {
+        float along0 = from.X / Cell, along1 = to.X / Cell, side0 = from.Y / Cell, side1 = to.Y / Cell;
+        bool steep = Math.Abs(side1 - side0) > Math.Abs(along1 - along0);
+        if (steep) (along0, side0, along1, side1) = (side0, along0, side1, along1);
+        if (along0 > along1) (along0, side0, along1, side1) = (along1, side1, along0, side0);
+        float slope = Math.Abs(side1 - side0) / (along1 - along0), rest = 0f; int step = side0 < side1 ? 1 : -1, side = (int)side0;
+        // The box of every cell asked for below, a row more when the rounding is in doubt: most often it is empty.
+        int first = (int)along0, end = (int)along1, far = side + step * (int)((end - first) * slope + 0.51f), low = Math.Min(side, far), high = Math.Max(side, far);
+        if (steep ? Empty(solidSum, low, first, high, end) : Empty(solidSum, first, low, end, high)) return true;
+        for (int along = (int)along0, last = (int)along1; along <= last; along++)
+        {
+            int x = steep ? side : along, y = steep ? along : side;
+            if (x >= 0 && y >= 0 && x < W && y < H && solid[y * W + x]) return false;
+            rest += slope;
+            if (rest >= 0.5f) { side += step; rest -= 1f; }
+        }
+        return true;
+    }
+
+    /// <summary>No moving block nor jump-through on the way (<see cref="Sees"/> without the tiles).</summary>
+    internal bool OthersClear(Vector2 from, Vector2 d, int n)
+    {
+        if (!blocked && d.Y <= 0f) return true;
+        float x0 = Math.Min(from.X, from.X + d.X), x1 = Math.Max(from.X, from.X + d.X), y0 = Math.Min(from.Y, from.Y + d.Y), y1 = Math.Max(from.Y, from.Y + d.Y);
+        // Nothing in the whole box, a little wider than what is asked for below. The blocks have copies near the borders only: not across one.
+        if ((d.Y <= 0f || Empty(thruSum, (int)Math.Floor((x0 - 0.01f) / Cell), (int)Math.Ceiling((y0 - 0.01f) / Cell), (int)Math.Floor((x1 + 1.01f) / Cell), (int)Math.Floor((y1 + 0.01f) / Cell)))
+            && (!blocked && !rafted || x0 >= 0f && y0 >= 0f && x1 < Width && y1 < Height
+                && (!blocked || movers.Near(x0 - 1f, y0 - 1f, x1 + 1f, y1 + 1f) == 0) && (!rafted || d.Y <= 0f || rafts.Near(x0 - 2f, y0 - 2f, x1 + 2f, y1 + 2f) == 0))) return true;
+        for (int i = 1; i <= n; i++)
+        {
+            float x = WrapX(from.X + d.X * i / n), y = WrapY(from.Y + d.Y * i / n);
+            if (blocked && i < n && MoverBox(x, y, x + 0.01f, y + 0.01f, T)) return false;
+            // Tiles have their top on a multiple of 10: most steps cross none.
+            if (d.Y > 0f && (rafted || (int)Math.Ceiling((y - d.Y / n) / Cell) <= (int)Math.Floor(y / Cell)) && ThruCrossed(x, x + 1f, y - d.Y / n, y, out _)) return false;
+        }
+        return true;
     }
 
     /// <summary>The <paramref name="size"/> × <paramref name="size"/> tiles from (<paramref name="x"/>, <paramref name="y"/>), row by

@@ -13,6 +13,34 @@ one enemy, one arrow. 25/12/2026, compiled .NET on a shared server (load about 3
 - With the dangers, the plans are the same on tiles alone. They differ with blocks, as meant: shots now stop on them.
 - Not a measure of a phone, nor of the game: there the rest of the game and an interpreter count too.
 
+## Arrows that home, and what pays for them
+
+Every arrow homes a little: an arrow in flight is flown again at each place the archer may be. `bench` counts the processor's instructions
+(`Counter.cs`), which hardly change with what else the server does. 26/12/2026, compiled .NET, ORACLE's network, tiles alone, 12 blocks, more blocks
+with coals and ice, or a bolt shot by the enemy, each with 0, 4 and 12 arrows; 300 plans, beside the version before the arrows homed.
+
+| Core | mean of the 12 | worst |
+|---|---|---|
+| arrows flown once for all runs, steps kept | 1.036 | 1.14 |
+| and the network's scores kept | 0.916 | 1.03 |
+
+- The arrows still cost more than before. What pays for them: 47 to 62 % of the network's scores in a plan were asked twice with the very same inputs.
+- Same plans with and without the kept scores: 9,000 drawn ones, bit for bit.
+- Instructions are not a time. Not a phone, nor the game.
+
+Timed (`versus`: both builds in one process, asked for the same drawn plan one just after the other; a plan's time is the best of 8 passes; 300 plans
+a scene, 10 runs with other plans each, 26/12/2026, loaded server), beside the version before the arrows homed:
+
+| | mean of the 12 scenes (98.75 % interval) | worst scene (median of the runs) |
+|---|---|---|
+| that version against a copy of itself | 0.999 (0.991 to 1.006) | 1.01 |
+| arrows that home, with the network's scores kept | 0.926 (0.919 to 0.933) | 1.05 (a bolt shot by the enemy, 12 arrows) |
+
+- Less time on average, not everywhere: 0.79 to 0.81 with no arrow in flight, 0.98 to 1.05 with 12.
+- The fourth timed trial. Two lighter versions before this one failed the same limits. This one failed them too with the former way of timing,
+  too noisy to tell (0.990, 0.869 to 1.128); the rule of this trial was written before it was run.
+- Desktop .NET without the game. Not a phone.
+
 ## The warning
 
 MAY BE SLOW ON THIS DEVICE, in orange, on the line of a seat's bot in TF.Bots' options. It never forbids anything.
@@ -72,3 +100,31 @@ of 20 s each, in turn, load 3 to 8:
 
 - One match each: the worst ones are single events, mostly code compiled on first use, not a ranking of the bots.
 - A frame lasts 16.7 ms. Not a phone.
+
+## Plans every 2 or 4 frames (trial, off)
+
+`TFBOTS_PREVIEW=replan2` or `replan4` (every search bot), `replan4:ID` (that kind alone). A plan is still made at once when a flying arrow
+appears or goes, or the running move ends. It changes what the bot does. A bot's strategy counts plans, not frames: with `StratPull` above 0
+it also thinks less often.
+
+`tests/e2e/versus_time.py`, ORACLE against ORACLE, 40 s of play a match, plans on the game's own thread (`botsync`), in turn, desktop .NET on a
+shared server, 25/12/2026. **Not proven**: 3 or 4 matches a setting, fewer than the 5 asked for.
+
+| A plan every | matches | median of an update | 99 % | mean | updates over 16.7 ms |
+|---|---|---|---|---|---|
+| frame | 4 | 0.26 ms | 2.83 ms | 0.60 ms | 2 of 9,600 |
+| 2 frames | 3 | 0.24 ms | 2.58 ms | 0.54 ms | 0 of 7,200 |
+| 4 frames | 3 | 0.24 ms | 2.57 ms | 0.51 ms | 0 of 7,200 |
+
+- Median and 99 %: the median of the matches' own. The whole update of the game, two bots.
+- The two slow updates hold no .NET compiling.
+- Per second of play (60 means): 36, 32 and 31 ms.
+- The strength lost (duels) is not measured yet. Until it is, no setting is proposed for slow devices; `replan2` is the first candidate.
+- Not a phone: nothing here says the game holds 55 images a second on one.
+
+## Warm-up of the search bots
+
+While the archers are frozen at a round's start, a search bot reads the level and makes up to 3 plans on its thread, thrown away. Since 25/12 it
+keeps nothing of them: a second search makes them, the level is read without recording the blocks' positions or the miasma's start, the maps
+read then are dropped, and the platform planner tried is a throwaway one. Before, the plans after it could differ from those without it.
+`botcold` turns it off. That the decisions are now the same, and what it gains, is **not yet tried in the game**.
