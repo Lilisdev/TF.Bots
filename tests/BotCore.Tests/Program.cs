@@ -175,7 +175,7 @@ static partial class Program
         int[] Press(int held, int mask = NeuralMask.Dodge) { int[] c = { 1, 1, 0, 0, 0 }; var only = new float[12]; only[11] = 9f; NeuralGuard.Apply(new NeuralScene { World = w, Me = Standing(140), Hazards = busy, Seat = 0, PrevDodge = held > 0 }, c, only, mask, 2, Vector2.Zero, 10, held); return c; }
         BotMotion.Constant(new Vector2(118, 222), new Vector2(4f, 0f), p); busy.Add(HazardKind.Deadly, p, -7f, -7f, 7f, 7f);
         Check(Press(0)[0] == 1 && Press(10)[0] == 2, "the guard: a dodge button still held is not a new dodge: it runs at once, instead of waiting to dodge");
-        Check(Press(10, 0)[4] == 1, "the guard: chosen again while held, the dodge is pressed anew (EchoHands)");
+        Check(Press(10, 0)[4] == 1 && Echo(new Vector2(-1, 0), 1, 10).changed && !Echo(new Vector2(1, 0), 1, 10).changed, "the guard: chosen again while held, the dodge is pressed anew (EchoHands)");
         int cap = NeuralGuard.MaxSteps, free, held; Ask(HazardKind.Deadly, 0, 0, 132); free = NeuralGuard.Steps;
         try { NeuralGuard.MaxSteps = 40; Ask(HazardKind.Deadly, 0, 0, 132); held = NeuralGuard.Steps; } finally { NeuralGuard.MaxSteps = cap; }
         Check(free > 40 + H && held <= 40 + H, $"the guard: its work stops at the cap ({held} frames for 40, {free} without)");
