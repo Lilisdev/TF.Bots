@@ -5,18 +5,22 @@ import io
 import json
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 
 sys.dont_write_bytecode = True
 import duel  # noqa: E402
 
-failures, played, clock, fails = 0, [], [0.0], []
+failures, played, clock, fails = 0, [], [1e9], []   # a zip knows no date before 1980
 
 
 def check(ok, what):
     global failures
     failures += not ok
     print(('ok   ' if ok else 'FAIL ') + what)
+
+
+real_play = duel.play
 
 
 def play(args, first, pairs, number):
@@ -66,5 +70,56 @@ with tempfile.TemporaryDirectory() as tmp:
     lost = go('--pairs', '10', '--keep', str(t / 'k2'))
     check(lost[0] == [0, 0] and lost[1] == 1, 'a part lost to the machine is played again')
     check(go('--pairs', '10', '--minutes', '5')[1] == 2, '--minutes without --keep is refused')
+
+# --learn, with the real play() around a pretended game that adds a line to what A knows.
+with tempfile.TemporaryDirectory() as tmp:
+    t = Path(tmp)
+    (t / 'launcher').mkdir()
+    for name in ('b.txt', 'TF.Bots.dll', 'TfBotsDuel.dll', 'meta.json', 'launcher/l.dll'):
+        (t / name).write_text(name)
+    for name in ('a', 'b'):
+        with zipfile.ZipFile(t / name, 'w') as z:
+            z.writestr('bot.json', json.dumps({'id': 'x.y', 'brain': {'params': {'Kill': 1}}, 'learning': {'mode': 'online'}, 'lineage': {'games': 9}}))
+    duel.play, duel.DUEL, duel.run.RELEASE = real_play, t, t
+    duel.run.copy_game = lambda a, b: (b / 'Mods').mkdir()
+    ends, knew, placed = [], [], []
+
+    def run_game(args, game, launcher, log, seconds, env, end, **_):
+        first, pairs = (int(x) for x in env['TFBOTS_DUEL'].split(',')[2:4])
+        for bot in ('a', 'b'):
+            with zipfile.ZipFile(game / f'Bots/{bot}.tfbot') as z:
+                placed.append((bot, 'learning' in json.loads(z.read('bot.json'))))
+        now = game / 'Bots/.live/duel.a/current.tfbot'
+        games = 0
+        if now.is_file():
+            with zipfile.ZipFile(now) as z:
+                games = json.loads(z.read('bot.json'))['lineage']['games']
+        knew.append((first, games))
+        if 'mute' not in ends and ends != ['mute after']:
+            now.parent.mkdir(parents=True, exist_ok=True)
+            with zipfile.ZipFile(now, 'w') as z:
+                z.writestr('bot.json', json.dumps({'lineage': {'games': games + 2 * pairs}, 'brain': {'params': {'Kill': 7}}}))
+        if ends and ends[-1] == 'killed':
+            ends.pop()
+            return '[harness] the game was killed by signal 9'
+        return ''.join(f'[duel] round {p} {s} a 100 x 0\n' for p in range(first, first + pairs) for s in (0, 1)) + '[duel] done'
+    duel.run.run_game = run_game
+    learn = ['--pairs', '25', '--part', '10', '--learn', '--keep', str(t / 'k')]
+    one = go(*learn)
+    check(knew == [(0, 0), (10, 20), (20, 40)] and 'learned from 50 rounds: Kill 7' in one[2], f'each part goes on from what the one before learned ({knew})')
+    check(set(placed) == {('a', True), ('b', False)}, 'only A learns')
+    knew.clear()
+    ends.append('killed')
+    go(*learn[:-1], str(t / 'k2'))
+    check(knew == [(0, 0), (0, 0), (10, 20), (20, 40)], f'a part lost to the machine teaches nothing ({knew})')
+    ends.append('mute')
+    check('learned nothing' in str(go(*learn[:-1], str(t / 'k3'))[1]), 'a bot that does not learn is an error')
+    ends[:] = ['mute after', 'killed']
+    check('learned nothing' in str(go(*learn[:-1], str(t / 'k4'))[1]), 'what a killed game wrote does not pass for what the next one learned')
+    ends.clear()
+    knew.clear()
+    go('--pairs', '10')
+    check(knew == [(0, 0)] and placed[-2:] == [('a', False), ('b', False)], 'without --learn nobody learns')
+    check(go('--pairs', '10', '--learn')[1] == 2 and go(*learn, '--jobs', '2')[1] == 2, '--learn without --keep, or with two jobs, is refused')
 print(f'{failures} failed')
 sys.exit(1 if failures else 0)

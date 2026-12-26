@@ -23,6 +23,7 @@ static partial class Program
     static int Main(string[] args)
     {
         if (args.Length > 0 && args[0] == "bench") return Bench.Go(args);
+        if (args.Length > 1 && args[0] == "cost") return CostChecks.Time(int.Parse(args[1]));
         if (args.Length > 2 && args[0] == "triggers")
         {
             foreach (bool b in new[] { true, false }) TriggerDuel.Run(int.Parse(args[1]), int.Parse(args[2]), true, b);
@@ -50,7 +51,7 @@ static partial class Program
             var wrong = AnyMap.Run(int.Parse(args[1]), 100000); wrong.AddRange(AnyMap.Neural(int.Parse(args[1]), 100000)); wrong.AddRange(AnyMap.Echo(int.Parse(args[1]), 100000, args.Length > 2 ? NeuralNet.Read(System.IO.File.OpenRead(args[2])) : null)); wrong.AddRange(AnyMap.Nova(int.Parse(args[1]) / 10, 100000)); foreach (var l in wrong) Console.WriteLine(l);
             Console.WriteLine($"{wrong.Count} failures"); return wrong.Count == 0 ? 0 : 1;
         }
-        Blocks(); Motions(); Dangers(); Floors(); Rafts(); Choices(); Things(); Unknown(); DangerChecks.Run(Check); RouteChecks.Run(Check); EchoChecks.Run(Check); CostChecks.Run(Check);
+        Blocks(); Motions(); Dangers(); Floors(); Rafts(); Choices(); Things(); BlastPoint(); Unknown(); DangerChecks.Run(Check); RouteChecks.Run(Check); EchoChecks.Run(Check); CheapChecks.Run(Check); CostChecks.Run(Check);
         Console.WriteLine($"{checks - failures}/{checks} checks passed");
         return failures == 0 ? 0 : 1;
     }
@@ -248,6 +249,15 @@ static partial class Program
         Check(top < 142f, $"from below he goes through ({top})");
         w.T = 0;
         Check(!w.MoverBox(100f, 148f, 140f, 160f, 0), "and it crushes nobody");
+    }
+
+    /// <summary>Calc.Floor cuts the decimals: above the top edge or left of the left one, that is a pixel from rounding down.</summary>
+    static void BlastPoint()
+    {
+        var w = new BotWorld(new bool[768], new bool[768]);
+        Vector2 At(float x, float y, float dx, float dy) => BotBlast.Centre(w, new Vector2(x, y), new Vector2(dx, dy), BotBlast.GameBackPx);
+        Vector2 top = At(100.5f, 4.6f, 0f, 1f), left = At(4.6f, 100.5f, 1f, 0f), inside = At(100.5f, 60.6f, 0f, 1f);
+        Check(top == new Vector2(100f, 235f) && left == new Vector2(315f, 100f) && inside == new Vector2(100f, 50f), $"a bomb arrow's blast point past the top or left edge, as the game cuts it ({top}; {left}; inside {inside})");
     }
 
     static void Unknown()

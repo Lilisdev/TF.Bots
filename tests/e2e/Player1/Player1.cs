@@ -162,7 +162,19 @@ internal static class Script
 
     /// <summary>E2E_OPTIONS="MOD|TITLE=VALUE|TITLE=VALUE": that mod's page of options, as MODS opens it, walked with the pad.</summary>
     static readonly string[] wishes = (Environment.GetEnvironmentVariable("E2E_OPTIONS") ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries);
-    static int wish = 1, presses, idle; internal static IModInterop? Interop;
+    static void Shot(string name)
+    {
+        if (Environment.GetEnvironmentVariable("E2E_SHOTS") is not { Length: > 0 } folder) return;
+        try
+        {
+            var device = Engine.Instance.GraphicsDevice; var p = device.PresentationParameters; int w = p.BackBufferWidth, h = p.BackBufferHeight;
+            var pixels = new Color[w * h]; device.GetBackBufferData(pixels);
+            using var picture = new Microsoft.Xna.Framework.Graphics.Texture2D(device, w, h); picture.SetData(pixels);
+            using var file = System.IO.File.Create(System.IO.Path.Combine(folder, name + ".png")); picture.SaveAsPng(file, w, h);
+        }
+        catch (Exception e) { Say("no picture: " + e.Message); }
+    }
+    static int wish = 1, presses, idle, waited; internal static IModInterop? Interop;
 
     static bool Options(MainMenu menu)
     {
@@ -182,6 +194,8 @@ internal static class Script
         var at = lines.Find(b => b.Selected); if (at == null) { if (++idle > 600) Fail("no option is selected"); return true; }
         if (wish >= wishes.Length) { typeof(MainMenu).GetProperty("FilterMod")!.SetValue(menu, null); Press(Pad.Button.Back, 60); return true; }
         var (title, value) = (wishes[wish].Split('=')[0], wishes[wish].Split('=')[1]);
+        // WAIT=N: N seconds without a touch, then the picture, if E2E_SHOTS names a folder.
+        if (title == "WAIT") { if (++waited >= int.Parse(value) * 60) { waited = 0; Shot($"options-{wish}"); wish++; } return true; }
         int here = lines.IndexOf(at), there = lines.FindIndex(b => Title(b) == title);
         if (there < 0) { Fail("no option " + title); return true; }
         if (here != there) { Press(here < there ? Pad.Button.Down : Pad.Button.Up, 20); return true; }

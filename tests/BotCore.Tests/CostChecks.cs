@@ -1,101 +1,51 @@
 using System;
-using Microsoft.Xna.Framework;
+using System.Linq;
 using TF.Bots.Core;
 
 namespace BotCore.Tests;
 
-/// <summary>What makes a plan cheaper must change nothing of it: the short way against the long one.</summary>
+/// <summary>When a bot is said slow on a device, on made-up times; and that every shipped search bot can be tried.</summary>
 static class CostChecks
 {
-    internal static void Run(Action<bool, string> check) { Flights(check); Fours(check); Boxes(check); Sight(check); Allocations(check); }
-
-    static void Flights(Action<bool, string> check)
+    /// <summary>The decisions it takes to know, 60 a second at most.</summary>
+    static (bool? Slow, int After) Judge(Func<int, double> ms, int most = 2000)
     {
-        BotSearch[] once = Draws.Searches(), whole = Draws.Searches(); int other = -1, homes = 0; const int Plans = 700;
-        foreach (var s in whole) s.SharesFlights = false;
-        for (int n = 0; n < Plans && other < 0; n++)
-        {
-            ulong a = Draws.Plan(once[n % once.Length], 5000 + n, out bool homing), b = Draws.Plan(whole[n % whole.Length], 5000 + n, out _);
-            if (homing) homes++;
-            if (a != b) other = n;
-        }
-        check(other < 0 && homes > Plans / 2, $"arrows that home, flown once for all runs: the same plans bit for bit ({Plans} drawn, {homes} with such arrows{(other < 0 ? "" : $", draw {other} differs")})");
+        var c = new BotCost(); double now = 1e6;
+        for (int k = 0; k < most; k++) { double t = ms(k); now += Math.Max(t, 16.7); c.Add(t, now); if (c.Slow != null) return (c.Slow, k + 1); }
+        return (c.Slow, most);
     }
 
-    static void Fours(Action<bool, string> check)
+    /// <summary>cost PLANS: what the trial says of each shipped search bot here, and the plans' time once the code is warm.</summary>
+    internal static int Time(int plans)
     {
-        BotSearch[] four = Draws.Searches(), one = Draws.Searches(); int other = -1; const int Plans = 700;
-        foreach (var s in one) s.Lanes = false;
-        for (int n = 0; n < Plans && other < 0; n++) if (Draws.Plan(four[n % four.Length], 9000 + n, out _) != Draws.Plan(one[n % one.Length], 9000 + n, out _)) other = n;
-        check(other < 0, $"arrows looked at four at a time: the same plans bit for bit ({Plans} drawn{(other < 0 ? "" : $", draw {other} differs")})");
-    }
-
-    /// <summary>BotWorld.Sees against the long way: every point asked for by itself.</summary>
-    static void Sight(Action<bool, string> check)
-    {
-        var rng = new Random(9); int wrong = 0, seen = 0, all = 0; var at = new Vector2[BotBoxes.Horizon];
-        for (int n = 0; n < 300; n++)
+        foreach (var bot in AnyMap.Shipped().Where(b => b.Brain.Kind == TfBot.TfBotReader.SearchKind))
         {
-            var w = Bench.Tiles(n);
-            if (n % 3 != 0) for (int k = 0; k < 6; k++) { BotMotion.Constant(new Vector2(rng.Next(320), rng.Next(240)), new Vector2(rng.Next(-2, 3), rng.Next(-2, 3)), at); if (n % 3 == 1 || k % 2 == 0) w.AddMover(at, -9f, -9f, 9f, 9f); else w.AddRaft(at, 0f, 0f, 30f, 5f); }
-            for (int q = 0; q < 200; q++)
+            var trial = new BotTrial(AnyMap.Setup(bot)); var cost = new BotCost(); var ms = new double[plans]; int said = 0; var clock = System.Diagnostics.Stopwatch.StartNew();
+            for (int k = 0; k < plans; k++)
             {
-                // Whole pixels half the time: on the tiles' edges.
-                bool whole = q % 2 == 0; float Any(int to) => whole ? rng.Next(to) : (float)rng.NextDouble() * to;
-                var from = new Vector2(Any(320), Any(240)); var d = new Vector2(Any(320) - 160f, Any(240) - 120f); int many = Math.Max(1, (int)(d.Length() / 5f)); w.T = rng.Next(BotBoxes.Horizon);
-                bool sees = Long(w, from, d, many); all++;
-                if (sees) seen++;
-                if (w.Sees(from, d, many) != sees) wrong++;
+                double from = clock.Elapsed.TotalMilliseconds; trial.Plan(); double to = clock.Elapsed.TotalMilliseconds;
+                ms[k] = to - from; cost.Add(ms[k], to); if (cost.Slow != null && said == 0) said = k + 1;
             }
-            w.T = 0;
+            var warm = ms.Skip(plans / 2).Order().ToArray();
+            Console.WriteLine(FormattableString.Invariant($"cost {bot.Name}: slow {cost.Slow?.ToString() ?? "not known"} after {said} plans ({cost.Usual:0.00} ms); second half: median {warm[warm.Length / 2]:0.00} ms, 90 % {warm[warm.Length * 9 / 10]:0.00}, worst {warm[^1]:0.00}"));
         }
-        check(wrong == 0 && seen > all / 20 && seen < all * 19 / 20, $"in sight or not, asked once a tile: the same answer ({wrong} wrong of {all}, {seen} in sight)");
-    }
-    static bool Long(BotWorld w, Vector2 from, Vector2 d, int n)
-    {
-        for (int i = 1; i <= n; i++)
-        {
-            float x = BotWorld.WrapX(from.X + d.X * i / n), y = BotWorld.WrapY(from.Y + d.Y * i / n);
-            if (i < n && w.SolidAt(x, y)) return false;
-            if (d.Y > 0f && w.ThruCrossed(x, x + 1f, y - d.Y / n, y, out _)) return false;
-        }
-        return true;
+        return 0;
     }
 
-    static void Boxes(Action<bool, string> check)
+    internal static void Run(Action<bool, string> check)
     {
-        var rng = new Random(3); int wrong = 0, hits = 0, nears = 0; var at = new Vector2[BotBoxes.Horizon];
-        for (int n = 0; n < 200; n++)
+        check(Judge(_ => 0.4) == (false, BotCost.Few), "cost: a PC is known at once");
+        var phone = Judge(k => 4 + k % 10); check(phone.Slow == true && phone.After >= BotCost.Enough, $"cost: a phone's 4 to 13 ms are slow (after {phone.After})");
+        check(Judge(k => k < 70 ? 30 - k * 0.3 : 0.4).Slow == false, "cost: a PC whose code starts slowly is not");
+        check(Judge(k => k % 10 == 3 ? 60 : 0.5) == (false, BotCost.Few), "cost: nor one long decision in ten");
+        check(Judge(_ => 200, 30).Slow == null, "cost: too few decisions, nothing said");
+        var c = new BotCost(); for (int k = 0; k < 30; k++) c.Add(0.4, k); for (int k = 0; k < 500; k++) c.Add(50, 1000 + k * 60);
+        check(c.Slow == false && c.Usual < 1, "cost: said once");
+        foreach (var bot in AnyMap.Shipped().Where(b => b.Brain.Kind == TfBot.TfBotReader.SearchKind))
         {
-            var boxes = new BotBoxes();
-            for (int k = n % 2 == 0 ? 90 : 9; k > 0; k--) { BotMotion.Constant(new Vector2(rng.Next(-20, 330), rng.Next(-20, 250)), new Vector2(rng.Next(-3, 4), rng.Next(-3, 4)), at); boxes.Add(at, -9f, -9f, 9f, 9f, k); }
-            for (int q = 0; q < 200; q++)
-            {
-                float x0 = rng.Next(-100, 420), y0 = rng.Next(-100, 340), x1 = x0 + 8f, y1 = y0 + 14f; int t = rng.Next(BotBoxes.Horizon), from = q % 3 == 0 ? rng.Next(boxes.Count) : 0, first = -1;
-                for (int m = from; m < boxes.Count && first < 0; m++) if (x0 < boxes.Right(m, t) && x1 > boxes.Left(m, t) && y0 < boxes.Bottom(m, t) && y1 > boxes.Top(m, t)) first = m;
-                ulong some = boxes.Near(x0, y0, x1, y1);
-                if (some != 0) nears++;
-                if (first >= 0) hits++;
-                if (boxes.Hit(some, x0, y0, x1, y1, t, from) != first) wrong++;
-            }
+            var trial = new BotTrial(AnyMap.Setup(bot)); var same = new BotTrial(AnyMap.Setup(bot)); int least = int.MaxValue; bool again = true;
+            for (int k = 0; k < 40; k++) { int n = trial.Plan(); least = Math.Min(least, n); again &= n == same.Plan(); }
+            check(least > 1000 && again, $"cost: {bot.Name} can be tried, the same plans each time ({least} scores at least)");
         }
-        check(wrong == 0 && hits > 1000 && nears < 40000, $"the boxes near: the same first one as among all of them ({hits} touched of 40000 asked, {wrong} wrong)");
-    }
-
-    /// <summary>The second time, everything a plan needs is there.</summary>
-    static void Allocations(Action<bool, string> check)
-    {
-        long bytes = 0;
-        var w = Bench.Tiles(3); w.AddMover(new[] { new Vector2(100, 100) }, 0f, 0f, 20f, 20f);
-        var s = Draws.Search(Array.Find(Draws.Searching(), b => b.Name == "ORACLE")!, false); var path = new Vector2[BotSearch.H]; BotMotion.Constant(new Vector2(40, 120), new Vector2(4f, 0f), path);
-        for (int n = 0; n < 3; n++)
-        {
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            s.Begin(w, new SimArcher { Pos = new Vector2(160, 120), Arrows = 3, Facing = 1 }); s.AddFoe(new SimArcher { Pos = new Vector2(230, 100), Arrows = 3, Facing = -1 });
-            for (int k = 0; k < 12; k++) s.AddSeekingArrow(s.AddArrow(path, 3u), ArrowKind.Normal, new Vector2(36, 120), new Vector2(4f, 0f), 25f, 0, 0, 3u);
-            s.Run(false, false, null, 0, null);
-            bytes = GC.GetAllocatedBytesForCurrentThread() - before;
-        }
-        check(bytes == 0, $"a plan of ORACLE with 12 arrows allocates nothing ({bytes} bytes)");
     }
 }

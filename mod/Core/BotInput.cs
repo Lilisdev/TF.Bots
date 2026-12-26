@@ -333,7 +333,9 @@ public sealed class BotInput : PlayerInput
         if (external is NeuralBot own) own.ReactionMs = ReactionMs;
         if (external is EchoBot echo) echo.ReactionMs = ReactionMs;
         if (!ReferenceEquals(me, externalMe)) { externalMe = me; external.Reset(); }
+        long began = System.Diagnostics.Stopwatch.GetTimestamp();
         var b = external.Decide(new TF.Bots.BotView(level, me, Index, Engine.TimeMult > 0f ? Engine.TimeMult : 1f));
+        if (kind.Id != CoopBrain.Id) BotCosts.Played(kind, external, System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds);
         moveX = Math.Sign(b.MoveX); moveY = Math.Sign(b.MoveY); aim = b.Aim;
         jump = b.Jump; shoot = b.Shoot; dodge = b.Dodge;
         pressAgain = external is NovaBot { NewFrame: true }; dodgeAgain = external is EchoBot { DodgeAgain: true };
