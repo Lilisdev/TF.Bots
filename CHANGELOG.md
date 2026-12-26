@@ -9,6 +9,7 @@
 - Environment variables for tests begin with `TFBOTS_`, log lines with `[TF.Bots]`.
 - Options: a bot for each of the seats 2, 3 and 4, their reaction time (each bot's own, 0, 50 or 100 ms), and whether learning bots learn. The former "Player 2 bot" choice is kept.
 - The bots that search (ORACLE, WARDEN, BERSERK, SLEDGE, SWIRL, SHIMMER) foresee the level's dangers, every moving block and the floors: [docs/decor.md](docs/decor.md).
+- SWIRL 3.1, against ORACLE in the real game: 47.2 % of 100 pairs of rounds, 34.5 % for SWIRL 3.0 on the same levels (12.8 points more, 95 % interval 4.2 to 20.8). Against the other bots: not measured there yet.
 - SYNAPSE no longer makes a move that surely ends on one of the level's dangers, when another one lives. In the game, in a level full of them: 5.1 deaths a minute instead of 14.4 (41 rounds each). It still dies in most of those rounds.
 - The co-op bot thinks on another core and gets ready while the archers cannot move; it makes the same plans. Whether the game's longest updates are shorter is not settled: 6 to 13 ms instead of 58 to 122 in five short matches each on a desktop, but 68 and 85 ms in two longer ones ([docs/speed.md](docs/speed.md)). Not measured on a phone.
 - Bots place a bomb arrow's blast as the game does past the top or left edge of the screen (they were a pixel off).
