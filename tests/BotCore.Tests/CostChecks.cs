@@ -7,7 +7,7 @@ namespace BotCore.Tests;
 /// <summary>What makes a plan cheaper must change nothing of it: the short way against the long one.</summary>
 static class CostChecks
 {
-    internal static void Run(Action<bool, string> check) { Flights(check); Boxes(check); Sight(check); Allocations(check); }
+    internal static void Run(Action<bool, string> check) { Flights(check); Fours(check); Boxes(check); Sight(check); Allocations(check); }
 
     static void Flights(Action<bool, string> check)
     {
@@ -20,6 +20,14 @@ static class CostChecks
             if (a != b) other = n;
         }
         check(other < 0 && homes > Plans / 2, $"arrows that home, flown once for all runs: the same plans bit for bit ({Plans} drawn, {homes} with such arrows{(other < 0 ? "" : $", draw {other} differs")})");
+    }
+
+    static void Fours(Action<bool, string> check)
+    {
+        BotSearch[] four = Draws.Searches(), one = Draws.Searches(); int other = -1; const int Plans = 700;
+        foreach (var s in one) s.Lanes = false;
+        for (int n = 0; n < Plans && other < 0; n++) if (Draws.Plan(four[n % four.Length], 9000 + n, out _) != Draws.Plan(one[n % one.Length], 9000 + n, out _)) other = n;
+        check(other < 0, $"arrows looked at four at a time: the same plans bit for bit ({Plans} drawn{(other < 0 ? "" : $", draw {other} differs")})");
     }
 
     /// <summary>BotWorld.Sees against the long way: every point asked for by itself.</summary>
