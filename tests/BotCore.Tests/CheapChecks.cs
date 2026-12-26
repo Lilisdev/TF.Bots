@@ -7,7 +7,7 @@ namespace BotCore.Tests;
 /// <summary>What makes a plan cheaper must change nothing of it: the short way against the long one.</summary>
 static class CheapChecks
 {
-    internal static void Run(Action<bool, string> check) { Flights(check); Fours(check); Boxes(check); Sight(check); Allocations(check); }
+    internal static void Run(Action<bool, string> check) { Flights(check); Fours(check); Scores(check); Boxes(check); Sight(check); Allocations(check); }
 
     static void Flights(Action<bool, string> check)
     {
@@ -20,6 +20,14 @@ static class CheapChecks
             if (a != b) other = n;
         }
         check(other < 0 && homes > Plans / 2, $"arrows that home, flown once for all runs: the same plans bit for bit ({Plans} drawn, {homes} with such arrows{(other < 0 ? "" : $", draw {other} differs")})");
+    }
+
+    static void Scores(Action<bool, string> check)
+    {
+        BotSearch[] once = Draws.Searches(), each = Draws.Searches(); int other = -1; const int Plans = 1400;
+        foreach (var s in each) s.SharesScores = false;
+        for (int n = 0; n < Plans && other < 0; n++) if (Draws.Plan(once[n % once.Length], 13000 + n, out _) != Draws.Plan(each[n % each.Length], 13000 + n, out _)) other = n;
+        check(other < 0, $"a score given once a plan to the same end: the same plans bit for bit ({Plans} drawn{(other < 0 ? "" : $", draw {other} differs")})");
     }
 
     static void Fours(Action<bool, string> check)

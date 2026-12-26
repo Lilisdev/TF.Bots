@@ -378,6 +378,17 @@ internal sealed partial class BotSearch
     float[] valueAccMe = Array.Empty<float>(), valueAccFoe = Array.Empty<float>(), valueAcc = Array.Empty<float>();
     readonly float[] valueIn = new float[ValueFeatures.ArcherSize2], valuePair = new float[ValueFeatures.PairSize2];
     readonly bool[] valueFoeReady = new bool[MaxCand];
+    /// <summary>A score already given in this plan to the same two archers and the same pair block, bit for bit, is given again (off: the tests
+    /// compare). Archers alike share a number: the first candidate's, or the first reply's, whose accumulator is the same.</summary>
+    internal bool SharesScores = true;
+    float[] valueMeKept = Array.Empty<float>();
+    int valueMeCount, valueMeId;
+    readonly int[] valueFoeId = new int[MaxCand];
+    const int ScoresKept = 128;
+    readonly int[] scoreStamp = new int[ScoresKept], scoreWho = new int[ScoresKept];
+    readonly float[] scoreValue = new float[ScoresKept], scorePair = new float[ScoresKept * ValueFeatures.PairSize2];
+    static bool SameBits(ReadOnlySpan<float> a, ReadOnlySpan<float> b) =>
+        System.Runtime.InteropServices.MemoryMarshal.AsBytes(a).SequenceEqual(System.Runtime.InteropServices.MemoryMarshal.AsBytes(b));
     readonly ValueArrow[] valueArrows = new ValueArrow[MaxArrows + 2];
     /// <summary>Layout 2's hazards at the horizon's last frame: lit bombs (those of the plan's
     /// start, then both shots'), bramble patches (likewise).</summary>
@@ -715,12 +726,12 @@ internal sealed partial class BotSearch
         int hidden = leaf!.Hidden;
         if (valueAcc.Length != hidden || valueAct.Length == 0 || valueAct[0].Length != leaf.Net.Inputs)
         {
-            valueAccMe = new float[hidden]; valueAccFoe = new float[MaxCand * hidden]; valueAcc = new float[hidden]; valueOn = new int[hidden];
+            valueMeKept = new float[MaxCand * hidden]; valueAccMe = new float[hidden]; valueAccFoe = new float[MaxCand * hidden]; valueAcc = new float[hidden]; valueOn = new int[hidden];
             valueAct = leaf.Net.NewActivations();
         }
         Array.Clear(valueFoeReady);
         valueArrowCount = 0; valueBombCount = 0; valueBrambleCount = 0; ValueArchers = 0; ValuePairs = 0; ValueInputs = 0;
-        valueMeReady = false; valueLastFoe = -1;
+        valueMeReady = false; valueLastFoe = -1; valueMeCount = 0;
         bool v2 = leaf.Layout.V2;
         for (int k = 0; k < arrowCount; k++)
         {
@@ -749,8 +760,17 @@ internal sealed partial class BotSearch
     /// that shot keeps the kind: specials come in groups and are shot first).</summary>
     static ArrowKind NextKindAtEnd(in SimArcher end, ArrowKind start) => end.Arrows > 0 ? start : ArrowKind.Normal;
 
-    /// <summary>My archer's block through the first layer, once per candidate (the accumulator split).</summary>
     void ValueMine(BotRun run)
+    {
+        ValueMineBlock(run);
+        if (!SharesScores) return;
+        int hidden = leaf!.Hidden;
+        for (valueMeId = 0; valueMeId < valueMeCount; valueMeId++) if (SameBits(valueAccMe, valueMeKept.AsSpan(valueMeId * hidden, hidden))) return;
+        Array.Copy(valueAccMe, 0, valueMeKept, valueMeCount++ * hidden, hidden);
+    }
+
+    /// <summary>My archer's block through the first layer, once per candidate (the accumulator split).</summary>
+    void ValueMineBlock(BotRun run)
     {
         var p = run.End.Pos;
         bool has = NearestPickup(p, out var at);
@@ -803,7 +823,10 @@ internal sealed partial class BotSearch
                 if (ValueIncremental) Array.Copy(valueIn, valuePrevFoe, layout.ArcherSize);
             }
             valueLastFoe = k;
-            valueFoeReady[k] = true;
+            valueFoeReady[k] = true; valueFoeId[k] = k;
+            if (SharesScores)
+                for (int j = 0; j < MaxCand; j++)
+                    if (j != k && valueFoeReady[j] && SameBits(accFoe.AsSpan(j * hidden, hidden), accFoe.AsSpan(foeAt, hidden))) { valueFoeId[k] = valueFoeId[j]; break; }
         }
         int n = valueArrowCount;
         ValuePairs++;
@@ -830,10 +853,24 @@ internal sealed partial class BotSearch
             pair.AsSpan(0, layout.PairSize).CopyTo(x.Slice(2 * layout.ArcherSize));
             return v.Full(x, valueAct);
         }
+        int who = valueMeId * MaxCand + valueFoeId[k], slot = 0;
+        if (SharesScores)
+        {
+            // The first arrow of the pair (either shot, most often) tells apart the pairs of the same two archers.
+            int arrow = 10 + (layout.V2 ? ValueFeatures.PairHazards : 0) + 1;
+            slot = (int)((uint)((who * 31 + BitConverter.SingleToInt32Bits(pair[arrow])) * 31 + BitConverter.SingleToInt32Bits(pair[arrow + 1])) * 2654435769u >> 25);
+            if (scoreStamp[slot] == planStamp && scoreWho[slot] == who && SameBits(pair.AsSpan(0, layout.PairSize), scorePair.AsSpan(slot * ValueFeatures.PairSize2, layout.PairSize))) return scoreValue[slot];
+        }
         float[] acc = valueAcc, accMe = valueAccMe;
         v.Sum(accMe, accFoe, foeAt, acc);
         v.Block(pair, layout.PairSize, 2 * layout.ArcherSize, acc, 0);
-        return v.Finish(acc, valueAct, valueOn);
+        float value = v.Finish(acc, valueAct, valueOn);
+        if (SharesScores)
+        {
+            scoreStamp[slot] = planStamp; scoreWho[slot] = who; scoreValue[slot] = value;
+            Array.Copy(pair, 0, scorePair, slot * ValueFeatures.PairSize2, layout.PairSize);
+        }
+        return value;
     }
 
     /// <summary>A shot cannot hit its own archer for this many frames (the game's arrow leaves the body; Bot.Arena's OwnerSafeFrames).</summary>
