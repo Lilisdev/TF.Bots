@@ -136,6 +136,7 @@ MUTANTS = [
     ('BotSearch.cs', ' || !Same(kept.From, seekCur[k])', '', 'flown once for all runs'),
     ('BotSearch.cs', ' || !Same(kept.Self, self) || !Same(kept.From, own)', ' || !Same(kept.From, own)', 'flown once for all runs'),
     ('BotSearch.cs', ' || !Same(kept.From, own)', '', 'flown once for all runs'),
+    ('BotSearch.cs', ' && Plain(seekKind[k]) && !MayTurn(seekCur[k], seekKind[k], self)', ' && Plain(seekKind[k])', 'flown once for all runs'),
     ('BotBoxes.cs', 'ulong bit = 1ul << Math.Min(Count, Last);', 'ulong bit = 1ul << Count;', 'the boxes near'),
     ('BotBoxes.cs', 'some &= ulong.MaxValue << from;', '', 'the boxes near'),
     ('NeuralGuard.cs', 'best < H && steps < MaxSteps; n++) best', 'best < H; n++) best', 'SYNAPSE among moving balls'),
