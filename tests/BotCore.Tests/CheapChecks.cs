@@ -29,7 +29,7 @@ static class CheapChecks
         // Two archers that differ while all between them is alike are too rare to be drawn: the kept scores are said to be another pair's.
         const System.Reflection.BindingFlags Own = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic; var type = typeof(BotSearch);
         T Of<T>(BotSearch s, string name) => (T)type.GetField(name, Own)!.GetValue(s)!;
-        int nets = 0, again = 0, anew = 0;
+        int nets = 0, again = 0, anew = 0, late = 0;
         foreach (var s in Draws.Searches())
         {
             Draws.Plan(s, 13000, out _);
@@ -40,8 +40,9 @@ static class CheapChecks
             float right = Score();
             Array.Fill(Of<float[]>(s, "scoreValue"), 1e6f); if (Score() == 1e6f && right != 1e6f) again++;
             Array.Fill(Of<int[]>(s, "scoreWho"), -1); if (Score() == right) anew++;
+            Array.Fill(Of<float[]>(s, "scoreValue"), 1e6f); Array.Fill(Of<int[]>(s, "scoreStamp"), -1); if (Score() == right) late++;   // left by another plan
         }
-        check(nets > 0 && again == nets && anew == nets, $"a score given once a plan is given again to the same two archers, never to others ({nets} searches with a network, {again} and {anew})");
+        check(nets > 0 && again == nets && anew == nets && late == nets, $"a score given once a plan is given again to the same two archers, never to others nor in another plan ({nets} searches with a network, {again}, {anew} and {late})");
     }
 
     internal static void Fours(Action<bool, string> check)
