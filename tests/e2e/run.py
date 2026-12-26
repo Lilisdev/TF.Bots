@@ -406,8 +406,9 @@ def options(args, work):
     settings(work, {'Kind': ORACLE})
     swirl = 'SWIRL'
     text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900,
-                    {'E2E_OPTIONS': f'TF.Bots|PLAYER 2 BOT={swirl}|REACTION TIME=50 MS|BOTS LEARN=OFF|PLAYER 3 BOT={swirl}|PLAYER 3 BOT=OFF'})
+                    {'E2E_OPTIONS': f'TF.Bots|WAIT=4|PLAYER 2 BOT={swirl}|REACTION TIME=50 MS|BOTS LEARN=OFF|PLAYER 3 BOT={swirl}|PLAYER 3 BOT=OFF'})
     in_menu(text)
+    require('an ordinary computer sees no warning', bool(lines(text, '[TF.Bots] ORACLE is fast enough')) and 'may be slow' not in text and '[TF.Bots] shown: MAY BE' not in text)
     shown = lines(text, '[e2e] options shown: ')
     require('the page opens', bool(shown))
     for title in ('PLAYER 2 BOT = ORACLE |', 'PLAYER 3 BOT = OFF', 'PLAYER 4 BOT = OFF', 'REACTION TIME = ITS OWN', 'BOTS LEARN = ON', 'SEND MY MATCHES = OFF', 'LOOK FOR BOT UPDATES = ON'):
@@ -422,7 +423,21 @@ def options(args, work):
     require('the match reached a winner', bool(lines(text, '[e2e] match over: ')))
 
 
-SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, oracle_plays, player_file, refused_file, removed_file, options, server_yes, server_no, trained_bot)}
+def slow_device(args, work):
+    """On a device that plans 40 times slower: a warning beside the bot chosen, never for NOVA, and the bot can still be chosen and played."""
+    settings(work, {'Kind': ORACLE})
+    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900,
+                    {'TFBOTS_PREVIEW': 'slowdevice', 'E2E_OPTIONS': 'TF.Bots|WAIT=5|PLAYER 2 BOT=NOVA|WAIT=5', **({'E2E_SHOTS': str(args.shots)} if args.shots else {})})
+    in_menu(text)
+    require('no failure from player 1', not lines(text, '[e2e] FAIL'))
+    require('ORACLE is timed, and said slow', bool(lines(text, '[TF.Bots] ORACLE may be slow on this device: ')))
+    require(f'the warning is drawn for ORACLE alone ({lines(text, "[TF.Bots] shown: ")})', [l for l in text.splitlines() if l.startswith('[TF.Bots] shown: MAY BE SLOW')] == ['[TF.Bots] shown: MAY BE SLOW ON THIS DEVICE for ORACLE'])
+    require('NOVA was chosen after it', bool(lines(text, '[e2e] option PLAYER 2 BOT is NOVA')))
+    require('and never said slow', 'NOVA may be slow' not in text)
+    require('the match reached a winner', bool(lines(text, '[e2e] match over: ')))
+
+
+SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, oracle_plays, player_file, refused_file, removed_file, options, slow_device, server_yes, server_no, trained_bot)}
 
 
 def main():
@@ -434,6 +449,7 @@ def main():
     p.add_argument('--only', choices=sorted(SCENARIOS))
     p.add_argument('--trained', type=Path, help='trained-bot: the data folder where training/improve.py published (copied, never written)')
     p.add_argument('--trained-key', type=Path, help='trained-bot: a file with the public key of its publications')
+    p.add_argument('--shots', type=Path, help='slow-device: a folder for pictures of the options')
     p.add_argument('--keep', action='store_true', help='keep the work folders (logs) after the run')
     args = p.parse_args()
     game = args.game.resolve()

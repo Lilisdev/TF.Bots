@@ -54,14 +54,14 @@ internal static class BotBlast
     }
 
     /// <summary>The game's blast centre for an arrow at <paramref name="tip"/> flying along
-    /// <paramref name="heading"/>: <paramref name="backPx"/> behind the tip, floored, or the tip when that
+    /// <paramref name="heading"/>: <paramref name="backPx"/> behind the tip, its decimals cut (the game's Calc.Floor: -5.4 gives -5), or the tip when that
     /// point is in a solid.</summary>
     public static Vector2 Centre(BotWorld w, Vector2 tip, Vector2 heading, float backPx)
     {
         if (backPx <= 0f) return tip;
         float l = heading.Length();
         if (l <= 0f) return tip;
-        var at = new Vector2(BotWorld.WrapX((float)Math.Floor(tip.X - heading.X / l * backPx)), BotWorld.WrapY((float)Math.Floor(tip.Y - heading.Y / l * backPx)));
+        var at = new Vector2(BotWorld.WrapX((int)(tip.X - heading.X / l * backPx)), BotWorld.WrapY((int)(tip.Y - heading.Y / l * backPx)));
         return Solid(w, at) ? tip : at;
     }
 

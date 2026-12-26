@@ -22,6 +22,7 @@ ORACLE is the bot under test: it ships with TF.Bots, so the test needs no extra 
 | `player-file` | a copy of ORACLE in `Bots/` under the same id | the player's copy wins over the shipped one |
 | `refused-file` | a corrupted `.tfbot` in `Bots/` | refused with a reason, the game goes on, the other bots load |
 | `options` | the page of TF.Bots walked with the pad: another bot, 50 ms, no learning | the page shows and saves the choices, the match obeys them |
+| `slow-device` | a device pretended 40 times slower (`TFBOTS_PREVIEW=slowdevice`): ORACLE chosen, then NOVA | the orange warning for ORACLE, none for NOVA, which plays |
 | `server-yes` | the real server on this machine, a newer ORACLE published; player 1 says yes | the update is installed, the match played with it is on the server |
 | `server-no` | the same; player 1 says no | nothing leaves, nothing waits, nothing is installed |
 | `trained-bot` | only with `--trained DIR --trained-key FILE`: what `training/improve.py` published after a duel won | that bot is offered, installed and played; the training reads the match |
