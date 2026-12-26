@@ -141,8 +141,11 @@ public static class TfBotReader
             var rules = root.TryGetValue("rules", out var r) ? Rules(Obj(r, "rules")) : null;
             var fileBytes = new Dictionary<string, byte[]>(StringComparer.Ordinal);
             foreach (var f in files.Keys) fileBytes[f] = data[f];
+            string? why = null;
+            var character = root.TryGetValue("character", out var look) ? TfBotCharacter.Read(look, files, data, out why) : null;
             return new TfBotFile
             {
+                Character = character, CharacterWhy = why,
                 Id = id, Name = name, Version = version,
                 Author = Str(root, "author", false), License = Str(root, "license", false), Description = description,
                 UpdateCheckUrl = HttpsUrl(root, "updateCheckUrl"), DownloadUrl = HttpsUrl(root, "downloadUrl"),
@@ -364,7 +367,7 @@ public static class TfBotReader
 
     static IEnumerable<(string, JsonElement)> Members(Dictionary<string, JsonElement> o) => o.Select(kv => (kv.Key, kv.Value));
 
-    static Dictionary<string, JsonElement> Obj(JsonElement e, string what)
+    internal static Dictionary<string, JsonElement> Obj(JsonElement e, string what)
     {
         if (e.ValueKind != JsonValueKind.Object) throw new TfBotException($"{what}: an object expected");
         var o = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
@@ -373,7 +376,7 @@ public static class TfBotReader
         return o;
     }
 
-    static JsonElement Need(Dictionary<string, JsonElement> o, string key) =>
+    internal static JsonElement Need(Dictionary<string, JsonElement> o, string key) =>
         o.TryGetValue(key, out var v) ? v : throw new TfBotException($"{key}: required");
 
     static string? Str(Dictionary<string, JsonElement> o, string key, bool required)

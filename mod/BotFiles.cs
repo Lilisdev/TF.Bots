@@ -52,6 +52,8 @@ internal static class BotFiles
                 if (c == 0) warn("{file}: {id} {version} is also in {other}: the first one found is kept", path, f.Id, f.Version, had.Source);
                 if (c <= 0) continue;
             }
+            // A wrong character costs the bot its look, never its seat (docs/tfbot.md).
+            if (f.CharacterWhy != null) warn("{file}: {id} plays without its own look: {why}", path, f.Id, f.CharacterWhy);
             chosen[f.Id] = f;
         }
         return chosen;

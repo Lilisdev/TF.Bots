@@ -1,6 +1,6 @@
 # 0012. A bot's character may come in its `.tfbot`
 
-- Status: Proposed (2026-12-25). Nothing is written in the mod yet.
+- Status: Proposed (2026-12-25). The reader is written (`src/TfBot/TfBotCharacter.cs`, 26/12); the mod draws nothing yet.
 - Date: 2026-12-25
 
 ## Context
@@ -13,6 +13,8 @@ A bot takes whichever archer is free. It should be possible to give it a look of
 - The look is an option of the player's, and changes nothing in how the bot plays: same box, same speed, same decisions.
 - Pictures are the author's own. Nothing drawn from TowerFall's files goes in a `.tfbot`, nor in this repository.
 - Limits, before a picture is opened: PNG only, its size read from its header first, 1,024 x 1,024 pixels and 1 MiB at most each.
+
+- `pictures` in `character` gives each part a PNG entry. The reader takes any part's name: which ones are drawn is the mod's to say.
 
 ## Open
 - The list of pictures (body, heads, bow, portraits, corpse) and their frames: to be fixed with a first character seen in the game, not before.

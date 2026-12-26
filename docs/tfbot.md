@@ -74,6 +74,21 @@ The two links are independent. Omit an unavailable link rather than writing `nul
 
 These are **untrusted metadata only**. Neither the reader nor the mod opens the links, makes an update request or downloads anything. No response format is implied. Changing even just a link changes the identity hash, as with any edit to `bot.json`; a live copy retains the links when saved.
 
+### `character` (optional)
+
+The look the bot brings with it. Without it, or when the reader finds anything wrong in it, the bot takes a free archer: it never loses its seat for it.
+
+```json
+"character": { "pictures": { "body": "body.png", "head": "head.png" } }
+```
+
+- `pictures`: what each picture shows, and its entry in this file. A part's name is `[a-z0-9_-]`, 1 to 32 characters. Each entry ends with `.png` and is listed in `files`, as any other entry.
+- A picture is a PNG of 1,024 x 1,024 pixels and 1 MiB at most. Its size is read from its header before it is opened.
+- Your own pictures only: nothing taken from TowerFall's files.
+- It changes nothing in how the bot plays.
+- The parts the game will draw are **not fixed yet, and the mod draws none of them today** ([ADR 0012](adr/0012-character-in-the-file.md)). A part or a field a reader does not know is ignored.
+- An entry whose hash is wrong, or that `files` does not list, still makes the whole file invalid.
+
 ### `brain`
 
 Which brain plays the bot, and with what data.
