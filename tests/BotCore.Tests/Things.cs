@@ -27,7 +27,8 @@ static partial class Program
         for (int k = 0; k < 3600; k++) if (BotFrames.Over(ref late, 1f + 1f / 120f)) whole++;
         for (int k = 0; k < 120; k++) if (BotFrames.Over(ref late, 0.5f)) { half++; most = Math.Max(most, ++row); } else row = 0;
         Check(whole == 3600 && half == 60 && most == 1, $"steps: nothing piles up on a slow machine ({whole} plans in 3600 steps, then {half} in 120 half steps, {most} in a row)");
-        Check(Plans(0.985f, 600, out int apart) == 600 && apart == 1 && BotFrames.Playable(1.0083f) && !BotFrames.Playable(1.2f), "steps: one a little short of a frame is a frame");
+        Check(Plans(0.985f, 600, out int apart) == 600 && apart == 1 && BotFrames.Playable(1.0083f) && !BotFrames.Playable(1.2f)
+            && Plans(0.4925f, 1200, out int two) == 600 && two == 2, "steps: one a little short of a frame is a frame, and so are two halves");
     }
 
     static void Loot()
