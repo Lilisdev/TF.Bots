@@ -50,6 +50,11 @@ void Refused(string what, Func<WasmBrain> load, string reason)
     catch (WasmBrainException e) { Check(e.Message.Contains(reason) && t.ElapsedMilliseconds < 20000, $"not seated: {what} ({e.Message}; {t.ElapsedMilliseconds} ms)"); }
     catch (Exception e) { Check(false, $"not seated: {what} (another failure: {e.GetType().Name})"); }
 }
+void Seated(string what, Func<WasmBrain> load)
+{
+    try { using var b = load(); Check(b.Over == null, what); }
+    catch (WasmBrainException e) { Check(false, $"{what} ({e.Message})"); }
+}
 void Stopped(string what, byte[] wasm, string reason, WasmLimits? limits = null)
 {
     using var b = Load(wasm, limits); See(b, 1, 0, 10); var t = Stopwatch.StartNew(); bool planned = b.Think(1, out _); long ms = t.ElapsedMilliseconds;
@@ -63,16 +68,14 @@ using (var b = Load(Brain()))
     Check(ready && p.First == 41 && p.Inputs.Length == 2 && p.Inputs[0].MoveX == 1, $"a brain sees the view and plans ({b.Over})");
     See(b, 41, 250, 200); Check(b.Think(1, out p) && p.First == 42 && p.Inputs[1].MoveX == -1, "and changes its mind with the next view");
 }
-using (var b = Load(Brain(think: "(i32.const 0)"))) { See(b, 1, 0, 1); Check(!b.Think(1, out _) && b.Over == null, "nothing ready: no plan, it goes on"); }
+using (var b = Load(Brain(think: "(i32.const 0)"))) { See(b, 1, 0, 1); Check(!b.Think(1, out _) && b.Over == null && said.Count == 0, "nothing ready: no plan asked for, it goes on"); }
 using (var b = Load(Brain(think: "(call $walk) (i32.store (i32.const 264) (i32.const 999)) (i32.const 1)")))
 { See(b, 1, 0, 1); Check(!b.Think(1, out _) && b.Over == null && said.Contains("plan refused: 999 inputs"), "a plan that is not one is left out and said"); }
 using (var b = Load(Brain(plan: "(i32.const -4)"))) { See(b, 1, 0, 1); Check(!b.Think(1, out _) && b.Over == null && said.Count == 1, "a plan's place outside the memory too"); }
 
 // Its data: init answers 0 only when all of it is right.
-using (var b = Load(Brain(init: "(i32.or (i32.ne (call $file_len (i32.const 16) (i32.const 8)) (i32.const 4)) (i32.or (i32.ne (call $file_read (i32.const 16) (i32.const 8) (i32.const 512) (i32.const 3)) (i32.const 3)) (i32.ne (i32.load (i32.const 512)) (i32.const 0x070605))))")))
-    Check(b.Over == null, "it reads its own data files, no more than asked");
-using (var b = Load(Brain(init: "(i32.or (i32.ne (call $file_len (i32.const 16) (i32.const 7)) (i32.const -1)) (i32.or (i32.ne (call $file_read (i32.const 16) (i32.const 8) (i32.const 131070) (i32.const 4)) (i32.const -1)) (i32.or (i32.ne (call $file_read (i32.const 16) (i32.const 8) (i32.const -2) (i32.const 4)) (i32.const -1)) (i32.ne (call $file_read (i32.const 16) (i32.const 8) (i32.const 512) (i32.const -1)) (i32.const -1)))))")))
-    Check(b.Over == null, "another file, or a place outside its memory: -1");
+Seated("it reads its own data files, no more than asked", () => Load(Brain(init: "(i32.or (i32.ne (call $file_len (i32.const 16) (i32.const 8)) (i32.const 4)) (i32.or (i32.ne (call $file_read (i32.const 16) (i32.const 8) (i32.const 512) (i32.const 3)) (i32.const 3)) (i32.ne (i32.load (i32.const 512)) (i32.const 0x070605))))")));
+Seated("another file, or a place outside its memory: -1", () => Load(Brain(init: "(i32.or (i32.ne (call $file_len (i32.const 16) (i32.const 7)) (i32.const -1)) (i32.or (i32.ne (call $file_read (i32.const 16) (i32.const 8) (i32.const 131070) (i32.const 4)) (i32.const -1)) (i32.or (i32.ne (call $file_read (i32.const 16) (i32.const 8) (i32.const -2) (i32.const 4)) (i32.const -1)) (i32.ne (call $file_read (i32.const 16) (i32.const 8) (i32.const 512) (i32.const -1)) (i32.const -1)))))")));
 using (var b = Load(Brain(more: "(func $many (local i32) (loop (call $log (i32.const 14) (i32.const 10)) (local.set 0 (i32.add (local.get 0) (i32.const 1))) (br_if 0 (i32.lt_u (local.get 0) (i32.const 1000)))))", init: "(call $many) (call $log (i32.const -5) (i32.const 10)) (i32.const 0)")))
     Check(said.Count == WasmBrain.MaxLogs && said[0] == "??data.bin", $"its log is bounded and printable ({said.Count}, {said[0]})");
 
