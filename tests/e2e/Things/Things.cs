@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Reflection.Emit;
 using System.Xml;
 using FortRise;
 using HarmonyLib;
@@ -15,7 +17,8 @@ namespace TfBotsE2E;
 /// <summary>Test-only (E2E_THINGS=rounds): seats 2 and 3 play Versus against each other. E2E_LEVELS: a folder of levels, one a round
 /// (none: the game's). E2E_ARROWS: the kinds given, one a round (Trigger,Prism...), six to each. E2E_WORN: what both wear, one of
 /// them a round (boots, wings, shield, wings+boots, -). E2E_CUT: no time limit (the game's variant), and a round still going after that
-/// many frames is ended, both archers dead. It says what became of each round and knows nothing about TF.Bots.</summary>
+/// many frames is ended, both archers dead. E2E_DRAW=N: round r is played on level N + r of all the towers' (in one fixed order), its places,
+/// treasures and balls drawn from that number: the same rounds each time. It says what became of each round and knows nothing about TF.Bots.</summary>
 public sealed class ThingsMod : Mod
 {
     internal static readonly int Rounds = int.TryParse(Environment.GetEnvironmentVariable("E2E_THINGS"), out int n) ? n : 0;
@@ -23,6 +26,7 @@ public sealed class ThingsMod : Mod
     internal static readonly string[] Arrows = List("E2E_ARROWS"), Worn = List("E2E_WORN");
     internal static readonly string[] Levels = Environment.GetEnvironmentVariable("E2E_LEVELS") is { Length: > 0 } dir ? Directory.GetFiles(dir, "*.xml").Order(StringComparer.Ordinal).ToArray() : [];
 
+    internal static readonly int Draw = int.TryParse(Environment.GetEnvironmentVariable("E2E_DRAW"), out int d) ? d : -1;
     internal static readonly int Cut = int.TryParse(Environment.GetEnvironmentVariable("E2E_CUT"), out int n) ? n : 0;
 
     public ThingsMod(IModContent content, IModuleContext context, ILogger logger) : base(content, context, logger)
@@ -92,10 +96,41 @@ static class OwnLevelPatch
     static int given;
     static void Postfix(ref XmlElement __result, ref int randomSeed)
     {
+        if (ThingsMod.Draw >= 0)
+        {
+            var all = GameData.VersusTowers.Where(t => !t.Procedural).SelectMany(t => t.GetLevels(MainMenu.CurrentMatchSettings)).Distinct().Order(StringComparer.Ordinal).ToArray();
+            new Random(20261226).Shuffle(all);
+            int n = ThingsMod.Draw + given++; string path = all[n % all.Length];
+            __result = Calc.LoadXML(path)["level"]!; randomSeed = path.Sum(c => c); FixedPatch.Begin(n);
+            ThingsMod.Say($"draw {n} of {all.Length}: {Path.GetFileName(Path.GetDirectoryName(path))}/{Path.GetFileNameWithoutExtension(path)}");
+            return;
+        }
         if (ThingsMod.Levels.Length == 0) return;
         string file = ThingsMod.Levels[given++ % ThingsMod.Levels.Length];
         var doc = new XmlDocument(); doc.Load(file); __result = doc["level"]!; randomSeed = given;
         ThingsMod.Say("level " + Path.GetFileNameWithoutExtension(file));
+    }
+}
+
+/// <summary>With E2E_DRAW, what the game draws on the clock (places, treasures, balls) is drawn from the round's number (as tools/duel does).</summary>
+[HarmonyPatch]
+static class FixedPatch
+{
+    static int of = -1, drawn;
+    internal static void Begin(int n) { of = n; drawn = 0; Calc.Random = new Random(n * 7919 + 1); }
+    internal static Random Fixed() => of >= 0 ? new Random(unchecked(of * 1000003 + ++drawn)) : new Random();
+    static readonly ConstructorInfo clock = AccessTools.Constructor(typeof(Random), Type.EmptyTypes);
+    static bool Draws(MethodBase m) => PatchProcessor.GetOriginalInstructions(m).Any(i => i.Is(OpCodes.Newobj, clock));
+    static IEnumerable<MethodBase> TargetMethods() =>
+        AccessTools.GetDeclaredConstructors(typeof(TreasureSpawner)).Concat(AccessTools.GetDeclaredConstructors(typeof(Spikeball))).Where(Draws).Cast<MethodBase>()
+            .Append(AccessTools.Method(typeof(RoundLogic), "SpawnPlayersFFA"));
+    static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> code)
+    {
+        foreach (var i in code)
+        {
+            if (i.Is(OpCodes.Newobj, clock)) { i.opcode = OpCodes.Call; i.operand = AccessTools.Method(typeof(FixedPatch), nameof(Fixed)); }
+            yield return i;
+        }
     }
 }
 

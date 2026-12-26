@@ -5,7 +5,7 @@ Usage: things.py {arrows,triggers,maps,duel,standoff} --game DIR --launcher DLL 
   arrows    every kind of arrow, boots and wings: how far the bots' own rules are from the game (TFBOTS_BOT_CHECK=1)
   triggers  six trigger arrows each: detonations, and whom they kill
   maps      a drawn level a round (the shapes of tests/BotCore.Tests/AnyMap.cs, a way dug between the archers, loose decor)
-  standoff  ORACLE against itself without a time limit, --rounds (5) with what it does in a round that drags and as many without
+  standoff  ORACLE against itself without a time limit, --rounds (2) with what it does in a round that drags and the same ones without
             (TFBOTS_PREVIEW=nodrags); a round nobody ended in 7,200 frames is cut and counted;
   duel      ORACLE knowing how the arrows of --kinds fly against ORACLE as it was before (TFBOTS_PREVIEW=oldarrows), half on each seat;
             judged by the rounds only one of them survived, and only if both halves were played to the end without a failure
@@ -171,14 +171,22 @@ def main():
     p.add_argument('--kinds', default=','.join(KINDS))
     args = p.parse_args()
     if args.what == 'standoff':
-        args.rounds = args.rounds or 5
-        fine = True
+        args.rounds = args.rounds or 2
+        fine, both = True, {}
         for old in ((0, 1) if args.seed % 2 else (1, 0)):
             name = 'without' if old else 'with'
-            _, rounds, whole = play(args, run.ORACLE, f'standoff-{name}-{args.seed}', {'E2E_CUT': '7200', **({'TFBOTS_PREVIEW': 'nodrags'} if old else {})})
+            _, rounds, whole = play(args, run.ORACLE, f'standoff-{name}-{args.seed}', {'E2E_CUT': '7200', 'E2E_DRAW': str((args.seed - 1) * args.rounds), 'TFBOTS_PREVIEW': 'botsync' + (',nodrags' if old else '')})
             frames = sorted(int(r[4]) for r in rounds[::2])
             print(f'standoff {name}: {sum(r[10] == "cut" for r in rounds[::2])} cut of {len(rounds) // 2}, {sum(n > 3300 for n in frames)} past 3300 frames; frames {frames}', flush=True)
             fine = fine and whole
+            both[name] = [(int(r[4]), r[10] == 'cut', r[4:] + s[4:]) for r, s in zip(rounds[::2], rounds[1::2])]
+        # The level's own count runs ahead of these frames: well before 3,300 both must be the same round.
+        for n, (a, b) in enumerate(zip(both['with'], both['without'])):
+            same = a[2] == b[2]
+            print(f'pair {(args.seed - 1) * args.rounds + n}: with {a[0]}{" cut" if a[1] else ""}, without {b[0]}{" cut" if b[1] else ""}, {"the same round" if same else "not the same"}', flush=True)
+            if min(a[0], b[0]) < 2400 and not same:
+                fine = False
+                print('  FAIL: they differ before anything could change')
         raise SystemExit(0 if fine else 1)
     if args.what == 'duel':
         args.rounds = args.rounds or 15
