@@ -22,3 +22,12 @@ The host enforces memory (64 MiB) and time, and allows no import beyond the ABI.
 - A new kind of bot ships as one file, without a new TF.Bots.
 - The same file gives the same decisions in training and in the game.
 - Cost: a WebAssembly runtime in TF.Bots. Decision time must be measured before any shipped bot moves to it.
+
+## A whole bot, tried (26/12/2026)
+
+NOVA written again in C (`tests/TfBotWasm.Tests/nova`, a 16 KB module), run by a Wasmtime host kept out of the mod (`src/TfBotWasm`).
+
+- Over 12 made-up matches of 1,500 frames, it decides as the mod's NOVA, frame for frame.
+- A frame took 2.4 ms on average against 2.0 ms for the mod's code, in turn on a heavily loaded server. One run: a hint, not a ratio to rely on.
+- The host stops a runaway brain by its work, its time and its memory.
+- Still unknown: a phone, a browser, and a search bot with its network. Until then no host is in the mod, and v1 stays the format of every shipped bot.
