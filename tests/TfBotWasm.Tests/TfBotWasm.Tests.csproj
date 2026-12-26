@@ -6,6 +6,11 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <DefineConstants>$(DefineConstants);HF_ARENA</DefineConstants>
   </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../mod/Core/Nova.cs;../TfBot.Tests/NovaChecks.cs;../TfBot.Tests/NovaScenes.cs;../TfBot.Tests/NovaShim.cs" LinkBase="Nova" />
+    <EmbeddedResource Include="nova/nova.wasm" LogicalName="nova.wasm" />
+  </ItemGroup>
   <ItemGroup><ProjectReference Include="../../src/TfBotWasm/TfBotWasm.csproj" /></ItemGroup>
 </Project>

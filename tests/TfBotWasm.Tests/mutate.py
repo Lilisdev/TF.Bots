@@ -12,6 +12,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 DOTNET = sys.argv[1:] or ['dotnet']
 R = 'src/TfBotWasm/WasmBrain.cs'
+N = 'tests/TfBotWasm.Tests/NovaInWasm.cs'
 # file, line, replacement, the check that must fail (part of its text)
 MUTANTS = [
     (R, 'if (wasm.Length < 8 || !wasm.AsSpan(0, 4).SequenceEqual("\\0asm"u8))', 'if (false)', 'text instead of a module'),
@@ -32,6 +33,8 @@ MUTANTS = [
     (R, '(uint)at + (long)n <= Bytes', 'true', 'outside'),
     (R, 'if (Over != null || ready != 1) return false;', 'if (Over != null) return false;', 'nothing ready'),
     (R, 'int read = Math.Min(most, data.Length);', 'int read = data.Length;', 'no more than asked'),
+    (N, 'scene.DodgeLeft + 25', '25', 'a whole bot'),
+    (N, 'f / 700', '0', 'a whole bot'),
 ]
 
 
@@ -51,7 +54,7 @@ def main():
     survivors = 0
     with tempfile.TemporaryDirectory(prefix='tfbot-wasm-mutants-') as tmp:
         copy = Path(tmp) / 'repo'
-        for part in ('src', 'tests/TfBotWasm.Tests'):
+        for part in ('src', 'mod/Core', 'tests/TfBot.Tests', 'tests/TfBotWasm.Tests'):
             shutil.copytree(REPO / part, copy / part, ignore=shutil.ignore_patterns('bin', 'obj'))
         for name, before, after, check in [(R, '', '', None)] + MUTANTS:
             target = copy / name
