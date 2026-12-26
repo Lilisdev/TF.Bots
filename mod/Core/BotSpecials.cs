@@ -169,17 +169,7 @@ internal static class BotSpecials
     }
 
     /// <summary>No solid on the way to a target <paramref name="d"/> away, sampled every 5 px (nor a jump-through when it is below).</summary>
-    static bool Sees(BotWorld w, Vector2 from, Vector2 d, float dist)
-    {
-        int n = Math.Max(1, (int)(dist / 5f));
-        for (int i = 1; i <= n; i++)
-        {
-            float x = BotWorld.WrapX(from.X + d.X * i / n), y = BotWorld.WrapY(from.Y + d.Y * i / n);
-            if (i < n && w.SolidAt(x, y)) return false;
-            if (d.Y > 0f && w.ThruCrossed(x, x + 1f, y - d.Y / n, y, out _)) return false;
-        }
-        return true;
-    }
+    static bool Sees(BotWorld w, Vector2 from, Vector2 d, float dist) => w.Sees(from, d, Math.Max(1, (int)(dist / 5f)));
 
     /// <summary>Turns <paramref name="speed"/> toward the target nearest to its heading (Arrow.FindSeekTarget) among those it sees
     /// within <paramref name="radius"/> and the cone of <paramref name="cosCone"/>, by at most <paramref name="turn"/> (straight at it

@@ -7,7 +7,7 @@ namespace BotCore.Tests;
 /// <summary>What makes a plan cheaper must change nothing of it: the short way against the long one.</summary>
 static class CostChecks
 {
-    internal static void Run(Action<bool, string> check) { Flights(check); Boxes(check); Allocations(check); }
+    internal static void Run(Action<bool, string> check) { Flights(check); Boxes(check); Sight(check); Allocations(check); }
 
     static void Flights(Action<bool, string> check)
     {
@@ -20,6 +20,38 @@ static class CostChecks
             if (a != b) other = n;
         }
         check(other < 0 && homes > Plans / 2, $"arrows that home, flown once for all runs: the same plans bit for bit ({Plans} drawn, {homes} with such arrows{(other < 0 ? "" : $", draw {other} differs")})");
+    }
+
+    /// <summary>BotWorld.Sees against the long way: every point asked for by itself.</summary>
+    static void Sight(Action<bool, string> check)
+    {
+        var rng = new Random(9); int wrong = 0, seen = 0, all = 0; var at = new Vector2[BotBoxes.Horizon];
+        for (int n = 0; n < 300; n++)
+        {
+            var w = Bench.Tiles(n);
+            if (n % 3 != 0) for (int k = 0; k < 6; k++) { BotMotion.Constant(new Vector2(rng.Next(320), rng.Next(240)), new Vector2(rng.Next(-2, 3), rng.Next(-2, 3)), at); if (n % 3 == 1 || k % 2 == 0) w.AddMover(at, -9f, -9f, 9f, 9f); else w.AddRaft(at, 0f, 0f, 30f, 5f); }
+            for (int q = 0; q < 200; q++)
+            {
+                // Whole pixels half the time: on the tiles' edges.
+                bool whole = q % 2 == 0; float Any(int to) => whole ? rng.Next(to) : (float)rng.NextDouble() * to;
+                var from = new Vector2(Any(320), Any(240)); var d = new Vector2(Any(320) - 160f, Any(240) - 120f); int many = Math.Max(1, (int)(d.Length() / 5f)); w.T = rng.Next(BotBoxes.Horizon);
+                bool sees = Long(w, from, d, many); all++;
+                if (sees) seen++;
+                if (w.Sees(from, d, many) != sees) wrong++;
+            }
+            w.T = 0;
+        }
+        check(wrong == 0 && seen > all / 20 && seen < all * 19 / 20, $"in sight or not, asked once a tile: the same answer ({wrong} wrong of {all}, {seen} in sight)");
+    }
+    static bool Long(BotWorld w, Vector2 from, Vector2 d, int n)
+    {
+        for (int i = 1; i <= n; i++)
+        {
+            float x = BotWorld.WrapX(from.X + d.X * i / n), y = BotWorld.WrapY(from.Y + d.Y * i / n);
+            if (i < n && w.SolidAt(x, y)) return false;
+            if (d.Y > 0f && w.ThruCrossed(x, x + 1f, y - d.Y / n, y, out _)) return false;
+        }
+        return true;
     }
 
     static void Boxes(Action<bool, string> check)

@@ -288,6 +288,38 @@ internal sealed partial class BotWorld
         return SolidTile(tx, ty);
     }
 
+    /// <summary>No solid from <paramref name="from"/> to <paramref name="d"/> further, looked for at <paramref name="n"/> points (the last one aside), nor a
+    /// jump-through crossed downwards. What <see cref="SolidAt"/> and <see cref="ThruCrossed"/> say at each point, asked once a tile: a bolt looks along
+    /// 160 px at every frame of every flight.</summary>
+    internal bool Sees(Vector2 from, Vector2 d, int n)
+    {
+        bool down = d.Y > 0f; int wasX = int.MinValue, wasY = 0; ulong some = 0;
+        for (int i = 1; i <= n; i++)
+        {
+            float x = WrapX(from.X + d.X * i / n), y = WrapY(from.Y + d.Y * i / n);
+            if (i < n)
+            {
+                int tx = Tile(x), ty = Tile(y);
+                if (tx != wasX || ty != wasY)
+                {
+                    if (tx >= -Pad && tx < W + Pad && ty >= -Pad && ty < H + Pad ? solidPad[(ty + Pad) * PadW + tx + Pad] : SolidTile(tx, ty)) return false;
+                    wasX = tx; wasY = ty; some = blocked ? movers.Near(x, y, x, y) : 0;
+                }
+                if (blocked)
+                {
+                    // On a tile's edge the point's box, 0.01 px wide, reaches into the next one.
+                    if (Tile(x + 0.01f) != tx || Tile(y + 0.01f) != ty) { if (MoverBox(x, y, x + 0.01f, y + 0.01f, T)) return false; }
+                    else if (some != 0 && movers.Hit(some, x, y, x + 0.01f, y + 0.01f, Math.Clamp(T, 0, BotBoxes.Horizon - 1)) >= 0) return false;
+                }
+            }
+            // Tiles have their top on a multiple of 10: most steps cross none.
+            if (down && (rafted || (int)Math.Ceiling((y - d.Y / n) / Cell) <= Tile(y)) && ThruCrossed(x, x + 1f, y - d.Y / n, y, out _)) return false;
+        }
+        return true;
+
+        static int Tile(float v) { float q = v / Cell; int c = (int)q; return q < c ? c - 1 : c; }
+    }
+
     /// <summary>The <paramref name="size"/> × <paramref name="size"/> tiles from (<paramref name="x"/>, <paramref name="y"/>), row by
     /// row: solid 1, jump-through 0.5, else 0. The whole square lies within the padding.</summary>
     internal void Tiles(int x, int y, int size, Span<float> into)
