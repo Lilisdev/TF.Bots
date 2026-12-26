@@ -99,6 +99,8 @@ static partial class Program
         var bolt = Flight(open, ArrowKind.Bolt, new Vector2(90, 20), 12, 25f, BotSpecials.BoltFirstTurn);
         Check(Is(bolt[5].Y, 100f) && bolt[11].Y < 85f, $"arrows: a bolt turns sharply, 6 frames after it is shot at the soonest (y {bolt[5].Y:0}, then {bolt[11].Y:0})");
         Check(Is(Flight(Wall(6, 6, 8, 1), ArrowKind.Bolt, new Vector2(90, 20), 5)[^1].Y, 100f), "arrows: nor toward one it does not see");
+        // The way up from (84, 100) to (89, 20) passes 2 px beside a wall whose left side is at 90: in sight, too narrow for the bolt.
+        Check(Flight(open, ArrowKind.Bolt, new Vector2(89, 20), 10, 25f, BotSpecials.BoltFirstTurn)[^1].Y < 95f && Is(Flight(Wall(9, 3, 1, 2), ArrowKind.Bolt, new Vector2(89, 20), 10, 25f, BotSpecials.BoltFirstTurn)[^1].Y, 100f), "arrows: nor through a gap too narrow for it");
         // A drill arrow through a wall 10 px thick, and through 20.
         int Out(int thick) { var p = Flight(Wall(10, 0, thick, 24), ArrowKind.Drill, new Vector2(60, 200), 60); return p.FindIndex(q => q.X > 100f + thick * 10f + 3f) - p.FindIndex(q => q.X > 98f); }
         Check(Out(1) is >= 8 and <= 12 && Out(2) is >= 13 and <= 18, $"arrows: a drill goes slowly through a wall ({Out(1)} frames for 10 px, {Out(2)} for 20)");

@@ -190,8 +190,6 @@ internal static class BotSpecials
         return w.TilesClear(from, d) && w.OthersClear(from, d, Math.Max(1, (int)(dist / 5f)));
     }
 
-    /// <summary>No solid on the way to a target <paramref name="d"/> away, sampled every 5 px (nor a jump-through when it is below).</summary>
-    static bool Sees(BotWorld w, Vector2 from, Vector2 d, float dist) => w.Sees(from, d, Math.Max(1, (int)(dist / 5f)));
 
     /// <summary>Turns <paramref name="speed"/> toward the target nearest to its heading (Arrow.FindSeekTarget) among those it sees
     /// within <paramref name="radius"/> and the cone of <paramref name="cosCone"/>, by at most <paramref name="turn"/> (straight at it
@@ -225,6 +223,19 @@ internal static class BotSpecials
         return true;
     }
 
+    /// <summary>Room for a bolt that turns sharply: a box of 6 px every 3 px of the way meets no solid, but for its two ends
+    /// (BoltArrow.SightCheckTarget).</summary>
+    static bool Fits(BotWorld w, Vector2 from, Vector2 d, float dist)
+    {
+        var step = d * (3f / dist);
+        for (int i = 2, last = (int)(dist / 3f) - 1; i < last; i++)
+        {
+            float x = BotWorld.WrapX(from.X + step.X * i), y = BotWorld.WrapY(from.Y + step.Y * i);
+            if (w.SolidBox(x - 3f, y - 3f, x + 3f, y + 3f)) return false;
+        }
+        return true;
+    }
+
     /// <summary>Snaps <paramref name="speed"/> straight at the first target within 160 px and 24° of
     /// its heading turned 90° one way, 10 px away at least and in sight (<paramref name="plus"/>: +90°, y down) or the other.</summary>
     static bool Snap(BotWorld w, Vector2 pos, ref Vector2 speed, ReadOnlySpan<Vector2> targets, float sp, bool plus)
@@ -236,7 +247,7 @@ internal static class BotSpecials
         {
             var d = Rel(pos, t);
             float dist = d.Length();
-            if (dist > BoltRadius || dist < 10f || (u.X * d.X + u.Y * d.Y) / dist < SnapCone || !Finds(w, pos, t, d, dist) || !Sees(w, pos, d, dist)) continue;
+            if (dist > BoltRadius || dist < 10f || (u.X * d.X + u.Y * d.Y) / dist < SnapCone || !Finds(w, pos, t, d, dist) || !Fits(w, pos, d, dist)) continue;
             speed = d * (sp / dist);
             return true;
         }

@@ -126,6 +126,7 @@ MUTANTS = [
     ('BotSearch.cs', 'run.WayTo = -1; run.ShotAt', 'run.ShotAt', 'flown once for all runs'),
     ('BotSearch.cs', 'sharedFor = 0; CandCount = 0;', 'CandCount = 0;', 'flown once for all runs'),
     ('BotSpecials.cs', 'kind == ArrowKind.Bolt ? BoltRadius : HomeRadius;', 'HomeRadius;', 'flown once for all runs'),
+    ('BotSpecials.cs', ' || !Fits(w, pos, d, dist)', '', 'a gap too narrow'),
     ('BotBoxes.cs', 'ulong bit = 1ul << Math.Min(Count, Last);', 'ulong bit = 1ul << Count;', 'the boxes near'),
     ('BotBoxes.cs', 'some &= ulong.MaxValue << from;', '', 'the boxes near'),
     ('NeuralGuard.cs', 'best < H && steps < MaxSteps; n++) best', 'best < H; n++) best', 'SYNAPSE among moving balls'),
