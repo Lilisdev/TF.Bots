@@ -26,6 +26,22 @@ static class CheapChecks
         foreach (var s in each) s.SharesScores = false;
         for (int n = 0; n < Plans && other < 0; n++) if (Draws.Plan(once[n % once.Length], 13000 + n, out _) != Draws.Plan(each[n % each.Length], 13000 + n, out _)) other = n;
         check(other < 0, $"a score given once a plan to the same end: the same plans bit for bit ({Plans} drawn{(other < 0 ? "" : $", draw {other} differs")})");
+        // Two archers that differ while all between them is alike are too rare to be drawn: the kept scores are said to be another pair's.
+        const System.Reflection.BindingFlags Own = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic; var type = typeof(BotSearch);
+        T Of<T>(BotSearch s, string name) => (T)type.GetField(name, Own)!.GetValue(s)!;
+        int nets = 0, again = 0, anew = 0;
+        foreach (var s in Draws.Searches())
+        {
+            Draws.Plan(s, 13000, out _);
+            if (type.GetField("leaf", Own)!.GetValue(s) == null) continue;
+            var me = Of<BotRun[]>(s, "mine")[0]; var foe = Of<BotRun[]>(s, "theirs")[0]; nets++;
+            type.GetMethod("ValueMine", Own)!.Invoke(s, new object[] { me });
+            float Score() => (float)type.GetMethod("ValuePair", Own)!.Invoke(s, new object[] { me, foe, 0 })!;
+            float right = Score();
+            Array.Fill(Of<float[]>(s, "scoreValue"), 1e6f); if (Score() == 1e6f && right != 1e6f) again++;
+            Array.Fill(Of<int[]>(s, "scoreWho"), -1); if (Score() == right) anew++;
+        }
+        check(nets > 0 && again == nets && anew == nets, $"a score given once a plan is given again to the same two archers, never to others ({nets} searches with a network, {again} and {anew})");
     }
 
     internal static void Fours(Action<bool, string> check)
