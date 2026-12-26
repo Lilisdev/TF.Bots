@@ -139,12 +139,11 @@ static class TriggerDuel
     internal static void Dragging(Action<bool, string> check)
     {
         check(BotSearch.Dragging(0f) == 0f && BotSearch.Dragging(1500f + 1620f) == 0f && BotSearch.Dragging(3900f) is > 0.4f and < 0.6f && BotSearch.Dragging(60000f) == 1f, "a round drags only once the miasma is gone, then more and more");
-        var w = Bench.Tiles(4); var bot = AnyMap.Shipped().Single(x => x.Name == "ORACLE"); var s = Oracle(bot, true); s.Value = null;
+        var w = Bench.Tiles(4); var bot = AnyMap.Shipped().Single(x => x.Name == "ORACLE"); var s = Oracle(bot, true); s.ValueTopK = 0; // every move keeps its score
         // An enemy in line, both armed; every plan's own score compared: a missed shot costs less, and the kill is worth more.
         float Best(float drags, bool shots)
         {
             float best = float.NegativeInfinity;
-            for (int n = 0; n < 1; n++)
             {
                 w.T = 0; s.Drags = drags;
                 s.Begin(w, new SimArcher { Pos = new Vector2(60f, 222f), OnGround = true, Facing = 1, Arrows = 3, Grace = 6 }); s.AddFoe(new SimArcher { Pos = new Vector2(200f, 222f), OnGround = true, Facing = -1, Arrows = 3, Grace = 6 });
@@ -154,7 +153,7 @@ static class TriggerDuel
             return best;
         }
         float calm = Best(0f, true) - Best(0f, false), late = Best(1f, true) - Best(1f, false);
-        check(late > calm + 50f, $"in a round that drags a shot gains on the other moves ({calm:0} to {late:0})");
+        check(calm > -5000f && late > calm + 50f, $"in a round that drags a shot gains on the other moves ({calm:0} to {late:0})");
     }
 
     /// <summary>standoff ROUNDS SEED: ORACLE against itself, no miasma, 60 s a round at most, with and without BotSearch.Drags from the
