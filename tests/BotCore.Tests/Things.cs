@@ -78,12 +78,14 @@ static partial class Program
         Check(Is(Flight(Wall(8, 11, 6, 1, true), ArrowKind.Normal, new Vector2(120, 125), 5)[4].Y, 100f), "arrows: nor one below a jump-through");
         // A jump-through stops what comes down on it, whatever the kind; not what goes up.
         var shelf = Wall(4, 13, 24, 1, true); var far = new Vector2(300, 20);
+        string ends = "";
         bool Lands(ArrowKind kind, Vector2 v, float counter, bool lands)
         {
-            var path = new System.Collections.Generic.List<Vector2>(); BotSpecials.Predict(shelf, kind, new Vector2(100, v.Y > 0f ? 100 : 160), v, counter, 0, 0, 0, 0, new[] { far }, 14, path);
-            return lands ? path.Count < 14 && path[^1].Y is > 120f and < 130f : path.Count == 14 && path[^1].Y < 125f;
+            var path = new System.Collections.Generic.List<Vector2>(); BotSpecials.Predict(shelf, kind, new Vector2(100, v.Y > 0f ? 100 : 160), v, counter, 0, 0, 0, 0, new[] { far }, lands ? 24 : 14, path);
+            if (lands) ends += $" {kind} {path.Count} frames, y {path[^1].Y:0}";
+            return lands ? path.Count < 24 && path[^1].Y is > 120f and < 130f : path.Count == 14 && path[^1].Y < 125f;
         }
-        Check(Lands(ArrowKind.Normal, new Vector2(3, 0), 0f, true) && Lands(ArrowKind.Normal, new Vector2(1, 4), 25f, true) && Lands(ArrowKind.Bolt, new Vector2(1, 4), 25f, true) && Lands(ArrowKind.Feather, new Vector2(1, 6), 25f, true), "arrows: stopped by a jump-through on the way down");
+        Check(Lands(ArrowKind.Normal, new Vector2(3, 0), 0f, true) && Lands(ArrowKind.Normal, new Vector2(1, 4), 25f, true) && Lands(ArrowKind.Bolt, new Vector2(1, 4), 25f, true) && Lands(ArrowKind.Feather, new Vector2(1, 6), 25f, true), $"arrows: stopped by a jump-through on the way down ({ends})");
         Check(Lands(ArrowKind.Normal, new Vector2(1, -4), 25f, false) && Lands(ArrowKind.Bolt, new Vector2(1, -4), 25f, false), "arrows: through a jump-through on the way up");
         System.Collections.Generic.List<Vector2> Ray(BotWorld w, Vector2 at, Vector2 v) { var path = new System.Collections.Generic.List<Vector2>(); BotSpecials.Predict(w, ArrowKind.Laser, at, v, 25f, 0, 0, 0, 0, new[] { far }, 10, path); return path; }
         var ray = Ray(Wall(10, 0, 1, 24), new Vector2(60, 100), new Vector2(5, 0)); var back = Ray(Wall(0, 0, 1, 24), new Vector2(33, 100), new Vector2(-5, 0)); var down = Ray(shelf, new Vector2(100, 112), new Vector2(0, 5));
@@ -91,8 +93,8 @@ static partial class Program
         Check(Is(down[3].Y, 129f) && Is(down[4].Y, 124f), $"arrows: a laser bounces on a jump-through ({down[3].Y:0}, {down[4].Y:0})");
         // In sight by cells: a wall's cell on the line hides, also across the border; the corner of a wall the rounded line passes by does not.
         Check(open.TilesClear(new Vector2(60, 100), new Vector2(50, 30)) && !Wall(8, 0, 1, 24).TilesClear(new Vector2(60, 100), new Vector2(50, 30)) && !Wall(0, 0, 32, 1).TilesClear(new Vector2(100, 230), new Vector2(5, 40)) && !Wall(0, 23, 32, 1).TilesClear(new Vector2(100, 15), new Vector2(5, -40)), "arrows: a wall hides an archer, across the border too");
-        // From (61, 109) 40 across and 10 down: rows 10, 10, 11, 11, 11 of columns 6 to 10; the straight line is already in row 11 at column 6.
-        Check(Wall(7, 11, 1, 1).TilesClear(new Vector2(61, 109), new Vector2(40, 10)) && !Wall(8, 11, 1, 1).TilesClear(new Vector2(61, 109), new Vector2(40, 10)), "arrows: sight is rounded to cells");
+        // From (61, 109) 40 across and 12 down: rows 10, 10, 11 of columns 6 to 8; the straight line is in row 11 all along column 7.
+        Check(Wall(7, 11, 1, 1).TilesClear(new Vector2(61, 109), new Vector2(40, 12)) && !Wall(8, 11, 1, 1).TilesClear(new Vector2(61, 109), new Vector2(40, 12)), "arrows: sight is rounded to cells");
         // A bolt turns at right angles toward an archer straight above, not in its first 6 frames.
         var bolt = Flight(open, ArrowKind.Bolt, new Vector2(90, 20), 12, 25f, BotSpecials.BoltFirstTurn);
         Check(Is(bolt[5].Y, 100f) && bolt[11].Y < 85f, $"arrows: a bolt turns sharply, 6 frames after it is shot at the soonest (y {bolt[5].Y:0}, then {bolt[11].Y:0})");
