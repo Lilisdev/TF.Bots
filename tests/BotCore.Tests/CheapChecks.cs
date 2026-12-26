@@ -7,9 +7,7 @@ namespace BotCore.Tests;
 /// <summary>What makes a plan cheaper must change nothing of it: the short way against the long one.</summary>
 static class CheapChecks
 {
-    internal static void Run(Action<bool, string> check) { Flights(check); Fours(check); Scores(check); Boxes(check); Sight(check); Allocations(check); }
-
-    static void Flights(Action<bool, string> check)
+    internal static void Flights(Action<bool, string> check)
     {
         BotSearch[] once = Draws.Searches(), whole = Draws.Searches(); int other = -1, homes = 0; const int Plans = 700;
         foreach (var s in whole) s.SharesFlights = false;
@@ -22,7 +20,7 @@ static class CheapChecks
         check(other < 0 && homes > Plans / 2, $"arrows that home, flown once for all runs: the same plans bit for bit ({Plans} drawn, {homes} with such arrows{(other < 0 ? "" : $", draw {other} differs")})");
     }
 
-    static void Scores(Action<bool, string> check)
+    internal static void Scores(Action<bool, string> check)
     {
         BotSearch[] once = Draws.Searches(), each = Draws.Searches(); int other = -1; const int Plans = 1400;
         foreach (var s in each) s.SharesScores = false;
@@ -30,7 +28,7 @@ static class CheapChecks
         check(other < 0, $"a score given once a plan to the same end: the same plans bit for bit ({Plans} drawn{(other < 0 ? "" : $", draw {other} differs")})");
     }
 
-    static void Fours(Action<bool, string> check)
+    internal static void Fours(Action<bool, string> check)
     {
         BotSearch[] four = Draws.Searches(), one = Draws.Searches(); int other = -1; const int Plans = 700;
         foreach (var s in one) s.Lanes = false;
@@ -39,7 +37,7 @@ static class CheapChecks
     }
 
     /// <summary>BotWorld.Sees against the long way: every point asked for by itself.</summary>
-    static void Sight(Action<bool, string> check)
+    internal static void Sight(Action<bool, string> check)
     {
         var rng = new Random(9); int wrong = 0, seen = 0, all = 0, cells = 0, others = 0, clear = 0, free = 0; var at = new Vector2[BotBoxes.Horizon];
         for (int n = 0; n < 300; n++)
@@ -107,7 +105,7 @@ static class CheapChecks
         return true;
     }
 
-    static void Boxes(Action<bool, string> check)
+    internal static void Boxes(Action<bool, string> check)
     {
         var rng = new Random(3); int wrong = 0, hits = 0, nears = 0; var at = new Vector2[BotBoxes.Horizon];
         for (int n = 0; n < 200; n++)
@@ -128,7 +126,7 @@ static class CheapChecks
     }
 
     /// <summary>The second time, everything a plan needs is there.</summary>
-    static void Allocations(Action<bool, string> check)
+    internal static void Allocations(Action<bool, string> check)
     {
         long bytes = 0;
         var w = Bench.Tiles(3); w.AddMover(new[] { new Vector2(100, 100) }, 0f, 0f, 20f, 20f);

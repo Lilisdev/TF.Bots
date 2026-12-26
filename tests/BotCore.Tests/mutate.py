@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Breaks the core one line at a time, in a scratch copy: BotCore.Tests must fail each time, by a check of its own (a build error
-or a crash does not count). Usage: mutate.py [command that runs dotnet, default: dotnet]; MUTANTS=text: only those of that file or check."""
+or a crash does not count). Usage: mutate.py [command that runs dotnet, default: dotnet]; MUTANTS=text: only those of that file or check.
+MINUTES=n: no new mutant after that long. A mutant plays only the groups of checks that hold its own; each group is first played unbroken, alone."""
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -148,8 +150,35 @@ MUTANTS = [
 ]
 
 
+# check -> the groups that say it, learnt from the unbroken core (tests/BotCore.Tests: "groups", "only NAME...")
+KNOWN = {}
+
+
+def play(project, *args):
+    run = subprocess.run([*DOTNET, 'run', '--project', str(project), '-c', 'Release', '--', *args], capture_output=True, text=True)
+    if run.returncode == 75 and 'checks passed' not in run.stdout:
+        raise SystemExit('not run: the machine refused (75), nothing proved')
+    return run
+
+
+def learn(project):
+    names = next((l.split()[1:] for l in play(project, 'groups').stdout.splitlines() if l.startswith('groups ')), None)
+    if not names:
+        raise SystemExit('the unbroken core does not build')
+    said = {}
+    for name in names:
+        run = play(project, 'only', name)
+        if run.returncode or 'checks passed' not in run.stdout:
+            raise SystemExit(f'unbroken, {name} fails: ' + run.stdout[-1500:] + run.stderr[-500:])
+        said[name] = [l for l in run.stdout.splitlines() if l.startswith('ok ')]
+    print(f'unchanged: {len(names)} groups, {sum(map(len, said.values()))} checks, all passed alone', flush=True)
+    # A check nobody says as it is written here: every group.
+    return {m[3]: [n for n in names if any(m[3] in l for l in said[n])] or names for m in MUTANTS}
+
+
 def main():
     global MUTANTS
+    start = time.time()
     MUTANTS = [m for m in MUTANTS if ONLY in m[0] + m[3]]
     survivors = 0
     with tempfile.TemporaryDirectory(prefix='botcore-mutants-') as tmp:
@@ -157,27 +186,26 @@ def main():
         for part in ('mod/Core', 'mod/bots', 'src/TfBot', 'tests/BotCore.Tests'):
             shutil.copytree(REPO / part, copy / part, ignore=shutil.ignore_patterns('bin', 'obj'))
         project = copy / 'tests/BotCore.Tests'
-        for name, before, after, check in [('BotSim.cs', '', '', None)] + MUTANTS:
+        if any(m[3] not in KNOWN for m in MUTANTS):
+            KNOWN.update(learn(project))
+        played = 0
+        for name, before, after, check in MUTANTS:
+            if time.time() - start > 60 * float(os.environ.get('MINUTES', 'inf')):
+                break
+            played += 1
             target = copy / C / name
             code = target.read_text()
-            if before and before not in code:
+            if before not in code:
                 print(f'MISSING {name}: {before}', flush=True); survivors += 1; continue
-            target.write_text(code.replace(before, after) if before else code)
-            run = subprocess.run([*DOTNET, 'run', '--project', str(project), '-c', 'Release'], capture_output=True, text=True)
+            target.write_text(code.replace(before, after))
+            run = play(project, 'only', *KNOWN[check])
             target.write_text(code)
             fails = [l for l in run.stdout.splitlines() if l.startswith('FAIL ')]
-            if 'checks passed' not in run.stdout and run.returncode == 75:
-                raise SystemExit('not run: the machine refused (75), nothing proved')
-            if check is None:
-                print(f'unchanged: exit {run.returncode}', flush=True)
-                if run.returncode:
-                    raise SystemExit(run.stdout[-1500:] + run.stderr[-500:])
-                continue
             caught = 'checks passed' in run.stdout and any(check in l for l in fails)
             survivors += not caught
             print(f'{"caught" if caught else "SURVIVED"} {name}: {after.strip() or "(removed) " + before[:60]}  [{len(fails)} failed]', flush=True)
-    print(f'{len(MUTANTS) - survivors}/{len(MUTANTS)} caught')
-    raise SystemExit(1 if survivors else 0)
+    print(f'{played - survivors}/{played} caught' + (f', {len(MUTANTS) - played} not played' if played < len(MUTANTS) else ''))
+    raise SystemExit(1 if survivors else 4 if played < len(MUTANTS) else 0)
 
 
 if __name__ == '__main__':
