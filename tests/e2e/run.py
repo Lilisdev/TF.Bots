@@ -287,13 +287,29 @@ class Server:
     """The real TF.Bots server on this machine, with a key of its own and a newer ORACLE published."""
     DLL = REPO / 'server/bin/Release/net10.0/TfBots.Server.dll'
 
-    def __init__(self, args, work, version):
+    def __init__(self, args, work, version=None):
+        """Without a version: the data folder of --trained, as training/improve.py left it, and its own key."""
         if not self.DLL.is_file():
             raise RuntimeError('build server first')
         self.data = work / 'server'
-        self.data.mkdir()
         self.run = [f'{args.dotnet}/dotnet', str(self.DLL)]
         self.env = {'PATH': '/usr/bin:/bin', 'HOME': str(work), 'DOTNET_ROOT': args.dotnet}
+        if version is None:
+            shutil.copytree(args.trained, self.data)
+            releases = sorted((self.data / 'bots' / ORACLE).glob('*.tfbot'), key=lambda f: int(f.stem))
+            if not releases:
+                raise RuntimeError(f'nothing was published for {ORACLE} in {args.trained}')
+            self.bot, key = releases[-1], args.trained_key.read_text().strip()
+        else:
+            self.data.mkdir()
+            self.bot, key = self.newer(work, version)
+        with zipfile.ZipFile(self.bot) as z:
+            manifest = z.read('bot.json')
+            self.identity = hashlib.sha256(manifest + b''.join(z.read(n) for n in sorted(json.loads(manifest)['files']))).hexdigest()
+        self.client = {'TFBOTS_SERVER': 'http://127.0.0.1:8790', 'TFBOTS_SERVER_KEY': key}
+
+    def newer(self, work, version):
+        """ORACLE under another version, published with a new key."""
         pem = work / 'private.pem'
         key = subprocess.run([*self.run, 'key', '--out', str(pem)], env=self.env, capture_output=True, text=True, check=True).stdout.strip()
         with zipfile.ZipFile(REPO / 'mod/bots/oracle.tfbot') as z:
@@ -301,13 +317,12 @@ class Server:
         manifest = json.loads(entries['bot.json'])
         manifest['version'] = version
         entries['bot.json'] = json.dumps(manifest).encode()
-        self.bot = work / 'newer.tfbot'
-        with zipfile.ZipFile(self.bot, 'w', zipfile.ZIP_DEFLATED) as z:
+        bot = work / 'newer.tfbot'
+        with zipfile.ZipFile(bot, 'w', zipfile.ZIP_DEFLATED) as z:
             for n, b in entries.items():
                 z.writestr(n, b)
-        self.identity = hashlib.sha256(entries['bot.json'] + entries['value.hfnn']).hexdigest()
-        subprocess.run([*self.run, 'publish', '--data', str(self.data), '--bot', str(self.bot), '--key', str(pem)], env=self.env, capture_output=True, check=True)
-        self.client = {'TFBOTS_SERVER': 'http://127.0.0.1:8790', 'TFBOTS_SERVER_KEY': key}
+        subprocess.run([*self.run, 'publish', '--data', str(self.data), '--bot', str(bot), '--key', str(pem)], env=self.env, capture_output=True, check=True)
+        return bot, key
 
     def __enter__(self):
         self.proc = subprocess.Popen([*self.run, 'serve', '--data', str(self.data), '--port', '8790'], env=self.env, start_new_session=True, preexec_fn=dies_with_us)
@@ -329,8 +344,30 @@ class Server:
 
 def server_yes(args, work):
     """A match played here reaches the server, and a newer bot reaches the game: both only after a yes."""
+    accepted(args, work, 'e2e2')
+
+
+def trained_bot(args, work):
+    """The whole way: the bot that training published after its duel is offered, installed and played, and the training reads that match."""
+    if not (args.trained and args.trained_key):
+        raise RuntimeError('--trained and --trained-key are needed')
+    before = len(list(args.trained.glob('matches/*/*.tfmatch')))
+    server = accepted(args, work, None)
+    require('the server still has every match it had', len(server.matches()) == before + 1)
+    # The new match alone: enough to be read, whatever comes out of so little.
+    alone = work / 'alone'
+    alone.mkdir()
+    new = max(server.data.glob('matches/*/*.tfmatch'), key=lambda f: f.stat().st_mtime_ns)
+    shutil.copy2(new, alone / new.name)
+    said = subprocess.run([f'{args.dotnet}/dotnet', str(REPO / 'training/bin/Release/net10.0/Training.dll'), '--bot', str(server.bot), '--matches', str(alone),
+                           '--out', str(work / 'next.tfbot'), '--least', '2'], env=server.env, capture_output=True, text=True)
+    require(f'the training reads the match just played ({(said.stdout + said.stderr).strip()[-200:]})', said.returncode == 2 and re.search(r'\b1 match', said.stdout))
+
+
+def accepted(args, work, version):
     settings(work, {'Kind': ORACLE})
-    with Server(args, work, 'e2e2') as server:
+    with Server(args, work, version) as server:
+        had = server.matches()
         text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900,
                         {**server.client, 'E2E_ANSWERS': 'YES,INSTALL,OK', 'E2E_WAIT': '900'})
         in_menu(text)
@@ -340,11 +377,13 @@ def server_yes(args, work):
     installed = work / 'game/Bots/.updates' / ORACLE / 'current.tfbot'
     require('the file installed is the one published', installed.is_file() and installed.read_bytes() == server.bot.read_bytes())
     require('the match reached a winner', bool(lines(text, '[e2e] match over: ')))
-    require(f'the server has the match ({len(got)})', len(got) == 1)
-    require('it was played by the new bot', bytes.fromhex(server.identity) in got[0])
+    new = [m for m in got if m not in had]
+    require(f'the server has the match ({len(new)})', len(new) == 1)
+    require('it was played by the new bot', bytes.fromhex(server.identity) in new[0])
     saved = json.loads((work / 'launcher/Saves/TF.Bots/TF.Bots.settings.json').read_text())
     require('the answer is kept', saved.get('SendMatches') is True)
     require('nothing waits any more', not list((work / 'game/Bots').glob('.waiting/*.tfmatch')))
+    return server
 
 
 def server_no(args, work):
@@ -367,8 +406,9 @@ def options(args, work):
     settings(work, {'Kind': ORACLE})
     swirl = 'SWIRL'
     text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900,
-                    {'E2E_OPTIONS': f'TF.Bots|PLAYER 2 BOT={swirl}|REACTION TIME=50 MS|BOTS LEARN=OFF|PLAYER 3 BOT={swirl}|PLAYER 3 BOT=OFF'})
+                    {'E2E_OPTIONS': f'TF.Bots|WAIT=4|PLAYER 2 BOT={swirl}|REACTION TIME=50 MS|BOTS LEARN=OFF|PLAYER 3 BOT={swirl}|PLAYER 3 BOT=OFF'})
     in_menu(text)
+    require('an ordinary computer sees no warning', bool(lines(text, '[TF.Bots] ORACLE is fast enough')) and 'may be slow' not in text and '[TF.Bots] shown: MAY BE' not in text)
     shown = lines(text, '[e2e] options shown: ')
     require('the page opens', bool(shown))
     for title in ('PLAYER 2 BOT = ORACLE |', 'PLAYER 3 BOT = OFF', 'PLAYER 4 BOT = OFF', 'REACTION TIME = ITS OWN', 'BOTS LEARN = ON', 'SEND MY MATCHES = OFF', 'LOOK FOR BOT UPDATES = ON'):
@@ -383,7 +423,21 @@ def options(args, work):
     require('the match reached a winner', bool(lines(text, '[e2e] match over: ')))
 
 
-SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, oracle_plays, player_file, refused_file, removed_file, options, server_yes, server_no)}
+def slow_device(args, work):
+    """On a device that plans 40 times slower: a warning beside the bot chosen, never for NOVA, and the bot can still be chosen and played."""
+    settings(work, {'Kind': ORACLE})
+    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900,
+                    {'TFBOTS_PREVIEW': 'slowdevice', 'E2E_OPTIONS': 'TF.Bots|WAIT=5|PLAYER 2 BOT=NOVA|WAIT=5', **({'E2E_SHOTS': str(args.shots)} if args.shots else {})})
+    in_menu(text)
+    require('no failure from player 1', not lines(text, '[e2e] FAIL'))
+    require('ORACLE is timed, and said slow', bool(lines(text, '[TF.Bots] ORACLE may be slow on this device: ')))
+    require(f'the warning is drawn for ORACLE alone ({lines(text, "[TF.Bots] shown: ")})', [l for l in text.splitlines() if l.startswith('[TF.Bots] shown: MAY BE SLOW')] == ['[TF.Bots] shown: MAY BE SLOW ON THIS DEVICE for ORACLE'])
+    require('NOVA was chosen after it', bool(lines(text, '[e2e] option PLAYER 2 BOT is NOVA')))
+    require('and never said slow', 'NOVA may be slow' not in text)
+    require('the match reached a winner', bool(lines(text, '[e2e] match over: ')))
+
+
+SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, oracle_plays, player_file, refused_file, removed_file, options, slow_device, server_yes, server_no, trained_bot)}
 
 
 def main():
@@ -393,6 +447,9 @@ def main():
     p.add_argument('--dotnet', required=True)
     p.add_argument('--xvfb', required=True)
     p.add_argument('--only', choices=sorted(SCENARIOS))
+    p.add_argument('--trained', type=Path, help='trained-bot: the data folder where training/improve.py published (copied, never written)')
+    p.add_argument('--trained-key', type=Path, help='trained-bot: a file with the public key of its publications')
+    p.add_argument('--shots', type=Path, help='slow-device: a folder for pictures of the options')
     p.add_argument('--keep', action='store_true', help='keep the work folders (logs) after the run')
     args = p.parse_args()
     game = args.game.resolve()
@@ -403,7 +460,7 @@ def main():
             p.error(f'build first: {need.relative_to(REPO)} is missing')
     failures = 0
     for name, scenario in SCENARIOS.items():
-        if args.only and name != args.only:
+        if name != args.only and (args.only or name == 'trained-bot' and not args.trained):
             continue
         work = Path(tempfile.mkdtemp(prefix=f'tfbots-e2e-{name}-'))
         try:

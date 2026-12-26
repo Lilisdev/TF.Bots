@@ -184,6 +184,8 @@ internal sealed class BotStrategy
     static readonly string[] trials = (Environment.GetEnvironmentVariable("TFBOTS_PREVIEW") ?? "").Split(',');
     internal static bool ContestFor(string kindId) => ContestIn(trials, kindId);
     internal static bool ContestIn(string[] words, string kindId) => Array.IndexOf(words, "chestrace") >= 0 || Array.IndexOf(words, "chestrace:" + kindId) >= 0;
+    /// <summary>TFBOTS_PREVIEW=nodrags (trials): a round nothing ends any more is played as any other.</summary>
+    internal static readonly bool NoDrags = Array.IndexOf(trials, "nodrags") >= 0;
     /// <summary>TFBOTS_PREVIEW=oldarrows:ID (trials): that kind knows neither the homing nor the prism arrows' rule, to be played against.</summary>
     internal static bool OldArrows(string kindId) => Array.IndexOf(trials, "oldarrows:" + kindId) >= 0;
     /// <summary>This bot races for the chest worth it, not for the nearest.</summary>

@@ -10,7 +10,7 @@ internal static class NovaChecks
 {
     internal const int Matches = 12, Frames = 1500;
 
-    static readonly ulong[] Expected = { 
+    internal static readonly ulong[] Expected = { 
         0x08e72cf151d2487dUL, 0xe24ab959ed963dd2UL, 0x923b1580ee9649c2UL, 0x691cf1eefc108a01UL, 0x4789e0552717a69eUL, 0x0a4652fff498882aUL,
         0xb41883153706140cUL, 0x0537f695b9af280bUL, 0x4111f81582728862UL, 0x0d09783c50817f13UL, 0x1283876380b90ed6UL, 0x6df32fd22d657ecaUL,
      };

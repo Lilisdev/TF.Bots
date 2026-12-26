@@ -80,11 +80,9 @@ internal static class Bench
         }
     }
 
-    /// <summary>Milliseconds a plan for each round, and the sum.</summary>
-    internal static void Run(string scene, int plans, int rounds, string? net = null, int arrows = -1)
+    static List<BotWorld> Worlds(string scene)
     {
-        var s = new BotSearch(); Setup(s, net);
-        var worlds = new List<BotWorld>(); var maps = new List<int>();
+        var worlds = new List<BotWorld>();
         for (int k = 0; k < 6; k++)
         {
             var w = Tiles(k + 1); var rng = new Random(100 + k);
@@ -94,32 +92,94 @@ internal static class Bench
 #endif
             worlds.Add(w);
         }
+        return worlds;
+    }
+
+    /// <summary>Two builds of this program in one process, each in a load context of its own, asked for the same drawn plan one just after the
+    /// other, the first one in turn: what the machine does meanwhile falls on both. A plan's time is its best over the passes kept.
+    /// versus A.dll B.dll SCENE ARROWS PLANS PASSES SEED NETWORK.hfnn</summary>
+    static int Versus(string[] args)
+    {
+        string scene = args[3]; int arrows = int.Parse(args[4]), plans = int.Parse(args[5]), passes = int.Parse(args[6]), seed = int.Parse(args[7]); const int Warm = 3;
+        var ask = new Func<int, long[]>[2];
+        for (int v = 0; v < 2; v++)
+        {
+            var own = new System.Runtime.Loader.AssemblyLoadContext("v" + v).LoadFromAssemblyPath(System.IO.Path.GetFullPath(args[1 + v]));
+            ask[v] = (Func<int, long[]>)own.GetType("BotCore.Tests.Bench")!.GetMethod("Open", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!.Invoke(null, [scene, args[8], arrows, seed])!;
+        }
+        var best = new long[2][]; var sums = new ulong[2];
+        for (int v = 0; v < 2; v++) { best[v] = new long[plans]; Array.Fill(best[v], long.MaxValue); }
+        for (int pass = 0; pass < Warm + passes; pass++)
+        {
+            var now = new ulong[] { 1469598103934665603UL, 1469598103934665603UL };
+            for (int p = 0; p < plans; p++)
+                for (int n = 0; n < 2; n++)
+                {
+                    int v = (p + pass + n) & 1; var got = ask[v](p);
+                    if (pass >= Warm) best[v][p] = Math.Min(best[v][p], got[0]);
+                    now[v] = (now[v] ^ (ulong)got[1]) * 1099511628211UL;
+                }
+            for (int v = 0; v < 2; v++) { if (pass > 0 && now[v] != sums[v]) throw new InvalidOperationException("a pass made other plans"); sums[v] = now[v]; }
+        }
+        double a = 0, b = 0; for (int p = 0; p < plans; p++) { a += best[0][p]; b += best[1][p]; }
+        double ms = 1000.0 / Stopwatch.Frequency / plans;
+        Console.WriteLine(FormattableString.Invariant($"versus {scene} {arrows} seed {seed}: {a * ms:0.0000} {b * ms:0.0000} ms a plan, ratio {b / a:0.0000}, sums {sums[0]:x16} {sums[1]:x16}"));
+        return 0;
+    }
+
+    /// <summary>One side of <see cref="Versus"/>: plan p, always the same; its ticks and the sum of its scores.</summary>
+    static Func<int, long[]> Open(string scene, string net, int arrows, int seed)
+    {
+        var s = new BotSearch(); Setup(s, net); var worlds = Worlds(scene); var path = new List<Vector2>();
+        return p =>
+        {
+            var rng = new Random(seed * 100003 + p); var w = worlds[p % worlds.Count]; w.T = 0;
+            var me = Draw(w, rng); var foe = Draw(w, rng); var from = Free(w, rng); int dir = rng.Next(8);
+            long t0 = Stopwatch.GetTimestamp();
+            Ask(s, w, me, foe, from, dir, scene, arrows, rng, path);
+            long took = Stopwatch.GetTimestamp() - t0; ulong sum = 1469598103934665603UL;
+            for (int c = 0; c < s.CandCount; c++) sum = (sum ^ (uint)BitConverter.SingleToInt32Bits(s.Searched[c] ? s.Score[c] : 0f)) * 1099511628211UL;
+            return [took, (long)sum];
+        };
+    }
+
+    static void Ask(BotSearch s, BotWorld w, in SimArcher me, in SimArcher foe, Vector2 from, int dir, string scene, int arrows, Random rng, List<Vector2> path)
+    {
+        s.Begin(w, me);
+#if !BEFORE
+        if (scene == "decor") Decor(w, s.Hazards, rng);
+#endif
+        s.AddFoe(foe, shotKind: scene == "bolts" ? ArrowKind.Bolt : ArrowKind.Normal);
+        if (arrows >= 0) Fly(s, w, me, foe, arrows, rng, path);
+        else
+        {
+            path.Clear(); var at = from; var speed = new Vector2(MathF.Cos(dir * MathF.PI / 4f) * 4f, MathF.Sin(dir * MathF.PI / 4f) * 4f); float counter = 25f;
+            while (path.Count < BotSearch.H && BotSim.ArrowStep(w, ref at, ref speed, ref counter)) path.Add(at);
+            s.AddArrow(path, 3u);
+        }
+        s.Run(false, false, null, 0, null);
+    }
+
+    /// <summary>Milliseconds a plan for each round, and the sum.</summary>
+    internal static void Run(string scene, int plans, int rounds, string? net = null, int arrows = -1)
+    {
+        var s = new BotSearch(); Setup(s, net); var worlds = Worlds(scene);
+        Counter asked = new(false), spent = new(true);
         for (int r = 0; r < rounds; r++)
         {
+            long did = 0, took = 0;
             var rng = new Random(7); ulong sum = 1469598103934665603UL; long nodes = 0, bytes = 0; double ms = 0;
             var path = new List<Vector2>();
             for (int p = 0; p < plans; p++)
             {
                 var w = worlds[p % worlds.Count]; w.T = 0;
                 var me = Draw(w, rng); var foe = Draw(w, rng); var from = Free(w, rng); int dir = rng.Next(8);
-                long held = GC.GetAllocatedBytesForCurrentThread(), t0 = Stopwatch.GetTimestamp();
-                s.Begin(w, me);
-#if !BEFORE
-                if (scene == "decor") Decor(w, s.Hazards, rng);
-#endif
-                s.AddFoe(foe, shotKind: scene == "bolts" ? ArrowKind.Bolt : ArrowKind.Normal);
-                if (arrows >= 0) Fly(s, w, me, foe, arrows, rng, path);
-                else
-                {
-                path.Clear(); var at = from; var speed = new Vector2(MathF.Cos(dir * MathF.PI / 4f) * 4f, MathF.Sin(dir * MathF.PI / 4f) * 4f); float counter = 25f;
-                while (path.Count < BotSearch.H && BotSim.ArrowStep(w, ref at, ref speed, ref counter)) path.Add(at);
-                s.AddArrow(path, 3u);
-                }
-                s.Run(false, false, null, 0, null);
-                ms += Stopwatch.GetElapsedTime(t0).TotalMilliseconds; nodes += s.Nodes; bytes += GC.GetAllocatedBytesForCurrentThread() - held;
+                long held = GC.GetAllocatedBytesForCurrentThread(), did0 = asked.Read(), took0 = spent.Read(), t0 = Stopwatch.GetTimestamp();
+                Ask(s, w, me, foe, from, dir, scene, arrows, rng, path);
+                ms += Stopwatch.GetElapsedTime(t0).TotalMilliseconds; did += asked.Read() - did0; took += spent.Read() - took0; nodes += s.Nodes; bytes += GC.GetAllocatedBytesForCurrentThread() - held;
                 for (int c = 0; c < s.CandCount; c++) sum = (sum ^ (uint)BitConverter.SingleToInt32Bits(s.Searched[c] ? s.Score[c] : 0f)) * 1099511628211UL;
             }
-            Console.WriteLine(FormattableString.Invariant($"bench {scene} round {r}: {ms / plans:0.0000} ms a plan, {nodes / plans} nodes, {bytes} bytes allocated, {plans} plans, sum {sum:x16}"));
+            Console.WriteLine(FormattableString.Invariant($"bench {scene} round {r}: {ms / plans:0.0000} ms a plan, {nodes / plans} nodes, {bytes} bytes allocated, {plans} plans, sum {sum:x16}{(asked.Works ? $", {did / plans} instructions, {took / plans} cycles" : "")}"));
         }
     }
 
@@ -132,8 +192,37 @@ internal static class Bench
         return Go(args);
     }
 #endif
+#if !BEFORE
+    /// <summary>What SYNAPSE is told of drawn positions with arrows, every input bit for bit: a build of the core gives its inputs as another
+    /// does, or not ("sees POSITIONS SEED"). <paramref name="change"/>: something done to each position first.</summary>
+    internal static ulong Sees(int positions, int seed, Action<NeuralScene>? change = null)
+    {
+        var all = new List<TfBot.TfBotFile>(); var a = typeof(Bench).Assembly;
+        foreach (var n in a.GetManifestResourceNames()) if (n.EndsWith(".tfbot")) { using var from = a.GetManifestResourceStream(n)!; using var to = new System.IO.MemoryStream(); from.CopyTo(to); all.Add(TfBot.TfBotReader.Read(to.ToArray())); }
+        var bot = all.Find(b => b.Brain.Kind == TfBot.TfBotReader.NeuralKind)!;
+        var brain = new NeuralBrain(NeuralNet.Read(new System.IO.MemoryStream(bot.FileBytes[bot.Brain.PolicyNet!]))); var s = new NeuralScene(); ulong sum = 1469598103934665603UL;
+        var worlds = Worlds("plain");
+        for (int p = 0; p < positions; p++)
+        {
+            var rng = new Random(seed * 100003 + p); var w = worlds[p % worlds.Count]; w.T = 0; s.Clear(); s.World = w;
+            s.Me = Draw(w, rng); if (rng.Next(3) == 0) { s.Me.Dodging = s.Me.DodgeCooldown = true; s.Me.DodgeEnd = rng.Next(20); }
+            for (int k = 1 + rng.Next(3); k > 0; k--) s.AddFoe(Draw(w, rng));
+            for (int k = rng.Next(6); k > 0; k--)
+            {
+                var at = Free(w, rng); var d = (rng.Next(3) == 0 ? s.Foes[0].Pos : s.Me.Pos) + new Vector2(rng.Next(-20, 21), rng.Next(-20, 21)) - at; float far = Math.Max(1f, d.Length());
+                s.Arrows.Add(new NeuralArrow { Pos = at, Speed = d * (4f / far), Counter = rng.Next(26), Flying = rng.Next(5) > 0, HurtsMe = true, HurtsFoes = (uint)rng.Next(8) });
+            }
+            for (int k = rng.Next(4); k > 0; k--) s.Pending.Add(new SimInput { MoveX = rng.Next(-1, 2), Jump = rng.Next(2) == 0 });
+            change?.Invoke(s);
+            brain.Reset(); brain.Decide(s);
+            foreach (float v in brain.LastObservation) sum = (sum ^ (uint)BitConverter.SingleToInt32Bits(v)) * 1099511628211UL;
+        }
+        return sum;
+    }
+#endif
+
     /// <summary>bench SCENE PLANS ROUNDS [NETWORK.hfnn or -] [ARROWS]</summary>
-    internal static int Go(string[] args) { Run(args[1], int.Parse(args[2]), int.Parse(args[3]), args.Length > 4 && args[4] != "-" ? args[4] : null, args.Length > 5 ? int.Parse(args[5]) : -1); return 0; }
+    internal static int Go(string[] args) { if (args[0] == "versus") return Versus(args); if (args[0] == "sees") { Console.WriteLine($"sees {args[1]} seed {args[2]}: {Sees(int.Parse(args[1]), int.Parse(args[2])):x16}"); return 0; } Run(args[1], int.Parse(args[2]), int.Parse(args[3]), args.Length > 4 && args[4] != "-" ? args[4] : null, args.Length > 5 ? int.Parse(args[5]) : -1); return 0; }
 }
 }
 

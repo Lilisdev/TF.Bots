@@ -13,6 +13,47 @@ one enemy, one arrow. 25/12/2026, compiled .NET on a shared server (load about 3
 - With the dangers, the plans are the same on tiles alone. They differ with blocks, as meant: shots now stop on them.
 - Not a measure of a phone, nor of the game: there the rest of the game and an interpreter count too.
 
+## Arrows that home, and what pays for them
+
+Every arrow homes a little: an arrow in flight is flown again at each place the archer may be. `bench` counts the processor's instructions
+(`Counter.cs`), which hardly change with what else the server does. 26/12/2026, compiled .NET, ORACLE's network, tiles alone, 12 blocks, more blocks
+with coals and ice, or a bolt shot by the enemy, each with 0, 4 and 12 arrows; 300 plans, beside the version before the arrows homed.
+
+| Core | mean of the 12 | worst |
+|---|---|---|
+| arrows flown once for all runs, steps kept | 1.036 | 1.14 |
+| and the network's scores kept | 0.916 | 1.03 |
+
+- The arrows still cost more than before. What pays for them: 47 to 62 % of the network's scores in a plan were asked twice with the very same inputs.
+- Same plans with and without the kept scores: 9,000 drawn ones, bit for bit.
+- Instructions are not a time. Not a phone, nor the game.
+
+Timed (`versus`: both builds in one process, asked for the same drawn plan one just after the other; a plan's time is the best of 8 passes; 300 plans
+a scene, 10 runs with other plans each, 26/12/2026, loaded server), beside the version before the arrows homed:
+
+| | mean of the 12 scenes (98.75 % interval) | worst scene (median of the runs) |
+|---|---|---|
+| that version against a copy of itself | 0.999 (0.991 to 1.006) | 1.01 |
+| arrows that home, with the network's scores kept | 0.926 (0.919 to 0.933) | 1.05 (a bolt shot by the enemy, 12 arrows) |
+
+- Less time on average, not everywhere: 0.79 to 0.81 with no arrow in flight, 0.98 to 1.05 with 12.
+- The fourth timed trial. Two lighter versions before this one failed the same limits. This one failed them too with the former way of timing,
+  too noisy to tell (0.990, 0.869 to 1.128); the rule of this trial was written before it was run.
+- Desktop .NET without the game. Not a phone.
+
+## The warning
+
+MAY BE SLOW ON THIS DEVICE, in orange, on the line of a seat's bot in TF.Bots' options. It never forbids anything.
+
+- A bot that searches is tried while its line is shown: plans on made-up moments, beside the menu. Slow: the median of its last 20 plans is above 3 ms,
+  after 60 plans and 3 s at least (.NET's code is slow until compiled for good). Fast enough is said as soon as 20 plans show it.
+- SYNAPSE, ECHO and other mods' bots are timed when they play: the warning shows from the next visit on. Nothing is kept between two starts.
+- NOVA never has it: 59 pictures a second on the phone where ORACLE fell to 11 at times (25/12/2026).
+- 3 ms lies between a PC (0.3 to 0.6 ms) and that phone (4 to 13 ms, measured before plans went to another core). The trial's own plans, on our
+  loaded server (26/12/2026, three runs in turn, medians once warm): 0.4 to 0.9 ms in compiled .NET, 4.8 to 13.5 ms in the interpreted WebAssembly
+  engine .NET has for browsers. The shipped search bots are on one side of 3 ms or the other, none between. The warning was not tried on a phone.
+- The co-op bot of Quest and Dark World is not chosen anywhere, so it has no warning, though two of them are slow on that phone (11 to 18).
+
 ## Two co-op bots in the real game
 
 `tests/e2e/coop.py`: the first Quest played by two bots, 3,600 updates of the game a run, desktop .NET on a shared server (load 4 to 5), 25/12/2026.
