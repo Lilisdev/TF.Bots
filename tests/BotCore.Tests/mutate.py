@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """Breaks the core one line at a time, in a scratch copy: BotCore.Tests must fail each time, by a check of its own (a build error
-or a crash does not count). Usage: mutate.py [command that runs dotnet, default: dotnet]; MUTANTS=text: only those of that file or check;
-CHECKS=analyses: only the shared analyses' checks, for their mutants."""
+or a crash does not count). Usage: mutate.py [command that runs dotnet, default: dotnet]; MUTANTS=text: only those of that file or check.
+MINUTES=n: no new mutant after that long. A mutant plays only the groups of checks that hold its own; each group is first played unbroken, alone."""
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 ONLY = os.environ.get('MUTANTS', '')
-CHECKS = os.environ.get('CHECKS', '')
 DOTNET = sys.argv[1:] or ['dotnet']
 C = 'mod/Core/'
 # file, line, replacement, the check that must fail (part of its text)
@@ -69,6 +69,14 @@ MUTANTS = [
     ('BotRace.cs', 'if (first < least)', 'if (rival < 0)', 'race: the enemy that gets there first'),
     ('BotDanger.cs', '>= 0) a.Pos += carried;', '>= 0) { }', 'carries the archer over'),
     ('BotDanger.cs', 'd.ShotIn = Math.Min(d.ShotIn, o.ShotIn); ', '', 'second enemy'),
+    ('BotBlast.cs', '(int)(tip.X - heading.X / l * backPx)', '(float)Math.Floor(tip.X - heading.X / l * backPx)', 'past the top or left edge'),
+    ('BotBlast.cs', '(int)(tip.Y - heading.Y / l * backPx)', '(float)Math.Floor(tip.Y - heading.Y / l * backPx)', 'past the top or left edge'),
+    ('BotCost.cs', 'if (Usual <= Limit) Slow = false;', 'if (count >= Enough && Usual <= Limit) Slow = false;', 'known at once'),
+    ('BotCost.cs', ' && now - began >= SettleMs', '', 'starts slowly'),
+    ('BotCost.cs', 'count >= Enough && ', '', 'too few decisions'),
+    ('BotCost.cs', 'Usual = sorted[Few / 2];', 'Usual = sorted[Few - 1];', 'one long decision'),
+    ('BotCost.cs', 'if (Slow != null) return;', '', 'said once'),
+    ('BotCost.cs', 'search.Run(false, false, null, 0, null);', '', 'can be tried'),
     ('NeuralGuard.cs', 'if (best >= H) return false;', 'return false;', 'SYNAPSE among moving balls'),
     ('NeuralGuard.cs', 'if (lives <= best) continue;', 'if (lives >= best) continue;', 'SYNAPSE among moving balls'),
     ('NeuralGuard.cs', 'if (NeuralMask.Masked(mask, 2, c[2]) || NeuralMask.Masked(mask, 4, c[4])) continue;', '', 'a masked button stays unpressed'),
@@ -106,11 +114,18 @@ MUTANTS = [
     ('BotLoot.cs', '(unpacking ? BombFuse : 0)', '0', '30 frames to come out'),
     ('BotHazards.cs', 'k >= frame - 1 ? blastAt', 'true ? blastAt', 'a bomb kills who is near when'),
     ('BotSpecials.cs', 'HomeTurn = new(MathF.PI / 90f)', 'HomeTurn = new(0f)', 'a Normal arrow turns 2 degrees'),
+    ('BotWorld.cs', '&& (there == to || CellsClear(there - d, there))', '', 'across the border too'),
+    ('BotWorld.cs', 'if (rest >= 0.5f) { side += step; rest -= 1f; }', 'if (rest >= 1f) { side += step; rest -= 1f; }', 'sight is rounded to cells'),
+    ('BotSim.cs', 'w.SolidAt(nx, ny) || speed.Y > 0f && !w.AsLearnt && w.ThruUnder(nx, pos.Y, speed.Y)', 'w.SolidAt(nx, ny)', 'stopped by a jump-through'),
+    ('BotSpecials.cs', 'Solid(w, next) || v.Y > 0f && w.ThruUnder(next.X, pos.Y, v.Y)', 'Solid(w, next)', 'stopped by a jump-through'),
+    ('BotSpecials.cs', 'Solid(w, ny) || speed.Y > 0f && w.ThruUnder(nx.X, nx.Y, speed.Y)', 'Solid(w, ny)', 'a laser bounces on a jump-through'),
+    ('BotSpecials.cs', 'nx = UpTo(w, pos, speed.X, true);', 'nx = pos;', 'a laser goes up to the wall'),
+    ('BotSpecials.cs', 'float edge = one < 0f ? 1f : 0f;', 'float edge = 0f;', 'a laser goes up to the wall'),
     ('BotSpecials.cs', 'targets, HomeRadius, HomeCone, LaserTurn, 5f)', 'targets, HomeRadius, HomeCone, HomeTurn, 5f)', 'a laser turns 1 degree'),
     ('BotSpecials.cs', 'if (c < cosCone || ', 'if (', 'more than 40 degrees off'),
-    ('BotSpecials.cs', '|| (!through && !Sees(w, pos, d, dist))) continue;', ') continue;', 'toward one behind a wall'),
-    ('BotSpecials.cs', 'if (d.Y > 0f && w.ThruCrossed(x, x + 1f, y - d.Y / n, y, out _)) return false;', '', 'below a jump-through'),
-    ('BotSpecials.cs', '|| !Sees(w, pos, d, dist)) continue;\n            speed = d', ') continue;\n            speed = d', 'toward one it does not see'),
+    ('BotSpecials.cs', '|| (!through && !Finds(w, pos, t, d, dist))) continue;', ') continue;', 'toward one behind a wall'),
+    ('BotWorld.cs', '<= (int)Math.Floor(y / Cell)) && ThruCrossed(x, x + 1f,', '<= (int)Math.Floor(y / Cell)) && false && ThruCrossed(x, x + 1f,', 'below a jump-through'),
+    ('BotSpecials.cs', '|| !Finds(w, pos, t, d, dist) || !Fits(w, pos, d, dist)) continue;\n            speed = d', ') continue;\n            speed = d', 'toward one it does not see'),
     ('BotSpecials.cs', 'drill = 1; speed *= DrillStart;', 'drill = 1;', 'a drill goes slowly'),
     ('BotSearch.cs', 'if (!Homing || !Reaches(k, counter, who, kind)) return;', 'return;', 'an arrow that homes kills'),
     ('BotSearch.cs', 'best = far; to = d / l;', '', 'goes straight at it'),
@@ -118,29 +133,84 @@ MUTANTS = [
     ('BotSearch.cs', 'if (PrismKills && (prismArrows & (1u << k)) != 0) BotSim.Cage(ref a); else ', '', 'prism: who catches it'),
     ('BotSim.cs', 'if (a.CageLeft > 0) Caged(ref a);', '', 'does not leave the cage'),
     ('BotSim.cs', 'a.CageLeft--;', '', 'until it breaks'),
+    ('BotSearch.cs', 'score -= P.WastedShot * (1f - Drags);', 'score -= P.WastedShot;', 'gains on the other moves'),
+    ('BotSearch.cs', '(frames - DragsFrom) / (DragsFully - DragsFrom)', 'frames / DragsFully', 'once the miasma is gone'),
     ('BotSim.cs', 'if (a.Boots) run *= BootsRun;', '', 'speed boots'),
     ('BotSim.cs', 'a.Wings && input.Jump && vy >= GlideFrom ? GlideFall : MaxFall', 'MaxFall', 'JUMP held glides'),
     ('BotSim.cs', 'a.Speed.Y = FlapSpeed; a.CanVarJump = true; a.Flap = 1f;', '', 'is a flap'),
-    ('BotSim.cs', 'if (a.Speed.Y > 0f) a.Speed.X *= 1f - LandLoss * a.Speed.Y / MaxFall;', '', 'landing: a full fall'),
+    ('BotSim.cs', 'if (a.Speed.Y > 0f && !w.AsLearnt) a.Speed.X *= 1f - LandLoss * a.Speed.Y / MaxFall;', '', 'landing: a full fall'),
     ('BotSim.cs', 'if (a.Held > 0) a.Held--; else Move', 'Move', 'hangs there 10 frames'),
     ('BotSim.cs', 'if (walls != null && !a.Wings && moveX', 'if (walls != null && moveX', 'no sliding down'),
     ('BotHazards.cs', 'if (frame >= BotBoxes.Horizon) return;', '', 'later than the bots look'),
     ('BotSearch.cs', 'if (was && ((live >> k & 1u) == 0 || sharedEnd[k] == t || !Same(seekCur[k], shared[k * (H + 1) + t + 1]))) common &= ~(1u << k);', '', 'flown once for all runs'),
-    ('BotSearch.cs', 'if (seekShared != 0 && sharedFor != selfBit) ShareFlights(selfBit);', 'if (seekShared != 0 && sharedFor == 0) ShareFlights(selfBit);', 'flown once for all runs'),
+    ('BotSearch.cs', 'if (seekShared != 0 && sharedFor != selfBit) ShareFlights(selfBit, seekLive);', 'if (seekShared != 0 && sharedFor == 0) ShareFlights(selfBit, seekLive);', 'flown once for all runs'),
     ('BotSearch.cs', 'SharesFlights && (isMe ? meFrozen : foeFrozen[foe]) <= 0 ?', 'SharesFlights ?', 'flown once for all runs'),
-    ('BotSearch.cs', 'return dx * dx + dy * dy <= reach * reach + 1f;', 'return dx * dx + dy * dy <= reach * reach * 0.9f;', 'flown once for all runs'),
-    ('BotSearch.cs', ' && now.Drill != 1) return false;', ') return false;', 'flown once for all runs'),
+    ('BotSearch.cs', 'if (far > reach * reach + 1f) return false;', 'if (far > reach * reach * 0.9f) return false;', 'flown once for all runs'),
+    ('BotSearch.cs', ' or ArrowKind.Feather || now.Drill == 1;', ' or ArrowKind.Feather;', 'flown once for all runs'),
+    ('BotSearch.cs', 'ahead * ahead >= 0.58f * all', 'ahead * ahead >= 0.9f * all', 'flown once for all runs'),
+    ('BotSearch.cs', 'ahead * ahead >= 0.74f * all) ||', 'ahead * ahead >= 0.95f * all) ||', 'flown once for all runs'),
+    ('BotSearch.cs', 'aside * aside >= 0.82f * all', 'aside * aside >= 0.99f * all', 'flown once for all runs'),
+    ('BotSearch.cs', 'var boxX = Vector128.Create(7.5f);', 'var boxX = Vector128.Create(4f);', 'four at a time'),
+    ('BotSearch.cs', 'dy = Vector128.Min(dy, Vector128.Abs(h - dy));', '', 'four at a time'),
+    ('BotSearch.cs', 'laneReach[k] = reach * reach + 2f;', 'laneReach[k] = reach * reach * 0.8f;', 'four at a time'),
+    ('BotSearch.cs', '| (seekingArrows & ~seekShared);', ';', 'four at a time'),
+    ('BotSearch.cs', 'world.T = t + moved;', 'world.T = t;', 'flown once for all runs'),
     ('BotSearch.cs', 'if (common) common = shooter.WayEnd', 'if (common) _ = shooter.WayEnd', 'flown once for all runs'),
     ('BotSearch.cs', 'run.WayTo = -1; run.ShotAt', 'run.ShotAt', 'flown once for all runs'),
     ('BotSearch.cs', 'sharedFor = 0; CandCount = 0;', 'CandCount = 0;', 'flown once for all runs'),
     ('BotSpecials.cs', 'kind == ArrowKind.Bolt ? BoltRadius : HomeRadius;', 'HomeRadius;', 'flown once for all runs'),
+    ('BotSpecials.cs', ' || !Fits(w, pos, d, dist)', '', 'a gap too narrow'),
+    ('BotSearch.cs', 'now.Counter <= 0f && kind is not', 'kind is not', 'flown once for all runs'),
+    ('BotSearch.cs', ' or ArrowKind.Feather or ArrowKind.Drill);', ' or ArrowKind.Drill);', 'flown once for all runs'),
+    ('BotWorld.cs', 'far = side + step * (int)((end - first) * slope + 0.51f)', 'far = side', 'an empty box of cells'),
+    ('BotWorld.cs', '&& (!blocked || movers.Near(x0 - 1f, y0 - 1f, x1 + 1f, y1 + 1f) == 0)', '', 'nor block nor jump-through'),
+    ('BotWorld.cs', 'x0 >= 0f && y0 >= 0f && x1 < Width && y1 < Height\n                && ', '', 'nor block nor jump-through'),
+    ('BotSearch.cs', ' || !Same(kept.Self, self) || !Same(kept.From, seekCur[k])', ' || !Same(kept.From, seekCur[k])', 'flown once for all runs'),
+    ('BotSearch.cs', ' || !Same(kept.From, seekCur[k])', '', 'flown once for all runs'),
+    ('BotSearch.cs', ' || !Same(kept.Self, self) || !Same(kept.From, own)', ' || !Same(kept.From, own)', 'flown once for all runs'),
+    ('BotSearch.cs', ' || !Same(kept.From, own)', '', 'flown once for all runs'),
+    ('NeuralBrain.cs', 's.World.AsLearnt = true;', '', 'as when it learnt'),
+    ('NeuralBrain.cs', 'new() { Homing = false };', 'new();', 'as when it learnt'),
+    ('NeuralBrain.cs', 'a.Boots = a.Wings = false;', '', 'boots, wings'),
+    ('BotSearch.cs', ' && scoreWho[slot] == who', '', 'given once a plan'),
+    ('BotSearch.cs', 'int who = valueMeId * MaxCand + valueFoeId[k]', 'int who = valueFoeId[k]', 'given once a plan'),
+    ('BotSearch.cs', 'int who = valueMeId * MaxCand + valueFoeId[k]', 'int who = valueMeId * MaxCand', 'given once a plan'),
+    ('BotSearch.cs', ' && SameBits(pair.AsSpan(0, layout.PairSize), scorePair.AsSpan(slot * ValueFeatures.PairSize2, layout.PairSize))', '', 'given once a plan'),
+    ('BotSearch.cs', 'scoreStamp[slot] == planStamp && ', '', 'given once a plan'),
     ('BotBoxes.cs', 'ulong bit = 1ul << Math.Min(Count, Last);', 'ulong bit = 1ul << Count;', 'the boxes near'),
     ('BotBoxes.cs', 'some &= ulong.MaxValue << from;', '', 'the boxes near'),
 ]
 
 
+# check -> the groups that say it, learnt from the unbroken core (tests/BotCore.Tests: "groups", "only NAME...")
+KNOWN = {}
+
+
+def play(project, *args):
+    run = subprocess.run([*DOTNET, 'run', '--project', str(project), '-c', 'Release', '--', *args], capture_output=True, text=True)
+    if run.returncode == 75 and 'checks passed' not in run.stdout:
+        raise SystemExit('not run: the machine refused (75), nothing proved')
+    return run
+
+
+def learn(project):
+    names = next((l.split()[1:] for l in play(project, 'groups').stdout.splitlines() if l.startswith('groups ')), None)
+    if not names:
+        raise SystemExit('the unbroken core does not build')
+    said = {}
+    for name in names:
+        run = play(project, 'only', name)
+        if run.returncode or 'checks passed' not in run.stdout:
+            raise SystemExit(f'unbroken, {name} fails: ' + run.stdout[-1500:] + run.stderr[-500:])
+        said[name] = [l for l in run.stdout.splitlines() if l.startswith('ok ')]
+    print(f'unchanged: {len(names)} groups, {sum(map(len, said.values()))} checks, all passed alone', flush=True)
+    # A check nobody says as it is written here: every group.
+    return {m[3]: [n for n in names if any(m[3] in l for l in said[n])] or names for m in MUTANTS}
+
+
 def main():
     global MUTANTS
+    start = time.time()
     MUTANTS = [m for m in MUTANTS if ONLY in m[0] + m[3]]
     survivors = 0
     with tempfile.TemporaryDirectory(prefix='botcore-mutants-') as tmp:
@@ -148,27 +218,26 @@ def main():
         for part in ('mod/Core', 'mod/bots', 'src/TfBot', 'tests/BotCore.Tests'):
             shutil.copytree(REPO / part, copy / part, ignore=shutil.ignore_patterns('bin', 'obj'))
         project = copy / 'tests/BotCore.Tests'
-        for name, before, after, check in [('BotSim.cs', '', '', None)] + MUTANTS:
+        if any(m[3] not in KNOWN for m in MUTANTS):
+            KNOWN.update(learn(project))
+        played = 0
+        for name, before, after, check in MUTANTS:
+            if time.time() - start > 60 * float(os.environ.get('MINUTES', 'inf')):
+                break
+            played += 1
             target = copy / C / name
             code = target.read_text()
-            if before and before not in code:
+            if before not in code:
                 print(f'MISSING {name}: {before}', flush=True); survivors += 1; continue
-            target.write_text(code.replace(before, after) if before else code)
-            run = subprocess.run([*DOTNET, 'run', '--project', str(project), '-c', 'Release', *(['--', CHECKS] if CHECKS else [])], capture_output=True, text=True)
+            target.write_text(code.replace(before, after))
+            run = play(project, 'only', *KNOWN[check])
             target.write_text(code)
             fails = [l for l in run.stdout.splitlines() if l.startswith('FAIL ')]
-            if 'checks passed' not in run.stdout and run.returncode == 75:
-                raise SystemExit('not run: the machine refused (75), nothing proved')
-            if check is None:
-                print(f'unchanged: exit {run.returncode}', flush=True)
-                if run.returncode:
-                    raise SystemExit(run.stdout[-1500:] + run.stderr[-500:])
-                continue
             caught = 'checks passed' in run.stdout and any(check in l for l in fails)
             survivors += not caught
             print(f'{"caught" if caught else "SURVIVED"} {name}: {after.strip() or "(removed) " + before[:60]}  [{len(fails)} failed]', flush=True)
-    print(f'{len(MUTANTS) - survivors}/{len(MUTANTS)} caught')
-    raise SystemExit(1 if survivors else 0)
+    print(f'{played - survivors}/{played} caught' + (f', {len(MUTANTS) - played} not played' if played < len(MUTANTS) else ''))
+    raise SystemExit(1 if survivors else 4 if played < len(MUTANTS) else 0)
 
 
 if __name__ == '__main__':

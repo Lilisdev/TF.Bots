@@ -71,6 +71,15 @@ static partial class AnyMap
 
     internal static List<TfBot.TfBotFile> Shipped() => Draws.Shipped();
 
+    /// <summary>A shipped search bot as the mod registers it.</summary>
+    internal static BotSearchSetup Setup(TfBot.TfBotFile bot)
+    {
+        var net = bot.Brain.ValueNet;
+        return BotSearchSetup.From(new TF.Bots.SearchBotSpec {
+            Params = bot.Brain.Params, ValueNet = net != null ? bot.FileBytes[net.File] : null, ValueWeight = net?.Weight ?? 0f, ValueScale = net?.Scale ?? 1f, ValueTopK = net?.TopK ?? 0,
+            ValueIncremental = net?.Incremental ?? false, Walls = bot.Brain.Models?.Walls, Blasts = bot.Brain.Models?.Blasts, Specials = bot.Brain.Models?.Specials });
+    }
+
     /// <summary>Per shape, the first thing wrong (empty: nothing).</summary>
     internal static List<string> Run(int each, int seed)
     {

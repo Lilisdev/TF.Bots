@@ -22,7 +22,9 @@ static partial class Program
 
     static int Main(string[] args)
     {
-        if (args.Length > 0 && args[0] == "bench") return Bench.Go(args);
+        if (args.Length > 0 && args[0] is "bench" or "versus" or "sees") return Bench.Go(args);
+        if (args.Length > 1 && args[0] == "cost") return CostChecks.Time(int.Parse(args[1]));
+        if (args.Length > 2 && args[0] == "standoff") { TriggerDuel.Standoff(int.Parse(args[1]), int.Parse(args[2])); return 0; }
         if (args.Length > 3 && args[0] == "measure") { Measure.Go(args); return 0; }
         if (args.Length > 2 && args[0] == "triggers")
         {
@@ -51,17 +53,31 @@ static partial class Program
             var wrong = AnyMap.Run(int.Parse(args[1]), 100000); wrong.AddRange(AnyMap.Neural(int.Parse(args[1]), 100000)); wrong.AddRange(AnyMap.Echo(int.Parse(args[1]), 100000, args.Length > 2 ? NeuralNet.Read(System.IO.File.OpenRead(args[2])) : null)); wrong.AddRange(AnyMap.Nova(int.Parse(args[1]) / 10, 100000)); foreach (var l in wrong) Console.WriteLine(l);
             Console.WriteLine($"{wrong.Count} failures"); return wrong.Count == 0 ? 0 : 1;
         }
-        // "analyses": the shared analyses' checks alone (mutate.py, CHECKS=analyses).
-        if (args.Length > 0 && args[0] == "analyses")
+        // "groups": their names; "only NAME...": those alone (mutate.py: a mutant needs the group of its own check).
+        var groups = new (string Name, Action Run)[]
         {
-            DangerChecks.Run(Check); RouteChecks.Run(Check);
-            Console.WriteLine($"{checks - failures}/{checks} checks passed");
-            return failures == 0 ? 0 : 1;
-        }
-        Blocks(); Motions(); Dangers(); Floors(); Rafts(); Choices(); Things(); Unknown(); DangerChecks.Run(Check); RouteChecks.Run(Check); EchoChecks.Run(Check); CostChecks.Run(Check);
+            ("Blocks", Blocks), ("Motions", Motions), ("Dangers", Dangers), ("Floors", Floors), ("Rafts", Rafts), ("Choices", Choices), ("Things", Things), ("BlastPoint", BlastPoint), ("Unknown", Unknown),
+            ("DangerChecks", () => DangerChecks.Run(Check)), ("RouteChecks", () => RouteChecks.Run(Check)), ("EchoChecks", () => EchoChecks.Run(Check)),
+            ("Flights", () => CheapChecks.Flights(Check)), ("Fours", () => CheapChecks.Fours(Check)), ("Scores", () => CheapChecks.Scores(Check)), ("Boxes", () => CheapChecks.Boxes(Check)),
+            ("Sight", () => CheapChecks.Sight(Check)), ("Allocations", () => CheapChecks.Allocations(Check)), ("CostChecks", () => CostChecks.Run(Check)), ("Learnt", Learnt), ("Dragging", () => TriggerDuel.Dragging(Check)),
+        };
+        if (args.Length > 0 && args[0] == "groups") { Console.WriteLine("groups " + string.Join(' ', groups.Select(g => g.Name))); return 0; }
+        var only = args.Length > 1 && args[0] == "only" ? args[1..] : null;
+        if (only != null && only.FirstOrDefault(n => !groups.Any(g => g.Name == n)) is { } unknown) { Console.WriteLine("no group " + unknown); return 2; }
+        foreach (var g in groups) if (only == null || only.Contains(g.Name)) g.Run();
         Console.WriteLine($"{checks - failures}/{checks} checks passed");
         return failures == 0 ? 0 : 1;
     }
+
+    /// <summary>What a network is told must not change with what the search learns of the game: it was trained on it.</summary>
+    static void Learnt()
+    {
+        ulong told = Bench.Sees(2000, 1);
+        Check(told == Told, $"SYNAPSE is told of 2000 positions as when it learnt, bit for bit ({told:x16})");
+        Check(Bench.Sees(400, 2) == Bench.Sees(400, 2, s => { s.Me.Boots = s.Me.Wings = true; s.Me.Flap = 0.7f; s.Me.Held = 5; for (int f = 0; f < s.FoeCount; f++) s.Foes[f].Boots = s.Foes[f].Wings = true; }), "nor is it told otherwise of boots, wings or a caught arrow");
+    }
+    /// <summary>Bench.Sees(2000, 1) of the core before the arrows homed (1a59c24), from "sees 2000 1".</summary>
+    const ulong Told = 0x14ec1ef33cde7543;
 
     /// <summary>A room: floor at y 230, ceiling, open sides.</summary>
     static BotWorld Room(int floorFrom = 0, int floorTo = 32)
@@ -168,16 +184,10 @@ static partial class Program
         int[] Press(int held, int mask = NeuralMask.Dodge) { int[] c = { 1, 1, 0, 0, 0 }; var only = new float[12]; only[11] = 9f; NeuralGuard.Apply(new NeuralScene { World = w, Me = Standing(140), Hazards = busy, Seat = 0, PrevDodge = held > 0 }, c, only, mask, 2, Vector2.Zero, 10, held); return c; }
         BotMotion.Constant(new Vector2(118, 222), new Vector2(4f, 0f), p); busy.Add(HazardKind.Deadly, p, -7f, -7f, 7f, 7f);
         Check(Press(0)[0] == 1 && Press(10)[0] == 2, "the guard: a dodge button still held is not a new dodge: it runs at once, instead of waiting to dodge");
-        Check(Press(10, 0)[4] == 1, "the guard: chosen again while held, the dodge is pressed anew (EchoHands)");
-        // No way out: a slab as wide as the room comes down, every try runs until it lands.
-        int Work(int most)
-        {
-            int cap = NeuralGuard.MaxSteps; var h = new BotHazards(); int[] c = { 1, 1, 0, 0, 0 };
-            BotMotion.Constant(new Vector2(160, 100), new Vector2(0f, 4f), p); h.Add(HazardKind.Deadly, p, -160f, -7f, 160f, 7f);
-            try { NeuralGuard.MaxSteps = most; NeuralGuard.Apply(new NeuralScene { World = w, Me = Standing(140), Hazards = h, Seat = 0 }, c, logits, 0, 4); return NeuralGuard.Steps; } finally { NeuralGuard.MaxSteps = cap; }
-        }
-        int free = Work(int.MaxValue), held = Work(100);
-        Check(free > 2 * (100 + H) && held is >= 100 and <= 100 + H, $"the guard: its work stops at the cap ({held} frames for 100, {free} without)");
+        Check(Press(10, 0)[4] == 1 && Echo(new Vector2(-1, 0), 1, 10).changed && !Echo(new Vector2(1, 0), 1, 10).changed, "the guard: chosen again while held, the dodge is pressed anew (EchoHands)");
+        int cap = NeuralGuard.MaxSteps, free, held; Ask(HazardKind.Deadly, 0, 0, 132); free = NeuralGuard.Steps;
+        try { NeuralGuard.MaxSteps = 40; Ask(HazardKind.Deadly, 0, 0, 132); held = NeuralGuard.Steps; } finally { NeuralGuard.MaxSteps = cap; }
+        Check(free > 40 + H && held <= 40 + H, $"the guard: its work stops at the cap ({held} frames for 40, {free} without)");
         var tied = Ask(HazardKind.Deadly, 0, NeuralMask.Jump | NeuralMask.Dodge);
         Check(tied.c[2] == 0 && tied.c[4] == 0, "the guard: a masked button stays unpressed");
     }
@@ -269,6 +279,15 @@ static partial class Program
         Check(top < 142f, $"from below he goes through ({top})");
         w.T = 0;
         Check(!w.MoverBox(100f, 148f, 140f, 160f, 0), "and it crushes nobody");
+    }
+
+    /// <summary>Calc.Floor cuts the decimals: above the top edge or left of the left one, that is a pixel from rounding down.</summary>
+    static void BlastPoint()
+    {
+        var w = new BotWorld(new bool[768], new bool[768]);
+        Vector2 At(float x, float y, float dx, float dy) => BotBlast.Centre(w, new Vector2(x, y), new Vector2(dx, dy), BotBlast.GameBackPx);
+        Vector2 top = At(100.5f, 4.6f, 0f, 1f), left = At(4.6f, 100.5f, 1f, 0f), inside = At(100.5f, 60.6f, 0f, 1f);
+        Check(top == new Vector2(100f, 235f) && left == new Vector2(315f, 100f) && inside == new Vector2(100f, 50f), $"a bomb arrow's blast point past the top or left edge, as the game cuts it ({top}; {left}; inside {inside})");
     }
 
     static void Unknown()

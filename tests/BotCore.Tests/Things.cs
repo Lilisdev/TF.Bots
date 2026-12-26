@@ -48,7 +48,8 @@ static partial class Program
         for (int k = 0; k < 3600; k++) if (BotFrames.Over(ref late, 1f + 1f / 120f)) whole++;
         for (int k = 0; k < 120; k++) if (BotFrames.Over(ref late, 0.5f)) { half++; most = Math.Max(most, ++row); } else row = 0;
         Check(whole == 3600 && half == 60 && most == 1, $"steps: nothing piles up on a slow machine ({whole} plans in 3600 steps, then {half} in 120 half steps, {most} in a row)");
-        Check(Plans(0.985f, 600, out int apart) == 600 && apart == 1 && BotFrames.Playable(1.0083f) && !BotFrames.Playable(1.2f), "steps: one a little short of a frame is a frame");
+        Check(Plans(0.985f, 600, out int apart) == 600 && apart == 1 && BotFrames.Playable(1.0083f) && !BotFrames.Playable(1.2f)
+            && Plans(0.4925f, 1200, out int two) == 600 && two == 2, "steps: one a little short of a frame is a frame, and so are two halves");
     }
 
     static void Loot()
@@ -127,10 +128,31 @@ static partial class Program
         Check(Is(Flight(open, ArrowKind.Normal, new Vector2(100, 150), 3)[2].Y, 100f) && Is(Flight(open, ArrowKind.Normal, new Vector2(140, 120), 2)[1].Y, 100f) && Flight(open, ArrowKind.Normal, new Vector2(120, 120), 3, 0f)[2].Y < 101.5f, "arrows: not toward one more than 40 degrees off or 70 px away, nor once it falls");
         Check(Is(Flight(Wall(9, 10, 1, 2), ArrowKind.Normal, new Vector2(120, 125), 5)[4].Y, 100f), "arrows: nor toward one behind a wall");
         Check(Is(Flight(Wall(8, 11, 6, 1, true), ArrowKind.Normal, new Vector2(120, 125), 5)[4].Y, 100f), "arrows: nor one below a jump-through");
+        // A jump-through stops what comes down on it, whatever the kind; not what goes up.
+        var shelf = Wall(4, 13, 24, 1, true); var far = new Vector2(300, 20);
+        string ends = "";
+        bool Lands(ArrowKind kind, Vector2 v, float counter, bool lands)
+        {
+            var path = new System.Collections.Generic.List<Vector2>(); BotSpecials.Predict(shelf, kind, new Vector2(100, lands ? 100 : 160), v, counter, 0, 0, 0, 0, new[] { far }, lands ? 24 : 14, path);
+            if (lands) ends += $" {kind} {path.Count} frames, y {path[^1].Y:0}";
+            return lands ? path.Count < 24 && path[^1].Y is > 120f and < 130f : path.Count == 14 && path[^1].Y < 125f;
+        }
+        Check(Lands(ArrowKind.Normal, new Vector2(3, 0), 0f, true) && Lands(ArrowKind.Normal, new Vector2(1, 4), 25f, true) && Lands(ArrowKind.Bolt, new Vector2(1, 4), 25f, true) && Lands(ArrowKind.Feather, new Vector2(1, 6), 25f, true), $"arrows: stopped by a jump-through on the way down ({ends})");
+        Check(Lands(ArrowKind.Normal, new Vector2(1, -4), 25f, false) && Lands(ArrowKind.Bolt, new Vector2(1, -4), 25f, false), "arrows: through a jump-through on the way up");
+        System.Collections.Generic.List<Vector2> Ray(BotWorld w, Vector2 at, Vector2 v) { var path = new System.Collections.Generic.List<Vector2>(); BotSpecials.Predict(w, ArrowKind.Laser, at, v, 25f, 0, 0, 0, 0, new[] { far }, 10, path); return path; }
+        var ray = Ray(Wall(10, 0, 1, 24), new Vector2(60, 100), new Vector2(5, 0)); var back = Ray(Wall(0, 0, 1, 24), new Vector2(33, 100), new Vector2(-5, 0)); var down = Ray(shelf, new Vector2(100, 112), new Vector2(0, 5));
+        Check(Is(ray[7].X, 99f) && Is(ray[8].X, 94f) && Is(back[4].X, 11f) && Is(back[5].X, 16f), $"arrows: a laser goes up to the wall, then bounces ({ray[7].X:0}, {ray[8].X:0}; {back[4].X:0}, {back[5].X:0})");
+        Check(Is(down[3].Y, 129f) && Is(down[4].Y, 124f), $"arrows: a laser bounces on a jump-through ({down[3].Y:0}, {down[4].Y:0})");
+        // In sight by cells: a wall's cell on the line hides, also across the border; the corner of a wall the rounded line passes by does not.
+        Check(open.TilesClear(new Vector2(60, 100), new Vector2(50, 30)) && !Wall(8, 0, 1, 24).TilesClear(new Vector2(60, 100), new Vector2(50, 30)) && !Wall(0, 0, 32, 1).TilesClear(new Vector2(100, 230), new Vector2(5, 40)) && !Wall(0, 23, 32, 1).TilesClear(new Vector2(100, 15), new Vector2(5, -40)), "arrows: a wall hides an archer, across the border too");
+        // From (61, 109) 40 across and 12 down: rows 10, 10, 11 of columns 6 to 8; the straight line is in row 11 all along column 7.
+        Check(Wall(7, 11, 1, 1).TilesClear(new Vector2(61, 109), new Vector2(40, 12)) && !Wall(8, 11, 1, 1).TilesClear(new Vector2(61, 109), new Vector2(40, 12)), "arrows: sight is rounded to cells");
         // A bolt turns at right angles toward an archer straight above, not in its first 6 frames.
         var bolt = Flight(open, ArrowKind.Bolt, new Vector2(90, 20), 12, 25f, BotSpecials.BoltFirstTurn);
         Check(Is(bolt[5].Y, 100f) && bolt[11].Y < 85f, $"arrows: a bolt turns sharply, 6 frames after it is shot at the soonest (y {bolt[5].Y:0}, then {bolt[11].Y:0})");
         Check(Is(Flight(Wall(6, 6, 8, 1), ArrowKind.Bolt, new Vector2(90, 20), 5)[^1].Y, 100f), "arrows: nor toward one it does not see");
+        // The way up from (84, 100) to (89, 20) passes 2 px beside a wall whose left side is at 90: in sight, too narrow for the bolt.
+        Check(Flight(open, ArrowKind.Bolt, new Vector2(89, 20), 10, 25f, BotSpecials.BoltFirstTurn)[^1].Y < 95f && Is(Flight(Wall(9, 3, 1, 2), ArrowKind.Bolt, new Vector2(89, 20), 10, 25f, BotSpecials.BoltFirstTurn)[^1].Y, 100f), "arrows: nor through a gap too narrow for it");
         // A drill arrow through a wall 10 px thick, and through 20.
         int Out(int thick) { var p = Flight(Wall(10, 0, thick, 24), ArrowKind.Drill, new Vector2(60, 200), 60); return p.FindIndex(q => q.X > 100f + thick * 10f + 3f) - p.FindIndex(q => q.X > 98f); }
         Check(Out(1) is >= 8 and <= 12 && Out(2) is >= 13 and <= 18, $"arrows: a drill goes slowly through a wall ({Out(1)} frames for 10 px, {Out(2)} for 20)");

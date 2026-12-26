@@ -27,6 +27,24 @@ frames promised, 2 otherwise): `mod/Core/BotBrain.Ahead.cs`.
 - A new threat is planned for once the promised frames are over: that is the price of planning ahead.
 - **What depends on the time taken is never computed again.** To play a match again, play the buttons recorded.
 
+Strength, in a simulator and not in the game (26/12/2026, 200 pairs a line, 95 % intervals), against the same bot as shipped, never late itself:
+
+| Frames promised | Plans late | Score |
+|---|---|---|
+| 0 | 5 % | 48.8 % +- 4.9 |
+| 1 | 5 % | 48.2 % +- 5.1 |
+| 2 | 5 % | 42.2 % +- 5.0 |
+| 0 | 100 % | 18.5 % +- 3.9 |
+| 1 | 40 % | 35.2 % +- 4.5 |
+| 2 | 10 % | 35.2 % +- 4.9 |
+
+The delays were made up, none comes from a phone. This is what promising and being late cost, not whether it beats a game that waits on a slow device:
+that was not measured.
+
+In the game (26/12/2026), ORACLE promising 2 frames against ORACLE, 80 pairs, no plan late: 48 won, 40 drawn, 72 lost, **42.5 %** (95 % interval
+35.9 to 49.5). By the rule written before (refused when the interval's top is under 50 % and its bottom under 45 %), 2 frames are refused, for slow
+devices too. It stays off. Promising 1 frame was not tried in the game.
+
 Not written: `tfbot_observe`, `tfbot_think` and `tfbot_plan` for code bots; a plan refined while it is played; a brain that chooses its thinking
 time; the plans recorded with a match; the network, NOVA and co-op bots.
 Without a second thread the game still waits for each plan, as before.

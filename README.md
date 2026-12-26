@@ -28,6 +28,6 @@ Playing online is out of scope.
 
 ## Credits
 
-NOVA is the work of **ebe1kenobi**: [tf-mod-fortrise-ai-nova](https://github.com/ebe1kenobi/tf-mod-fortrise-ai-nova), ported from commit `03a3847`. It was published without a licence, so the MIT licence below does not cover it: `mod/Core/Nova.cs`, `mod/Core/NovaBot.Game.cs` and `mod/bots/nova.tfbot`.
+NOVA is the work of **ebe1kenobi**: [tf-mod-fortrise-ai-nova](https://github.com/ebe1kenobi/tf-mod-fortrise-ai-nova), ported from commit `03a3847`. It was published without a licence, so the MIT licence below does not cover it: `mod/Core/Nova.cs`, `mod/Core/NovaBot.Game.cs`, `mod/bots/nova.tfbot` and the test copy `tests/TfBotWasm.Tests/nova/`.
 
 Licence: MIT ([LICENSE](LICENSE)), except NOVA (see Credits). No TowerFall code or asset is in this repository.

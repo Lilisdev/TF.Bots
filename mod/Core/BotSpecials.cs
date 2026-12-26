@@ -58,9 +58,9 @@ internal static class BotSpecials
             {
                 Seek(w, pos, ref speed, targets, HomeRadius, HomeCone, LaserTurn, 5f);
                 var nx = new Vector2(BotWorld.WrapX(pos.X + speed.X), pos.Y);
-                if (Solid(w, nx)) { speed.X = -speed.X; if (++bounces >= LaserBounces) return false; nx = pos; }
+                if (Solid(w, nx)) { nx = UpTo(w, pos, speed.X, true); speed.X = -speed.X; if (++bounces >= LaserBounces) return false; }
                 var ny = new Vector2(nx.X, BotWorld.WrapY(nx.Y + speed.Y));
-                if (Solid(w, ny)) { speed.Y = -speed.Y; if (++bounces >= LaserBounces) return false; ny = nx; }
+                if (Solid(w, ny) || speed.Y > 0f && w.ThruUnder(nx.X, nx.Y, speed.Y)) { ny = UpTo(w, nx, speed.Y, false); speed.Y = -speed.Y; if (++bounces >= LaserBounces) return false; }
                 pos = ny;
                 return true;
             }
@@ -148,10 +148,25 @@ internal static class BotSpecials
         return flew;
     }
 
+    /// <summary>As far as an arrow gets along one axis before what stops it, pixel by pixel (Actor.MoveH, MoveV): a laser bounces from there.</summary>
+    static Vector2 UpTo(BotWorld w, Vector2 pos, float move, bool across)
+    {
+        float one = Math.Sign(move);
+        for (int k = (int)Math.Abs(move); k > 0; k--)
+        {
+            var next = across ? new Vector2(BotWorld.WrapX(pos.X + one), pos.Y) : new Vector2(pos.X, BotWorld.WrapY(pos.Y + one));
+            // Its box is 2 x 2 px: on the left and above it reaches a pixel further than its point.
+            float edge = one < 0f ? 1f : 0f;
+            if (w.SolidAt(across ? BotWorld.WrapX(next.X - edge) : next.X, across ? next.Y : BotWorld.WrapY(next.Y - edge)) || !across && one > 0f && w.ThruUnder(pos.X, pos.Y, 1f)) break;
+            pos = next;
+        }
+        return pos;
+    }
+
     static bool StraightStep(BotWorld w, ref Vector2 pos, Vector2 v)
     {
         var next = new Vector2(BotWorld.WrapX(pos.X + v.X), BotWorld.WrapY(pos.Y + v.Y));
-        if (Solid(w, next)) return false;
+        if (Solid(w, next) || v.Y > 0f && w.ThruUnder(next.X, pos.Y, v.Y)) return false;
         pos = next;
         return true;
     }
@@ -168,17 +183,11 @@ internal static class BotSpecials
         return false;
     }
 
-    /// <summary>No solid on the way to a target <paramref name="d"/> away, sampled every 5 px (nor a jump-through when it is below).</summary>
-    static bool Sees(BotWorld w, Vector2 from, Vector2 d, float dist)
+    /// <summary>What homes sees its target by cells (BotWorld.TilesClear); across a corner, both borders at once, it sees nobody.</summary>
+    static bool Finds(BotWorld w, Vector2 from, Vector2 to, Vector2 d, float dist)
     {
-        int n = Math.Max(1, (int)(dist / 5f));
-        for (int i = 1; i <= n; i++)
-        {
-            float x = BotWorld.WrapX(from.X + d.X * i / n), y = BotWorld.WrapY(from.Y + d.Y * i / n);
-            if (i < n && w.SolidAt(x, y)) return false;
-            if (d.Y > 0f && w.ThruCrossed(x, x + 1f, y - d.Y / n, y, out _)) return false;
-        }
-        return true;
+        if (Math.Abs(to.X - from.X) > BotWorld.Width / 2f && Math.Abs(to.Y - from.Y) > BotWorld.Height / 2f) return false;
+        return w.TilesClear(from, d) && w.OthersClear(from, d, Math.Max(1, (int)(dist / 5f)));
     }
 
     /// <summary>Turns <paramref name="speed"/> toward the target nearest to its heading (Arrow.FindSeekTarget) among those it sees
@@ -203,13 +212,26 @@ internal static class BotSpecials
                 u = speed / len; any = true;
             }
             float c = (u.X * d.X + u.Y * d.Y) / dist;
-            if (c < cosCone || (best < float.MaxValue && c <= bestCos) || (!through && !Sees(w, pos, d, dist))) continue;
+            if (c < cosCone || (best < float.MaxValue && c <= bestCos) || (!through && !Finds(w, pos, t, d, dist))) continue;
             best = dist; bestCos = c; bestCross = u.X * d.Y - u.Y * d.X; bestD = d;
         }
         if (best == float.MaxValue) return false;
         if (bestCos >= turn.Cos) { speed = bestD * (sp / best); return true; }
         float s = bestCross >= 0f ? turn.Sin : -turn.Sin, co = turn.Cos;
         speed = new Vector2(u.X * co - u.Y * s, u.X * s + u.Y * co) * sp;
+        return true;
+    }
+
+    /// <summary>Room for a bolt that turns sharply: a box of 6 px every 3 px of the way meets no solid, but for its two ends
+    /// (BoltArrow.SightCheckTarget).</summary>
+    static bool Fits(BotWorld w, Vector2 from, Vector2 d, float dist)
+    {
+        var step = d * (3f / dist);
+        for (int i = 2, last = (int)(dist / 3f) - 1; i < last; i++)
+        {
+            float x = BotWorld.WrapX(from.X + step.X * i), y = BotWorld.WrapY(from.Y + step.Y * i);
+            if (w.SolidBox(x - 3f, y - 3f, x + 3f, y + 3f)) return false;
+        }
         return true;
     }
 
@@ -224,7 +246,7 @@ internal static class BotSpecials
         {
             var d = Rel(pos, t);
             float dist = d.Length();
-            if (dist > BoltRadius || dist < 10f || (u.X * d.X + u.Y * d.Y) / dist < SnapCone || !Sees(w, pos, d, dist)) continue;
+            if (dist > BoltRadius || dist < 10f || (u.X * d.X + u.Y * d.Y) / dist < SnapCone || !Finds(w, pos, t, d, dist) || !Fits(w, pos, d, dist)) continue;
             speed = d * (sp / dist);
             return true;
         }
