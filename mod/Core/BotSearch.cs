@@ -243,6 +243,9 @@ internal sealed partial class BotSearch
     /// <summary>Steps kept for an arrow and a frame, by where the archer is.</summary>
     const int FlownWays = 4;
     readonly Flown[] flown = new Flown[MaxArrows * H * FlownWays];
+    /// <summary>The same for the shots that home (<see cref="Track"/>): by frame, then by where the shot and the archer are.</summary>
+    const int ShotWays = 32;
+    readonly Flown[] shotFlown = new Flown[H * ShotWays];
     internal struct Flight { public Vector2 Pos, Speed; public float Counter; public int TurnCd, Bounces, Drill; }
     /// <summary>Arrow k after t frames without the archer <see cref="sharedFor"/>: k * (H + 1) + t; it sticks in its frame sharedEnd[k].</summary>
     readonly Flight[] shared = new Flight[MaxArrows * (H + 1)];
@@ -1131,7 +1134,17 @@ internal sealed partial class BotSearch
                 own = way[flew];
             }
             world.T = first + flew;
-            if (!Fly(kind, ref own, flew + 1, track.Slice(flew, 1))) break;
+            var self = track[flew];
+            int mix = ((BitConverter.SingleToInt32Bits(self.X) * 31 + BitConverter.SingleToInt32Bits(self.Y)) * 31 + BitConverter.SingleToInt32Bits(own.Pos.X)) * 31 + BitConverter.SingleToInt32Bits(own.Pos.Y);
+            ref var kept = ref shotFlown[(first + flew) * ShotWays + (mix * -1640531527 >>> 16) % ShotWays];
+            long wanted = (long)planStamp << 16 | (long)(flew + 1) << 8 | (long)kind;
+            if (kept.For != wanted || !Same(kept.Self, self) || !Same(kept.From, own))
+            {
+                kept.For = wanted; kept.Self = self; kept.From = kept.To = own;
+                kept.Flies = Fly(kind, ref kept.To, flew + 1, track.Slice(flew, 1));
+            }
+            own = kept.To;
+            if (!kept.Flies) break;
             into[flew] = own.Pos;
             if (common) common = shooter.WayEnd != flew && Same(own, way[flew + 1]);
         }
