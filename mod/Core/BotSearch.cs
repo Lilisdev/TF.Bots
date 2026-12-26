@@ -1249,7 +1249,7 @@ internal sealed partial class BotSearch
         uint selfBit = isMe ? 1u : 2u << foe;
         // An archer encased at the start: its arrows wait for it (StepSeeking is not called), a time of their own.
         uint seekShared = SharesFlights && (isMe ? meFrozen : foeFrozen[foe]) <= 0 ? seekLive : 0u;
-        if (seekShared != 0 && sharedFor != selfBit) ShareFlights(selfBit);
+        if (seekShared != 0 && sharedFor != selfBit) ShareFlights(selfBit, seekLive);
         for (uint sm = seekLive & ~seekShared; sm != 0; sm &= sm - 1)
         {
             int k = System.Numerics.BitOperations.TrailingZeroCount(sm);
@@ -1667,14 +1667,14 @@ internal sealed partial class BotSearch
     static bool Same(float a, float b) => BitConverter.SingleToInt32Bits(a) == BitConverter.SingleToInt32Bits(b);
     static bool Same(Vector2 a, Vector2 b) => Same(a.X, b.X) && Same(a.Y, b.Y);
 
-    /// <summary>The shared flights start again, for the runs of the archer <paramref name="selfBit"/>.</summary>
-    void ShareFlights(uint selfBit)
+    /// <summary>The shared flights start again, for the runs of the archer <paramref name="selfBit"/>: of the arrows <paramref name="hurting"/> it alone.</summary>
+    void ShareFlights(uint selfBit, uint hurting)
     {
         sharedFor = selfBit;
         Array.Clear(sharedLive); Array.Clear(sharedTurns);
         // The blocks where Simulate has them when it steps these arrows.
         int keep = world.T, moved = world.HasMovers ? 1 : 0;
-        for (uint m = seekingArrows; m != 0; m &= m - 1)
+        for (uint m = hurting; m != 0; m &= m - 1)
         {
             int k = System.Numerics.BitOperations.TrailingZeroCount(m);
             shared[k * (H + 1)] = seek0[k];
