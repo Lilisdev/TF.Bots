@@ -45,7 +45,7 @@ public sealed class BotSettings : ModuleSettings
                 pick => { ReactionMs = BotOptions.Reactions[pick.Item2]; BotSeats.Apply(); }, "HOW LATE BOTS SEE WHAT YOU DO");
         }
         settings.CreateOnOff("Bots learn", Learn, on => { Learn = on; TfBotsMod.Instance?.Scan(true); }, "BOTS MADE TO LEARN IMPROVE FROM YOUR MATCHES");
-        settings.CreateHeader("Server");
+        settings.CreateHeader("SERVER"); // the font has no small letters, and a header is drawn as written
         // Without a server the choice is shown, and says why it does nothing.
         string none = Online.Server == null ? "THERE IS NO SERVER YET" : "";
         settings.CreateOnOff("Send my matches", SendMatches == true, Online.Choose, none != "" ? none : "MOVES AND RESULTS ONLY: NO NAME, NO ACCOUNT");

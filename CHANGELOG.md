@@ -11,6 +11,7 @@
 - The bots that search (ORACLE, WARDEN, BERSERK, SLEDGE, SWIRL, SHIMMER) foresee the level's dangers, every moving block and the floors: [docs/decor.md](docs/decor.md).
 - SYNAPSE no longer makes a move that surely ends on one of the level's dangers, when another one lives. In the game, in a level full of them: 5.1 deaths a minute instead of 14.4 (41 rounds each). It still dies in most of those rounds.
 - The co-op bot thinks on another core and gets ready while the archers cannot move; it makes the same plans. Whether the game's longest updates are shorter is not settled: 6 to 13 ms instead of 58 to 122 in five short matches each on a desktop, but 68 and 85 ms in two longer ones ([docs/speed.md](docs/speed.md)). Not measured on a phone.
+- Options: the title SERVER can be read (the game's font has no small letters).
 - Options: MAY BE SLOW ON THIS DEVICE, in orange, beside a bot that thinks too long for the device, timed there ([docs/speed.md](docs/speed.md)). It can still be chosen.
 - Every bot sets off its own trigger arrows when an enemy is in the blast and neither it nor a teammate is. Not tried in the game yet.
 - Written, waiting for a server to be opened: sending local matches (asked once, no by default) and bot updates (signed, accepted by the player, the former version one option away).
