@@ -238,9 +238,12 @@ internal sealed partial class BotSearch
     /// from where it turns. Off: each run flies it whole (the checks compare the two: the same plans, bit for bit).</summary>
     internal bool SharesFlights = true;
     internal struct Flight { public Vector2 Pos, Speed; public float Counter; public int TurnCd, Bounces, Drill; }
-    /// <summary>Arrow k after t frames without the archer <see cref="sharedFor"/>: k * (H + 1) + t, known up to sharedTo[k]; it sticks in its frame sharedEnd[k].</summary>
+    /// <summary>Arrow k after t frames without the archer <see cref="sharedFor"/>: k * (H + 1) + t; it sticks in its frame sharedEnd[k].</summary>
     readonly Flight[] shared = new Flight[MaxArrows * (H + 1)];
-    readonly int[] sharedTo = new int[MaxArrows], sharedEnd = new int[MaxArrows];
+    readonly int[] sharedEnd = new int[MaxArrows];
+    /// <summary>The same by frame: where arrow k is after frame t (k * H + t), and as bits those that fly on after it, those this archer may turn in it.</summary>
+    readonly Vector2[] sharedAt = new Vector2[MaxArrows * H];
+    readonly uint[] sharedLive = new uint[H], sharedTurns = new uint[H];
     /// <summary>The archer the shared flights leave out (its bit in seekWho), 0: none flown yet.</summary>
     uint sharedFor;
     // A seeking shot flown against one reply (Interact's scratch).
@@ -1341,7 +1344,7 @@ internal sealed partial class BotSearch
                 for (int k = 0; live != 0; k++, live >>= 1)
                 {
                     if ((live & 1u) == 0) continue;
-                    ref readonly var ap = ref (seekingArrows & (1u << k)) != 0 ? ref seekCur[k].Pos : ref arrowPos[k * H + t];
+                    ref readonly var ap = ref (seekShared >> k & 1u) != 0 ? ref sharedAt[k * H + t] : ref (seekingArrows >> k & 1u) != 0 ? ref seekCur[k].Pos : ref arrowPos[k * H + t];
                     if (a.Dodging)
                     {
                         float cx = ap.X - ax, cy = ap.Y - ay;
@@ -1545,18 +1548,20 @@ internal sealed partial class BotSearch
     /// archer of this run turned yet, still on the way all runs share. Returns those still flying.</summary>
     uint StepSeeking(uint live, ref uint common, uint selfBit, Vector2 self, int t)
     {
-        for (uint m = live; m != 0; m &= m - 1)
+        pairFrames += System.Numerics.BitOperations.PopCount(live);
+        // On the shared way, and nothing this archer does turns them in this frame.
+        uint own = live & ~(common & ~sharedTurns[t]);
+        live &= ~common | sharedTurns[t] | sharedLive[t];
+        for (uint m = own; m != 0; m &= m - 1)
         {
             int k = System.Numerics.BitOperations.TrailingZeroCount(m);
-            pairFrames++;
             bool was = (common >> k & 1u) != 0;
             if (was)
             {
-                if (sharedTo[k] <= t && sharedEnd[k] > t) FlyShared(k, t);
                 ref readonly var now = ref shared[k * (H + 1) + t];
-                if ((seekWho[k] & selfBit) == 0 || !MayTurn(now, seekKind[k], self))
+                if (!MayTurn(now, seekKind[k], self))
                 {
-                    if (sharedEnd[k] == t) live &= ~(1u << k); else seekCur[k].Pos = shared[k * (H + 1) + t + 1].Pos;
+                    if (sharedEnd[k] == t) live &= ~(1u << k);
                     continue;
                 }
                 seekCur[k] = now;
@@ -1586,11 +1591,19 @@ internal sealed partial class BotSearch
     /// <summary>An archer at <paramref name="self"/> is near enough to turn this arrow: a little more than its reach, never less.</summary>
     static bool MayTurn(in Flight now, ArrowKind kind, Vector2 self)
     {
-        // Gravity has it: only a laser, a bolt, a feather and a drill in a wall still turn.
-        if (now.Counter <= 0f && kind is not (ArrowKind.Laser or ArrowKind.Bolt or ArrowKind.Feather) && now.Drill != 1) return false;
+        if (!Turns(now, kind)) return false;
         float reach = BotSpecials.SeekReach(kind), dx = BotWorld.Delta(self.X - now.Pos.X, BotWorld.Width), dy = BotWorld.Delta(self.Y - now.Pos.Y, BotWorld.Height);
-        return dx * dx + dy * dy <= reach * reach + 1f;
+        float far = dx * dx + dy * dy;
+        if (far > reach * reach + 1f) return false;
+        // Nor out of the angles it looks at, a little wider: 40 degrees ahead; for a bolt 30, or 24 either way of its sides.
+        float ahead = now.Speed.X * dx + now.Speed.Y * dy, all = far * (now.Speed.X * now.Speed.X + now.Speed.Y * now.Speed.Y);
+        if (kind != ArrowKind.Bolt) return ahead >= 0f && ahead * ahead >= 0.58f * all;
+        float aside = now.Speed.X * dy - now.Speed.Y * dx;
+        return (ahead >= 0f && ahead * ahead >= 0.74f * all) || (now.TurnCd <= 0 && aside * aside >= 0.82f * all);
     }
+
+    /// <summary>Until gravity has it; a laser, a bolt, a feather and a drill in a wall still turn then.</summary>
+    static bool Turns(in Flight now, ArrowKind kind) => now.Counter > 0f || kind is ArrowKind.Laser or ArrowKind.Bolt or ArrowKind.Feather || now.Drill == 1;
 
     static bool Same(in Flight a, in Flight b) =>
         Same(a.Pos, b.Pos) && Same(a.Speed, b.Speed) && Same(a.Counter, b.Counter) && a.TurnCd == b.TurnCd && a.Bounces == b.Bounces && a.Drill == b.Drill;
@@ -1601,12 +1614,25 @@ internal sealed partial class BotSearch
     void ShareFlights(uint selfBit)
     {
         sharedFor = selfBit;
+        Array.Clear(sharedLive); Array.Clear(sharedTurns);
+        // The blocks where Simulate has them when it steps these arrows.
+        int keep = world.T, moved = world.HasMovers ? 1 : 0;
         for (uint m = seekingArrows; m != 0; m &= m - 1)
         {
             int k = System.Numerics.BitOperations.TrailingZeroCount(m);
             shared[k * (H + 1)] = seek0[k];
-            sharedTo[k] = 0; sharedEnd[k] = H;
+            sharedEnd[k] = H;
+            for (int t = 0; t < H && sharedEnd[k] == H; t++)
+            {
+                world.T = t + moved;
+                FlyShared(k, t);
+                ref readonly var now = ref shared[k * (H + 1) + t];
+                if ((seekWho[k] & selfBit) != 0 && Turns(now, seekKind[k])) sharedTurns[t] |= 1u << k;
+                if (sharedEnd[k] == t) break;
+                sharedLive[t] |= 1u << k; sharedAt[k * H + t] = shared[k * (H + 1) + t + 1].Pos;
+            }
         }
+        world.T = keep;
     }
 
     /// <summary>Arrow <paramref name="k"/>'s frame <paramref name="t"/> on its shared way, the frame before it being known: the
@@ -1616,8 +1642,7 @@ internal sealed partial class BotSearch
         ref var next = ref shared[k * (H + 1) + t + 1];
         next = shared[k * (H + 1) + t];
         int n = SeekTargets(seekWho[k] & ~sharedFor, 0u, default);
-        if (Fly(seekKind[k], ref next, seekAge0[k] + t + 1, seekTargets.AsSpan(0, n))) sharedTo[k] = t + 1;
-        else sharedEnd[k] = t;
+        if (!Fly(seekKind[k], ref next, seekAge0[k] + t + 1, seekTargets.AsSpan(0, n))) sharedEnd[k] = t;
     }
 
     /// <summary>The blasts that catch a run's archer (ModelsBlasts): the lit bombs' (AddBlast) and
