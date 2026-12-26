@@ -158,7 +158,7 @@ static class DeathPatch { static void Prefix(Player __instance, DeathCause __0, 
 static class FixedPatch
 {
     static IEnumerable<MethodBase> TargetMethods() =>
-        AccessTools.GetDeclaredConstructors(typeof(TreasureSpawner)).Concat(AccessTools.GetDeclaredConstructors(typeof(Spikeball))).Where(Draws)
+        AccessTools.GetDeclaredConstructors(typeof(TreasureSpawner)).Concat(AccessTools.GetDeclaredConstructors(typeof(Spikeball))).Where(Draws).Cast<MethodBase>()
             .Append(AccessTools.Method(typeof(RoundLogic), "SpawnPlayersFFA"));
     static readonly ConstructorInfo clock = AccessTools.Constructor(typeof(Random), Type.EmptyTypes);
     static bool Draws(MethodBase m) => PatchProcessor.GetOriginalInstructions(m).Any(i => i.Is(OpCodes.Newobj, clock));
