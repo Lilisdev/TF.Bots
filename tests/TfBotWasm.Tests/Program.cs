@@ -90,13 +90,14 @@ Refused("the match's place outside its memory", () => Load(Brain(alloc: "(global
 Refused("the view's place outside its memory", () => Load(Brain(alloc: "(global.set $top (i32.add (global.get $top) (i32.const 1))) (select (i32.const 2048) (i32.const -16) (i32.eq (global.get $top) (i32.const 1025)))")), "outside the memory");
 Refused("it never ends starting", () => Load(Brain(more: "(func $s (loop (br 0))) (start $s)"), new WasmLimits(InitWork: 100_000_000)), "OutOfFuel");
 
-Stopped("an endless loop", Brain("(loop (br 0)) (i32.const 1)"), "OutOfFuel");
+// Little work allowed: on a loaded machine the default 200 million steps once lasted longer than the 2 s limit, which stopped it first.
+Stopped("an endless loop", Brain("(loop (br 0)) (i32.const 1)"), "OutOfFuel", new WasmLimits(CallWork: 10_000_000));
 Stopped("an endless recursion", Brain("(call $r) (i32.const 1)", more: "(func $r (call $r) (call $r))"), "StackOverflow");
 Stopped("a read outside its memory", Brain("(i32.load (i32.const 9000000))"), "MemoryOutOfBounds");
 Stopped("giving up", Brain("unreachable"), "Unreachable");
 // Little counted work, much time: the clock stops it.
 Stopped("filling its memory over and over", Brain("(drop (memory.grow (i32.const 1000))) (loop (memory.fill (i32.const 65536) (i32.const 0) (i32.const 60000000)) (br 0)) (i32.const 1)"), "Interrupt", new WasmLimits(CallWork: long.MaxValue / 2, Slowest: 300));
-Stopped("reading its files over and over", Brain("(loop (drop (call $file_read (i32.const 600) (i32.const 7) (i32.const 65536) (i32.const 1048576))) (br 0)) (i32.const 1)", more: "(data (i32.const 600) \"big.bin\")", memory: "(memory (export \"memory\") 20)"), "OutOfFuel");
+Stopped("reading its files over and over", Brain("(loop (drop (call $file_read (i32.const 600) (i32.const 7) (i32.const 65536) (i32.const 1048576))) (br 0)) (i32.const 1)", more: "(data (i32.const 600) \"big.bin\")", memory: "(memory (export \"memory\") 20)"), "OutOfFuel", new WasmLimits(CallWork: 10_000_000));
 using (var b = Load(Brain("(if (i32.eq (memory.grow (i32.const 2000)) (i32.const -1)) (then (call $walk))) (i32.const 1)"), new WasmLimits(MemoryMiB: 64)))
 { See(b, 1, 0, 1); Check(b.Think(1, out _) && b.Over == null, "more memory is refused to it, and it can go on"); }
 
