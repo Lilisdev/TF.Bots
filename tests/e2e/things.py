@@ -133,6 +133,9 @@ def play(args, bot, label, extra, levels=()):
         run.settings(work, {'Kind': bot, 'Seat3': args.against or bot, 'Learn': False, 'SendMatches': False, 'LookForUpdates': False})
         text = run.run_game(args, work / 'game', work / 'launcher', work / 'game.log', args.limit, {'E2E_THINGS': str(args.rounds), 'E2E_HZ': str(args.hz), **extra}, silence=150)
         shutil.copy2(work / 'game.log', f'things-{label}.log')
+        for log in work.rglob('error_log.txt'):
+            shutil.copy2(log, f'things-{label}-error.log')
+            print('  the game wrote an error: ' + ' | '.join(l.strip() for l in log.read_text(errors='replace').splitlines() if l.strip())[:1500], flush=True)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     rounds = re.findall(r'\[things\] round (\d+) seat (\d) \((\w+)\) arrows (\w+): (\d+) frames, went (\d+) px over (\d+) cells, moved (\d+), shot (\d+), detonated (\d+), end (.*)', text)

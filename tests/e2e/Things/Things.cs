@@ -100,9 +100,11 @@ static class OwnLevelPatch
     {
         if (ThingsMod.Draw >= 0)
         {
-            var all = GameData.VersusTowers.Where(t => !t.Procedural).SelectMany(t => t.GetLevels(MainMenu.CurrentMatchSettings)).Distinct().Order(StringComparer.Ordinal).ToArray();
+            var all = GameData.VersusTowers.Where(t => !t.Procedural).SelectMany(t => t.GetLevels(MainMenu.CurrentMatchSettings), (t, l) => (Tower: t, Path: l)).DistinctBy(x => x.Path).OrderBy(x => x.Path, StringComparer.Ordinal).ToArray();
             new Random(20261226).Shuffle(all);
-            int n = ThingsMod.Draw + given++; string path = all[n % all.Length];
+            int n = ThingsMod.Draw + given++; var (tower, path) = all[n % all.Length];
+            // The level's own tower: its theme, its background and its treasures.
+            MainMenu.CurrentMatchSettings.LevelSystem = tower.GetLevelSystem();
             __result = Calc.LoadXML(path)["level"]!; randomSeed = path.Sum(c => c); FixedPatch.Begin(n);
             ThingsMod.Say($"draw {n} of {all.Length}: {Path.GetFileName(Path.GetDirectoryName(path))}/{Path.GetFileNameWithoutExtension(path)}");
             return;
@@ -126,7 +128,9 @@ static class FixedPatch
     /// <summary>The match keeps one drawer of treasures, made before its first level is chosen: a new one each round.</summary>
     internal static void Treasures(Session session)
     {
-        if (of < 0 || session.TreasureSpawner is not { } spawner) return;
+        if (of < 0) return;
+        var spawner = session.MatchSettings.LevelSystem.GetTreasureSpawner(session);
+        AccessTools.PropertySetter(typeof(Session), "TreasureSpawner").Invoke(session, [spawner]);
         AccessTools.PropertySetter(typeof(TreasureSpawner), "Random").Invoke(spawner, [new Random(unchecked(of * 1000003 + 500009))]);
         ThingsMod.Say("treasures drawn from the round's number");
     }
