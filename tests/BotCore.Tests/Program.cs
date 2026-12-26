@@ -22,7 +22,7 @@ static partial class Program
 
     static int Main(string[] args)
     {
-        if (args.Length > 0 && args[0] == "bench") return Bench.Go(args);
+        if (args.Length > 0 && args[0] is "bench" or "versus") return Bench.Go(args);
         if (args.Length > 1 && args[0] == "cost") return CostChecks.Time(int.Parse(args[1]));
         if (args.Length > 2 && args[0] == "triggers")
         {
