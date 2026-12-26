@@ -58,6 +58,7 @@ internal sealed partial class BotWorld
     {
         Array.Copy(from.solid, solid, solid.Length); Array.Copy(from.thru, thru, thru.Length);
         Array.Copy(from.solidPad, solidPad, solidPad.Length); Array.Copy(from.thruPad, thruPad, thruPad.Length); Array.Copy(from.boxPad, boxPad, boxPad.Length);
+        Array.Copy(from.solidSum, solidSum, solidSum.Length); Array.Copy(from.thruSum, thruSum, thruSum.Length);
     }
 
     // ---------------------------------------------------------------- padded grids
@@ -67,6 +68,27 @@ internal sealed partial class BotWorld
     internal const int Pad = 8, PadW = W + 2 * Pad, PadH = H + 2 * Pad;
     /// <summary>solid and thru with their wrapped copies around: tile (x, y) at (y + Pad) * PadW + x + Pad.</summary>
     readonly bool[] solidPad = new bool[PadW * PadH], thruPad = new bool[PadW * PadH];
+
+    /// <summary>How many tiles of the padded grids lie above and left of a corner: whether a whole box of them is empty, in four reads.</summary>
+    readonly int[] solidSum = new int[(PadW + 1) * (PadH + 1)], thruSum = new int[(PadW + 1) * (PadH + 1)];
+
+    static void Sum(bool[] tiles, int[] sum)
+    {
+        for (int y = 0; y < PadH; y++)
+            for (int x = 0, row = 0; x < PadW; x++)
+            {
+                if (tiles[y * PadW + x]) row++;
+                sum[(y + 1) * (PadW + 1) + x + 1] = sum[y * (PadW + 1) + x + 1] + row;
+            }
+    }
+
+    /// <summary>None of <paramref name="sum"/>'s tiles from (x0, y0) to (x1, y1), both included. False as well when the padded grids do not reach that far.</summary>
+    static bool Empty(int[] sum, int x0, int y0, int x1, int y1)
+    {
+        if (x0 < -Pad || y0 < -Pad || x1 >= W + Pad || y1 >= H + Pad) return false;
+        int above = (y0 + Pad) * (PadW + 1) + Pad, below = (y1 + Pad + 1) * (PadW + 1) + Pad;
+        return sum[below + x1 + 1] - sum[below + x0] - sum[above + x1 + 1] + sum[above + x0] == 0;
+    }
 
     void BuildPadded()
     {
@@ -90,6 +112,7 @@ internal sealed partial class BotWorld
                 }
                 boxPad[y * PadW + x] = (byte)bits;
             }
+        Sum(solidPad, solidSum); Sum(thruPad, thruSum);
     }
 
     /// <summary>The solid tiles of three rows from padded tile (x, y) down (bit 0 the first), wrapped past the padding.</summary>
@@ -344,6 +367,9 @@ internal sealed partial class BotWorld
         if (steep) (along0, side0, along1, side1) = (side0, along0, side1, along1);
         if (along0 > along1) (along0, side0, along1, side1) = (along1, side1, along0, side0);
         float slope = Math.Abs(side1 - side0) / (along1 - along0), rest = 0f; int step = side0 < side1 ? 1 : -1, side = (int)side0;
+        // The box of every cell asked for below, a row more when the rounding is in doubt: most often it is empty.
+        int first = (int)along0, end = (int)along1, far = side + step * (int)((end - first) * slope + 0.51f), low = Math.Min(side, far), high = Math.Max(side, far);
+        if (steep ? Empty(solidSum, low, first, high, end) : Empty(solidSum, first, low, end, high)) return true;
         for (int along = (int)along0, last = (int)along1; along <= last; along++)
         {
             int x = steep ? side : along, y = steep ? along : side;
@@ -358,6 +384,11 @@ internal sealed partial class BotWorld
     internal bool OthersClear(Vector2 from, Vector2 d, int n)
     {
         if (!blocked && d.Y <= 0f) return true;
+        float x0 = Math.Min(from.X, from.X + d.X), x1 = Math.Max(from.X, from.X + d.X), y0 = Math.Min(from.Y, from.Y + d.Y), y1 = Math.Max(from.Y, from.Y + d.Y);
+        // Nothing in the whole box, a little wider than what is asked for below. The blocks have copies near the borders only: not across one.
+        if ((d.Y <= 0f || Empty(thruSum, (int)Math.Floor((x0 - 0.01f) / Cell), (int)Math.Ceiling((y0 - 0.01f) / Cell), (int)Math.Floor((x1 + 1.01f) / Cell), (int)Math.Floor((y1 + 0.01f) / Cell)))
+            && (!blocked && !rafted || x0 >= 0f && y0 >= 0f && x1 < Width && y1 < Height
+                && (!blocked || movers.Near(x0 - 1f, y0 - 1f, x1 + 1f, y1 + 1f) == 0) && (!rafted || d.Y <= 0f || rafts.Near(x0 - 2f, y0 - 2f, x1 + 2f, y1 + 2f) == 0))) return true;
         for (int i = 1; i <= n; i++)
         {
             float x = WrapX(from.X + d.X * i / n), y = WrapY(from.Y + d.Y * i / n);

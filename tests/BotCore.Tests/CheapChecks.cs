@@ -33,7 +33,7 @@ static class CheapChecks
     /// <summary>BotWorld.Sees against the long way: every point asked for by itself.</summary>
     static void Sight(Action<bool, string> check)
     {
-        var rng = new Random(9); int wrong = 0, seen = 0, all = 0; var at = new Vector2[BotBoxes.Horizon];
+        var rng = new Random(9); int wrong = 0, seen = 0, all = 0, cells = 0, others = 0, clear = 0, free = 0; var at = new Vector2[BotBoxes.Horizon];
         for (int n = 0; n < 300; n++)
         {
             var w = Bench.Tiles(n);
@@ -46,10 +46,47 @@ static class CheapChecks
                 bool sees = Long(w, from, d, many); all++;
                 if (sees) seen++;
                 if (w.Sees(from, d, many) != sees) wrong++;
+                bool tiles = LongTiles(w, from, d), rest = LongOthers(w, from, d, many);
+                if (tiles) clear++; if (rest) free++;
+                if (w.TilesClear(from, d) != tiles) cells++;
+                if (w.OthersClear(from, d, many) != rest) others++;
             }
             w.T = 0;
         }
         check(wrong == 0 && seen > all / 20 && seen < all * 19 / 20, $"in sight or not, asked once a tile: the same answer ({wrong} wrong of {all}, {seen} in sight)");
+        check(cells == 0 && clear > all / 20 && clear < all * 19 / 20, $"an empty box of cells said at once: the same answer ({cells} wrong of {all}, {clear} clear)");
+        check(others == 0 && free > all / 20 && free < all * 19 / 20, $"nor block nor jump-through in the box, said at once: the same answer ({others} wrong of {all}, {free} free)");
+    }
+    /// <summary>BotWorld.TilesClear, every cell asked for.</summary>
+    static bool LongTiles(BotWorld w, Vector2 from, Vector2 d)
+    {
+        var to = from + d; var there = new Vector2(BotWorld.WrapX(to.X), BotWorld.WrapY(to.Y));
+        return Cells(from, to) && (there == to || Cells(there - d, there));
+        bool Cells(Vector2 a, Vector2 b)
+        {
+            float p = a.X / 10f, q = b.X / 10f, r = a.Y / 10f, s = b.Y / 10f; bool steep = Math.Abs(s - r) > Math.Abs(q - p);
+            if (steep) (p, r, q, s) = (r, p, s, q);
+            if (p > q) (p, r, q, s) = (q, s, p, r);
+            float slope = Math.Abs(s - r) / (q - p), rest = 0f; int side = (int)r;
+            for (int k = (int)p; k <= (int)q; k++)
+            {
+                int x = steep ? side : k, y = steep ? k : side;
+                if (x >= 0 && y >= 0 && x < BotWorld.W && y < BotWorld.H && w.SolidTile(x, y)) return false;
+                rest += slope; if (rest >= 0.5f) { side += r < s ? 1 : -1; rest -= 1f; }
+            }
+            return true;
+        }
+    }
+    /// <summary>BotWorld.OthersClear, every point asked for.</summary>
+    static bool LongOthers(BotWorld w, Vector2 from, Vector2 d, int n)
+    {
+        for (int i = 1; i <= n; i++)
+        {
+            float x = BotWorld.WrapX(from.X + d.X * i / n), y = BotWorld.WrapY(from.Y + d.Y * i / n);
+            if (i < n && w.MoverBox(x, y, x + 0.01f, y + 0.01f, w.T)) return false;
+            if (d.Y > 0f && w.ThruCrossed(x, x + 1f, y - d.Y / n, y, out _)) return false;
+        }
+        return true;
     }
     static bool Long(BotWorld w, Vector2 from, Vector2 d, int n)
     {
