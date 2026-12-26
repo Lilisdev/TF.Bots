@@ -88,6 +88,8 @@ MUTANTS = [
     ('BotSearch.cs', 'if (PrismKills && (prismArrows & (1u << k)) != 0) BotSim.Cage(ref a); else ', '', 'prism: who catches it'),
     ('BotSim.cs', 'if (a.CageLeft > 0) Caged(ref a);', '', 'does not leave the cage'),
     ('BotSim.cs', 'a.CageLeft--;', '', 'until it breaks'),
+    ('BotSearch.cs', 'score -= P.WastedShot * (1f - Drags);', 'score -= P.WastedShot;', 'gains on the other moves'),
+    ('BotSearch.cs', '(frames - DragsFrom) / (DragsFully - DragsFrom)', 'frames / DragsFully', 'once the miasma is gone'),
     ('BotSim.cs', 'if (a.Boots) run *= BootsRun;', '', 'speed boots'),
     ('BotSim.cs', 'a.Wings && input.Jump && vy >= GlideFrom ? GlideFall : MaxFall', 'MaxFall', 'JUMP held glides'),
     ('BotSim.cs', 'a.Speed.Y = FlapSpeed; a.CanVarJump = true; a.Flap = 1f;', '', 'is a flap'),

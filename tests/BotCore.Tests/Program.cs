@@ -23,6 +23,7 @@ static partial class Program
     static int Main(string[] args)
     {
         if (args.Length > 0 && args[0] == "bench") return Bench.Go(args);
+        if (args.Length > 2 && args[0] == "standoff") { TriggerDuel.Standoff(int.Parse(args[1]), int.Parse(args[2])); return 0; }
         if (args.Length > 2 && args[0] == "triggers")
         {
             foreach (bool b in new[] { true, false }) TriggerDuel.Run(int.Parse(args[1]), int.Parse(args[2]), true, b);
@@ -50,7 +51,7 @@ static partial class Program
             var wrong = AnyMap.Run(int.Parse(args[1]), 100000); wrong.AddRange(AnyMap.Neural(int.Parse(args[1]), 100000)); wrong.AddRange(AnyMap.Echo(int.Parse(args[1]), 100000, args.Length > 2 ? NeuralNet.Read(System.IO.File.OpenRead(args[2])) : null)); wrong.AddRange(AnyMap.Nova(int.Parse(args[1]) / 10, 100000)); foreach (var l in wrong) Console.WriteLine(l);
             Console.WriteLine($"{wrong.Count} failures"); return wrong.Count == 0 ? 0 : 1;
         }
-        Blocks(); Motions(); Dangers(); Floors(); Rafts(); Choices(); Things(); Unknown(); DangerChecks.Run(Check); RouteChecks.Run(Check); EchoChecks.Run(Check);
+        Blocks(); Motions(); Dangers(); Floors(); Rafts(); Choices(); Things(); Unknown(); DangerChecks.Run(Check); RouteChecks.Run(Check); EchoChecks.Run(Check); TriggerDuel.Dragging(Check);
         Console.WriteLine($"{checks - failures}/{checks} checks passed");
         return failures == 0 ? 0 : 1;
     }
