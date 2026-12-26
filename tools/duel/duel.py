@@ -90,7 +90,7 @@ def play(args, first, pairs, number):
         shutil.copytree(Path(args.launcher).resolve().parent, work / 'launcher', ignore=shutil.ignore_patterns('Saves', 'Mods'))
         order = f'duel.a,duel.b,{first},{pairs},{args.seed},{args.reaction_a},{args.reaction_b}'
         text = run.run_game(args, work / 'game', work / 'launcher', work / 'game.log', args.seconds,
-                            {**({'TFBOTS_RECORD': str(args.record.resolve())} if args.record else {}), 'TFBOTS_DUEL': order, 'TFBOTS_PREVIEW': ','.join(filter(None, ['botsync', args.preview]))}, end='[duel] done', display=100 + number, silence=120)
+                            {**({'TFBOTS_RECORD': str(args.record.resolve())} if args.record else {}), 'TFBOTS_DUEL': order, 'TFBOTS_PREVIEW': ','.join(filter(None, ['botsync', args.preview]))}, end='[duel] done', display=100 + number, silence=600)
         if args.log:
             shutil.copy2(work / 'game.log', f'{args.log}.{number}')
         if args.learn and '[duel] done' in text and (live / 'duel.a/current.tfbot').is_file():
