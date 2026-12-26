@@ -14,13 +14,16 @@ namespace TfBotsE2E;
 
 /// <summary>Test-only (E2E_THINGS=rounds): seats 2 and 3 play Versus against each other. E2E_LEVELS: a folder of levels, one a round
 /// (none: the game's). E2E_ARROWS: the kinds given, one a round (Trigger,Prism...), six to each. E2E_WORN: what both wear, one of
-/// them a round (boots, wings, shield, wings+boots, -). It says what became of each round and knows nothing about TF.Bots.</summary>
+/// them a round (boots, wings, shield, wings+boots, -). E2E_CUT: no time limit (the game's variant), and a round still going after that
+/// many frames is ended, both archers dead. It says what became of each round and knows nothing about TF.Bots.</summary>
 public sealed class ThingsMod : Mod
 {
     internal static readonly int Rounds = int.TryParse(Environment.GetEnvironmentVariable("E2E_THINGS"), out int n) ? n : 0;
     static string[] List(string name) => (Environment.GetEnvironmentVariable(name) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
     internal static readonly string[] Arrows = List("E2E_ARROWS"), Worn = List("E2E_WORN");
     internal static readonly string[] Levels = Environment.GetEnvironmentVariable("E2E_LEVELS") is { Length: > 0 } dir ? Directory.GetFiles(dir, "*.xml").Order(StringComparer.Ordinal).ToArray() : [];
+
+    internal static readonly int Cut = int.TryParse(Environment.GetEnvironmentVariable("E2E_CUT"), out int n) ? n : 0;
 
     public ThingsMod(IModContent content, IModuleContext context, ILogger logger) : base(content, context, logger)
     {
@@ -43,6 +46,7 @@ static class StartPatch
         for (int i = 0; i < 4; i++) { TFGame.Players[i] = i is 1 or 2; TFGame.Characters[i] = i; }
         ThingsMod.Say("seats: " + string.Join(", ", TFGame.PlayerInputs.Take(3).Select(p => p?.GetType().Name ?? "none")));
         MainMenu.CurrentMatchSettings = MatchSettings.GetDefaultVersus();
+        if (ThingsMod.Cut > 0) { MainMenu.CurrentMatchSettings.Variants.NoTimeLimit.Value = true; ThingsMod.Say($"no time limit: {(bool)MainMenu.CurrentMatchSettings.Variants.NoTimeLimit}, cut at {ThingsMod.Cut} frames"); }
         new Session(MainMenu.CurrentMatchSettings).StartGame();
     }
 }
@@ -121,6 +125,11 @@ static class RoundPatch
             if (__instance.GetPlayer(k + 1) is not { Dead: false } p) continue;
             var s = seats[k]; s.Far = Math.Max(s.Far, WrapMath.WrapDistance(s.From, p.Position));
             if (p.Position != s.Was) s.Moved++; s.Was = p.Position; s.Cells.Add(((int)p.X / 10, (int)p.Y / 10));
+        }
+        if (ThingsMod.Cut > 0 && frames >= ThingsMod.Cut && __instance.GetPlayer(1) is { Dead: false } one && __instance.GetPlayer(2) is { Dead: false } two)
+        {
+            seats[0].End = seats[1].End = "cut";
+            one.Die(DeathCause.Miasma, -1, false, false); two.Die(DeathCause.Miasma, -1, false, false);
         }
         if (round <= ThingsMod.Rounds) return;
         exited = true; ThingsMod.Say("done"); Console.WriteLine("[e2e] exit"); Engine.Instance.Exit();

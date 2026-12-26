@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Two bots in the real game, with arrows and worn items given to them, or on levels nobody made.
 
-Usage: things.py {arrows,triggers,maps,duel} --game DIR --launcher DLL --dotnet DIR --xvfb DIR [--bots ID,ID] [--rounds N] [--seed N]
+Usage: things.py {arrows,triggers,maps,duel,standoff} --game DIR --launcher DLL --dotnet DIR --xvfb DIR [--bots ID,ID] [--rounds N] [--seed N]
   arrows    every kind of arrow, boots and wings: how far the bots' own rules are from the game (TFBOTS_BOT_CHECK=1)
   triggers  six trigger arrows each: detonations, and whom they kill
   maps      a drawn level a round (the shapes of tests/BotCore.Tests/AnyMap.cs, a way dug between the archers, loose decor)
+  standoff  ORACLE against itself without a time limit, --rounds (5) with what it does in a round that drags and as many without
+            (TFBOTS_PREVIEW=nodrags); a round nobody ended in 7,200 frames is cut and counted;
   duel      ORACLE knowing how the arrows of --kinds fly against ORACLE as it was before (TFBOTS_PREVIEW=oldarrows), half on each seat;
             judged by the rounds only one of them survived, and only if both halves were played to the end without a failure
 Build first: mod, tests/e2e/Player1, tests/e2e/Things. Exit 0 when every match ends, no bot reports a failure, leaves its seat or
@@ -155,7 +157,7 @@ def play(args, bot, label, extra, levels=()):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('what', choices=['arrows', 'triggers', 'maps', 'duel'])
+    p.add_argument('what', choices=['arrows', 'triggers', 'maps', 'duel', 'standoff'])
     for name in ('launcher', 'dotnet', 'xvfb'):
         p.add_argument('--' + name, required=True)
     p.add_argument('--game', type=Path, required=True)
@@ -168,6 +170,16 @@ def main():
     p.add_argument('--hz', type=int, default=60, help='the screen pretended')
     p.add_argument('--kinds', default=','.join(KINDS))
     args = p.parse_args()
+    if args.what == 'standoff':
+        args.rounds = args.rounds or 5
+        fine = True
+        for old in ((0, 1) if args.seed % 2 else (1, 0)):
+            name = 'without' if old else 'with'
+            _, rounds, whole = play(args, run.ORACLE, f'standoff-{name}-{args.seed}', {'E2E_CUT': '7200', **({'TFBOTS_PREVIEW': 'nodrags'} if old else {})})
+            frames = sorted(int(r[4]) for r in rounds[::2])
+            print(f'standoff {name}: {sum(r[10] == "cut" for r in rounds[::2])} cut of {len(rounds) // 2}, {sum(n > 3300 for n in frames)} past 3300 frames; frames {frames}', flush=True)
+            fine = fine and whole
+        raise SystemExit(0 if fine else 1)
     if args.what == 'duel':
         args.rounds = args.rounds or 15
         won = collections.Counter()
