@@ -40,6 +40,8 @@ MUTANTS = [
     ('BotTriggers.cs', 'return !Hurts(w, blasts, friends);', 'return true;', 'not with the bot beside them'),
     ('BotTriggers.cs', ' || BotBlast.Pushes(w, blast, next, false, a.Ducking)', '', 'rushing into the blast'),
     ('BotTriggers.cs', ' && BotBlast.Kills(w, blast, next, false, a.Ducking)', '', 'already leaving'),
+    ('BotBlast.cs', '(int)(tip.X - heading.X / l * backPx)', '(float)Math.Floor(tip.X - heading.X / l * backPx)', 'past the top or left edge'),
+    ('BotBlast.cs', '(int)(tip.Y - heading.Y / l * backPx)', '(float)Math.Floor(tip.Y - heading.Y / l * backPx)', 'past the top or left edge'),
     ('BotCost.cs', 'if (Usual <= Limit) Slow = false;', 'if (count >= Enough && Usual <= Limit) Slow = false;', 'known at once'),
     ('BotCost.cs', ' && now - began >= SettleMs', '', 'starts slowly'),
     ('BotCost.cs', 'count >= Enough && ', '', 'too few decisions'),
