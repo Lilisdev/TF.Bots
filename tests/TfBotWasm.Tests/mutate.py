@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Breaks the WebAssembly host one line at a time, in a scratch copy: TfBotWasm.Tests must fail each time, by the check named here (a build error
 or a crash does not count). Usage: mutate.py [command that runs dotnet, default: dotnet]"""
+import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -12,7 +14,8 @@ DOTNET = sys.argv[1:] or ['dotnet']
 R = 'src/TfBotWasm/WasmBrain.cs'
 # file, line, replacement, the check that must fail (part of its text)
 MUTANTS = [
-    (R, 'if (wasm.Length < 8 ||', 'if (false && wasm.Length < 8 ||', 'text instead of a module'),
+    (R, 'if (wasm.Length < 8 || !wasm.AsSpan(0, 4).SequenceEqual("\\0asm"u8))', 'if (false)', 'text instead of a module'),
+    (R, 'wasm.Length < 8 || ', '', 'three bytes'),
     (R, "if (i.ModuleName != \"tfbot\") throw", 'if (false) throw', 'wants the disk'),
     (R, 'WithWasmThreads(false)', 'WithWasmThreads(true)', 'a shared memory'),
     (R, 'if (answer != 0) throw', 'if (false) throw', 'tfbot_init says no'),
@@ -20,7 +23,7 @@ MUTANTS = [
     (R, 'store.SetLimits((long)this.limits.MemoryMiB << 20,', 'store.SetLimits(null,', 'more memory'),
     (R, 'Fuel(this.limits.InitWork);', 'Fuel(1L << 62);', 'never ends starting'),
     (R, 'try { Fuel(limits.CallWork); what(); }', 'try { Fuel(1L << 62); what(); }', 'an endless loop'),
-    (R, '(ulong)(limits.Slowest / Tick + 1)', '1000000', 'over and over'),
+    (R, '(ulong)(limits.Slowest / Tick + 1)', '(ulong)(limits.Slowest / Tick * 30)', 'filling its memory over and over'),
     (R, 'Inside(to, read) && Pay(read) && Put', 'Inside(to, read) && Put', 'reading its files over and over'),
     (R, 'if (Over != null) return false;\n        Call', 'Over = null;\n        Call', 'left alone after'),
     (R, 'if (lines++ < MaxLogs)', 'if (true)', 'its log is bounded'),
@@ -29,6 +32,18 @@ MUTANTS = [
     (R, 'if (Over != null || ready != 1) return false;', 'if (Over != null) return false;', 'nothing ready'),
     (R, 'int read = Math.Min(most, data.Length);', 'int read = data.Length;', 'no more than asked'),
 ]
+
+
+def tried(command, most=300):
+    """One run; past the time, it and what it started are killed: "dotnet run" alone would leave the checks going."""
+    p = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+    try:
+        out, err = p.communicate(timeout=most)
+    except subprocess.TimeoutExpired:
+        os.killpg(p.pid, signal.SIGKILL)
+        out, err = p.communicate()
+        err += f'\nkilled after {most} s'
+    return subprocess.CompletedProcess(command, p.returncode, out, err)
 
 
 def main():
@@ -45,7 +60,7 @@ def main():
                 survivors += 1
                 continue
             target.write_text(code.replace(before, after) if before else code)
-            run = subprocess.run([*DOTNET, 'run', '--project', str(copy / 'tests/TfBotWasm.Tests'), '-c', 'Release'], capture_output=True, text=True, timeout=300)
+            run = tried([*DOTNET, 'run', '--project', str(copy / 'tests/TfBotWasm.Tests'), '-c', 'Release'])
             target.write_text(code)
             fails = [l for l in run.stdout.splitlines() if l.startswith('FAIL ')]
             if check is None:

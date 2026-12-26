@@ -48,6 +48,7 @@ void Refused(string what, Func<WasmBrain> load, string reason)
     var t = Stopwatch.StartNew();
     try { load().Dispose(); Check(false, $"not seated: {what} (it was)"); }
     catch (WasmBrainException e) { Check(e.Message.Contains(reason) && t.ElapsedMilliseconds < 20000, $"not seated: {what} ({e.Message}; {t.ElapsedMilliseconds} ms)"); }
+    catch (Exception e) { Check(false, $"not seated: {what} (another failure: {e.GetType().Name})"); }
 }
 void Stopped(string what, byte[] wasm, string reason, WasmLimits? limits = null)
 {
@@ -76,6 +77,7 @@ using (var b = Load(Brain(more: "(func $many (local i32) (loop (call $log (i32.c
     Check(said.Count == WasmBrain.MaxLogs && said[0] == "??data.bin", $"its log is bounded and printable ({said.Count}, {said[0]})");
 
 Refused("text instead of a module", () => Load("(module)"u8.ToArray()), "not a WebAssembly module");
+Refused("three bytes", () => Load([0, 97, 115]), "not a WebAssembly module");
 Refused("a broken module", () => { var w = Brain(); w[^5] ^= 0x55; return Load(w[..^3]); }, "not a module");
 Refused("one that wants the disk", () => Load(Brain(imports: Imports + "(import \"wasi_snapshot_preview1\" \"fd_write\" (func (param i32 i32 i32 i32) (result i32)))")), "wasi_snapshot_preview1.fd_write");
 Refused("one that wants another tfbot function", () => Load(Brain(imports: Imports + "(import \"tfbot\" \"clock\" (func (result i32)))")), "does not start");
