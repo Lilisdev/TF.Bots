@@ -1,6 +1,6 @@
 # 0012. A bot's character may come in its `.tfbot`
 
-- Status: Proposed (2026-12-25). The reader is written (`src/TfBot/TfBotCharacter.cs`, 26/12); the mod draws nothing yet.
+- Status: Proposed (2026-12-25). The reader is written (`src/TfBot/TfBotCharacter.cs`, 26/12); the mod's side too (`mod/BotLooks.cs`), not yet seen in the game.
 - Date: 2026-12-25
 
 ## Context
@@ -14,10 +14,10 @@ A bot takes whichever archer is free. It should be possible to give it a look of
 - Pictures are the author's own. Nothing drawn from TowerFall's files goes in a `.tfbot`, nor in this repository.
 - Limits, before a picture is opened: PNG only, its size read from its header first, 1,024 x 1,024 pixels and 1 MiB at most each.
 
-- `pictures` in `character` gives each part a PNG entry. The reader takes any part's name: which ones are drawn is the mod's to say.
+- `character` has a `color` and twelve `pictures`, all needed, each of one size (docs/tfbot.md): fixed on 2026-12-26 from seven characters of our own drawn that way and seen once in the game, by a trial outside this repository. Their frames and animations are the same for every bot, so the file does not carry them. A part not known is ignored, which leaves room for more.
 
 ## Open
-- The list of pictures (body, heads, bow, portraits, corpse) and their frames: to be fixed with a first character seen in the game, not before.
+- Not seen yet: co-op, teams, the same bot twice, a phone, the return to a free archer. An archer is made when the mod loads: a bot added later has not been tried.
 - `files` is part of the identity hash: a new look is a new identity, so a learning bot would start again. To be settled before the first file is published.
 
 ## Consequences

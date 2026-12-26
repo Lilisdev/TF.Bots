@@ -1,6 +1,8 @@
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Text.Json;
 
@@ -9,12 +11,23 @@ namespace TfBot;
 /// <summary><c>character</c>: the look a bot brings with it, optional (docs/tfbot.md). It changes nothing in how the bot plays.</summary>
 public sealed class TfBotCharacter
 {
-    public const int MaxPictureBytes = 1 << 20, MaxPictureSide = 1024, MaxPart = 32;
+    public const int MaxPictureBytes = 1 << 20, MaxPictureSide = 1024, MaxPart = 32, MaxHatSide = 20;
+
+    /// <summary>The parts of a character and the size of each whole picture, all needed (docs/tfbot.md gives their frames). A hat's size is free,
+    /// up to <see cref="MaxHatSide"/>.</summary>
+    public static readonly IReadOnlyDictionary<string, (int Width, int Height)> Parts = new Dictionary<string, (int, int)>(StringComparer.Ordinal)
+    {
+        ["body"] = (80, 60), ["head"] = (50, 10), ["head_nohat"] = (50, 10), ["head_crown"] = (50, 10), ["bow"] = (48, 10), ["hat"] = (0, 0),
+        ["card"] = (60, 120), ["card_free"] = (60, 120), ["win"] = (50, 50), ["lose"] = (50, 50), ["gem_menu"] = (180, 20), ["gem"] = (70, 10),
+    };
+
+    /// <summary>The bot's colour, 0xRRGGBB: its texts and its light.</summary>
+    public int Color { get; init; }
 
     /// <summary>One picture: its PNG entry in the file, and the size its header gives.</summary>
     public readonly record struct Picture(string File, int Width, int Height);
 
-    /// <summary>What each picture shows ("body", "head"...) and the picture. Which parts are drawn is the game side's: one it does not know is ignored.</summary>
+    /// <summary>The picture of each of <see cref="Parts"/>, and of any part not known here (ignored by the game side).</summary>
     public IReadOnlyDictionary<string, Picture> Pictures { get; init; } = new Dictionary<string, Picture>();
 
     /// <summary>Reads <c>character</c>. Whatever is wrong in it costs the bot its look, never its seat: null, and <paramref name="why"/>.</summary>
@@ -23,21 +36,65 @@ public sealed class TfBotCharacter
         why = null;
         try
         {
+            var all = TfBotReader.Obj(e, "character");
+            string? rgb = TfBotReader.Need(all, "color") is { ValueKind: JsonValueKind.String } given ? given.GetString() : null;
+            if (rgb is not { Length: 6 } || !rgb.All(char.IsAsciiHexDigit)) throw new TfBotException("character.color: RRGGBB expected");
             var pictures = new Dictionary<string, Picture>(StringComparer.Ordinal);
-            foreach (var (part, v) in TfBotReader.Obj(TfBotReader.Need(TfBotReader.Obj(e, "character"), "pictures"), "character.pictures"))
+            foreach (var (part, v) in TfBotReader.Obj(TfBotReader.Need(all, "pictures"), "character.pictures"))
             {
                 if (part.Length is 0 or > MaxPart || !part.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_' or '-')) throw new TfBotException($"character.pictures: a part's name is [a-z0-9_-], 1 to {MaxPart} characters");
                 string? file = v.ValueKind == JsonValueKind.String ? v.GetString() : null;
                 if (file == null || !file.EndsWith(".png", StringComparison.Ordinal)) throw new TfBotException($"character.pictures.{part}: the name of a .png entry expected");
                 if (!files.ContainsKey(file)) throw new TfBotException($"character.pictures.{part}: {file} is not listed in files");
                 var (width, height) = Size(data[file], file);
+                if (part == "hat" ? width > MaxHatSide || height > MaxHatSide : Parts.TryGetValue(part, out var s) && s != (width, height))
+                    throw new TfBotException($"character.pictures.{part}: {width} x {height}, " + (part == "hat" ? $"at most {MaxHatSide} x {MaxHatSide}" : $"{Parts[part].Width} x {Parts[part].Height}") + " expected");
+                if (Parts.ContainsKey(part)) Pixels(data[file], file);   // a picture that cannot be opened is found here, not in the game
                 pictures[part] = new Picture(file, width, height);
             }
-            if (pictures.Count == 0) throw new TfBotException("character.pictures: empty");
-            return new TfBotCharacter { Pictures = pictures };
+            if (Parts.Keys.FirstOrDefault(p => !pictures.ContainsKey(p)) is { } missing) throw new TfBotException($"character.pictures.{missing}: missing");
+            return new TfBotCharacter { Pictures = pictures, Color = Convert.ToInt32(rgb, 16) };
         }
         // An escaped half of a surrogate pair fails only when the string is read.
         catch (Exception x) when (x is TfBotException or InvalidOperationException) { why = x.Message; return null; }
+    }
+
+    /// <summary>A picture's pixels, 4 bytes each (red, green, blue, opacity), row by row. PNG of 8 bits a channel with opacity, not interlaced:
+    /// anything else is refused, and so is what does not hold exactly the size its header gives.</summary>
+    public static byte[] Pixels(byte[] b, string file)
+    {
+        var (width, height) = Size(b, file);
+        if (b[24] != 8 || b[25] != 6 || b[26] != 0 || b[27] != 0 || b[28] != 0) throw new TfBotException($"character: {file}: 8 bits a channel, with opacity, not interlaced, expected");
+        using var packed = new MemoryStream();
+        for (int at = 33; at + 12 <= b.Length;)
+        {
+            uint n = BinaryPrimitives.ReadUInt32BigEndian(b.AsSpan(at));
+            if (n > b.Length - at - 12) throw new TfBotException($"character: {file} is cut");
+            if (b.AsSpan(at + 4, 4).SequenceEqual("IDAT"u8)) packed.Write(b, at + 8, (int)n);
+            at += 12 + (int)n;
+        }
+        int row = 4 * width; var raw = new byte[(row + 1) * height]; packed.Position = 0;
+        try
+        {
+            using var z = new ZLibStream(packed, CompressionMode.Decompress);
+            z.ReadExactly(raw);
+            if (z.ReadByte() >= 0) throw new TfBotException($"character: {file} holds more than its size");
+        }
+        catch (Exception x) when (x is InvalidDataException or EndOfStreamException) { throw new TfBotException($"character: {file} cannot be opened"); }
+        // Each row says what was taken off its bytes: the pixel before, the one above, their mean, or the nearest of three (Paeth).
+        var o = new byte[row * height];
+        for (int y = 0; y < height; y++)
+        {
+            int how = raw[y * (row + 1)];
+            if (how > 4) throw new TfBotException($"character: {file} cannot be opened");
+            for (int x = 0; x < row; x++)
+            {
+                int at = y * row + x, left = x >= 4 ? o[at - 4] : 0, up = y > 0 ? o[at - row] : 0, corner = x >= 4 && y > 0 ? o[at - row - 4] : 0;
+                int p = left + up - corner, pl = Math.Abs(p - left), pu = Math.Abs(p - up), pc = Math.Abs(p - corner);
+                o[at] = (byte)(raw[y * (row + 1) + 1 + x] + how switch { 0 => 0, 1 => left, 2 => up, 3 => (left + up) / 2, _ => pl <= pu && pl <= pc ? left : pu <= pc ? up : corner });
+            }
+        }
+        return o;
     }
 
     /// <summary>A PNG's size from its header alone: a picture is never opened before its size is known.</summary>

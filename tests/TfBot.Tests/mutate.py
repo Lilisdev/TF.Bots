@@ -41,8 +41,18 @@ MUTANTS = [
     (C, 'b.Length < 33 || ', '', 'cut in its header'),
     (C, 'width is 0 or > MaxPictureSide', 'width is 0', '1,025 px wide'),
     (C, 'height is 0 or > MaxPictureSide', 'height is 0', '4 billion px high'),
+    (C, 'if (z.ReadByte() >= 0) throw', 'if (false) throw', 'a row more'),
+    (C, 'x is InvalidDataException or EndOfStreamException', 'x is InvalidDataException', 'pixels'),
+    (C, 'if (how > 4) throw', 'if (false) throw', 'an unknown way'),
+    (C, ' || b[28] != 0)', ')', 'byte 28'),
+    (C, '3 => (left + up) / 2', '3 => left', 'written way 3'),
+    (C, 'pl <= pu && pl <= pc ? left : pu <= pc ? up : corner', 'left', 'written way 4'),
     ('mod/BotFiles.cs', 'if (f.CharacterWhy != null) warn', 'if (false) warn', 'told in the log'),
-    (C, 'if (pictures.Count == 0)', 'if (false)', 'empty pictures'),
+    (C, 'width > MaxHatSide || height > MaxHatSide', 'width > MaxHatSide', 'a hat too high'),
+    (C, 'width > MaxHatSide || height > MaxHatSide', 'width >= MaxHatSide || height > MaxHatSide', 'a hat of 20 x 20'),
+    (C, ' && s != (width, height))', ' && s.Width != width && s.Height == height)', 'of another size'),
+    (C, 'if (Parts.Keys.FirstOrDefault(p => !pictures.ContainsKey(p)) is { } missing)', 'if (Parts.Keys.Skip(1).FirstOrDefault(p => !pictures.ContainsKey(p)) is { } missing)', 'no body'),
+    (C, 'if (rgb is not { Length: 6 } ||', 'if (rgb is null ||', 'the colour'),
 ]
 
 

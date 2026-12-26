@@ -21,6 +21,9 @@ ORACLE is the bot under test: it ships with TF.Bots, so the test needs no extra 
 | `oracle-plays` | Options: "Player 2 bot" = ORACLE; scripted player 1 | a Local Play Versus match is played to a winner; player 2 moves, shoots and scores |
 | `player-file` | a copy of ORACLE in `Bots/` under the same id | the player's copy wins over the shipped one |
 | `refused-file` | a corrupted `.tfbot` in `Bots/` | refused with a reason, the game goes on, the other bots load |
+| `own-look` | ORACLE's file with twelve pictures drawn by the test | seat 2 wears them and plays to a winner |
+| `wrong-look` | the same, one picture spoilt | the log says why, a free archer plays |
+| `look-off` | the same good pictures, the option off | a free archer plays |
 | `options` | the page of TF.Bots walked with the pad: another bot, 50 ms, no learning | the page shows and saves the choices, the match obeys them |
 | `slow-device` | a device pretended 40 times slower (`TFBOTS_PREVIEW=slowdevice`): ORACLE chosen, then NOVA | the orange warning for ORACLE, none for NOVA, which plays |
 | `server-yes` | the real server on this machine, a newer ORACLE published; player 1 says yes | the update is installed, the match played with it is on the server |

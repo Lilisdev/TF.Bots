@@ -26,6 +26,8 @@ public sealed class TfBotsMod : Mod
     readonly ILogger log;
     /// <summary>The ids this mod registered, with the identity hash of what plays (unchanged files are not registered again).</summary>
     readonly Dictionary<string, string> registered = new(StringComparer.Ordinal);
+    /// <summary>Set while the mod loads, the only time an archer is made (BotLooks).</summary>
+    IModRegistry? looks;
     /// <summary>Each folder's file list and dates at the last scan (a scan without change does nothing).</summary>
     string lastStamp = "";
 
@@ -73,7 +75,9 @@ public sealed class TfBotsMod : Mod
         context.Harmony.PatchAll(typeof(TfBotsMod).Assembly);
         try { Directory.CreateDirectory(PlayerFolder); }
         catch (Exception e) { logger.LogWarning("cannot create {dir}: {e}", PlayerFolder, e.Message); }
+        looks = context.Registry;
         Scan(true);
+        looks = null;
         BotRegistry.Listing += () => Scan(false);
         // A match ends when its last level ends (REMATCH, ARCHER SELECT, QUIT ...) with a winner. The seats are
         // read when a level starts: QUIT and ARCHER SELECT clear TFGame.Players before the level ends (seen in game 17/12).
@@ -120,6 +124,9 @@ public sealed class TfBotsMod : Mod
         }
         foreach (var (id, placed) in chosen)
         {
+            if (looks != null && placed.Character != null)
+                try { BotLooks.Make(looks, placed); log.LogInformation("{id}: has its own look", id); }
+                catch (Exception e) { log.LogWarning("{id} plays without its own look: {why}", id, e.Message); }
             try { Register(placed); }
             catch (Exception e) when (e is ArgumentException or TfBotException or IOException or UnauthorizedAccessException or InvalidOperationException)
             {
