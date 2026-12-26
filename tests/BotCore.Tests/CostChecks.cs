@@ -38,7 +38,7 @@ static class CostChecks
         var phone = Judge(k => 4 + k % 10); check(phone.Slow == true && phone.After >= BotCost.Enough, $"cost: a phone's 4 to 13 ms are slow (after {phone.After})");
         check(Judge(k => k < 70 ? 30 - k * 0.3 : 0.4).Slow == false, "cost: a PC whose code starts slowly is not");
         check(Judge(k => k % 10 == 3 ? 60 : 0.5) == (false, BotCost.Few), "cost: nor one long decision in ten");
-        check(Judge(_ => 100, 30).Slow == null, "cost: too few decisions, nothing said");
+        check(Judge(_ => 200, 30).Slow == null, "cost: too few decisions, nothing said");
         var c = new BotCost(); for (int k = 0; k < 30; k++) c.Add(0.4, k); for (int k = 0; k < 500; k++) c.Add(50, 1000 + k * 60);
         check(c.Slow == false && c.Usual < 1, "cost: said once");
         foreach (var bot in AnyMap.Shipped().Where(b => b.Brain.Kind == TfBot.TfBotReader.SearchKind))
