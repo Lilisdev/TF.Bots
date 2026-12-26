@@ -28,6 +28,19 @@ with coals and ice, or a bolt shot by the enemy, each with 0, 4 and 12 arrows; 3
 - Same plans with and without the kept scores: 9,000 drawn ones, bit for bit.
 - Instructions are not a time. Not a phone, nor the game.
 
+Timed (`versus`: both builds in one process, asked for the same drawn plan one just after the other; a plan's time is the best of 8 passes; 300 plans
+a scene, 10 runs with other plans each, 26/12/2026, loaded server), beside the version before the arrows homed:
+
+| | mean of the 12 scenes (98.75 % interval) | worst scene (median of the runs) |
+|---|---|---|
+| that version against a copy of itself | 0.999 (0.991 to 1.006) | 1.01 |
+| arrows that home, with the network's scores kept | 0.926 (0.919 to 0.933) | 1.05 (a bolt shot by the enemy, 12 arrows) |
+
+- Less time on average, not everywhere: 0.79 to 0.81 with no arrow in flight, 0.98 to 1.05 with 12.
+- The fourth timed trial. Two lighter versions before this one failed the same limits. This one failed them too with the former way of timing,
+  too noisy to tell (0.990, 0.869 to 1.128); the rule of this trial was written before it was run.
+- Desktop .NET without the game. Not a phone.
+
 ## The warning
 
 MAY BE SLOW ON THIS DEVICE, in orange, on the line of a seat's bot in TF.Bots' options. It never forbids anything.
