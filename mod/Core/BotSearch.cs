@@ -1594,8 +1594,8 @@ internal sealed partial class BotSearch
                 }
                 seekCur[k] = now;
             }
-            // Gravity has it: it turns no more, whoever is near. Nor does it where the only archer it seeks is out of its reach.
-            if (!was && (Falls(seekCur[k], seekKind[k]) || SharesFlights && seekWho[k] == selfBit && Plain(seekKind[k]) && !MayTurn(seekCur[k], seekKind[k], self)))
+            // Gravity has it: it turns no more, whoever is near.
+            if (!was && Falls(seekCur[k], seekKind[k]))
             {
                 ref var f = ref seekCur[k];
                 if (!BotSim.ArrowStep(world, ref f.Pos, ref f.Speed, ref f.Counter)) live &= ~(1u << k);
@@ -1673,8 +1673,7 @@ internal sealed partial class BotSearch
     static bool Turns(in Flight now, ArrowKind kind) => now.Counter > 0f || kind is ArrowKind.Laser or ArrowKind.Bolt or ArrowKind.Feather || now.Drill == 1;
 
     /// <summary>A kind that flies as a plain arrow (BotSpecials.Fly's last case), once gravity has it.</summary>
-    static bool Falls(in Flight now, ArrowKind kind) => now.Counter <= 0f && Plain(kind);
-    static bool Plain(ArrowKind kind) => kind is not (ArrowKind.Laser or ArrowKind.Bolt or ArrowKind.Feather or ArrowKind.Drill);
+    static bool Falls(in Flight now, ArrowKind kind) => now.Counter <= 0f && kind is not (ArrowKind.Laser or ArrowKind.Bolt or ArrowKind.Feather or ArrowKind.Drill);
 
     static bool Same(in Flight a, in Flight b) =>
         Same(a.Pos, b.Pos) && Same(a.Speed, b.Speed) && Same(a.Counter, b.Counter) && a.TurnCd == b.TurnCd && a.Bounces == b.Bounces && a.Drill == b.Drill;
