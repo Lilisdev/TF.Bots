@@ -34,3 +34,5 @@ from a model only (25/12/2026: made-up bots whose strength falls with the distan
 - A guard was modelled too: half of the matches with the shipped weights, the learned ones kept only when they score clearly better. The bot is then weaker in 0 to 4 %
   of the draws after 200 matches, but nearly all the gain is gone too (+0 to +11). It is not written in the mod.
 - So the way to better bots is the server's: many players' matches, then a duel.
+- Tried in the real game (26/12/2026), stopped at its first step: ORACLE with two weights spoilt on purpose (`Death=-3000`, `LineThreat=0`) had to be
+  proven weaker than ORACLE before learning. It was not: 46.2 % over 40 pairs (95 % interval 36.3 to 56.5). So nothing is known yet of what a bot learns in the game.
