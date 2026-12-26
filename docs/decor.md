@@ -46,7 +46,8 @@ Reaction time: blocks and dangers are read as they are now, as blocks always wer
   coming, the buttons are the network's. At most about 4,000 simulated frames a decision, one decision every 4 frames.
   In the model only, 300 drawn rooms of 10 s with three balls (`dotnet run --project tests/BotCore.Tests -- guard 300 500000`):
   21 deaths instead of 221; with buttons 6 frames late, 42 instead of 226. In 1,000 other rooms (seed 1): 75 for 740, 131 for 708. Enemy arrows are not in that test. Those numbers are SYNAPSE's: for ECHO only its
-  aim, its held dodge and that it answers on any drawn level are checked. Not run in the game.
+  aim, its held dodge and that it answers on any drawn level are checked. In the real game, SYNAPSE over 41 rounds with the guard and 41 without: 5.1 deaths a minute by the level instead of 14.4
+  (chance under 0.001). It still dies in almost every round, mostly on spike balls. ECHO's guard has not been measured in the game.
 
 - The co-op brain (Quest, Dark World) plays its moves against the same dangers and moving blocks as the search. Built only: it reads the
   game itself, so nothing but the real game can check it.

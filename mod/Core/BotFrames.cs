@@ -13,9 +13,11 @@ internal static class BotFrames
     internal static bool Playable(float step) => step > 0f && step <= 1.0084f;
 
     /// <summary>One more step: true when a frame is over and a plan is due. What is left over counts for the next one, so there are
-    /// 60 plans a second whatever the screen, 2 or 3 steps apart at 144 Hz.</summary>
+    /// 60 plans a second whatever the screen, 2 or 3 steps apart at 144 Hz. A step of a whole frame leaves nothing over: steps of 1 + 1/120,
+    /// a slow machine's, would pile up a plan every 2 seconds, played all at once when an orb slows the game down.</summary>
     internal static bool Over(ref float since, float step)
     {
+        if (step >= 1f - Slack) { since = 0f; return true; }
         since += step;
         if (since < 1f - Slack) return false;
         since = Math.Max(0f, since - 1f);

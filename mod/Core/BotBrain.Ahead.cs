@@ -25,13 +25,22 @@ internal sealed partial class BotBrain
     internal const int DefaultLead = 2;
 
     /// <summary>The words of TFBOTS_PREVIEW: "botahead", or "botahead0" to "botahead9" for another lead.</summary>
-    internal static int LeadOf(string preview)
+    internal static int LeadOf(string preview) => LeadIn(preview.Split(','), "");
+
+    /// <summary>The same for one kind: "botahead2:ID" is that kind's alone, so that a duel can tell; it wins over the word for all.</summary>
+    internal static int LeadIn(string[] words, string kindId)
     {
-        const string word = "botahead";
-        int at = preview.IndexOf(word, StringComparison.Ordinal);
-        if (at < 0) return -1;
-        at += word.Length;
-        return at < preview.Length && char.IsAsciiDigit(preview[at]) ? preview[at] - '0' : DefaultLead;
+        int all = -1;
+        foreach (string word in words)
+        {
+            const string start = "botahead";
+            if (!word.StartsWith(start, StringComparison.Ordinal)) continue;
+            int at = start.Length, lead = DefaultLead;
+            if (at < word.Length && char.IsAsciiDigit(word[at])) lead = word[at++] - '0';
+            if (at == word.Length) all = lead;
+            else if (word[at] == ':' && word.AsSpan(at + 1).SequenceEqual(kindId)) return lead;
+        }
+        return all;
     }
 
     internal Func<Action, IBotWork> Worker = run => new BotWork(run);

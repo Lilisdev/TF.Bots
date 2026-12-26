@@ -72,6 +72,7 @@ MUTANTS = [
     ('NeuralGuard.cs', 't, s.Seat, i.MoveX', 't, -1, i.MoveX', 'spares this seat'),
     ('NeuralGuard.cs', 'own < 0 ? s.Pending[t] : ', '', 'buttons 6 frames late'),
     ('BotFrames.cs', 'since = Math.Max(0f, since - 1f);', 'since = 0f;', 'on a 144 Hz screen'),
+    ('BotFrames.cs', 'if (step >= 1f - Slack) { since = 0f; return true; }', '', 'nothing piles up'),
     ('BotFrames.cs', 'if (since < 1f - Slack)', 'if (since < 1f)', 'a little short of a frame'),
     ('BotLoot.cs', 'LootKind.Shield => !shield, ', '', 'a second shield'),
     ('BotLoot.cs', 'LootKind.Wings => !wings, ', '', 'second wings'),
