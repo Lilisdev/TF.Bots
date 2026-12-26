@@ -76,6 +76,19 @@ static partial class Program
         Check(Is(Flight(open, ArrowKind.Normal, new Vector2(100, 150), 3)[2].Y, 100f) && Is(Flight(open, ArrowKind.Normal, new Vector2(140, 120), 2)[1].Y, 100f) && Flight(open, ArrowKind.Normal, new Vector2(120, 120), 3, 0f)[2].Y < 101.5f, "arrows: not toward one more than 40 degrees off or 70 px away, nor once it falls");
         Check(Is(Flight(Wall(9, 10, 1, 2), ArrowKind.Normal, new Vector2(120, 125), 5)[4].Y, 100f), "arrows: nor toward one behind a wall");
         Check(Is(Flight(Wall(8, 11, 6, 1, true), ArrowKind.Normal, new Vector2(120, 125), 5)[4].Y, 100f), "arrows: nor one below a jump-through");
+        // A jump-through stops what comes down on it, whatever the kind; not what goes up.
+        var shelf = Wall(4, 13, 24, 1, true); var far = new Vector2(300, 20);
+        bool Lands(ArrowKind kind, Vector2 v, float counter, bool lands)
+        {
+            var path = new System.Collections.Generic.List<Vector2>(); BotSpecials.Predict(shelf, kind, new Vector2(100, v.Y > 0f ? 100 : 160), v, counter, 0, 0, 0, 0, new[] { far }, 14, path);
+            return lands ? path.Count < 14 && path[^1].Y is > 120f and < 130f : path.Count == 14 && path[^1].Y < 125f;
+        }
+        Check(Lands(ArrowKind.Normal, new Vector2(3, 0), 0f, true) && Lands(ArrowKind.Normal, new Vector2(1, 4), 25f, true) && Lands(ArrowKind.Bolt, new Vector2(1, 4), 25f, true) && Lands(ArrowKind.Feather, new Vector2(1, 6), 25f, true), "arrows: stopped by a jump-through on the way down");
+        Check(Lands(ArrowKind.Normal, new Vector2(1, -4), 25f, false) && Lands(ArrowKind.Bolt, new Vector2(1, -4), 25f, false), "arrows: through a jump-through on the way up");
+        System.Collections.Generic.List<Vector2> Ray(BotWorld w, Vector2 at, Vector2 v) { var path = new System.Collections.Generic.List<Vector2>(); BotSpecials.Predict(w, ArrowKind.Laser, at, v, 25f, 0, 0, 0, 0, new[] { far }, 10, path); return path; }
+        var ray = Ray(Wall(10, 0, 1, 24), new Vector2(60, 100), new Vector2(5, 0)); var back = Ray(Wall(0, 0, 1, 24), new Vector2(33, 100), new Vector2(-5, 0)); var down = Ray(shelf, new Vector2(100, 112), new Vector2(0, 5));
+        Check(Is(ray[7].X, 99f) && Is(ray[8].X, 94f) && Is(back[4].X, 11f) && Is(back[5].X, 16f), $"arrows: a laser goes up to the wall, then bounces ({ray[7].X:0}, {ray[8].X:0}; {back[4].X:0}, {back[5].X:0})");
+        Check(Is(down[3].Y, 129f) && Is(down[4].Y, 124f), $"arrows: a laser bounces on a jump-through ({down[3].Y:0}, {down[4].Y:0})");
         // A bolt turns at right angles toward an archer straight above, not in its first 6 frames.
         var bolt = Flight(open, ArrowKind.Bolt, new Vector2(90, 20), 12, 25f, BotSpecials.BoltFirstTurn);
         Check(Is(bolt[5].Y, 100f) && bolt[11].Y < 85f, $"arrows: a bolt turns sharply, 6 frames after it is shot at the soonest (y {bolt[5].Y:0}, then {bolt[11].Y:0})");

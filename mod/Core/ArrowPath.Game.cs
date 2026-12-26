@@ -41,6 +41,14 @@ internal static partial class ArrowPath
         return Predict(level, from, speed, true, 25f, antiGravity, frames, tm);
     }
 
+    /// <summary>A jump-through's top within <paramref name="down"/> px under an arrow's bottom: it sticks there (BotWorld.ThruUnder).</summary>
+    static bool OnThru(Level level, float x, float bottom, float down)
+    {
+        foreach (var e in level[GameTags.JumpThru])
+            if (e.Collidable && e.Top >= bottom && e.Top < bottom + down && x + 1f > e.Left && x - 1f < e.Right) return true;
+        return false;
+    }
+
     /// <summary><paramref name="into"/>, when given, is cleared and filled instead of a new list
     /// (the search reuses one buffer).</summary>
     internal static List<Vector2> Predict(Level level, Vector2 pos, Vector2 speed, bool shooting, float counter, bool antiGravity, int frames, float tm, List<Vector2>? into = null)
@@ -65,7 +73,7 @@ internal static partial class ArrowPath
                 speed.Y = Math.Min(speed.Y + 0.2f * tm, 5.5f);
             }
             var next = Wrap(pos + speed * tm);
-            if (level.CollideCheck(next, GameTags.Solid)) break;
+            if (level.CollideCheck(next, GameTags.Solid) || speed.Y > 0f && OnThru(level, next.X, pos.Y + 1f, speed.Y * tm)) break;
             pos = next;
             path.Add(pos);
         }

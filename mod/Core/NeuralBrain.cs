@@ -453,7 +453,7 @@ internal sealed class NeuralObservation
             var a = arrows[fly[f]];
             Vector2 p = a.Pos, sp = a.Speed; float c = a.Counter;
             int len = 0;
-            while (len < H && BotSim.ArrowStep(w, ref p, ref sp, ref c)) path[len++] = p;
+            while (len < H && BotSim.ArrowStep(w, ref p, ref sp, ref c, thru: false)) path[len++] = p;
             for (int q = 0; q < 3; q++)
             {
                 int t = q == 0 ? 5 : q == 1 ? 10 : 20;

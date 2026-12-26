@@ -477,8 +477,9 @@ internal static class BotSim
 
     /// <summary>A shot arrow in flight on the tile grid (same motion as ArrowPath: 4 px/frame
     /// straight for 25 frames, then gravity 0.2 to 5.5 and drag 0.03). Returns false once it hits
-    /// a solid tile (it sticks there).</summary>
-    public static bool ArrowStep(BotWorld w, ref Vector2 pos, ref Vector2 speed, ref float counter)
+    /// a solid tile (it sticks there).
+    /// Nor through a jump-through on its way down (<paramref name="thru"/> false: as before 26/12, what a network learnt with).</summary>
+    public static bool ArrowStep(BotWorld w, ref Vector2 pos, ref Vector2 speed, ref float counter, bool thru = true)
     {
         if (counter > 0f) counter -= 1f;
         if (counter <= 0f)
@@ -492,7 +493,7 @@ internal static class BotSim
         float nx = pos.X + speed.X, ny = pos.Y + speed.Y;
         if (nx >= BotWorld.Width) nx -= BotWorld.Width; else if (nx < 0f) nx += BotWorld.Width;
         if (ny >= BotWorld.Height) ny -= BotWorld.Height; else if (ny < 0f) ny += BotWorld.Height;
-        if (w.SolidAt(nx, ny)) return false;
+        if (w.SolidAt(nx, ny) || thru && speed.Y > 0f && w.ThruUnder(nx, pos.Y, speed.Y)) return false;
         pos.X = nx; pos.Y = ny;
         return true;
     }

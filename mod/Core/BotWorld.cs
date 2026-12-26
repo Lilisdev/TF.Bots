@@ -256,6 +256,15 @@ internal sealed partial class BotWorld
         return false;
     }
 
+    /// <summary>An arrow (2 x 2 px) at (<paramref name="x"/>, <paramref name="y"/>) going <paramref name="down"/> px down meets a jump-through's
+    /// top: it sticks there, as in a wall; going up, or in from a side, it passes (Actor.MoveV).</summary>
+    internal bool ThruUnder(float x, float y, float down)
+    {
+        float from = y + 0.99f, to = from + down;
+        // Tiles have their top on a multiple of 10: most steps cross none.
+        return (rafted || (int)(from / Cell) != (int)(to / Cell)) && ThruCrossed(x - 1f, x + 1f, from, to, out _);
+    }
+
     /// <summary>Standing on a jump-through: its top edge exactly at the box's bottom.</summary>
     public bool OnThru(float x0, float x1, float bottom)
     {

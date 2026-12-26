@@ -13,6 +13,7 @@ at an enemy within 36 px and 65 degrees of the aim goes straight at it.
 
 | Arrow | The game | Search | NOVA | SYNAPSE | ECHO | Co-op |
 |---|---|---|---|---|---|---|
+| Any: jump-throughs | stops an arrow that comes down on it, lets it up | seen since 26/12 (all went through); not tried in the game yet | not checked | its danger grid: through; its guard: seen | not checked | seen since 26/12 |
 | Any: homing, aim lock | above | **seen** for arrows in flight; its own and the enemy's next shots get the aim lock, not the homing (straight) | straight | straight | learnt from matches | straight |
 | Normal | 4 px a frame | seen | approx. | seen | seen | seen |
 | Bomb, super bomb | goes off 50 frames after the shot, a dodge does not save | seen | approx. | **guarded** (a plain arrow) | seen, **guarded** | a plain arrow |

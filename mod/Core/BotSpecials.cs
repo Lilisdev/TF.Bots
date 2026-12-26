@@ -58,9 +58,9 @@ internal static class BotSpecials
             {
                 Seek(w, pos, ref speed, targets, HomeRadius, HomeCone, LaserTurn, 5f);
                 var nx = new Vector2(BotWorld.WrapX(pos.X + speed.X), pos.Y);
-                if (Solid(w, nx)) { speed.X = -speed.X; if (++bounces >= LaserBounces) return false; nx = pos; }
+                if (Solid(w, nx)) { nx = UpTo(w, pos, speed.X, true); speed.X = -speed.X; if (++bounces >= LaserBounces) return false; }
                 var ny = new Vector2(nx.X, BotWorld.WrapY(nx.Y + speed.Y));
-                if (Solid(w, ny)) { speed.Y = -speed.Y; if (++bounces >= LaserBounces) return false; ny = nx; }
+                if (Solid(w, ny) || speed.Y > 0f && w.ThruUnder(nx.X, nx.Y, speed.Y)) { ny = UpTo(w, nx, speed.Y, false); speed.Y = -speed.Y; if (++bounces >= LaserBounces) return false; }
                 pos = ny;
                 return true;
             }
@@ -148,10 +148,25 @@ internal static class BotSpecials
         return flew;
     }
 
+    /// <summary>As far as an arrow gets along one axis before what stops it, pixel by pixel (Actor.MoveH, MoveV): a laser bounces from there.</summary>
+    static Vector2 UpTo(BotWorld w, Vector2 pos, float move, bool across)
+    {
+        float one = Math.Sign(move);
+        for (int k = (int)Math.Abs(move); k > 0; k--)
+        {
+            var next = across ? new Vector2(BotWorld.WrapX(pos.X + one), pos.Y) : new Vector2(pos.X, BotWorld.WrapY(pos.Y + one));
+            // Its box is 2 x 2 px: on the left and above it reaches a pixel further than its point.
+            float edge = one < 0f ? 1f : 0f;
+            if (w.SolidAt(across ? BotWorld.WrapX(next.X - edge) : next.X, across ? next.Y : BotWorld.WrapY(next.Y - edge)) || !across && one > 0f && w.ThruUnder(pos.X, pos.Y, 1f)) break;
+            pos = next;
+        }
+        return pos;
+    }
+
     static bool StraightStep(BotWorld w, ref Vector2 pos, Vector2 v)
     {
         var next = new Vector2(BotWorld.WrapX(pos.X + v.X), BotWorld.WrapY(pos.Y + v.Y));
-        if (Solid(w, next)) return false;
+        if (Solid(w, next) || v.Y > 0f && w.ThruUnder(next.X, pos.Y, v.Y)) return false;
         pos = next;
         return true;
     }
