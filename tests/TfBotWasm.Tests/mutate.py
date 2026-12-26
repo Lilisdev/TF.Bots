@@ -38,7 +38,7 @@ MUTANTS = [
 ]
 
 
-def tried(command, most=300):
+def tried(command, most=900):
     """One run; past the time, it and what it started are killed: "dotnet run" alone would leave the checks going."""
     p = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
     try:
@@ -66,6 +66,8 @@ def main():
             target.write_text(code.replace(before, after) if before else code)
             run = tried([*DOTNET, 'run', '--project', str(copy / 'tests/TfBotWasm.Tests'), '-c', 'Release'])
             target.write_text(code)
+            if 'killed after' in run.stderr:
+                raise SystemExit(f'no answer: {name}, {after or "unchanged"}: {run.stderr.splitlines()[-1]}')  # neither caught nor survived
             fails = [l for l in run.stdout.splitlines() if l.startswith('FAIL ')]
             if check is None:
                 print(f'unchanged: exit {run.returncode}', flush=True)
