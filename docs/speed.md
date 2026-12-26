@@ -13,6 +13,21 @@ one enemy, one arrow. 25/12/2026, compiled .NET on a shared server (load about 3
 - With the dangers, the plans are the same on tiles alone. They differ with blocks, as meant: shots now stop on them.
 - Not a measure of a phone, nor of the game: there the rest of the game and an interpreter count too.
 
+## Arrows that home, and what pays for them
+
+Every arrow homes a little: an arrow in flight is flown again at each place the archer may be. `bench` counts the processor's instructions
+(`Counter.cs`), which hardly change with what else the server does. 26/12/2026, compiled .NET, ORACLE's network, tiles alone, 12 blocks, more blocks
+with coals and ice, or a bolt shot by the enemy, each with 0, 4 and 12 arrows; 300 plans, beside the version before the arrows homed.
+
+| Core | mean of the 12 | worst |
+|---|---|---|
+| arrows flown once for all runs, steps kept | 1.036 | 1.14 |
+| and the network's scores kept | 0.916 | 1.03 |
+
+- The arrows still cost more than before. What pays for them: 47 to 62 % of the network's scores in a plan were asked twice with the very same inputs.
+- Same plans with and without the kept scores: 9,000 drawn ones, bit for bit.
+- Instructions are not a time. Not a phone, nor the game.
+
 ## The warning
 
 MAY BE SLOW ON THIS DEVICE, in orange, on the line of a seat's bot in TF.Bots' options. It never forbids anything.
