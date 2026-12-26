@@ -81,7 +81,7 @@ static partial class Program
         string ends = "";
         bool Lands(ArrowKind kind, Vector2 v, float counter, bool lands)
         {
-            var path = new System.Collections.Generic.List<Vector2>(); BotSpecials.Predict(shelf, kind, new Vector2(100, v.Y > 0f ? 100 : 160), v, counter, 0, 0, 0, 0, new[] { far }, lands ? 24 : 14, path);
+            var path = new System.Collections.Generic.List<Vector2>(); BotSpecials.Predict(shelf, kind, new Vector2(100, lands ? 100 : 160), v, counter, 0, 0, 0, 0, new[] { far }, lands ? 24 : 14, path);
             if (lands) ends += $" {kind} {path.Count} frames, y {path[^1].Y:0}";
             return lands ? path.Count < 24 && path[^1].Y is > 120f and < 130f : path.Count == 14 && path[^1].Y < 125f;
         }
