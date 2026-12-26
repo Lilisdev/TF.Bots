@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Runs a tfbot/2 brain (docs/tfbot-v2.md) with Wasmtime. The mod does not use it: see docs/adr/0008 for what is still open. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>TfBot</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../TfBot/TfBot.csproj" />
+    <PackageReference Include="Wasmtime" Version="51.0.2" />
+  </ItemGroup>
+</Project>

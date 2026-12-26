@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
+using System.Reflection.Emit;
 using System.Xml;
 using FortRise;
 using HarmonyLib;
@@ -36,7 +37,7 @@ internal static class Duel
     static string levelNow = "";
     internal static bool Fast; static bool inside;
 
-    static void Say(string line) => Console.WriteLine("[duel] " + line);
+    internal static void Say(string line) => Console.WriteLine("[duel] " + line);
     internal static void Safe(Action what) { try { what(); } catch (Exception e) { if (!stopped) Say("FAIL " + e.ToString().Replace("\n", " | ")); Stop(); } }
     static void Stop() { if (stopped) return; stopped = true; Fast = false; Say("done"); Engine.Instance.Exit(); }
 
@@ -85,9 +86,13 @@ internal static class Duel
         var settings = MatchSettings.GetDefaultVersus();
         settings.Mode = Modes.LastManStanding; settings.MatchLength = MatchSettings.MatchLengths.Instant; settings.LevelSystem = tower.GetLevelSystem(); settings.Variants.DisableAll();
         MainMenu.VersusMatchSettings = MainMenu.CurrentMatchSettings = settings;
-        Calc.Random = new Random(draw); decided = false; frames = 0f; updates = 0;
+        Calc.Random = new Random(draw); decided = false; frames = 0f; updates = 0; drawn = 0; drawOf = draw;
         new Session(settings).StartGame();
     }
+
+    static int drawOf, drawn;
+    /// <summary>What the game asks for as "new Random()", set on the clock: the same in both rounds of a pair.</summary>
+    internal static Random Fixed() => running ? new Random(unchecked(drawOf * 31 + ++drawn)) : new Random();
 
     static readonly Type host = AppDomain.CurrentDomain.GetAssemblies().First(x => x.GetName().Name == "TF.Bots").GetType("TF.Bots.BotHost")!;
     static PlayerInput Bot(string id, int reaction)
@@ -148,6 +153,26 @@ static class PlayedPatch { [HarmonyPriority(Priority.Last)] static void Postfix(
 static class OverPatch { static bool Prefix(Session __instance) { Duel.Safe(() => Duel.Over(__instance, false)); return false; } }
 [HarmonyPatch(typeof(Player), nameof(Player.Die), typeof(DeathCause), typeof(int), typeof(bool), typeof(bool))]
 static class DeathPatch { static void Prefix(Player __instance, DeathCause __0, int __1) => Duel.Safe(() => Duel.Death(__instance.PlayerIndex, __0, __1)); }
+/// <summary>The archers' places, the treasures and the way the spiked balls turn: the game draws them with generators set on the clock.</summary>
+[HarmonyPatch]
+static class FixedPatch
+{
+    static IEnumerable<MethodBase> TargetMethods() =>
+        AccessTools.GetDeclaredConstructors(typeof(TreasureSpawner)).Concat(AccessTools.GetDeclaredConstructors(typeof(Spikeball))).Where(Draws).Cast<MethodBase>()
+            .Append(AccessTools.Method(typeof(RoundLogic), "SpawnPlayersFFA"));
+    static readonly ConstructorInfo clock = AccessTools.Constructor(typeof(Random), Type.EmptyTypes);
+    static bool Draws(MethodBase m) => PatchProcessor.GetOriginalInstructions(m).Any(i => i.Is(OpCodes.Newobj, clock));
+    static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> code, MethodBase original)
+    {
+        int found = 0;
+        foreach (var i in code)
+        {
+            if (i.Is(OpCodes.Newobj, clock)) { found++; i.opcode = OpCodes.Call; i.operand = AccessTools.Method(typeof(Duel), nameof(Duel.Fixed)); }
+            yield return i;
+        }
+        Duel.Say($"fixed draws: {found} in {original.DeclaringType!.Name}.{original.Name}");
+    }
+}
 /// <summary>The first round's title waits for somebody to press CONFIRM: two bots never do.</summary>
 [HarmonyPatch(typeof(MenuInput), nameof(MenuInput.Confirm), MethodType.Getter)]
 static class ConfirmPatch { static void Postfix(ref bool __result) { if (Duel.Fast) __result = true; } }
