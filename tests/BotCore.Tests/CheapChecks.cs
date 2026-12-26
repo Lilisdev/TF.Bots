@@ -125,6 +125,11 @@ static class CheapChecks
     internal static void Boxes(Action<bool, string> check)
     {
         var rng = new Random(3); int wrong = 0, hits = 0, nears = 0; var at = new Vector2[BotBoxes.Horizon];
+        // First, that it goes on to the next one: Hit would look at the same box for ever.
+        var two = new BotBoxes(); for (int k = 0; k < 2; k++) two.Add(at, -9f, -9f, 9f, 9f, k);
+        bool goesOn = two.Next(3, 0) == 0 && two.Next(3, 1) == 1 && two.Next(3, 2) == -1;
+        check(goesOn, "the boxes near: one after the other, then none");
+        if (!goesOn) return;
         for (int n = 0; n < 200; n++)
         {
             var boxes = new BotBoxes();
