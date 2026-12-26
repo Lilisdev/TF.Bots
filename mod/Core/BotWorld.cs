@@ -329,6 +329,44 @@ internal sealed partial class BotWorld
         static int Tile(float v) { float q = v / Cell; int c = (int)q; return q < c ? c - 1 : c; }
     }
 
+    /// <summary>What an arrow that homes sees of the tiles between it and <paramref name="d"/> further (a bolt's sharp turn asks <see cref="Sees"/> too): one cell a
+    /// column, or a row when it is steeper, rounded, and nothing outside the arena. Across a border the line is looked at from both sides.</summary>
+    internal bool TilesClear(Vector2 from, Vector2 d)
+    {
+        var to = from + d; var there = new Vector2(WrapX(to.X), WrapY(to.Y));
+        return CellsClear(from, to) && (there == to || CellsClear(there - d, there));
+    }
+
+    bool CellsClear(Vector2 from, Vector2 to)
+    {
+        float along0 = from.X / Cell, along1 = to.X / Cell, side0 = from.Y / Cell, side1 = to.Y / Cell;
+        bool steep = Math.Abs(side1 - side0) > Math.Abs(along1 - along0);
+        if (steep) (along0, side0, along1, side1) = (side0, along0, side1, along1);
+        if (along0 > along1) (along0, side0, along1, side1) = (along1, side1, along0, side0);
+        float slope = Math.Abs(side1 - side0) / (along1 - along0), rest = 0f; int step = side0 < side1 ? 1 : -1, side = (int)side0;
+        for (int along = (int)along0, last = (int)along1; along <= last; along++)
+        {
+            int x = steep ? side : along, y = steep ? along : side;
+            if (x >= 0 && y >= 0 && x < W && y < H && solid[y * W + x]) return false;
+            rest += slope;
+            if (rest >= 0.5f) { side += step; rest -= 1f; }
+        }
+        return true;
+    }
+
+    /// <summary>No moving block nor jump-through on the way (<see cref="Sees"/> without the tiles).</summary>
+    internal bool OthersClear(Vector2 from, Vector2 d, int n)
+    {
+        if (!blocked && d.Y <= 0f) return true;
+        for (int i = 1; i <= n; i++)
+        {
+            float x = WrapX(from.X + d.X * i / n), y = WrapY(from.Y + d.Y * i / n);
+            if (blocked && i < n && MoverBox(x, y, x + 0.01f, y + 0.01f, T)) return false;
+            if (d.Y > 0f && ThruCrossed(x, x + 1f, y - d.Y / n, y, out _)) return false;
+        }
+        return true;
+    }
+
     /// <summary>The <paramref name="size"/> × <paramref name="size"/> tiles from (<paramref name="x"/>, <paramref name="y"/>), row by
     /// row: solid 1, jump-through 0.5, else 0. The whole square lies within the padding.</summary>
     internal void Tiles(int x, int y, int size, Span<float> into)

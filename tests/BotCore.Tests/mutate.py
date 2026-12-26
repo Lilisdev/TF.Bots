@@ -75,6 +75,8 @@ MUTANTS = [
     ('BotLoot.cs', '(unpacking ? BombFuse : 0)', '0', '30 frames to come out'),
     ('BotHazards.cs', 'k >= frame - 1 ? blastAt', 'true ? blastAt', 'a bomb kills who is near when'),
     ('BotSpecials.cs', 'HomeTurn = new(MathF.PI / 90f)', 'HomeTurn = new(0f)', 'a Normal arrow turns 2 degrees'),
+    ('BotWorld.cs', '&& (there == to || CellsClear(there - d, there))', '', 'across the border too'),
+    ('BotWorld.cs', 'if (rest >= 0.5f) { side += step; rest -= 1f; }', 'if (rest >= 1f) { side += step; rest -= 1f; }', 'sight is rounded to cells'),
     ('BotSim.cs', 'w.SolidAt(nx, ny) || thru && speed.Y > 0f && w.ThruUnder(nx, pos.Y, speed.Y)', 'w.SolidAt(nx, ny)', 'stopped by a jump-through'),
     ('BotSpecials.cs', 'Solid(w, next) || v.Y > 0f && w.ThruUnder(next.X, pos.Y, v.Y)', 'Solid(w, next)', 'stopped by a jump-through'),
     ('BotSpecials.cs', 'Solid(w, ny) || speed.Y > 0f && w.ThruUnder(nx.X, nx.Y, speed.Y)', 'Solid(w, ny)', 'a laser bounces on a jump-through'),

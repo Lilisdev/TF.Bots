@@ -183,6 +183,13 @@ internal static class BotSpecials
         return false;
     }
 
+    /// <summary>What homes sees its target by cells (BotWorld.TilesClear); across a corner, both borders at once, it sees nobody.</summary>
+    static bool Finds(BotWorld w, Vector2 from, Vector2 to, Vector2 d, float dist)
+    {
+        if (Math.Abs(to.X - from.X) > BotWorld.Width / 2f && Math.Abs(to.Y - from.Y) > BotWorld.Height / 2f) return false;
+        return w.TilesClear(from, d) && w.OthersClear(from, d, Math.Max(1, (int)(dist / 5f)));
+    }
+
     /// <summary>No solid on the way to a target <paramref name="d"/> away, sampled every 5 px (nor a jump-through when it is below).</summary>
     static bool Sees(BotWorld w, Vector2 from, Vector2 d, float dist) => w.Sees(from, d, Math.Max(1, (int)(dist / 5f)));
 
@@ -208,7 +215,7 @@ internal static class BotSpecials
                 u = speed / len; any = true;
             }
             float c = (u.X * d.X + u.Y * d.Y) / dist;
-            if (c < cosCone || (best < float.MaxValue && c <= bestCos) || (!through && !Sees(w, pos, d, dist))) continue;
+            if (c < cosCone || (best < float.MaxValue && c <= bestCos) || (!through && !Finds(w, pos, t, d, dist))) continue;
             best = dist; bestCos = c; bestCross = u.X * d.Y - u.Y * d.X; bestD = d;
         }
         if (best == float.MaxValue) return false;
@@ -229,7 +236,7 @@ internal static class BotSpecials
         {
             var d = Rel(pos, t);
             float dist = d.Length();
-            if (dist > BoltRadius || dist < 10f || (u.X * d.X + u.Y * d.Y) / dist < SnapCone || !Sees(w, pos, d, dist)) continue;
+            if (dist > BoltRadius || dist < 10f || (u.X * d.X + u.Y * d.Y) / dist < SnapCone || !Finds(w, pos, t, d, dist) || !Sees(w, pos, d, dist)) continue;
             speed = d * (sp / dist);
             return true;
         }

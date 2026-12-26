@@ -89,6 +89,10 @@ static partial class Program
         var ray = Ray(Wall(10, 0, 1, 24), new Vector2(60, 100), new Vector2(5, 0)); var back = Ray(Wall(0, 0, 1, 24), new Vector2(33, 100), new Vector2(-5, 0)); var down = Ray(shelf, new Vector2(100, 112), new Vector2(0, 5));
         Check(Is(ray[7].X, 99f) && Is(ray[8].X, 94f) && Is(back[4].X, 11f) && Is(back[5].X, 16f), $"arrows: a laser goes up to the wall, then bounces ({ray[7].X:0}, {ray[8].X:0}; {back[4].X:0}, {back[5].X:0})");
         Check(Is(down[3].Y, 129f) && Is(down[4].Y, 124f), $"arrows: a laser bounces on a jump-through ({down[3].Y:0}, {down[4].Y:0})");
+        // In sight by cells: a wall's cell on the line hides, also across the border; the corner of a wall the rounded line passes by does not.
+        Check(open.TilesClear(new Vector2(60, 100), new Vector2(50, 30)) && !Wall(8, 0, 1, 24).TilesClear(new Vector2(60, 100), new Vector2(50, 30)) && !Wall(0, 0, 32, 1).TilesClear(new Vector2(100, 230), new Vector2(5, 40)) && !Wall(0, 23, 32, 1).TilesClear(new Vector2(100, 15), new Vector2(5, -40)), "arrows: a wall hides an archer, across the border too");
+        // From (61, 109) 40 across and 10 down: rows 10, 10, 11, 11, 11 of columns 6 to 10; the straight line is already in row 11 at column 6.
+        Check(Wall(7, 11, 1, 1).TilesClear(new Vector2(61, 109), new Vector2(40, 10)) && !Wall(8, 11, 1, 1).TilesClear(new Vector2(61, 109), new Vector2(40, 10)), "arrows: sight is rounded to cells");
         // A bolt turns at right angles toward an archer straight above, not in its first 6 frames.
         var bolt = Flight(open, ArrowKind.Bolt, new Vector2(90, 20), 12, 25f, BotSpecials.BoltFirstTurn);
         Check(Is(bolt[5].Y, 100f) && bolt[11].Y < 85f, $"arrows: a bolt turns sharply, 6 frames after it is shot at the soonest (y {bolt[5].Y:0}, then {bolt[11].Y:0})");
