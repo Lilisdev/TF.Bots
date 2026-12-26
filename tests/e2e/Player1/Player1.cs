@@ -234,7 +234,7 @@ internal static class Script
                 if (!TFGame.Players[0]) { Press(Pad.Button.Confirm, 60); break; }
                 Once("seats joined: " + string.Join("", TFGame.Players.Select(p => p ? "1" : "0")));
                 if (TFGame.Players[1] && ++joined == 45) Shot("seats");
-                if (TFGame.Players[1]) { Press(Pad.Button.Start, 60); startPressed = true; }
+                if (TFGame.Players[1]) { if (joined > 60) { Press(Pad.Button.Start, 60); startPressed = true; } }   // a second to be seen
                 else if (sceneTicks > 1800) Fail("seat 2 never joined");
                 break;
             case MainMenu.MenuState.VersusOptions: if (menu.CanAct) Press(Pad.Button.Start, 60); break;
