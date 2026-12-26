@@ -94,15 +94,17 @@ internal static class Bench
 #endif
             worlds.Add(w);
         }
+        Counter asked = new(false), spent = new(true);
         for (int r = 0; r < rounds; r++)
         {
+            long did = 0, took = 0;
             var rng = new Random(7); ulong sum = 1469598103934665603UL; long nodes = 0, bytes = 0; double ms = 0;
             var path = new List<Vector2>();
             for (int p = 0; p < plans; p++)
             {
                 var w = worlds[p % worlds.Count]; w.T = 0;
                 var me = Draw(w, rng); var foe = Draw(w, rng); var from = Free(w, rng); int dir = rng.Next(8);
-                long held = GC.GetAllocatedBytesForCurrentThread(), t0 = Stopwatch.GetTimestamp();
+                long held = GC.GetAllocatedBytesForCurrentThread(), did0 = asked.Read(), took0 = spent.Read(), t0 = Stopwatch.GetTimestamp();
                 s.Begin(w, me);
 #if !BEFORE
                 if (scene == "decor") Decor(w, s.Hazards, rng);
@@ -116,10 +118,10 @@ internal static class Bench
                 s.AddArrow(path, 3u);
                 }
                 s.Run(false, false, null, 0, null);
-                ms += Stopwatch.GetElapsedTime(t0).TotalMilliseconds; nodes += s.Nodes; bytes += GC.GetAllocatedBytesForCurrentThread() - held;
+                ms += Stopwatch.GetElapsedTime(t0).TotalMilliseconds; did += asked.Read() - did0; took += spent.Read() - took0; nodes += s.Nodes; bytes += GC.GetAllocatedBytesForCurrentThread() - held;
                 for (int c = 0; c < s.CandCount; c++) sum = (sum ^ (uint)BitConverter.SingleToInt32Bits(s.Searched[c] ? s.Score[c] : 0f)) * 1099511628211UL;
             }
-            Console.WriteLine(FormattableString.Invariant($"bench {scene} round {r}: {ms / plans:0.0000} ms a plan, {nodes / plans} nodes, {bytes} bytes allocated, {plans} plans, sum {sum:x16}"));
+            Console.WriteLine(FormattableString.Invariant($"bench {scene} round {r}: {ms / plans:0.0000} ms a plan, {nodes / plans} nodes, {bytes} bytes allocated, {plans} plans, sum {sum:x16}{(asked.Works ? $", {did / plans} instructions, {took / plans} cycles" : "")}"));
         }
     }
 
