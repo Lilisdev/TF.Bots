@@ -237,6 +237,12 @@ internal sealed partial class BotSearch
     /// (BotSpecials.SeekReach): that way is flown once a plan, frame by frame as it is asked for, and a run flies the arrow itself only
     /// from where it turns. Off: each run flies it whole (the checks compare the two: the same plans, bit for bit).</summary>
     internal bool SharesFlights = true;
+    /// <summary>A step already flown in this plan: the arrow before it and the archer it was flown at, then the arrow after it. Runs that
+    /// begin alike ask for the same ones.</summary>
+    struct Flown { public long For; public Vector2 Self; public Flight From, To; public bool Flies; }
+    /// <summary>Steps kept for an arrow and a frame, by where the archer is.</summary>
+    const int FlownWays = 4;
+    readonly Flown[] flown = new Flown[MaxArrows * H * FlownWays];
     internal struct Flight { public Vector2 Pos, Speed; public float Counter; public int TurnCd, Bounces, Drill; }
     /// <summary>Arrow k after t frames without the archer <see cref="sharedFor"/>: k * (H + 1) + t; it sticks in its frame sharedEnd[k].</summary>
     readonly Flight[] shared = new Flight[MaxArrows * (H + 1)];
@@ -1582,9 +1588,22 @@ internal sealed partial class BotSearch
                 if (!BotSim.ArrowStep(world, ref f.Pos, ref f.Speed, ref f.Counter)) live &= ~(1u << k);
                 continue;
             }
-            int n = SeekTargets(seekWho[k], selfBit, self);
-            if (!Fly(seekKind[k], ref seekCur[k], seekAge0[k] + t + 1, seekTargets.AsSpan(0, n)))
-                live &= ~(1u << k);
+            bool flies;
+            if (SharesFlights)
+            {
+                int way = (BitConverter.SingleToInt32Bits(self.X) * 31 + BitConverter.SingleToInt32Bits(self.Y)) * -1640531527 >>> 16;
+                ref var kept = ref flown[(k * H + t) * FlownWays + way % FlownWays];
+                long wanted = (long)planStamp << 8 | selfBit;
+                if (kept.For != wanted || !Same(kept.Self, self) || !Same(kept.From, seekCur[k]))
+                {
+                    kept.For = wanted; kept.Self = self; kept.From = kept.To = seekCur[k];
+                    int n = SeekTargets(seekWho[k], selfBit, self);
+                    kept.Flies = Fly(seekKind[k], ref kept.To, seekAge0[k] + t + 1, seekTargets.AsSpan(0, n));
+                }
+                seekCur[k] = kept.To; flies = kept.Flies;
+            }
+            else flies = Fly(seekKind[k], ref seekCur[k], seekAge0[k] + t + 1, seekTargets.AsSpan(0, SeekTargets(seekWho[k], selfBit, self)));
+            if (!flies) live &= ~(1u << k);
             // Near, and not turned (behind it, or out of its sight): still where every run has it.
             if (was && ((live >> k & 1u) == 0 || sharedEnd[k] == t || !Same(seekCur[k], shared[k * (H + 1) + t + 1]))) common &= ~(1u << k);
         }
