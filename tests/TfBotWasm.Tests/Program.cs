@@ -90,7 +90,7 @@ Refused("tfbot_init says no", () => Load(Brain(init: "(i32.const -3)")), "answer
 // Two places are asked for, the match's then the view's: one bad, the other good, each in turn.
 Refused("the match's place outside its memory", () => Load(Brain(alloc: "(global.set $top (i32.add (global.get $top) (i32.const 1))) (select (i32.const -16) (i32.const 2048) (i32.eq (global.get $top) (i32.const 1025)))")), "outside the memory");
 Refused("the view's place outside its memory", () => Load(Brain(alloc: "(global.set $top (i32.add (global.get $top) (i32.const 1))) (select (i32.const 2048) (i32.const -16) (i32.eq (global.get $top) (i32.const 1025)))")), "outside the memory");
-Refused("it never ends starting", () => Load(Brain(more: "(func $s (loop (br 0))) (start $s)"), new WasmLimits(InitWork: 100_000_000)), "OutOfFuel");
+Refused("it never ends starting", () => Load(Brain(more: "(func $s (loop (br 0))) (start $s)"), new WasmLimits(InitWork: 5_000_000)), "OutOfFuel");
 
 // Little work allowed: on a loaded machine the default 200 million steps once lasted longer than the 2 s limit, which stopped it first.
 Stopped("an endless loop", Brain("(loop (br 0)) (i32.const 1)"), "OutOfFuel", new WasmLimits(CallWork: 10_000_000));
@@ -121,5 +121,6 @@ using (var b = Load(Brain()))
     var t = Stopwatch.StartNew(); for (int f = 3000; f < 13000; f++) { See(b, f, 1, 2); b.Think(1, out _); }
     Console.WriteLine($"a view in and a plan out: {t.Elapsed.TotalMicroseconds / 10000:0.0} microseconds on this machine (not a phone)");
 }
+NovaInWasm.Run(Check);
 Console.WriteLine($"{checks - failures}/{checks} checks passed");
 return failures == 0 ? 0 : 1;
