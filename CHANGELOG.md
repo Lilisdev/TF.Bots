@@ -15,8 +15,8 @@
 - Bots place a bomb arrow's blast as the game does past the top or left edge of the screen (they were a pixel off).
 - Options: the title SERVER can be read (the game's font has no small letters).
 - Options: MAY BE SLOW ON THIS DEVICE, in orange, beside a bot that thinks too long for the device, timed there ([docs/speed.md](docs/speed.md)). It can still be chosen.
-- Every bot sets off its own trigger arrows when an enemy is in the blast and neither it nor a teammate is. Not tried in the game yet.
+- Every bot sets off its own trigger arrows when an enemy is in the blast and neither it nor a teammate is. In the game, ORACLE against itself, 20 rounds: 25 set off, 16 archers killed, one of them the shooter.
 - Written, waiting for a server to be opened: sending local matches (asked once, no by default) and bot updates (signed, accepted by the player, the former version one option away).
 - Arrows, chests and items: what each bot sees of them is written down in [docs/things.md](docs/things.md). The searching bots now know that a prism arrow kills (they thought it harmless), that every arrow homes a little, how speed boots and wings move an archer. Bots no longer wait on an item the game will not give them, and see the bomb that comes out of a chest.
 - The searching bots and the co-op bot know that a jump-through platform stops an arrow coming down on it (they thought it went through, their own shots too), and that a laser goes up to the wall before it bounces. Not tried in the game yet.
-- The searching bots think at any screen rate. At 75, 90, 100, 144 or 165 Hz they played by an older, simpler steering. Not tried in the game yet.
+- The searching bots think at any screen rate. At 75, 90, 100, 144 or 165 Hz they played by an older, simpler steering. Tried in the game with ORACLE at 144 Hz only (9 rounds).
