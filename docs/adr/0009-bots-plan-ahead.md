@@ -39,7 +39,11 @@ Strength, in a simulator and not in the game (26/12/2026, 200 pairs a line, 95 %
 | 2 | 10 % | 35.2 % +- 4.9 |
 
 The delays were made up, none comes from a phone. This is what promising and being late cost, not whether it beats a game that waits on a slow device:
-that was not measured, and the trial in the game played no match (the game stopped while starting, cause not known). So it stays off.
+that was not measured.
+
+In the game (26/12/2026), ORACLE promising 2 frames against ORACLE, 80 pairs, no plan late: 48 won, 40 drawn, 72 lost, **42.5 %** (95 % interval
+35.9 to 49.5). By the rule written before (refused when the interval's top is under 50 % and its bottom under 45 %), 2 frames are refused, for slow
+devices too. It stays off. Promising 1 frame was not tried in the game.
 
 Not written: `tfbot_observe`, `tfbot_think` and `tfbot_plan` for code bots; a plan refined while it is played; a brain that chooses its thinking
 time; the plans recorded with a match; the network, NOVA and co-op bots.
