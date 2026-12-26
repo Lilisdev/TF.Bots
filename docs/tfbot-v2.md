@@ -1,6 +1,6 @@
 # The `.tfbot` format, version 2 (draft)
 
-Status: **draft**. Written: the records below (`src/TfBot/BrainRecords.cs`), without any host: no TF.Bots plays such a file yet (decision: [ADR 0008](adr/0008-tfbot-v2-portable-code.md)). Version 1 ([`tfbot.md`](tfbot.md)) stays valid and readable.
+Status: **draft**. Written: the records below (`src/TfBot/BrainRecords.cs`), and a desktop host kept out of the mod (`src/TfBotWasm`, Wasmtime; its checks pass on Linux x64 and its 18 mutants are caught, with made-up brains only): no TF.Bots plays such a file yet, and no real bot was timed in it (decision: [ADR 0008](adr/0008-tfbot-v2-portable-code.md)). Version 1 ([`tfbot.md`](tfbot.md)) stays valid and readable.
 
 A `tfbot/2` file is one bot: its identity, its **code** (a WebAssembly module) and its **data** (neural networks, weights, anything its code reads). The same file plays in the game (TF.Bots) and where it is trained, with the same decisions.
 
