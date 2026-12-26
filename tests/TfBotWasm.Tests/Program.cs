@@ -85,8 +85,8 @@ Refused("no brain in it", () => Load(Module.ConvertText("(module (memory (export
 Refused("a shared memory", () => Load(Brain(memory: "(memory (export \"memory\") 2 2 shared)")), "not a module");
 Refused("more memory than allowed", () => Load(Brain(memory: "(memory (export \"memory\") 1025)")), "does not start");
 Refused("tfbot_init says no", () => Load(Brain(init: "(i32.const -3)")), "answered -3");
-Refused("a buffer outside its memory", () => Load(Brain(alloc: "(i32.const -16)")), "outside the memory");
-// The first place asked for, the match's, is good; the second, the view's, is not.
+// Two places are asked for, the match's then the view's: one bad, the other good, each in turn.
+Refused("the match's place outside its memory", () => Load(Brain(alloc: "(global.set $top (i32.add (global.get $top) (i32.const 1))) (select (i32.const -16) (i32.const 2048) (i32.eq (global.get $top) (i32.const 1025)))")), "outside the memory");
 Refused("the view's place outside its memory", () => Load(Brain(alloc: "(global.set $top (i32.add (global.get $top) (i32.const 1))) (select (i32.const 2048) (i32.const -16) (i32.eq (global.get $top) (i32.const 1025)))")), "outside the memory");
 Refused("it never ends starting", () => Load(Brain(more: "(func $s (loop (br 0))) (start $s)"), new WasmLimits(InitWork: 100_000_000)), "OutOfFuel");
 

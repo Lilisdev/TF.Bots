@@ -20,7 +20,7 @@ MUTANTS = [
     (R, 'WithWasmThreads(false)', 'WithWasmThreads(true)', 'a shared memory'),
     (R, 'if (answer != 0) throw', 'if (false) throw', 'tfbot_init says no'),
     (R, 'if (!Inside(buffer, view.Length))', 'if (false)', "the view's place outside"),
-    (R, 'if (!Put(cfg, match))', 'Put(cfg, match); if (false)', 'a buffer outside'),
+    (R, 'if (!Put(cfg, match))', 'Put(cfg, match); if (false)', "the match's place outside"),
     (R, 'store.SetLimits((long)this.limits.MemoryMiB << 20,', 'store.SetLimits(null,', 'more memory'),
     (R, 'Fuel(this.limits.InitWork);', 'Fuel(1L << 62);', 'never ends starting'),
     (R, 'try { Fuel(limits.CallWork); what(); }', 'try { Fuel(1L << 62); what(); }', 'an endless loop'),
