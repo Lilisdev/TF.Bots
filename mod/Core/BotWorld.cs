@@ -66,6 +66,10 @@ internal sealed partial class BotWorld
     /// borders read one flat array without the modulo (the browser interprets every call and
     /// division; out of the margin they fall back on SolidTile/ThruTile).</summary>
     internal const int Pad = 8, PadW = W + 2 * Pad, PadH = H + 2 * Pad;
+    /// <summary>The rules a network's inputs were worked out with when it learnt (before 26/12): arrows go through jump-throughs, landing slows
+    /// nobody, a caught arrow holds nobody, no boots nor wings. On only while those inputs are written (NeuralObservation).</summary>
+    public bool AsLearnt;
+
     /// <summary>solid and thru with their wrapped copies around: tile (x, y) at (y + Pad) * PadW + x + Pad.</summary>
     readonly bool[] solidPad = new bool[PadW * PadH], thruPad = new bool[PadW * PadH];
 

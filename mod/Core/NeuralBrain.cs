@@ -311,7 +311,8 @@ internal sealed class NeuralObservation
         for (int f = 0; f < Foes && f < foes.Length; f++) Dodge(foes[f], o.Slice(3 + 3 * f, 3));
     }
 
-    readonly BotSearch search = new();
+    // Nor do its shots go straight at an enemy near by: they did not when the network learnt (BotWorld.AsLearnt).
+    readonly BotSearch search = new() { Homing = false };
     readonly BotMacro[] moves = new BotMacro[MoveCount];
     readonly bool[] killsSome = new bool[MoveCount], killsAll = new bool[MoveCount];
     readonly int[] worstDeath = new int[MoveCount];
@@ -406,7 +407,8 @@ internal sealed class NeuralObservation
         for (int q = 0; q < TaskSize; q++) o[k + q] = s.TaskBlock[q];
         k += TaskSize;
         if (k != PlainSize) throw new InvalidOperationException($"observation wrote {k} of {PlainSize}");
-        WriteAnalysis(s, n, nf, o.Slice(PlainSize, AnalysisSize));
+        s.World.AsLearnt = true;
+        try { WriteAnalysis(s, n, nf, o.Slice(PlainSize, AnalysisSize)); } finally { s.World.AsLearnt = false; }
         if ((blocks & ObservationBlocks.Nav) != 0)
         {
             bool toArrow = me.Arrows == 0 && ns > 0;
@@ -453,7 +455,7 @@ internal sealed class NeuralObservation
             var a = arrows[fly[f]];
             Vector2 p = a.Pos, sp = a.Speed; float c = a.Counter;
             int len = 0;
-            while (len < H && BotSim.ArrowStep(w, ref p, ref sp, ref c, thru: false)) path[len++] = p;
+            while (len < H && BotSim.ArrowStep(w, ref p, ref sp, ref c)) path[len++] = p;
             for (int q = 0; q < 3; q++)
             {
                 int t = q == 0 ? 5 : q == 1 ? 10 : 20;
@@ -516,13 +518,16 @@ internal sealed class NeuralObservation
         if (k != AnalysisSize) throw new InvalidOperationException($"analysis wrote {k} of {AnalysisSize}");
     }
 
+    /// <summary>An archer as the network's inputs knew them (BotWorld.AsLearnt).</summary>
+    static SimArcher Learnt(SimArcher a) { a.Boots = a.Wings = false; a.Flap = 0f; a.Held = a.CageLeft = 0; return a; }
+
     /// <summary>The search's state as Bot.Arena's Arena.LoadSearch sets it: the archer where the
     /// pending buttons take it, the enemies nearest first (<see cref="foeOrder"/>, from Write),
     /// the flying arrows' paths, the pickups. Returns the archer's predicted state.</summary>
     SimArcher LoadSearch(NeuralScene s, int foes, out bool pj, out bool pd)
     {
         var w = s.World;
-        var me = s.Me; pj = s.PrevJump; pd = s.PrevDodge;
+        var me = Learnt(s.Me); pj = s.PrevJump; pd = s.PrevDodge;
         w.T = 0;
         foreach (var pending in s.Pending)
         {
@@ -533,7 +538,7 @@ internal sealed class NeuralObservation
         }
         search.Begin(w, me);
         int searched = Math.Min(foes, BotSearch.MaxFoes);
-        for (int f = 0; f < searched; f++) search.AddFoe(s.Foes[foeOrder[f]]);
+        for (int f = 0; f < searched; f++) search.AddFoe(Learnt(s.Foes[foeOrder[f]]));
         foreach (var a in s.Arrows)
         {
             if (!a.Flying) { search.AddPickup(a.Pos, false); continue; }

@@ -435,7 +435,7 @@ internal static class BotSim
         if (dy > 0f && w.ThruCrossed(px - 4f, px + 4f, py + 8f, py + 8f + dy, out float top) && !Blocked(w, px, top - 8f))
         {
             py = top - 8f;
-            if (!a.Dodging) Land(ref a);
+            if (!a.Dodging) Land(w, ref a);
             else if (Math.Abs(a.Speed.X) >= 0.02f) a.Speed.X = a.Speed.Length() * Math.Sign(a.Speed.X);
             a.Speed.Y = 0f;
         }
@@ -452,7 +452,7 @@ internal static class BotSim
                     if (w.SolidBox(px - 4f, qy - 6f, px + 4f, qy + 8f)) break;
                     py = qy;
                 }
-                if (!a.Dodging) Land(ref a);
+                if (!a.Dodging) Land(w, ref a);
                 else if (Math.Abs(a.Speed.X) >= 0.02f) a.Speed.X = a.Speed.Length() * Math.Sign(a.Speed.X);
                 // Its head on a ceiling after a flap: it bounces off.
                 a.Speed.Y = !a.Dodging && dy < 0f && a.Flap > 0f ? HeadBounce : 0f;
@@ -463,9 +463,9 @@ internal static class BotSim
     }
 
     /// <summary>Player.OnCollideV: landing takes up to 60 % of the sideways speed, by the speed of the fall.</summary>
-    static void Land(ref SimArcher a)
+    static void Land(BotWorld w, ref SimArcher a)
     {
-        if (a.Speed.Y > 0f) a.Speed.X *= 1f - LandLoss * a.Speed.Y / MaxFall;
+        if (a.Speed.Y > 0f && !w.AsLearnt) a.Speed.X *= 1f - LandLoss * a.Speed.Y / MaxFall;
     }
 
     public static Vector2 EightWay(Vector2 v)
@@ -477,9 +477,8 @@ internal static class BotSim
 
     /// <summary>A shot arrow in flight on the tile grid (same motion as ArrowPath: 4 px/frame
     /// straight for 25 frames, then gravity 0.2 to 5.5 and drag 0.03). Returns false once it hits
-    /// a solid tile (it sticks there).
-    /// Nor through a jump-through on its way down (<paramref name="thru"/> false: as before 26/12, what a network learnt with).</summary>
-    public static bool ArrowStep(BotWorld w, ref Vector2 pos, ref Vector2 speed, ref float counter, bool thru = true)
+    /// a solid tile (it sticks there), or a jump-through on its way down (not with BotWorld.AsLearnt).</summary>
+    public static bool ArrowStep(BotWorld w, ref Vector2 pos, ref Vector2 speed, ref float counter)
     {
         if (counter > 0f) counter -= 1f;
         if (counter <= 0f)
@@ -493,7 +492,7 @@ internal static class BotSim
         float nx = pos.X + speed.X, ny = pos.Y + speed.Y;
         if (nx >= BotWorld.Width) nx -= BotWorld.Width; else if (nx < 0f) nx += BotWorld.Width;
         if (ny >= BotWorld.Height) ny -= BotWorld.Height; else if (ny < 0f) ny += BotWorld.Height;
-        if (w.SolidAt(nx, ny) || thru && speed.Y > 0f && w.ThruUnder(nx, pos.Y, speed.Y)) return false;
+        if (w.SolidAt(nx, ny) || speed.Y > 0f && !w.AsLearnt && w.ThruUnder(nx, pos.Y, speed.Y)) return false;
         pos.X = nx; pos.Y = ny;
         return true;
     }

@@ -192,8 +192,37 @@ internal static class Bench
         return Go(args);
     }
 #endif
+#if !BEFORE
+    /// <summary>What SYNAPSE is told of drawn positions with arrows, every input bit for bit: a build of the core gives its inputs as another
+    /// does, or not ("sees POSITIONS SEED"). <paramref name="change"/>: something done to each position first.</summary>
+    internal static ulong Sees(int positions, int seed, Action<NeuralScene>? change = null)
+    {
+        var all = new List<TfBot.TfBotFile>(); var a = typeof(Bench).Assembly;
+        foreach (var n in a.GetManifestResourceNames()) if (n.EndsWith(".tfbot")) { using var from = a.GetManifestResourceStream(n)!; using var to = new System.IO.MemoryStream(); from.CopyTo(to); all.Add(TfBot.TfBotReader.Read(to.ToArray())); }
+        var bot = all.Find(b => b.Brain.Kind == TfBot.TfBotReader.NeuralKind)!;
+        var brain = new NeuralBrain(NeuralNet.Read(new System.IO.MemoryStream(bot.FileBytes[bot.Brain.PolicyNet!]))); var s = new NeuralScene(); ulong sum = 1469598103934665603UL;
+        var worlds = Worlds("plain");
+        for (int p = 0; p < positions; p++)
+        {
+            var rng = new Random(seed * 100003 + p); var w = worlds[p % worlds.Count]; w.T = 0; s.Clear(); s.World = w;
+            s.Me = Draw(w, rng); if (rng.Next(3) == 0) { s.Me.Dodging = s.Me.DodgeCooldown = true; s.Me.DodgeEnd = rng.Next(20); }
+            for (int k = 1 + rng.Next(3); k > 0; k--) s.AddFoe(Draw(w, rng));
+            for (int k = rng.Next(6); k > 0; k--)
+            {
+                var at = Free(w, rng); var d = (rng.Next(3) == 0 ? s.Foes[0].Pos : s.Me.Pos) + new Vector2(rng.Next(-20, 21), rng.Next(-20, 21)) - at; float far = Math.Max(1f, d.Length());
+                s.Arrows.Add(new NeuralArrow { Pos = at, Speed = d * (4f / far), Counter = rng.Next(26), Flying = rng.Next(5) > 0, HurtsMe = true, HurtsFoes = (uint)rng.Next(8) });
+            }
+            for (int k = rng.Next(4); k > 0; k--) s.Pending.Add(new SimInput { MoveX = rng.Next(-1, 2), Jump = rng.Next(2) == 0 });
+            change?.Invoke(s);
+            brain.Reset(); brain.Decide(s);
+            foreach (float v in brain.LastObservation) sum = (sum ^ (uint)BitConverter.SingleToInt32Bits(v)) * 1099511628211UL;
+        }
+        return sum;
+    }
+#endif
+
     /// <summary>bench SCENE PLANS ROUNDS [NETWORK.hfnn or -] [ARROWS]</summary>
-    internal static int Go(string[] args) { if (args[0] == "versus") return Versus(args); Run(args[1], int.Parse(args[2]), int.Parse(args[3]), args.Length > 4 && args[4] != "-" ? args[4] : null, args.Length > 5 ? int.Parse(args[5]) : -1); return 0; }
+    internal static int Go(string[] args) { if (args[0] == "versus") return Versus(args); if (args[0] == "sees") { Console.WriteLine($"sees {args[1]} seed {args[2]}: {Sees(int.Parse(args[1]), int.Parse(args[2])):x16}"); return 0; } Run(args[1], int.Parse(args[2]), int.Parse(args[3]), args.Length > 4 && args[4] != "-" ? args[4] : null, args.Length > 5 ? int.Parse(args[5]) : -1); return 0; }
 }
 }
 

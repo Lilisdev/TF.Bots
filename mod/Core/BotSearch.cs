@@ -695,7 +695,7 @@ internal sealed partial class BotSearch
     internal void KillChances(BotMacro[] moves, bool prevJump, bool prevDodge, bool[] killsSome, bool[] killsAll, int[] worstDeath)
     {
         int replyCount = foeCount > 0 ? Replies.Length : 0;
-        foeFirstShot = null; sharedFor = 0;
+        foeFirstShot = null; sharedFor = 0; planStamp++;
         for (int k = 0; k < replyCount; k++)
             Simulate(foeStart[0], false, false, Replies[k], 0, theirs[k], false, 0);
         float unused = 0f;
@@ -1418,7 +1418,7 @@ internal sealed partial class BotSearch
                         {
                             caught |= 1u << k;
                             if (PrismKills && (prismArrows & (1u << k)) != 0) BotSim.Cage(ref a); else { a.Arrows++; run.Gain++; }
-                            a.Held = BotSim.CatchHold;
+                            if (!world.AsLearnt) a.Held = BotSim.CatchHold;
                         }
                     }
                     else
@@ -1826,7 +1826,7 @@ internal sealed partial class BotSearch
     {
         if (allyCount == 0) return false;
         var run = mine[0];
-        myFirstShot = null; sharedFor = 0;
+        myFirstShot = null; sharedFor = 0; planStamp++;
         Simulate(meStart, prevJump, prevDodge, shot, clock, run, true);
         for (int a = 0; a < allyCount; a++) SimulateAlly(allyStart[a], allies[a], AllyPlan ? allyPlan[a] : null, allyPlanFrom[a]);
         StopAtAllies(run);

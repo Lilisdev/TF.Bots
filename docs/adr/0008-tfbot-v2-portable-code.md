@@ -46,8 +46,7 @@ All five gave the same results bit for bit.
 - **An interpreter is out** for a search: about 100 times slower.
 - **The translation to .NET code is the one to try on a phone**: close to .NET here, and no native library to ship for each platform. It needs a
   .NET that can generate code while running; that was not checked on Android nor in a browser.
-- Still unknown: a whole bot (many small calls to the host, larger code to compile), a phone, and how a runaway brain is stopped with the translated
-  code. Until these are answered no host is written, and v1 stays the format of every shipped bot.
+- Still unknown: a phone, and how a runaway brain is stopped with the translated code.
 
 ## A whole bot, tried (26/12/2026)
 

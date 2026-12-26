@@ -22,7 +22,7 @@ static partial class Program
 
     static int Main(string[] args)
     {
-        if (args.Length > 0 && args[0] is "bench" or "versus") return Bench.Go(args);
+        if (args.Length > 0 && args[0] is "bench" or "versus" or "sees") return Bench.Go(args);
         if (args.Length > 1 && args[0] == "cost") return CostChecks.Time(int.Parse(args[1]));
         if (args.Length > 2 && args[0] == "triggers")
         {
@@ -57,7 +57,7 @@ static partial class Program
             ("Blocks", Blocks), ("Motions", Motions), ("Dangers", Dangers), ("Floors", Floors), ("Rafts", Rafts), ("Choices", Choices), ("Things", Things), ("BlastPoint", BlastPoint), ("Unknown", Unknown),
             ("DangerChecks", () => DangerChecks.Run(Check)), ("RouteChecks", () => RouteChecks.Run(Check)), ("EchoChecks", () => EchoChecks.Run(Check)),
             ("Flights", () => CheapChecks.Flights(Check)), ("Fours", () => CheapChecks.Fours(Check)), ("Scores", () => CheapChecks.Scores(Check)), ("Boxes", () => CheapChecks.Boxes(Check)),
-            ("Sight", () => CheapChecks.Sight(Check)), ("Allocations", () => CheapChecks.Allocations(Check)), ("CostChecks", () => CostChecks.Run(Check)),
+            ("Sight", () => CheapChecks.Sight(Check)), ("Allocations", () => CheapChecks.Allocations(Check)), ("CostChecks", () => CostChecks.Run(Check)), ("Learnt", Learnt),
         };
         if (args.Length > 0 && args[0] == "groups") { Console.WriteLine("groups " + string.Join(' ', groups.Select(g => g.Name))); return 0; }
         var only = args.Length > 1 && args[0] == "only" ? args[1..] : null;
@@ -66,6 +66,16 @@ static partial class Program
         Console.WriteLine($"{checks - failures}/{checks} checks passed");
         return failures == 0 ? 0 : 1;
     }
+
+    /// <summary>What a network is told must not change with what the search learns of the game: it was trained on it.</summary>
+    static void Learnt()
+    {
+        ulong told = Bench.Sees(2000, 1);
+        Check(told == Told, $"SYNAPSE is told of 2000 positions as when it learnt, bit for bit ({told:x16})");
+        Check(Bench.Sees(400, 2) == Bench.Sees(400, 2, s => { s.Me.Boots = s.Me.Wings = true; s.Me.Flap = 0.7f; s.Me.Held = 5; for (int f = 0; f < s.FoeCount; f++) s.Foes[f].Boots = s.Foes[f].Wings = true; }), "nor is it told otherwise of boots, wings or a caught arrow");
+    }
+    /// <summary>Bench.Sees(2000, 1) of the core before the arrows homed (1a59c24), from "sees 2000 1".</summary>
+    const ulong Told = 0x14ec1ef33cde7543;
 
     /// <summary>A room: floor at y 230, ceiling, open sides.</summary>
     static BotWorld Room(int floorFrom = 0, int floorTo = 32)
