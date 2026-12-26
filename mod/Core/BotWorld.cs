@@ -362,7 +362,8 @@ internal sealed partial class BotWorld
         {
             float x = WrapX(from.X + d.X * i / n), y = WrapY(from.Y + d.Y * i / n);
             if (blocked && i < n && MoverBox(x, y, x + 0.01f, y + 0.01f, T)) return false;
-            if (d.Y > 0f && ThruCrossed(x, x + 1f, y - d.Y / n, y, out _)) return false;
+            // Tiles have their top on a multiple of 10: most steps cross none.
+            if (d.Y > 0f && (rafted || (int)Math.Ceiling((y - d.Y / n) / Cell) <= (int)Math.Floor(y / Cell)) && ThruCrossed(x, x + 1f, y - d.Y / n, y, out _)) return false;
         }
         return true;
     }

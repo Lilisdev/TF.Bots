@@ -190,7 +190,6 @@ internal static class BotSpecials
         return w.TilesClear(from, d) && w.OthersClear(from, d, Math.Max(1, (int)(dist / 5f)));
     }
 
-
     /// <summary>Turns <paramref name="speed"/> toward the target nearest to its heading (Arrow.FindSeekTarget) among those it sees
     /// within <paramref name="radius"/> and the cone of <paramref name="cosCone"/>, by at most <paramref name="turn"/> (straight at it
     /// when within the turn); a drill arrow sees <paramref name="through"/> the solids. Angles by dot and cross products, no atan2: the search flies a
