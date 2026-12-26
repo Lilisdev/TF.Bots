@@ -63,6 +63,8 @@ static class StepPatch
     /// <summary>E2E_HZ: the screen pretended (60).</summary>
     static readonly int Hz = int.TryParse(Environment.GetEnvironmentVariable("E2E_HZ"), out int n) ? n : 60;
     static int updates;
+    /// <summary>Which updates are drawn no longer depends on how long the menu took.</summary>
+    internal static void Restart() => updates = 0;
     internal static volatile string At = "before the first update"; static long since = Environment.TickCount64;
     internal static void Mark(string at) { At = at; System.Threading.Volatile.Write(ref since, Environment.TickCount64); }
 
@@ -117,7 +119,17 @@ static class OwnLevelPatch
 static class FixedPatch
 {
     static int of = -1, drawn;
-    internal static void Begin(int n) { of = n; drawn = 0; Calc.Random = new Random(n * 7919 + 1); }
+    internal static void Begin(int n)
+    {
+        of = n; drawn = 0; Calc.Random = new Random(n * 7919 + 1); StepPatch.Restart();
+    }
+    /// <summary>The match keeps one drawer of treasures, made before its first level is chosen: a new one each round.</summary>
+    internal static void Treasures(Session session)
+    {
+        if (of < 0 || session.TreasureSpawner is not { } spawner) return;
+        AccessTools.PropertySetter(typeof(TreasureSpawner), "Random").Invoke(spawner, [new Random(unchecked(of * 1000003 + 500009))]);
+        ThingsMod.Say("treasures drawn from the round's number");
+    }
     internal static Random Fixed() => of >= 0 ? new Random(unchecked(of * 1000003 + ++drawn)) : new Random();
     static readonly ConstructorInfo clock = AccessTools.Constructor(typeof(Random), Type.EmptyTypes);
     static bool Draws(MethodBase m) => PatchProcessor.GetOriginalInstructions(m).Any(i => i.Is(OpCodes.Newobj, clock));
@@ -134,11 +146,14 @@ static class FixedPatch
     }
 }
 
+[HarmonyPatch(typeof(Session), nameof(Session.LevelLoadStart))]
+static class TreasurePatch { static void Prefix(Session __instance) => FixedPatch.Treasures(__instance); }
+
 [HarmonyPatch(typeof(Level), nameof(Level.Update))]
 static class RoundPatch
 {
     sealed class Seat { public Vector2 From; public float Far; public int Shot, Set, Moved; public string End = "alive"; public readonly HashSet<(int, int)> Cells = new(); public Vector2 Was; }
-    static Level? seen; static readonly Seat[] seats = { new(), new() }; static float frames; static int round; static bool exited, told = true;
+    static Level? seen; static readonly Seat[] seats = { new(), new() }; static float frames; static int round, way, steps; static bool exited, told = true;
     static Seat? Of(int player) => player is 1 or 2 ? seats[player - 1] : null;
 
     static void Postfix() => StepPatch.Mark("after the level's update");
@@ -151,7 +166,13 @@ static class RoundPatch
             if (__instance.GetPlayer(1) is not { } a || __instance.GetPlayer(2) is not { } b) return;
             Tell(); seen = __instance; told = false; frames = 0f;
             for (int k = 0; k < 2; k++) { var p = k == 0 ? a : b; seats[k] = new Seat { From = p.Position, Was = p.Position }; Give(p); }
-            round++;
+            round++; way = steps = 0;
+        }
+        // Both archers' ways so far, to tell whether two games are the same one (until 3,300 frames of the level, when a round begins to drag).
+        if (ThingsMod.Draw >= 0 && __instance.FrameCounter < 3300)
+        {
+            for (int k = 1; k < 3; k++) { var at = __instance.GetPlayer(k)?.Position ?? new Vector2(-1f, -1f); way = unchecked(((way * 31 + BitConverter.SingleToInt32Bits(at.X)) * 31) + BitConverter.SingleToInt32Bits(at.Y)); }
+            if (++steps % 300 == 0) ThingsMod.Say($"way {round} {steps} {way:x8}");
         }
         if (__instance.Paused || __instance.Frozen || !(__instance.Session.RoundLogic?.RoundStarted ?? false)) return;
         if (__instance.GetPlayer(1) is { Dead: false } && __instance.GetPlayer(2) is { Dead: false }) frames += Engine.TimeMult;

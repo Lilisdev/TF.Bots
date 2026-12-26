@@ -172,21 +172,24 @@ def main():
     args = p.parse_args()
     if args.what == 'standoff':
         args.rounds = args.rounds or 2
-        fine, both = True, {}
+        fine, both, ways = True, {}, {}
         for old in ((0, 1) if args.seed % 2 else (1, 0)):
             name = 'without' if old else 'with'
-            _, rounds, whole = play(args, run.ORACLE, f'standoff-{name}-{args.seed}', {'E2E_CUT': '7200', 'E2E_DRAW': str((args.seed - 1) * args.rounds), 'TFBOTS_PREVIEW': 'botsync' + (',nodrags' if old else '')})
+            text, rounds, whole = play(args, run.ORACLE, f'standoff-{name}-{args.seed}', {'E2E_CUT': '7200', 'E2E_DRAW': str((args.seed - 1) * args.rounds), 'TFBOTS_PREVIEW': 'botsync' + (',nodrags' if old else '')})
             frames = sorted(int(r[4]) for r in rounds[::2])
             print(f'standoff {name}: {sum(r[10] == "cut" for r in rounds[::2])} cut of {len(rounds) // 2}, {sum(n > 3300 for n in frames)} past 3300 frames; frames {frames}', flush=True)
             fine = fine and whole
+            ways[name] = {(int(r), int(s)): w for r, s, w in re.findall(r'\[things\] way (\d+) (\d+) (\w+)', text)}
             both[name] = [(int(r[4]), r[10] == 'cut', r[4:] + s[4:]) for r, s in zip(rounds[::2], rounds[1::2])]
-        # The level's own count runs ahead of these frames: well before 3,300 both must be the same round.
+        # Until 3,300 frames of the level nothing differs: both must be the same round, step by step.
         for n, (a, b) in enumerate(zip(both['with'], both['without'])):
             same = a[2] == b[2]
             print(f'pair {(args.seed - 1) * args.rounds + n}: with {a[0]}{" cut" if a[1] else ""}, without {b[0]}{" cut" if b[1] else ""}, {"the same round" if same else "not the same"}', flush=True)
-            if min(a[0], b[0]) < 2400 and not same:
+            seen = [{s: w for (r, s), w in ways[k].items() if r == n + 1} for k in ('with', 'without')]
+            first = min((s for s in seen[0].keys() | seen[1].keys() if seen[0].get(s) != seen[1].get(s)), default=None)
+            print(f'  the same way for {len(seen[0].keys() & seen[1].keys()) * 300} frames' if first is None else f'  FAIL: not the same way within {first} frames')
+            if first is not None or (not seen[0] and not same):
                 fine = False
-                print('  FAIL: they differ before anything could change')
         raise SystemExit(0 if fine else 1)
     if args.what == 'duel':
         args.rounds = args.rounds or 15
