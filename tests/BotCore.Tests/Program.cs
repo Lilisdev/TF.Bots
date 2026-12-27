@@ -302,6 +302,9 @@ static partial class Program
         {
             Guard.Result blind = Guard.Play(400, 1, false, false, ping), sees = Guard.Play(400, 1, true, false, ping);
             Check(blind.Deaths >= 20 && sees.Deaths * 4 <= blind.Deaths && sees.WorstSteps <= NeuralGuard.MaxSteps + BotBoxes.Horizon, $"SYNAPSE among moving balls, buttons {ping} frames late: dies {sees.Deaths} times in 400, {blind.Deaths} without the guard ({sees.Guarded} decisions changed, {sees.Frames} frames, slowest {sees.WorstMs:0.0} ms)");
+            // What the guard gave before its shared frames, without a cap (same rooms): sharing them saves work and changes nothing.
+            var (deaths, guarded, asked) = ping == 0 ? (18, 1482, 58589) : (15, 1225, 58686);
+            Check(sees.Deaths == deaths && sees.Guarded == guarded && sees.Frames / 4 == asked, $"the guard's shared frames change no decision, buttons {ping} late ({sees.Deaths} deaths for {deaths}, {sees.Guarded} changed for {guarded}, {sees.Frames / 4} asked for {asked})");
         }
     }
 
