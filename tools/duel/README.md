@@ -6,6 +6,7 @@ frame, nothing drawn. About 7 s a round on our small server (25/12/2026), one pr
 - A **pair** is one level and one draw, played twice with the seats exchanged. The levels are drawn among all the Versus ones.
 - The number of pairs is fixed before. A is called stronger only if the whole 95 % interval of its score is above 50 %.
 - `--params-a Name=value` changes weights, `--reaction-a 50` the reaction time, `--preview chestrace` a trial of both.
+  Racing for the central chest (`chestrace`) stays off: ORACLE with it against ORACLE, 200 pairs, 49.8 % (95 % interval 45.4 to 54.1), 27/12/2026.
 - Plans are made on the game's own thread (`botsync`): a slow machine does not make a bot late.
 - **The same seed gives the same rounds** since 26/12/2026: three pairs of ORACLE against NOVA played twice, the 6 rounds were the same step by step
   (on one machine; no other bots were tried). Before, none was: the game draws the archers' places, the treasures and the way the spiked balls turn on

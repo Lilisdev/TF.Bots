@@ -24,6 +24,13 @@ ORACLE's network, 487 matches between bots, 84 of them only to judge. Its error 
 published ORACLE, 200 pairs: 149 rounds won, 141 lost, 110 drawn, 51.0 % (95 % interval 46.8 to 55.2). Not proven better, so nothing was published.
 A smaller error on the judging matches did not show as strength; an effect of a few points would need far more pairs, or other matches, to be seen.
 
+## The second training (27/12/2026)
+
+Same method, 2,430 matches between bots (the first 487 and those of the [Elo table](elo.md)), 472 of them only to judge. The error on those fell from 0.21421 to
+0.17340 (19 %; other judging matches than the first time, so the two errors do not compare). In the real game, against the published ORACLE of `ea4eb63`, 200 pairs:
+161 rounds won, 142 lost, 97 drawn, 52.4 % (95 % interval 48.0 to 56.7), no round cut by the clock. Not proven better, so nothing was published.
+This was the second candidate tried; each has its own duel, never prolonged.
+
 ## Learning at home, from one player's matches
 
 A `.tfbot` may also learn its search weights by itself ([tfbot.md](tfbot.md), "Learning the search weights"). **No shipped bot does.** What to expect of it,
