@@ -234,7 +234,7 @@ internal sealed partial class BotPlatform
 
     // ---------------------------------------------------------------- graph
 
-    sealed class Edge { public Point To; public Plan Plan = null!; }
+    internal sealed class Edge { public Point To; public Plan Plan = null!; }
     readonly Dictionary<Point, List<Edge>> edges = new();
     public int GraphNodes => edges.Count;
 
@@ -249,7 +249,7 @@ internal sealed partial class BotPlatform
     /// still at three places in the cell until it stands in another cell (at most
     /// <see cref="EdgeDepth"/> frames); a primitive that lands in the same cell from all three is
     /// an edge (its frames: the slowest of the three); the fastest per landing cell is kept.</summary>
-    List<Edge> EdgesOf(Point c)
+    internal List<Edge> EdgesOf(Point c)
     {
         if (edges.TryGetValue(c, out var list)) return list;
         var builder = new CellBuilder(this, c);
@@ -386,6 +386,30 @@ internal sealed partial class BotPlatform
             steps -= Math.Max(1, building.Next());
             if (building.Done) { edges[building.Cell] = building.Edges(); building = null; buildNext++; }
         }
+    }
+
+    /// <summary>Simulated frames of the graph made for each plan.</summary>
+    internal const int StepsAPlan = 2000;
+    readonly object making = new(); int owed, lookedAt = -1; bool ready;
+
+    /// <summary>On the game's thread, before a plan at <paramref name="frame"/>: the graph was whole once every share owed before this frame
+    /// was made. Looked at once a frame, so that how fast another thread goes changes no answer: a graph made whole by one bot's
+    /// share serves every bot from the next frame.</summary>
+    internal bool Ready(int frame)
+    {
+        if (ready || frame == lookedAt) return ready;
+        lookedAt = frame; Make();
+        return ready = Complete;
+    }
+
+    /// <summary>One more share, made by the next <see cref="Make"/>. Never waits for one being made.</summary>
+    internal void Owe() => System.Threading.Interlocked.Increment(ref owed);
+
+    /// <summary>Makes the shares owed, on whichever thread; which one makes them changes nothing in the graph.</summary>
+    internal void Make()
+    {
+        lock (making)
+            while (System.Threading.Volatile.Read(ref owed) > 0) { System.Threading.Interlocked.Decrement(ref owed); BuildSome(StepsAPlan); }
     }
 
     /// <summary>The reachable standing cell nearest to <paramref name="goal"/> (wrapped tile

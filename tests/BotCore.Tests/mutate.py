@@ -54,6 +54,8 @@ MUTANTS = [
     ('NeuralGuard.cs', 'hands.Aim is { } aim) i.Aim = aim;', 'hands.Aim is { } aim) i.Aim = -aim;', 'goes where it aims'),
     ('NeuralGuard.cs', ' || own == 0 && hands.Held > 0 && choice[4] == 1', '', 'the dodge is pressed anew'),
     ('NeuralGuard.cs', 'own < hands.Held || ', '', 'still held is not a new dodge'),
+    ('BotPlatform.cs', 'if (ready || frame == lookedAt) return ready;', 'if (ready) return ready;', 'in the next one only'),
+    ('BotPlatform.cs', 'lookedAt = frame; Make();', 'lookedAt = frame;', 'made at the next look'),
     ('BotTriggers.cs', 'return !Hurts(w, blasts, friends);', 'return true;', 'not with the bot beside them'),
     ('BotTriggers.cs', ' || BotBlast.Pushes(w, blast, next, false, a.Ducking)', '', 'rushing into the blast'),
     ('BotTriggers.cs', ' && BotBlast.Kills(w, blast, next, false, a.Ducking)', '', 'already leaving'),
