@@ -394,6 +394,10 @@ static partial class Program
         Check(ball.idleDeath < BotSearch.H && ball.bestDeath == BotSearch.H, $"the search: a ball arrives, it does not stand still (idle dies at {ball.idleDeath}, the best line {ball.bestDeath})");
         var again = Judge(Again(used, w, Standing(140)));
         Check(again.idle == calm.idle && again.idleDeath == BotSearch.H, "the search: Begin forgets the last level's dangers");
+        // The same search was seat 0's just before. A danger that spares seat 0 (its own) must not spare an archer whose seat was not given.
+        used.Begin(w, Standing(140)); used.Hazards.Add(HazardKind.Deadly, p, -7f, -7f, 7f, 7f, 1u); used.Run(false, false, null, 0, null); int unknown = Judge(used).idleDeath;
+        int spared = Judge(Again(used, w, Standing(140), s => s.Hazards.Add(HazardKind.Deadly, p, -7f, -7f, 7f, 7f, 1u))).idleDeath;
+        Check(unknown < BotSearch.H && spared == BotSearch.H, $"the search: Begin forgets whose seat it played (dies at {unknown}; seat 0, spared: {spared})");
         // The 17th block falls on the archer: the 16 before it are far away.
         w = Room(); for (int k = 0; k < 16; k++) w.AddMover(Still(10 * k, 20), 0f, 0f, 10f, 10f);
         BotMotion.Constant(new Vector2(130, 130), new Vector2(0f, 4f), p); w.AddMover(p, 0f, 0f, 20f, 20f);
