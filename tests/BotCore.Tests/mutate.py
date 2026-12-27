@@ -85,7 +85,7 @@ MUTANTS = [
     ('NeuralGuard.cs', 'own < 0 ? s.Pending[t] : ', '', 'buttons 6 frames late'),
     ('NeuralGuard.cs', 'n < Next.Length && best < H && steps < MaxSteps', 'n < Next.Length && best < H', 'its work stops at the cap'),
     ('NeuralGuard.cs', 'if (Same(tried[k], trunk)) return -1;', 'if (tried[k].T == trunk.T) return -1;', 'SYNAPSE among moving balls'),
-    ('NeuralGuard.cs', 'if (wait > 0 && still.Dies <= pending + repeat + wait) break;', '', 'shared frames change no decision'),
+    ('NeuralGuard.cs', 'while (waits > 1 && still.Dies <= pending + repeat + (waits - 1) * apart) waits--;', '', 'shared frames change no decision'),
     ('NeuralGuard.cs', 's.Body ?? s.Me', 's.Me', 'the archer with its walls'),
     ('NeuralGuard.cs', 'var run = at[w];', 'var run = still;', 'silent while the next decision'),
     ('BotFrames.cs', 'since = Math.Max(0f, since - 1f);', 'since = 0f;', 'on a 144 Hz screen'),
