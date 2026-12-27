@@ -18,6 +18,12 @@ Foreseeing better is not playing better: only the duel decides.
 
 Checks: `dotnet run --project tests/Training.Tests`, `python3 tests/Training.Tests/improve_test.py`.
 
+## The first whole training (26/12/2026)
+
+ORACLE's network, 487 matches between bots, 84 of them only to judge. Its error on those fell from 0.10509 to 0.09539 (9 %). In the real game, against the
+published ORACLE, 200 pairs: 149 rounds won, 141 lost, 110 drawn, 51.0 % (95 % interval 46.8 to 55.2). Not proven better, so nothing was published.
+A smaller error on the judging matches did not show as strength; an effect of a few points would need far more pairs, or other matches, to be seen.
+
 ## Learning at home, from one player's matches
 
 A `.tfbot` may also learn its search weights by itself ([tfbot.md](tfbot.md), "Learning the search weights"). **No shipped bot does.** What to expect of it,
