@@ -41,6 +41,13 @@ public sealed class ThingsMod : Mod
     internal static void Begin()
     {
         MainMenu.CurrentMatchSettings = Quest > 0 ? MatchSettings.GetDefaultQuest() : MatchSettings.GetDefaultVersus();
+        // E2E_BODIES=1: every body blows up a second after the death.
+        if (Environment.GetEnvironmentVariable("E2E_BODIES") == "1") { MainMenu.CurrentMatchSettings.Variants.ExplodingCorpses.Value = true; Say("bodies blow up: " + MainMenu.CurrentMatchSettings.Variants.ExplodingCorpses[1]); }
+        // E2E_VARIANTS: these on, by their names in MatchVariants, for every archer.
+        foreach (string name in (Environment.GetEnvironmentVariable("E2E_VARIANTS") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
+            if (typeof(MatchVariants).GetField(name)?.GetValue(MainMenu.CurrentMatchSettings.Variants) is Variant variant) { variant.Value = true; Say($"variant {name}: {variant[1] && variant[2]}"); }
+        // E2E_GHOSTS=1: dead archers come back as ghosts.
+        if (Environment.GetEnvironmentVariable("E2E_GHOSTS") == "1") { MainMenu.CurrentMatchSettings.Variants.ReturnAsGhosts.Value = true; Say("ghosts: " + MainMenu.CurrentMatchSettings.Variants.ReturnAsGhosts[1]); }
         if (Cut > 0 && Quest <= 0) { MainMenu.CurrentMatchSettings.Variants.NoTimeLimit.Value = true; Say($"no time limit: {(bool)MainMenu.CurrentMatchSettings.Variants.NoTimeLimit}, cut at {Cut} frames"); }
         new Session(MainMenu.CurrentMatchSettings).StartGame();
     }

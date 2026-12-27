@@ -22,13 +22,37 @@ static partial class AnyMap
         return wrong;
     }
 
+    /// <summary>A dead archer's ghost (BotGhost) from an open tile to another it can reach: it must get there.</summary>
+    internal static List<string> Ghosts(int each, int seed) => Each("ghost", each, seed, (shape, rng, crowded) =>
+    {
+        var (solid, thru) = Tiles(shape, rng); var w = new BotWorld(solid, thru);
+        var open = Enumerable.Range(0, solid.Length).Where(c => !solid[c]).ToList();
+        if (open.Count < 2) return null;
+        int from = open[rng.Next(open.Count)]; var reached = new HashSet<int> { from }; var next = new Queue<int>(reached);
+        while (next.TryDequeue(out int c))
+        {
+            int x = c % 32, y = c / 32;
+            foreach (int n in new[] { y * 32 + (x + 1) % 32, y * 32 + (x + 31) % 32, (y + 1) % 24 * 32 + x, (y + 23) % 24 * 32 + x }) if (!solid[n] && reached.Add(n)) next.Enqueue(n);
+        }
+        var ends = reached.Order().ToList(); int to = ends[rng.Next(ends.Count)];
+        var at = new Vector2(from % 32 * 10 + 5, from / 32 * 10 + 5); var goal = new Vector2(to % 32 * 10 + 5, to / 32 * 10 + 5); var one = new Vector2[1];
+        for (int t = 0; t < 3000; t++)
+        {
+            if (Math.Abs(BotWorld.Delta(goal.X - at.X, 320f)) + Math.Abs(BotWorld.Delta(goal.Y - at.Y, 240f)) < 8f) return null;
+            var go = BotGhost.Toward(w, at, goal, out _);
+            if (!(go.Length() <= 1.001f)) return $"buttons {go}";
+            BotMotion.Drift(w, at, go * 1.6f, one); at = one[0];
+        }
+        return $"stuck at {at}, from {from % 32},{from / 32} to {to % 32},{to / 32}";
+    });
+
     internal static List<string> Neural(int each, int seed)
     {
         var bot = Shipped().Single(b => b.Brain.Kind == TfBot.TfBotReader.NeuralKind);
         var brain = new NeuralBrain(NeuralNet.Read(new System.IO.MemoryStream(bot.FileBytes[bot.Brain.PolicyNet!]))); var s = new NeuralScene();
         return Each("network", each, seed, (shape, rng, crowded) =>
         {
-            var (solid, thru) = Tiles(shape, rng); var w = new BotWorld(solid, thru); int many = crowded ? 60 : rng.Next(4);
+            var (solid, thru) = Tiles(shape, rng); var w = new BotWorld(solid, thru) { SeekTurn = rng.Next(4) == 0 ? 2f : 1f, DrillsOn = rng.Next(4) == 0 }; int many = crowded ? 60 : rng.Next(4);
             for (int k = 0; k < many; k++) w.AddMover(Path(rng), 0f, 0f, rng.Next(0, 60), rng.Next(0, 60));
             s.Clear(); s.World = w; s.Paths = new BotPaths(solid, thru); s.Me = Archer(w, rng); s.RoundTime = (float)rng.NextDouble();
             for (int k = 0; k < (crowded ? 9 : rng.Next(4)); k++) s.AddFoe(Archer(w, rng));
@@ -59,7 +83,7 @@ static partial class AnyMap
         var mind = new EchoMind(own ?? EchoNet(1)); mind.Begin(seed); var s = new NeuralScene(); var arrows = Enum.GetValues<ArrowKind>(); var kinds = Enum.GetValues<HazardKind>();
         return Each("ECHO", each, seed, (shape, rng, crowded) =>
         {
-            var (solid, thru) = Tiles(shape, rng); var w = new BotWorld(solid, thru);
+            var (solid, thru) = Tiles(shape, rng); var w = new BotWorld(solid, thru) { SeekTurn = rng.Next(4) == 0 ? 2f : 1f, DrillsOn = rng.Next(4) == 0 };
             for (int k = crowded ? 60 : rng.Next(4); k > 0; k--) w.AddMover(Path(rng), 0f, 0f, rng.Next(0, 60), rng.Next(0, 60));
             var h = new BotHazards(); for (int k = crowded ? 60 : rng.Next(4); k > 0; k--) h.Add(kinds[rng.Next(kinds.Length)], Path(rng), -7f, -7f, 7f, 7f, 0, rng.Next(3) == 0 ? 14 : 0, Anywhere(rng));
             Vector2? Lying() => rng.Next(3) == 0 ? null : Anywhere(rng);

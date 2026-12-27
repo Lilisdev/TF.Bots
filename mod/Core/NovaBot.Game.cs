@@ -3,6 +3,7 @@
 // ArcherPhysics.cs, Difficulty.cs, TFModFortRiseAiNovaSettings.cs).
 // Its author published it without a licence: this file is not covered by this repository's MIT licence.
 using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Monocle;
 using TowerFall;
@@ -67,7 +68,7 @@ internal sealed class NovaBot : TF.Bots.IBotBrain
             if (e != level.Tiles && e.Collidable && e.Collider is Collider c) Fill(w.Solid, c.AbsoluteLeft, c.AbsoluteTop, c.AbsoluteRight, c.AbsoluteBottom, NovaWorld.Cell / 2f);
 
         // The level's other dangers (BotHazards), where they are and will be soon: it has no way to be told when.
-        dangers.Read(level, BotWorld.For(level), null); apart = false;
+        blasts.Clear(); dangers.Read(level, BotWorld.For(level), addBlast ??= (at, _) => blasts.Add(at)); apart = blasts.Count > 0;
         for (int d = 0; d < dangers.Boxes.Count; d++)
         {
             if (dangers.KindOf(d) == HazardKind.Orb || dangers.Spares(d, me.PlayerIndex)) continue;
@@ -87,8 +88,8 @@ internal sealed class NovaBot : TF.Bots.IBotBrain
             else if (BotLootGame.Lies(a) && kind is not (ArrowKind.Bolt or ArrowKind.Laser or ArrowKind.Bramble))
                 w.LooseArrows.Add(a.Position);
         }
-        // The bomb out of a chest: a lit one, whoever lit it.
-        foreach (var e in level[GameTags.LightSource]) if (e is BombPickup) { apart = true; w.AddThreat(ArrowKind.Bomb, e.Position, Vector2.Zero); }
+        // The bomb out of a chest, an exploding orb where it will break, a body that blows up: lit bombs, whoever lit them.
+        foreach (var at in blasts) w.AddThreat(ArrowKind.Bomb, at, Vector2.Zero);
 
         w.Enemies.Clear(); w.ArmedEnemies.Clear();
         foreach (var e in level[GameTags.Player])
@@ -101,6 +102,7 @@ internal sealed class NovaBot : TF.Bots.IBotBrain
 
     const int DangerLook = 16;
     readonly BotHazards dangers = new();
+    readonly List<Vector2> blasts = new(); Action<Vector2, int>? addBlast;
 
     /// <summary>The cells whose centre is in the box; <paramref name="reach"/> above half a cell widens it by the difference (a
     /// danger: NOVA's archer is a point to it).</summary>

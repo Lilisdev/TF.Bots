@@ -212,6 +212,10 @@ internal sealed partial class BotWorld
     /// <summary>By the tile under the archer's feet.</summary>
     readonly Floor[] floors = new Floor[W * H];
     public bool HasFloors { get; private set; }
+    /// <summary>How much harder the arrows turn toward the archers (2: Super Seeking Arrows).</summary>
+    public float SeekTurn = 1f;
+    /// <summary>A drill arrow goes through every wall, not one (Infinite Drills).</summary>
+    public bool DrillsOn;
 
     internal void ClearFloors() { if (HasFloors) Array.Clear(floors); HasFloors = false; }
 

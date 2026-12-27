@@ -48,7 +48,23 @@ internal sealed partial class BotSearch
     }
 
     /// <summary>The forward model's view of a live archer (private counters read by reflection).</summary>
-    internal static SimArcher Snapshot(Player p) => new()
+    internal static SimArcher Snapshot(Player p)
+    {
+        var a = AsItIs(p);
+        if (p.Level?.Session?.MatchSettings?.Variants is not { } v || p.PlayerIndex < 0) return a;
+        int seat = p.PlayerIndex;
+        // A cooldown that never ends: every brain reads the cooldown. The dodge that kills unless it catches an arrow: a bot never tries it.
+        a.NoDodge = NoDodge(v, seat);
+        if (a.NoDodge && !a.Dodging) { a.DodgeCooldown = true; a.CooldownLeft = 0; }
+        a.FarDodge = v.SuperDodging[seat]; a.Heavy = v.Encumbrance[seat]; a.Clumsy = v.ClumsyArchers[seat];
+        a.AirJump = (byte)(!v.DoubleJumping[seat] ? 0 : airJumpField?.GetValue(p) is true ? 2 : 1);
+        a.Floors = (sbyte)(v.SlipperyFloors[seat] ? 1 : v.NoSlipping[seat] ? -1 : 0);
+        return a;
+    }
+    static readonly System.Reflection.FieldInfo? airJumpField = AccessTools.Field(typeof(Player), "canDoubleJump");
+    internal static bool NoDodge(MatchVariants v, int seat) => v.NoDodging[seat] || v.CursedDodges[seat] && TFGame.PlayerInputs[seat] is BotInput;
+
+    static SimArcher AsItIs(Player p) => new()
     {
         // The floor as its next update will find it: OnGround is the last one's, from before its move.
         Pos = p.Position, Speed = p.Speed, OnGround = p.State == Player.PlayerStates.LedgeGrab ? p.OnGround : p.CheckBelow(), Facing = (int)p.Facing,
@@ -314,7 +330,9 @@ internal sealed partial class BotSearch
         return new BotSight.Patch { At = new Vector2(c.AbsoluteLeft + c.Width / 2f, c.AbsoluteTop + c.Height / 2f), From = from, Half = new Vector2(c.Width / 2f, c.Height / 2f) };
     }
 
-    internal static int BouncesOf(Arrow arrow) => arrow is LaserArrow && laserBouncedProp?.GetValue(arrow) is int b ? b : 0;
+    /// <summary>With infinite lasers, one that will not stop within any horizon.</summary>
+    internal static int BouncesOf(Arrow arrow) => arrow is not LaserArrow ? 0 : arrow.PlayerIndex >= 0 && arrow.Level?.Session?.MatchSettings?.Variants?.InfiniteLasers[arrow.PlayerIndex] == true ? -1000
+        : laserBouncedProp?.GetValue(arrow) is int b ? b : 0;
 
     // ------------------------------------------------------------ with a reaction time
     /// <summary>What a bot with a reaction time knows of the level (BotInput sets it before each plan); null: it sees the level itself.</summary>

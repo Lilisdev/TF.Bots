@@ -1912,7 +1912,7 @@ internal sealed partial class BotSearch
         foeStart[foeCount] = foe; foeStart[foeCount].Walls = ModelsWalls; foeShot[foeCount] = shot; foeSeat[foeCount] = seat;
         foeShotKind[foeCount] = Modelled(shotKind); foeShotRaw[foeCount] = shotKind; seekFoes[foeCount] = foe.Pos;
         // Worst case for the bot is an enemy that may dodge again almost at once.
-        if (foeStart[foeCount].DodgeCooldown) foeStart[foeCount].CooldownLeft = 1;
+        if (foeStart[foeCount].DodgeCooldown && !foeStart[foeCount].NoDodge) foeStart[foeCount].CooldownLeft = 1;
         foeCount++;
     }
 

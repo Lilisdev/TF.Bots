@@ -33,6 +33,12 @@ static partial class AnyMap
     static SimArcher Archer(BotWorld w, Random rng)
     {
         var a = new SimArcher { Pos = Anywhere(rng), Speed = new Vector2(rng.Next(-5, 6), rng.Next(-5, 6)), Facing = rng.Next(2) * 2 - 1, Arrows = rng.Next(7), Dodging = rng.Next(6) == 0, DodgeEnd = rng.Next(12), Aiming = rng.Next(6) == 0 };
+        // One archer in three plays by some of the match variants.
+        if (rng.Next(3) == 0)
+        {
+            a.NoDodge = rng.Next(3) == 0; a.FarDodge = rng.Next(3) == 0; a.Heavy = rng.Next(3) == 0; a.Clumsy = rng.Next(3) == 0;
+            a.Floors = (sbyte)rng.Next(-1, 2); a.AirJump = (byte)rng.Next(3); if (a.NoDodge && !a.Dodging) a.DodgeCooldown = true;
+        }
         a.OnGround = BotSim.Grounded(w, a.Pos); return a;
     }
     static Vector2[] Path(Random rng) { var p = new Vector2[BotBoxes.Horizon]; BotMotion.Constant(Anywhere(rng), new Vector2(rng.Next(-4, 5), rng.Next(-4, 5)), p); return p; }
@@ -40,7 +46,7 @@ static partial class AnyMap
     /// <summary>One plan on a drawn level; what is wrong with it, or null.</summary>
     static string? Plan(BotSearch s, string shape, Random rng, bool crowded)
     {
-        var (solid, thru) = Tiles(shape, rng); var w = new BotWorld(solid, thru); var paths = new BotPaths(solid, thru);
+        var (solid, thru) = Tiles(shape, rng); var w = new BotWorld(solid, thru) { SeekTurn = rng.Next(4) == 0 ? 2f : 1f, DrillsOn = rng.Next(4) == 0 }; var paths = new BotPaths(solid, thru);
         int many = crowded ? 60 : rng.Next(4);
         for (int k = 0; k < many; k++) w.AddMover(Path(rng), 0f, 0f, rng.Next(0, 60), rng.Next(0, 60), k % 5 == 0);
         for (int k = 0; k < many / 4; k++) w.AddRaft(Path(rng), 0f, 0f, 40f, 5f);

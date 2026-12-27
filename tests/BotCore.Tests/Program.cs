@@ -132,6 +132,27 @@ static partial class Program
         // vSpeed 0.2, 0.4, 0.6: 1.2 px in 3 frames; the floor at 230 stops its box of 4 px below.
         int n = BotMotion.Fall(Room(), new Vector2(50, 200), 0f, 0.2f, 4f, -6f, -4f, 6f, 4f, true, 80, p, out var broke);
         Check(Is(p[2].Y, 201.2f) && n is > 14 and < 18 && broke.Y <= 226f && broke.Y > 221f, $"a falling orb: {p[2].Y} after 3 frames, broken after {n} at {broke.Y}");
+        BotMotion.Drift(Room(), new Vector2(100, 215), new Vector2(6f, 1f), p);
+        Check(p[0].X > 105f && Is(p[20].X - p[19].X, 2.8f, 0.4f) && p[31].Y is > 222f and <= 226f, $"a ghost: a dash slows, the floor stops it ({p[20]}, {p[31]})");
+        // Between the archer and the ghost a wall up to y 60, open above: up first. Then with nothing in between: straight at it, and a dash.
+        var solid = new bool[768]; for (int y = 6; y < 24; y++) solid[y * 32 + 15] = true; for (int x = 0; x < 32; x++) solid[x] = true; for (int y = 0; y < 24; y++) solid[y * 32] = solid[y * 32 + 31] = true;
+        var hall = new BotWorld(solid, new bool[768]); var at = new Vector2(145, 200); bool dashed = false, stuck = false; int took = 0;
+        for (; took < 600 && Math.Abs(at.X - 200f) + Math.Abs(at.Y - 200f) > 12f; took++)
+        {
+            var go = BotGhost.Toward(hall, at, new Vector2(200, 200), out bool dash); dashed |= dash; var one = new Vector2[1];
+            BotMotion.Drift(hall, at, go * 1.6f, one); stuck = one[0] == at; at = one[0];
+        }
+        Check(took is > 150 and < 400 && dashed && !stuck, $"a ghost flies round a wall to the archer ({took} frames)");
+        BotGhost.Toward(hall, new Vector2(145, 200), new Vector2(165, 200), out bool through);
+        Check(!through, "a ghost: no dash into a wall");
+        var body = BotMotion.Body(Room(), new Vector2(100, 222), new Vector2(3f, 0f), 60);
+        Check(body.X is > 118f and < 126f && Is(body.Y, 222f), $"a body on the ground slides and stops ({body})");
+        body = BotMotion.Body(Room(), new Vector2(100, 100), new Vector2(2f, -2f), 10);
+        Check(body.X is > 118f and < 120f && body.Y < 98f, $"a body thrown up flies on ({body})");
+        body = BotMotion.Body(Room(), new Vector2(100, 100), Vector2.Zero, 120);
+        Check(Is(body.X, 100f) && body.Y is > 221f and <= 222f, $"a body falls to the floor and stays there ({body})");
+        var walled = Room(); walled.AddMover(Still(120, 200), 0f, 0f, 20f, 30f);
+        Check(BotMotion.Body(walled, new Vector2(100, 222), new Vector2(5f, 0f), 60).X is > 104f and <= 116f, "a body stops against a wall");
     }
 
     /// <summary>When a bot sets off its trigger arrows.</summary>
@@ -231,6 +252,12 @@ static partial class Program
         Check(Dies(w, h, Standing(140)) < 12, "a falling orb kills from above");
         BotMotion.Constant(new Vector2(140, 224), Vector2.Zero, p); h.Clear(); h.Add(HazardKind.FallingOrb, p, -6f, -4f, 6f, 4f);
         Check(Dies(w, h, Standing(140)) == BotSearch.H, "and not from below");
+        // A ghost: kills who walks into it, dies under who lands on it.
+        BotMotion.Constant(new Vector2(140, 222), Vector2.Zero, p); h.Clear(); h.Add(HazardKind.Ghost, p, -4f, -4f, 4f, 4f);
+        Check(Dies(w, h, Standing(140)) == 0, "a ghost kills who stands in it");
+        var lands = new SimArcher { Pos = new Vector2(140, 190), Speed = new Vector2(0f, 2f), Facing = 1 }; var metGhost = h.Start(); bool died = false, up = false;
+        for (int t = 0; t < H && !up; t++) { BotSim.Step(w, ref lands, default, out _); died |= h.Meet(ref lands, t, 0, 0, ref metGhost); up = lands.Speed.Y < -1f; }
+        Check(!died && up && metGhost.Dropped != 0, "a ghost: who lands on it kills it and bounces");
         // A hanging orb: the archer falling on it bounces, once.
         h.Clear(); h.Add(HazardKind.Orb, Still(140, 150), -6f, -4f, 6f, 4f);
         var falling = new SimArcher { Pos = new Vector2(140, 130), Speed = new Vector2(0f, 2f), Facing = 1 }; float highest = 1000f; var met = h.Start(); int bounces = 0;
@@ -268,6 +295,20 @@ static partial class Program
         w = Room(); w.AddFloor(BotWorld.Floor.Ice, 0f, 160f, 230f);
         float Slides(float x) { var s = Standing(x); s.Speed.X = 1.5f; for (int t = 0; t < 20; t++) BotSim.Step(w, ref s, default, out _); return s.Pos.X - x; }
         Check(Slides(50) > 25f && Slides(200) < 8f, $"ice: letting go does not stop ({Slides(50):0.0} px, {Slides(200):0.0} on a floor)");
+        // The variants an archer carries with it.
+        float Slips(float x, sbyte floors) { var s = Standing(x) with { Floors = floors }; s.Speed.X = 1.5f; for (int t = 0; t < 20; t++) BotSim.Step(w, ref s, default, out _); return s.Pos.X - x; }
+        Check(Slips(50, -1) < 8f && Slips(200, 1) > 25f, "variants: no floor slips, every floor slips");
+        w = Room();
+        float Dodges(SimArcher s) { float x = s.Pos.X; for (int t = 0; t < 10; t++) BotSim.Step(w, ref s, new SimInput { DodgePressed = t == 0, DodgeCheck = true, Aim = new Vector2(1, 0) }, out _); return s.Pos.X - x; }
+        float plain = Dodges(Standing(100)), far = Dodges(Standing(100) with { FarDodge = true }), none = Dodges(Standing(100) with { NoDodge = true, DodgeCooldown = true });
+        Check(Is(far / plain, 1.8f, 0.1f) && none == 0f, $"variants: a dodge that goes further, none at all ({plain:0} px, {far:0}, {none:0})");
+        var clumsy = Standing(100) with { Clumsy = true }; BotSim.Step(w, ref clumsy, new SimInput { DodgePressed = true, DodgeCheck = true }, out _);
+        Check(clumsy.Dodging && clumsy.Arrows == Standing(100).Arrows - 1, "variants: a clumsy archer's dodge drops an arrow");
+        float Weighs(int arrows, bool heavy) { var s = Standing(100) with { Arrows = arrows, Heavy = heavy }; for (int t = 0; t < 30; t++) BotSim.Step(w, ref s, new SimInput { MoveX = 1 }, out _); return s.Speed.X; }
+        Check(Is(Weighs(4, true), 1f) && Is(Weighs(4, false), 1.5f) && Is(Weighs(0, true), 1.5f), "variants: arrows weigh");
+        float Rises(byte air, bool walls, bool twice = true) { var s = new SimArcher { Pos = new Vector2(100, 150), Speed = new Vector2(1.5f, 0f), Facing = 1, AirJump = air, Walls = walls }; for (int t = 0; t < 12; t++) BotSim.Step(w, ref s, new SimInput { JumpPressed = t == 0 || twice && t == 6, Jump = true, MoveX = -1 }, out _); return s.Pos.Y; }
+        Check(Rises(2, false) < 135f && Is(Rises(2, true), Rises(2, false)) && Rises(1, false) > 150f && Rises(0, true) > 150f
+            && Is(Rises(2, false), Rises(2, false, false)) && Is(Rises(2, true), Rises(2, true, false)), $"variants: one more jump in the air, one only ({Rises(2, false):0}, {Rises(2, false, false):0} pressed once, {Rises(1, false):0} without)");
         w = Room(); w.AddFloor(BotWorld.Floor.Mud, 0f, 160f, 230f);
         float Runs(float x) { var s = Standing(x); for (int t = 0; t < 30; t++) BotSim.Step(w, ref s, new SimInput { MoveX = 1 }, out _); return s.Pos.X - x; }
         Check(Is(Runs(50) / Runs(200), 0.42f, 0.05f), $"mud: slower ({Runs(50):0.0} px, {Runs(200):0.0} on a floor)");
@@ -323,6 +364,8 @@ static partial class Program
             Check(bad.Count == 0, $"any map: {who} gives buttons on every shape ({bad.Count} failures)");
         }
         var maps = AnyMap.Maps(20); foreach (var l in maps) Console.WriteLine("     " + l);
+        var ghosts = AnyMap.Ghosts(20, 5); foreach (string line in ghosts) Console.WriteLine("  " + line);
+        Check(ghosts.Count == 0, $"any map: a ghost gets to any tile it can reach ({ghosts.Count} failures)");
         Check(maps.Count == 0, $"any map: its travel times are made ({maps.Count} failures)");
     }
 
@@ -367,6 +410,10 @@ static partial class Program
         var orb = Search(w, Standing(140), s => { s.ModelsBlasts = true; s.Hazards.Add(HazardKind.Orb, Still(140, 195), -6f, -4f, 6f, 4f, 0, 14, new Vector2(140, 215)); });
         int jump = Array.FindIndex(orb.Cands, m => m.What == BotMacro.Kind.JumpHeld && m.Dx == 0);
         Check(orb.RunOf(jump).DeathAt < BotSearch.H && Judge(orb).bestDeath == BotSearch.H, $"the search: jumping into an exploding orb is death (frame {orb.RunOf(jump).DeathAt})");
+        // Falling on a floor that kills, the dodge spent: only a second jump in the air is a way out.
+        (float, int bestDeath, int idleDeath) Falls(byte air) => Judge(Search(Room(), new SimArcher { Pos = new Vector2(140, 170), Speed = new Vector2(0f, 2f), Facing = 1, DodgeCooldown = true, NoDodge = true, AirJump = air }, s => s.Hazards.Add(HazardKind.Deadly, Still(160, 226), -160f, 0f, 160f, 14f)));
+        var once = Falls(1); var again2 = Falls(2);
+        Check(once.bestDeath < BotSearch.H && again2.idleDeath < BotSearch.H && again2.bestDeath == BotSearch.H, $"the search: it jumps again in the air to save itself (the best line {once.bestDeath} without, {again2.bestDeath} with)");
         // Two dangers side by side, an enemy that ignores nothing either: the enemy's run dies of the level too.
         w = Room();
         var foe = Search(w, Standing(40), s => { s.AddFoe(Standing(240), seat: 1); s.Hazards.Add(HazardKind.Deadly, Still(240, 222), -7f, -7f, 7f, 7f); });

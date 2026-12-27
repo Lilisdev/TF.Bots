@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Two bots in the real game, with arrows and worn items given to them, or on levels nobody made.
 
-Usage: things.py {arrows,triggers,maps,coop,duel,routes,standoff} --game DIR --launcher DLL --dotnet DIR --xvfb DIR [--bots ID,ID] [--rounds N] [--seed N]
+Usage: things.py {arrows,triggers,maps,coop,duel,routes,bodies,ghosts,variants,standoff} --game DIR --launcher DLL --dotnet DIR --xvfb DIR [--bots ID,ID] [--rounds N] [--seed N]
   arrows    every kind of arrow, boots and wings: how far the bots' own rules are from the game (TFBOTS_BOT_CHECK=1)
   triggers  six trigger arrows each: detonations, and whom they kill
   maps      a drawn level a round (the shapes of tests/BotCore.Tests/AnyMap.cs, a way dug between the archers, loose decor)
@@ -11,6 +11,9 @@ Usage: things.py {arrows,triggers,maps,coop,duel,routes,standoff} --game DIR --l
   duel      ORACLE knowing how the arrows of --kinds fly against ORACLE as it was before (TFBOTS_PREVIEW=oldarrows), half on each seat;
             judged by the rounds only one of them survived, and only if both halves were played to the end without a failure
   routes    on drawn levels, archers that fetch items by the ways BotAnalysis announces: frames announced and frames taken, by shape
+  bodies    bodies that blow up (a variant): the winners their victim's body kills, foreseen and not, 100 rounds of each
+  ghosts    dead archers come back as ghosts (a variant), the same way
+  variants  a match for each variant that changes the archers' rules: how they die; exit 1 if a bot fails, or dies of a curse
 Build first: mod, tests/e2e/Player1, tests/e2e/Things. Exit 0 when every match ends, no bot reports a failure, leaves its seat or
 stays where it was a whole round. The strength of the bots is not judged.
 """
@@ -220,12 +223,77 @@ def routes(args):
     raise SystemExit(0 if whole and everything else 1)
 
 
+def bodies(args):
+    """Bodies that blow up, or dead archers back as ghosts (variants): the winners their victim kills so, foreseen and not, in turn, plain arrows."""
+    blind, extra, said, how = {'bodies': ('bodyblind', 'E2E_BODIES', '[things] bodies blow up: True', 'blast'), 'ghosts': ('ghostblind', 'E2E_GHOSTS', '[things] ghosts: True', 'Enemy')}[args.what]
+    # Fixed before the first match: proven if fewer winners die of it, one-sided, under 5 % by chance (Fisher), every round played.
+    args.rounds, counts, ok = args.rounds or 25, {}, True
+    if args.sum:
+        for file in args.sum:
+            found = re.findall(rf'^\s*match (\d) of {args.what}: (seen|{blind}), (\d+) killed of (\d+) rounds, (whole|not whole)$', Path(file).read_text(errors='replace'), re.M)
+            for at, word, a, n, whole in found:
+                if at in counts:
+                    raise SystemExit(f'FAIL: match {at} is there twice')
+                counts[at] = (word, int(a), int(n), whole)
+        ok = len(counts) == 8 and all(c[3] == 'whole' for c in counts.values())
+        got = list(counts.values())
+        counts = {w: tuple(sum(c[i] for c in got if c[0] == (w or 'seen')) for i in (1, 2)) for w in ('', blind)}
+        return verdict(args, counts, blind, ok)
+    off = collections.defaultdict(list)
+    for part in range(4):
+        for half, word in enumerate((('', blind), (blind, ''))[part % 2]):
+            if args.only and args.only != str(2 * part + half):
+                continue
+            text, rounds, whole = play(args, args.bots or run.ORACLE, f'{args.what}-{word or "seen"}-{part}', {extra: '1', 'E2E_ARROWS': 'Normal', 'TFBOTS_BOT_CHECK': '1', 'TFBOTS_PREVIEW': word})
+            fine = whole and said in text
+            ok = ok and fine
+            for left, px, late in re.findall(r'bot check: body (\d+) frames ahead: ([\d.]+) px away, (-?\d+) frames late', text):
+                off[int(left)].append((float(px), int(late)))
+            both = collections.defaultdict(list)
+            for r in rounds:
+                both[r[0]].append(r)
+            killed = sum(any(re.fullmatch(rf'{how} by seat {o[1]}', r[10]) for r, o in ((p[0], p[1]), (p[1], p[0]))) for p in both.values() if len(p) == 2)
+            won = sum(any(r[10] != 'alive' for r in p) for p in both.values())
+            a, n = counts.get(word, (0, 0))
+            counts[word] = a + killed, n + won
+            print(f'  match {2 * part + half} of {args.what}: {word or "seen"}, {killed} killed of {won} rounds, {"whole" if fine else "not whole"}', flush=True)
+    for left, seen in sorted(off.items()):
+        px = sorted(p for p, _ in seen)
+        print(f'  {left} frames before: {len(px)} bodies, {px[len(px) // 2]:.0f} px off (median), {px[len(px) * 9 // 10]:.0f} (nine in ten), {px[-1]:.0f} at worst; late by {min(l for _, l in seen)} to {max(l for _, l in seen)} frames')
+    if args.only:
+        raise SystemExit(0 if ok else 1)
+    verdict(args, counts, blind, ok)
+
+
+def verdict(args, counts, blind, ok):
+    (a, n), (b, m) = counts[''], counts[blind]
+    chance = sum(math.comb(n, k) * math.comb(m, a + b - k) for k in range(max(0, a + b - m), a + 1)) / math.comb(n + m, a + b)
+    print(f'winners killed by their victim ({args.what}): {a} of {n} rounds foreseen, {b} of {m} not; by chance {chance:.4f} ->', 'NOT FINISHED' if not ok else 'nothing to prove' if not b else 'PROVEN' if chance < .05 else 'not proven')
+    raise SystemExit(0 if ok else 1)
+
+
+RULES = ['NoDodging', 'CursedDodges', 'CursedBows', 'SuperDodging', 'SlipperyFloors', 'NoSlipping', 'Encumbrance', 'DoubleJumping', 'SuperSeekingArrows', 'ClumsyArchers', 'InfiniteLasers', 'InfiniteDrills']
+
+
+def variants(args):
+    """Fixed before the first match: every variant on in its match, all its rounds played, no bot failing, none dead of a curse."""
+    args.rounds, bad = args.rounds or 10, []
+    for name in args.only.split(',') if args.only else RULES:
+        text, rounds, whole = play(args, args.bots or run.ORACLE, f'variant-{name}', {'E2E_VARIANTS': name})
+        cursed = sum(r[10].startswith('Curse') for r in rounds)
+        if not whole or f'[things] variant {name}: True' not in text or cursed:
+            bad.append(name)
+        print(f'  {name}: {cursed} dead of a curse')
+    print('variants:', 'all right' if not bad else 'NOT RIGHT: ' + ', '.join(bad))
+    raise SystemExit(1 if bad else 0)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('what', choices=['arrows', 'triggers', 'maps', 'coop', 'duel', 'routes', 'standoff'])
+    p.add_argument('what', choices=['arrows', 'triggers', 'maps', 'coop', 'duel', 'routes', 'bodies', 'ghosts', 'variants', 'standoff'])
     for name in ('launcher', 'dotnet', 'xvfb'):
-        p.add_argument('--' + name, required=True)
-    p.add_argument('--game', type=Path, required=True)
+        p.add_argument('--' + name, default='')
+    p.add_argument('--game', type=Path)
     p.add_argument('--bots', default='')
     p.add_argument('--against', default='', help='the bot of the other seat (default: the same)')
     p.add_argument('--build', type=Path, help="another TF.Bots build's folder")
@@ -234,10 +302,18 @@ def main():
     p.add_argument('--seed', type=int, default=1)
     p.add_argument('--limit', type=int, default=560)
     p.add_argument('--hz', type=int, default=60, help='the screen pretended')
+    p.add_argument('--only', default='', help='bodies, ghosts: one of the 8 matches (0 to 7); variants: these ones; the server allows 15 minutes a job')
+    p.add_argument('--sum', nargs='+', help='bodies, ghosts: the verdict from the logs of the 8 matches; nothing is played')
     p.add_argument('--kinds', default=','.join(KINDS))
     args = p.parse_args()
+    if not args.sum and not (args.game and args.launcher and args.dotnet and args.xvfb):
+        p.error('--game, --launcher, --dotnet and --xvfb are needed to play')
     if args.what == 'routes':
         routes(args)
+    if args.what == 'variants':
+        variants(args)
+    if args.what in ('bodies', 'ghosts'):
+        bodies(args)
     if args.what == 'standoff':
         args.rounds = args.rounds or 2
         fine, both, ways = True, {}, {}
