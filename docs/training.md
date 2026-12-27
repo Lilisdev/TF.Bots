@@ -53,7 +53,7 @@ which differ only by how far ahead they foresee (60, 120 and 240 updates). Befor
 
 In the real game, against the published ORACLE, both on `ea4eb63`, seed 122: 693 rounds won, 604 lost, 423 drawn, **52.6 % (95 % interval 50.5 to 54.6)**, none cut by
 the clock. **Proven better, by a little.** It is the third candidate tried, each with its own duel. Not told: which of the changes helped (matches, horizon, scale), nor
-how it does against the other bots, people, or on a later version.
+how it does against the other bots, people, or on a later version. ORACLE ships with it since (version edca5a), its look unchanged.
 
 ## Learning at home, from one player's matches
 

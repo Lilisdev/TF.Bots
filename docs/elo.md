@@ -23,6 +23,7 @@ In brackets, the 95 % interval.
 - **The order of the first five is not known**: their intervals overlap widely. They win 87 to 98 % of the rounds against NOVA, too many for it to tell them apart.
   SYNAPSE and SLEDGE are below all five at 0 ms.
 - SYNAPSE's new guard shows no change in strength: 1260, 1180 and 1232 before it, well inside the new intervals. A small change would not be seen.
+- ORACLE has a new network since (version edca5a): its row is that of the former one, not measured again. Against that one the new network scored 52.6 % of 860 pairs ([training.md](training.md)).
 - **What a reaction time costs one bot is not proven either**: the intervals of a row overlap, and ORACLE scores better at 100 ms than at 50, which is chance.
 - Only duels against NOVA: a bot that beats NOVA by more may still lose to another. SWIRL and WARDEN, for instance, were even against each other (50.5 % of 100 pairs).
 - Not a measure against people, nor of Headhunters, teams, three or four archers.
