@@ -154,6 +154,13 @@ static class TriggerDuel
         }
         float calm = Best(0f, true) - Best(0f, false), late = Best(1f, true) - Best(1f, false);
         check(calm > -5000f && late > calm + 50f, $"in a round that drags a shot gains on the other moves ({calm:0} to {late:0})");
+        // The price of a shot that kills nobody, alone: none left at the end of a round that drags, all of it before.
+        float[] Shots(float drags, float price)
+        {
+            float kept = s.P.WastedShot; s.P.WastedShot = price; Best(drags, true); s.P.WastedShot = kept;
+            return Enumerable.Range(0, s.CandCount).Where(c => s.Searched[c] && s.Cands[c].What == BotMacro.Kind.Shoot).Select(c => s.Score[c]).ToArray();
+        }
+        check(!Shots(0f, 0f).SequenceEqual(Shots(0f, 200f)) && Shots(1f, 0f).SequenceEqual(Shots(1f, 200f)), "a lost shot costs nothing once a round drags to the end, and all its price before: that is what it gains on the other moves");
     }
 
     /// <summary>standoff ROUNDS SEED: ORACLE against itself, no miasma, 60 s a round at most, with and without BotSearch.Drags from the
