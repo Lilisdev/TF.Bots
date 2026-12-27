@@ -150,7 +150,7 @@ static class CheapChecks
     /// <summary>The second time, everything a plan needs is there.</summary>
     internal static void Allocations(Action<bool, string> check)
     {
-        long bytes = 0;
+        long bytes = 0; string each = "";
         var w = Bench.Tiles(3); w.AddMover(new[] { new Vector2(100, 100) }, 0f, 0f, 20f, 20f);
         var s = Draws.Search(Array.Find(Draws.Searching(), b => b.Name == "ORACLE")!, false); var path = new Vector2[BotSearch.H]; BotMotion.Constant(new Vector2(40, 120), new Vector2(4f, 0f), path);
         for (int n = 0; n < 3; n++)
@@ -159,8 +159,8 @@ static class CheapChecks
             s.Begin(w, new SimArcher { Pos = new Vector2(160, 120), Arrows = 3, Facing = 1 }); s.AddFoe(new SimArcher { Pos = new Vector2(230, 100), Arrows = 3, Facing = -1 });
             for (int k = 0; k < 12; k++) s.AddSeekingArrow(s.AddArrow(path, 3u), ArrowKind.Normal, new Vector2(36, 120), new Vector2(4f, 0f), 25f, 0, 0, 3u);
             s.Run(false, false, null, 0, null);
-            bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+            bytes = GC.GetAllocatedBytesForCurrentThread() - before; each += $" {bytes}";
         }
-        check(bytes == 0, $"a plan of ORACLE with 12 arrows allocates nothing ({bytes} bytes)");
+        check(bytes == 0, $"a plan of ORACLE with 12 arrows allocates nothing ({bytes} bytes; plan by plan:{each})");
     }
 }

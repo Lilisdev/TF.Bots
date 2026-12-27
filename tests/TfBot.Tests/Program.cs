@@ -43,6 +43,7 @@ static class Program
         ChestChecks.Run(Check);
         WeightChecks.Run(Check);
         BrainChecks.Run(Check);
+        CharacterChecks.Run(Check);
         Console.WriteLine($"{checks - failures}/{checks} checks passed");
         return failures == 0 ? 0 : 1;
     }
