@@ -31,6 +31,7 @@ MUTANTS = [
     ('BotSim.cs', 'a.Slip = (floor & BotWorld.Floor.Ice) != 0 ? 1f : 0f;', 'a.Slip = 0f;', 'ice:'),
     ('BotSearch.cs', 'if (dangers) { pairFrames++;', 'if (false) { pairFrames++;', 'the search: a ball arrives'),
     ('BotSearch.cs', 'Hazards.Clear(); Seat = -1;', 'Seat = -1;', 'forgets the last level'),
+    ('BotSearch.cs', 'Hazards.Clear(); Seat = -1;', 'Hazards.Clear();', 'forgets whose seat'),
     ('BotSearch.cs', 'if (met.BlastAt > 0 &&', 'if (false &&', 'jumping into an exploding orb'),
     ('BotSearch.cs', 'if (foeCount >= MaxFoes) return;', '', 'a plan for every shipped search bot'),
     ('BotSearch.cs', 'if (arrowCount >= MaxArrows) return -1;', '', 'a plan for every shipped search bot'),
