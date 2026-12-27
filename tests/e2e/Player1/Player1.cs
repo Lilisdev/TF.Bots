@@ -174,6 +174,7 @@ internal static class Script
         }
         catch (Exception e) { Say("no picture: " + e.Message); }
     }
+    static int seen, joined;
     static int wish = 1, presses, idle, waited; internal static IModInterop? Interop;
 
     static bool Options(MainMenu menu)
@@ -232,7 +233,8 @@ internal static class Script
             case MainMenu.MenuState.Rollcall:
                 if (!TFGame.Players[0]) { Press(Pad.Button.Confirm, 60); break; }
                 Once("seats joined: " + string.Join("", TFGame.Players.Select(p => p ? "1" : "0")));
-                if (TFGame.Players[1]) { Press(Pad.Button.Start, 60); startPressed = true; }
+                if (TFGame.Players[1] && ++joined == 45) Shot("seats");
+                if (TFGame.Players[1]) { if (joined > 60) { Press(Pad.Button.Start, 60); startPressed = true; } }   // a second to be seen
                 else if (sceneTicks > 1800) Fail("seat 2 never joined");
                 break;
             case MainMenu.MenuState.VersusOptions: if (menu.CanAct) Press(Pad.Button.Start, 60); break;
@@ -256,6 +258,8 @@ internal static class Script
         var p2 = level.GetPlayer(1);
         if (p2 != null && !p2.Dead)
         {
+            Once("seat 2 archer: " + p2.ArcherData.Name0 + " " + p2.ArcherData.Name1);
+            if (++seen % 300 == 100 && seen < 1300) Shot($"level-{seen / 300}");
             p2Cells.Add(((int)p2.Position.X / 10, (int)p2.Position.Y / 10));
             int count = level.Layers.Values.SelectMany(l => l.Entities).OfType<Arrow>().Count(a => a.PlayerIndex == 1);
             if (lastP2ArrowCount >= 0 && count > lastP2ArrowCount) p2Arrows += count - lastP2ArrowCount;

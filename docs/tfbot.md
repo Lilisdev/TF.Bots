@@ -74,6 +74,36 @@ The two links are independent. Omit an unavailable link rather than writing `nul
 
 These are **untrusted metadata only**. Neither the reader nor the mod opens the links, makes an update request or downloads anything. No response format is implied. Changing even just a link changes the identity hash, as with any edit to `bot.json`; a live copy retains the links when saved.
 
+### `character` (optional)
+
+The look the bot brings with it. Without it, or when the reader finds anything wrong in it, the bot takes a free archer: it never loses its seat for it.
+
+```json
+"character": { "color": "B9A3F0", "pictures": { "body": "body.png", "head": "head.png", "...": "..." } }
+```
+
+- `color`: `RRGGBB`, for the bot's texts and light.
+- `pictures`: every part below, and its entry in this file. Another part's name is `[a-z0-9_-]`, 1 to 32 characters. Each entry ends with `.png` and is listed in `files`, as any other entry.
+- A picture is a PNG of 8 bits a channel, with opacity, not interlaced, of 1,024 x 1,024 pixels and 1 MiB at most. Its size is read from its header before it is opened.
+- Your own pictures only: nothing taken from TowerFall's files.
+- It changes nothing in how the bot plays.
+- In Versus, unless the option BOTS OWN LOOKS is off, or another seat wears it already. In Quest and Dark World another bot plays: a free archer. A look added or changed while the game runs is worn from the next start.
+- `tools/character.py` puts pictures in a `.tfbot`. Why it is so: [ADR 0012](adr/0012-character-in-the-file.md). A part or a field a reader does not know is ignored.
+
+| Part | Whole picture | Frames | Origin of a frame |
+|---|---|---|---|
+| `body` | 80 x 60 | 12 of 20 x 20, 4 a row | 13, 20 |
+| `head`, `head_nohat`, `head_crown` | 50 x 10 | 5 of 10 x 10: ahead, up, down, back, ducking | 6, 0 |
+| `bow` | 48 x 10 | 4 of 12 x 10: drawn, half drawn, at rest, drawn without an arrow | 2, 5 |
+| `hat` | up to 20 x 20 | 1 | |
+| `card`, `card_free` | 60 x 120 | 1: the archer chosen, not chosen yet | |
+| `win`, `lose` | 50 x 50 | 1 | |
+| `gem_menu` | 180 x 20 | 9 of 20 x 20: off, on, then 7 of a gleam | 10, 10 |
+| `gem` | 70 x 10 | 7 of 10 x 10 | 5, 5 |
+
+`body`'s frames, facing right: 0 standing, 1 to 3 running, 4 on a ledge, 5 and 6 jumping, 7 and 8 falling, 9 and 10 dodging, 11 ducking. The animations are the same for every bot. A pixel is fully opaque or fully clear. The corpse, the aimer, the statue, the sounds and the victory music stay the game's.
+- An entry whose hash is wrong, or that `files` does not list, still makes the whole file invalid.
+
 ### `brain`
 
 Which brain plays the bot, and with what data.
