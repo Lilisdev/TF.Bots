@@ -126,7 +126,9 @@ static class CharacterChecks
         try
         {
             // Listed all the same by the mod, with the reason in the log.
-            string bots = Directory.CreateDirectory(Path.Combine(dir, "bots")).FullName, odd = Path.Combine(bots, "odd.tfbot"); File.WriteAllBytes(odd, Pack(Whole()));
+            string bots = Directory.CreateDirectory(Path.Combine(dir, "bots")).FullName, odd = Path.Combine(bots, "odd.tfbot");
+            // The writer reads what it wrote: refused there, this check fails and the ones after it still run.
+            try { File.WriteAllBytes(odd, Pack(Whole())); } catch (TfBotException) { }
             var said = new List<string>(); var listed = TF.Bots.BotFiles.Choose(new[] { odd }, null, (text, args) => said.Add(text + " " + string.Join(' ', args)));
             check(listed.Count == 1 && said.Count == 1 && said[0].Contains("without its own look") && said[0].Contains("not listed"), "character: a wrong one is told in the log, and the bot is listed");
             var m = Program.SearchManifest(); m["character"] = Whole(); m["learning"] = new JsonObject { ["mode"] = "online" };
