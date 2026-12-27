@@ -297,6 +297,12 @@ def drawn(size, n):
     return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 6, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b'')
 
 
+def looked(args):
+    """The manifest of --look's bot."""
+    with zipfile.ZipFile(args.look) as z:
+        return json.loads(z.read('bot.json'))
+
+
 def dressed(args, work, spoil=None, **options):
     """A match against ORACLE, its file bringing a look (one picture replaced: spoil)."""
     (work / 'game/Bots').mkdir()
@@ -305,12 +311,14 @@ def dressed(args, work, spoil=None, **options):
     pictures = {part: drawn(size, k) for k, (part, size) in enumerate(character.PARTS.items())}
     if args.look and not spoil:
         shutil.copy2(args.look, work / 'game/Bots/my-oracle.tfbot')
+        bot = looked(args)['id']
     else:
+        bot = ORACLE
         character.pack(REPO / 'mod/bots/oracle.tfbot', {**pictures, **(spoil or {})}, 'B9A3F0', work / 'game/Bots/my-oracle.tfbot')
-    settings(work, {'Kind': ORACLE, **options})
+    settings(work, {'Kind': bot, **options})
     text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900, {'E2E_SHOTS': str(args.shots)} if args.shots else {})
     in_menu(text)
-    require("the player's copy is the one registered", registered(text).get(ORACLE, '').endswith('/Bots/my-oracle.tfbot'))
+    require("the player's copy is the one registered", registered(text).get(bot, '').endswith('/Bots/my-oracle.tfbot'))
     require('no failure from player 1', not lines(text, '[e2e] FAIL'))
     require('the match reached a winner', bool(lines(text, '[e2e] match over: ')))
     return text, [l.split('seat 2 archer: ', 1)[1] for l in lines(text, '[e2e] seat 2 archer: ')]
@@ -318,7 +326,7 @@ def dressed(args, work, spoil=None, **options):
 
 def own_look(args, work):
     text, worn = dressed(args, work)
-    require(f'the bot wears its own look ({worn})', worn == ['ORACLE BOT'])
+    require(f'the bot wears its own look ({worn})', worn == [(looked(args)['name'] if args.look else 'ORACLE') + ' BOT'])
 
 
 def wrong_look(args, work):
@@ -515,7 +523,7 @@ def main():
     p.add_argument('--trained', type=Path, help='trained-bot: the data folder where training/improve.py published (copied, never written)')
     p.add_argument('--trained-key', type=Path, help='trained-bot: a file with the public key of its publications')
     p.add_argument('--shots', type=Path, help='slow-device, own-look: a folder for pictures of the screen')
-    p.add_argument('--look', type=Path, help='own-look: an ORACLE .tfbot with its pictures, instead of those the test draws')
+    p.add_argument('--look', type=Path, help='own-look: a .tfbot with its pictures, instead of those the test draws')
     p.add_argument('--keep', action='store_true', help='keep the work folders (logs) after the run')
     args = p.parse_args()
     game = args.game.resolve()
