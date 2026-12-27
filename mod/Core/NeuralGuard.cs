@@ -89,6 +89,7 @@ internal static class NeuralGuard
         // The network presses only when it decides: nothing may be counted on in between.
         int apart = Math.Max(repeat, 4 / repeat * repeat), pending = s.Pending.Count, waits = 0;
         var trunk = new Run { Dies = H, Me = s.Body ?? s.Me, Met = h.Start(), Jump = s.PrevJump, Dodge = s.PrevDodge };
+        Run still = default;
         Span<Run> at = stackalloc Run[MostWaits];
         for (int wait = 0; wait <= LongestWait && waits < MostWaits; wait += apart)
         {
@@ -97,13 +98,13 @@ internal static class NeuralGuard
             {
                 for (int k = 0; k < count; k++) if (Same(tried[k], trunk)) return -1;
                 if (count < tried.Length) tried[count++] = trunk;
+                still = trunk; Play(s, h, ref still, H, choice, repeat, hands, H, Next[0]);
             }
-            // Standing still kills it before this wait is over: so does any longer one.
+            // Standing still kills it before this wait is over, or on the very frame the move would begin: so does any longer one.
             if (trunk.Dies < H || trunk.T >= H) break;
+            if (wait > 0 && still.Dies <= pending + repeat + wait) break;
             at[waits++] = trunk;
         }
-        var still = trunk;
-        Play(s, h, ref still, H, choice, repeat, hands, H, Next[0]);
         int best = still.Dies;
         for (int w = 0; w < waits; w++)
             for (int n = 1; n < Next.Length && best < H && steps < MaxSteps; n++)

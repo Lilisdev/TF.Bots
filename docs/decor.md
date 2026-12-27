@@ -52,7 +52,8 @@ Reaction time: blocks and dangers are read as they are now, as blocks always wer
   (chance under 0.001). It still dies in almost every round, mostly on spike balls. ECHO's guard has not been measured in the game.
 - Much of what still dies in the model is the cap on simulated frames (300 rooms, before the change below): 50 deaths with a cap of 2,000, 31 with
   4,000, 23 with 8,000; buttons 6 frames late, 61, 33, 22, and 15 without a cap. The guard now simulates once the frames its tries share, and skips
-  buttons that leave the archer where others already did, so the same cap reaches further. In the game it now also knows walls (slide, wall jump,
+  buttons that leave the archer where others already did, so the same cap reaches further: with today's model and the cap of 4,000, 8 deaths in those 300 rooms instead of 220, and 15 instead of 216
+  with buttons 6 frames late, decision counts equal to the former guard's without a cap (2,864 frames at most instead of 30,479). In the game it now also knows walls (slide, wall jump,
   ledge): it foresaw a plain fall there. `TFBOTS_PREVIEW=guardflat`: without them. Neither change has been measured or run in the game.
 
 - The co-op brain (Quest, Dark World) plays its moves against the same dangers and moving blocks as the search. Built only: it reads the
