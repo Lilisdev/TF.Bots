@@ -93,6 +93,23 @@ def dies_with_us():
 MOST_LOG = 50 << 20
 
 
+def threads(group):
+    """What a silent game's threads do, looked at twice 2 s apart: name, state (R runs, S waits, D disk), time on a core between the two. Linux only."""
+    def look():
+        found = {}
+        for stat in Path('/proc').glob('[0-9]*/task/[0-9]*/stat'):
+            try:
+                name, rest = stat.read_text().split('(', 1)[1].rsplit(')', 1)
+                rest = rest.split()
+                if int(rest[2]) == group:
+                    found[stat.parent.name] = (name, rest[0], int(rest[11]) + int(rest[12]))
+            except (OSError, IndexError, ValueError):
+                pass   # a thread that ended meanwhile
+        return found
+    first = look(); time.sleep(2); ticks = os.sysconf('SC_CLK_TCK')
+    return ''.join(f'[harness] thread {k} {name}: {state}, {(took - first[k][2]) / ticks:.2f} s of 2 on a core\n' for k, (name, state, took) in look().items() if k in first)
+
+
 def run_game(args, game, launcher, log, seconds, extra=None, end='[e2e] exit', display=91, silence=None):
     """One game start; returns the log text. Kills the game and the display at the end."""
     # The software renderer's drivers come from the toolchain, for the game and for the display.
@@ -136,6 +153,7 @@ def run_game(args, game, launcher, log, seconds, extra=None, end='[e2e] exit', d
                     size, since = Path(log).stat().st_size, time.time()
                 elif silence and time.time() - since > silence:
                     out.write(f'\n[harness] nothing said for {silence} s: stopped\n')
+                    out.write(threads(proc.pid))
                     break
                 if size > MOST_LOG:
                     # Its end only: read whole, it takes the memory this guard is here to save.
