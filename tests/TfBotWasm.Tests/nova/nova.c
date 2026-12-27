@@ -312,6 +312,7 @@ static int aim(int arrows, const State *s, int *x, int *y)
 }
 
 // ---- tfbot-abi/1
+static u8 still[COLS][ROWS];   // the level's own tiles
 static u8 heap[1 << 15] __attribute__((aligned(8))); static u32 used;
 static const u8 *view; static int seat, round_now = -1, fresh;
 static struct { int version, first, count, until, urgent; signed char x, y; u8 buttons, zero; u16 aim, none; } made;
@@ -332,11 +333,23 @@ int EXPORT(tfbot_think)(int steps)
     const int *h = (const int *)view; const float *hf = (const float *)view;
     if (h[2] != round_now) { round_now = h[2]; has_plan = 0; shot_wait = 0; }
     const u8 *archers = view + 48, *arrows = archers + h[7] * 64, *boxes = arrows + h[8] * 32, *tiles = boxes + h[9] * 32;
-    if (h[10] == COLS * ROWS) for (int y = 0; y < ROWS; y++) for (int x = 0; x < COLS; x++) solid[x][y] = tiles[y * COLS + x] == 1;
+    if (h[10] == COLS * ROWS) for (int y = 0; y < ROWS; y++) for (int x = 0; x < COLS; x++) still[x][y] = tiles[y * COLS + x] == 1;
     for (int x = 0; x < COLS; x++)
     {
         float cx = x * CELL + 5.0f; u8 dead = h[6] && (cx < hf[4] || cx >= W - hf[5]);
         for (int y = 0; y < ROWS; y++) deadly[x][y] = dead;
+    }
+    // The tiles, then every other block where it is now: a cell is solid when its middle is in it.
+    for (int x = 0; x < COLS; x++) for (int y = 0; y < ROWS; y++) solid[x][y] = still[x][y];
+    for (int i = 0; i < h[9]; i++)
+    {
+        const int *b = (const int *)(boxes + i * 32); const float *f = (const float *)b;
+        if (b[0] != 1 && b[0] != 3) continue;
+        for (int x = 0; x < COLS; x++) for (int y = 0; y < ROWS; y++)
+        {
+            float cx = x * CELL + 5.0f, cy = y * CELL + 5.0f;
+            if (cx >= f[2] && cx < f[4] && cy >= f[3] && cy < f[5]) solid[x][y] = 1;
+        }
     }
     const int *me = 0; enemy_count = armed_count = threat_count = loose_count = 0;
     for (int i = 0; i < h[7]; i++) if (((const int *)(archers + i * 64))[0] == seat) me = (const int *)(archers + i * 64);
@@ -355,7 +368,8 @@ int EXPORT(tfbot_think)(int steps)
     for (int i = 0; i < h[9]; i++)
     {
         const int *b = (const int *)(boxes + i * 32); const float *f = (const float *)b;
-        if (b[0] == 9 && b[1] != 6 && b[1] != 3 && b[1] != 4) loose[loose_count++] = (Point){ (f[2] + f[4]) / 2, (f[3] + f[5]) / 2 };
+        // Only arrows lying there (2 x 2 px at most), as Nova: not those out of a chest.
+        if (b[0] == 9 && f[4] - f[2] <= 2 && b[1] != 6 && b[1] != 3 && b[1] != 4) loose[loose_count++] = (Point){ (f[2] + f[4]) / 2, (f[3] + f[5]) / 2 };
     }
 
     // Frames before the next dodge: while dodging, those of the dodge, then 25 of rest.

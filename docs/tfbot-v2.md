@@ -179,6 +179,16 @@ The map view is the same for every tower, known or new ([ADR 0004](adr/0004-bots
 `dotnet run --project tests/TfBot.Tests` compares the records with bytes written by hand and gives the plan reader 20,000 spoilt plans; `mutate.py`
 beside it breaks them one line at a time.
 
+`mod/Core/BrainView.Game.cs` fills the view from the running game. Tests only: no shipped bot reads it, and nothing is written unless `TFBOTS_VIEWS` names a folder.
+`duel.py --views DIR` then keeps, for each frame of NOVA, the view and the buttons the mod's NOVA pressed, and
+`dotnet run --project tests/TfBotWasm.Tests -- replay DIR` plays NOVA in C over them: it must press the same.
+
+Played on 27/12/2026 (FortRise 5.5.0-beta.4, desktop, 70 pairs of rounds): 156 seats played by NOVA, 99,586 frames compared, none apart. Four faults put in NOVA in C on purpose
+(blocks, arrows out of chests, the rest after a dodge, the miasma) were each seen.
+
+What that does not check: a seat is no longer compared once NOVA has seen a danger of the level (3,906 frames left out), since the mod's NOVA knows where it goes. The fields
+NOVA does not read (the round's state, flags other than "on the ground", platforms, floors, other pickups, the time before a danger) are written, not checked. Two archers, Last Man Standing only.
+
 ## Versioning
 
 `format` changes only for a container or manifest change that old readers would misread; `abi` and `view` are versioned separately. A reader refuses what it does not know and says that the file needs a newer TF.Bots; today's TF.Bots says so of a `tfbot/2` file.

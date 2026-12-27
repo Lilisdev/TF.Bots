@@ -20,6 +20,9 @@ internal sealed class NovaBot : TF.Bots.IBotBrain
     bool started;
     Level? tilesOf;
     BotWorld? tiles;
+    /// <summary>Tests only: what a tfbot/2 brain would be shown, written down beside what this one does.</summary>
+    readonly BrainViewLog? log = BrainViewLog.New();
+    bool apart;
 
     /// <summary>The last <see cref="Decide"/> began a new frame: JUMP and DODGE held in it are pressed again (NovaButtons).</summary>
     internal bool NewFrame { get; private set; }
@@ -34,9 +37,9 @@ internal sealed class NovaBot : TF.Bots.IBotBrain
         {
             accum = 0f; started = true;
             logic ??= new NovaLogic(view.Index);
-            Capture(view.Level, view.Me, logic.world);
+            Capture(view.Level, view.Me, logic.world); log?.See(view.Level, view.Me);
             var a = BotSearch.Snapshot(view.Me);
-            current = logic.Next(new NovaArcher(a.Pos, a.Speed, a.OnGround, a.Dodging, a.DodgeEnd, a.DodgeCooldown, a.Arrows));
+            current = logic.Next(new NovaArcher(a.Pos, a.Speed, a.OnGround, a.Dodging, a.DodgeEnd, a.DodgeCooldown, a.Arrows)); log?.Pressed(current, apart);
         }
         var aim = new Vector2(current.MoveX, current.MoveY);
         return new TF.Bots.BotButtons
@@ -64,10 +67,11 @@ internal sealed class NovaBot : TF.Bots.IBotBrain
             if (e != level.Tiles && e.Collidable && e.Collider is Collider c) Fill(w.Solid, c.AbsoluteLeft, c.AbsoluteTop, c.AbsoluteRight, c.AbsoluteBottom, NovaWorld.Cell / 2f);
 
         // The level's other dangers (BotHazards), where they are and will be soon: it has no way to be told when.
-        dangers.Read(level, BotWorld.For(level), null);
+        dangers.Read(level, BotWorld.For(level), null); apart = false;
         for (int d = 0; d < dangers.Boxes.Count; d++)
         {
             if (dangers.KindOf(d) == HazardKind.Orb || dangers.Spares(d, me.PlayerIndex)) continue;
+            apart = true;
             for (int t = 0; t <= DangerLook; t += 4) Fill(w.Deadly, dangers.Boxes.Left(d, t), dangers.Boxes.Top(d, t), dangers.Boxes.Right(d, t), dangers.Boxes.Bottom(d, t), NovaWorld.Cell);
         }
 
@@ -84,7 +88,7 @@ internal sealed class NovaBot : TF.Bots.IBotBrain
                 w.LooseArrows.Add(a.Position);
         }
         // The bomb out of a chest: a lit one, whoever lit it.
-        foreach (var e in level[GameTags.LightSource]) if (e is BombPickup) w.AddThreat(ArrowKind.Bomb, e.Position, Vector2.Zero);
+        foreach (var e in level[GameTags.LightSource]) if (e is BombPickup) { apart = true; w.AddThreat(ArrowKind.Bomb, e.Position, Vector2.Zero); }
 
         w.Enemies.Clear(); w.ArmedEnemies.Clear();
         foreach (var e in level[GameTags.Player])
