@@ -103,6 +103,12 @@ internal sealed class Updates(string root, Version mod)
         return to.ToArray();
     }
 
-    /// <summary>No redirection: the address and its HTTPS are the ones written in the mod.</summary>
-    internal static HttpClient Client() => new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }) { Timeout = TimeSpan.FromSeconds(30) };
+    /// <summary>No redirection: the address and its HTTPS are the ones written in the mod. A browser refuses to be told about cookies
+    /// (PlatformNotSupportedException): there it follows its own rules, none sent to another site.</summary>
+    internal static HttpClient Client()
+    {
+        var handler = new HttpClientHandler { AllowAutoRedirect = false };
+        if (!OperatingSystem.IsBrowser()) handler.UseCookies = false;
+        return new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(30) };
+    }
 }
