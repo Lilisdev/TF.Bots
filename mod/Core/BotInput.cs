@@ -594,15 +594,21 @@ public sealed class BotInput : PlayerInput
     Level? stepLevel;
     Point stepFrom, stepGoal;
     BotPaths.Step? stepCached;
+    BotPlatform? shareOf; Action? share;
 
     /// <summary>The path-finder's next step toward <paramref name="goal"/> as a macro-action
     /// (the search gives it a bonus), null on no step or in the air.</summary>
     BotMacro? PathMacro(Level level, Player me, Vector2 goal)
     {
         if (!me.OnGround) return null;
-        // The exact platform planner once its graph of the level is made (2 000 simulated
-        // frames of it per plan, a count: the same level gives the same graph).
-        if (BotPlatform.Enabled && BotPlatform.For(level).NavMacro(BotSearch.Snapshot(me), goal, 2000) is BotMacro planned) return planned;
+        // The exact platform planner once its graph of the level is made: a share of it with each plan, on the bot's
+        // thread (a count of simulated frames, never a clock: the same level gives the same graph).
+        if (BotPlatform.Enabled)
+        {
+            var platform = BotPlatform.For(level);
+            if (!platform.Ready((int)level.FrameCounter)) { platform.Owe(); if (platform != shareOf) { shareOf = platform; share = platform.Make; } brain.Before = share; }
+            else if (platform.NavMacro(BotSearch.Snapshot(me), goal, 0) is BotMacro planned) return planned;
+        }
         Point from = BotPaths.CellOf(me.Position), to = BotPaths.CellOf(goal);
         if (!ReferenceEquals(level, stepLevel) || from != stepFrom || to != stepGoal)
         {

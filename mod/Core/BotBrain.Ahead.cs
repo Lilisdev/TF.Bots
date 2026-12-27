@@ -53,6 +53,8 @@ internal sealed partial class BotBrain
     uint seed; int seat;
     (bool jump, bool dodge, BotMacro? running, int clock, BotMacro? goTo) asked;
     long askedAt; double wokeMs;
+    /// <summary>Done once just before the next plan, on its thread (the share of the graph of moves: BotPlatform.Make).</summary>
+    internal Action? Before;
 
     static double Ms(long from) => System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds;
 
@@ -60,6 +62,7 @@ internal sealed partial class BotBrain
     {
         // The clock is only measured for the log line; it never changes a decision.
         wokeMs = Ms(askedAt);
+        if (Before is { } before) { Before = null; before(); }
         watch.Restart();
         (spare ?? search).Run(asked.jump, asked.dodge, asked.running, asked.clock, asked.goTo);
         watch.Stop();

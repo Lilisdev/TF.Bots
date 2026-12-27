@@ -128,3 +128,22 @@ While the archers are frozen at a round's start, a search bot reads the level an
 keeps nothing of them: a second search makes them, the level is read without recording the blocks' positions or the miasma's start, the maps
 read then are dropped, and the platform planner tried is a throwaway one. Before, the plans after it could differ from those without it.
 `botcold` turns it off. That the decisions are now the same, and what it gains, is **not yet tried in the game**.
+
+## The map of moves, made on the bot's thread
+
+A search bot's map of moves is made a share at each plan, over about 2,200 plans on a new level. That share was made on the game's thread; it is
+now made on the bot's. `tests/e2e/versus_time.py`, SHIMMER against itself in the real game, 40 s a match, 5 rounds of the two versions in turn, the
+rule fixed beforehand (faster if the 95 % interval of the ratio of the mean update, round by round, is under 1). 27/12/2026, desktop .NET on a busy
+shared server.
+
+| Round | mean before | mean after | updates over 16.7 ms, before | after |
+|---|---|---|---|---|
+| 1 | 1.39 ms | 0.79 ms | 38 | 11 |
+| 2 | 1.26 ms | 0.78 ms | 13 | 9 |
+| 3 | 1.28 ms | 1.13 ms | 20 | 10 |
+| 4 | 2.06 ms | 0.77 ms | 52 | 9 |
+| 5 | 2.21 ms | 1.69 ms | 27 | 29 |
+
+- Mean update: x 0.616 (0.410 to 0.927). **Faster, proven.** The slow updates are shown, not judged.
+- A first round, cut by its time limit, was thrown away before the five; it is not counted.
+- Not a phone. That this was what slowed the start of a match on one is not proven.
