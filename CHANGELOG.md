@@ -20,6 +20,7 @@
 - Written, waiting for a server to be opened: sending local matches (asked once, no by default) and bot updates (signed, accepted by the player, the former version one option away).
 - Arrows, chests and items: what each bot sees of them is written down in [docs/things.md](docs/things.md). The searching bots now know that a prism arrow kills (they thought it harmless), that every arrow homes a little, how speed boots and wings move an archer. Bots no longer wait on an item the game will not give them, and see the bomb that comes out of a chest.
 - The searching bots and the co-op bot know that a jump-through platform stops an arrow coming down on it (they thought it went through, their own shots too), and that a laser goes up to the wall before it bounces. Not tried in the game yet.
+- The searching bots' map of moves is made on the bot's thread, not the game's. In the game, SHIMMER against itself on a desktop .NET: an update takes 0.62 times as long on average (0.41 to 0.93; 5 rounds). Not measured on a phone ([docs/speed.md](docs/speed.md)).
 - A `.tfbot` can bring the bot's own look: twelve pictures and a colour, all optional together ([docs/tfbot.md](docs/tfbot.md)). Worn in Versus; the option BOTS OWN LOOKS turns it off. A wrong picture costs the look, never the seat. No shipped bot has one yet.
 - `BotLooks.ArcherOf` tells a host mod which archer is a bot's own look.
 - The searching bots think at any screen rate. At 75, 90, 100, 144 or 165 Hz they played by an older, simpler steering. Tried in the game with ORACLE at 144 Hz only (9 rounds).
