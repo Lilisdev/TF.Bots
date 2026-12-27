@@ -8,6 +8,7 @@ Usage: duel.py --a FILE.tfbot --b FILE.tfbot --pairs 100 --game DIR --launcher D
 Build first: mod, tools/duel/Duel. Run it inside a network namespace, as tests/e2e/README.md says.
 """
 import argparse
+import contextlib
 import fcntl
 import hashlib
 import json
@@ -15,6 +16,9 @@ import math
 import os
 import re
 import shutil
+import signal
+import socket
+import subprocess
 import sys
 import tempfile
 import time
@@ -28,6 +32,7 @@ sys.path.insert(0, str(REPO / 'tests/e2e'))
 import run  # noqa: E402
 
 DUEL = REPO / 'tools/duel/Duel/bin/Release/net10.0'
+PORT = 8790
 
 
 def renamed(src, dst, bot_id, params=None, learns=False):
@@ -47,6 +52,42 @@ def renamed(src, dst, bot_id, params=None, learns=False):
     with zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) as z:
         for n, b in entries.items():
             z.writestr(n, b)
+
+
+def received(folder):
+    return len(list(folder.glob('matches/*/*.tfmatch')))
+
+
+@contextlib.contextmanager
+def receiving(args):
+    """The real server on this machine while the games play, as a player's game would find it. Only its hourly limit is another one."""
+    if not args.send:
+        yield
+        return
+    dll = REPO / 'server/bin/Release/net10.0/TfBots.Server.dll'
+    if not dll.is_file():
+        raise SystemExit('ERROR: build server first')
+    args.send.mkdir(parents=True, exist_ok=True)
+    before = received(args.send)
+    server = subprocess.Popen([f'{args.dotnet}/dotnet', str(dll), 'serve', '--data', str(args.send.resolve()), '--port', str(PORT), '--each-hour', '3000'],
+                              env={'PATH': '/usr/bin:/bin', 'HOME': str(args.send.resolve()), 'DOTNET_ROOT': args.dotnet}, start_new_session=True, preexec_fn=run.dies_with_us)
+    try:
+        for _ in range(60):
+            # Its own: another server already on this port would let ours end at once.
+            if server.poll() is not None:
+                raise SystemExit('ERROR: the server did not start')
+            with contextlib.suppress(OSError):
+                socket.create_connection(('127.0.0.1', PORT), 1).close()
+                break
+            time.sleep(0.5)
+        else:
+            raise SystemExit('ERROR: the server does not answer')
+        yield
+    finally:
+        if server.poll() is None:
+            os.killpg(server.pid, signal.SIGTERM)
+            server.wait(20)
+        print(f'the server received {received(args.send) - before} matches, {received(args.send)} in all', flush=True)
 
 
 def params(text):
@@ -88,9 +129,12 @@ def play(args, first, pairs, number):
             shutil.copytree(before, live)
         renamed(args.b, work / 'game/Bots/b.tfbot', 'duel.b', params(args.params_b))
         shutil.copytree(Path(args.launcher).resolve().parent, work / 'launcher', ignore=shutil.ignore_patterns('Saves', 'Mods'))
+        if args.send:
+            # As a player who said yes: the game sends each match itself.
+            run.settings(work, {'SendMatches': True, 'LookForUpdates': False})
         order = f'duel.a,duel.b,{first},{pairs},{args.seed},{args.reaction_a},{args.reaction_b}'
         text = run.run_game(args, work / 'game', work / 'launcher', work / 'game.log', args.seconds,
-                            {**({'TFBOTS_RECORD': str(args.record.resolve())} if args.record else {}), **({'TFBOTS_VIEWS': str(args.views.resolve())} if args.views else {}), 'TFBOTS_DUEL': order, 'TFBOTS_PREVIEW': ','.join(filter(None, ['botsync', args.preview]))}, end='[duel] done', display=100 + number, silence=600)
+                            {**({'TFBOTS_RECORD': str(args.record.resolve())} if args.record else {}), **({'TFBOTS_VIEWS': str(args.views.resolve())} if args.views else {}), **({'TFBOTS_SERVER': f'http://127.0.0.1:{PORT}'} if args.send else {}), 'TFBOTS_DUEL': order, 'TFBOTS_PREVIEW': ','.join(filter(None, ['botsync', args.preview]))}, end='[duel] done', display=100 + number, silence=600)
         if args.log:
             shutil.copy2(work / 'game.log', f'{args.log}.{number}')
         if args.learn and '[duel] done' in text and (live / 'duel.a/current.tfbot').is_file():
@@ -175,6 +219,7 @@ def main():
     p.add_argument('--log', help='keep the game logs under this name')
     p.add_argument('--record', type=Path, help='write each round won as a match (tfmatch) in this folder')
     p.add_argument('--views', type=Path, help='what a tfbot/2 brain would be shown at each frame of NOVA, written in this folder (docs/tfbot-v2.md, Checks)')
+    p.add_argument('--send', type=Path, help='each round won is sent by the game to the TF.Bots server, started here with this data folder (build server first)')
     p.add_argument('--out', type=Path)
     p.add_argument('--keep', type=Path, help='a folder that keeps each part played: the same command again goes on from there')
     p.add_argument('--minutes', type=float, default=0, help='with --keep: start no part after that long; exit 4 when some are left, without telling any score')
@@ -184,9 +229,11 @@ def main():
         p.error('--minutes needs --keep')
     if args.learn and (not args.keep or args.jobs != 1):
         p.error('--learn needs --keep and one job: each part goes on from what the one before learned')
+    if args.send and args.record:
+        p.error('--record keeps the matches here: with it the game sends nothing')
     args.began, args.order = time.time(), order(args)
     parts = [(k, min(args.part, args.pairs - k), n) for n, k in enumerate(range(0, args.pairs, args.part))]
-    with ThreadPoolExecutor(args.jobs) as pool:
+    with receiving(args), ThreadPoolExecutor(args.jobs) as pool:
         got = list(pool.map(lambda x: kept(args, *x), parts))
     if None in got:
         print(f'{len(got) - got.count(None)} of {len(got)} parts played: the same command again for the others')

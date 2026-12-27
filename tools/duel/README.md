@@ -16,6 +16,8 @@ frame, nothing drawn. About 7 s a round on our small server (25/12/2026), one pr
   Parts of another build, other weights or other draws are refused. Checks: `python3 tools/duel/duel_test.py`.
 - `--learn` (with `--keep`): A learns the weights its file lists, from round to round and part to part, as a learning bot does at home; its score is
   then that of a bot still trying things. To know what it gained, play `KEEP/LAST.live/duel.a/current.tfbot` against the file it began as, on other draws.
+- `--send DIR`: the game sends each round won to the TF.Bots server, as a player's game does after a yes. The real server runs on this machine meanwhile, with DIR as
+  its data and a higher hourly limit; the tool says how many matches it received. The last ones of a game may be lost: it closes without waiting. Build `server` first.
 - A round longer than three minutes is a draw; one that does not start stops the duel with an error.
 
 Not the same as a match at home: no human, one round at a time (the first round's chests), two players, no variant.

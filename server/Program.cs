@@ -29,10 +29,13 @@ public static class Program
         }
         if (args.Length == 0 || args[0] != "serve" || Value("--data") is not { } data)
         {
-            Console.Error.WriteLine("usage: TfBots.Server serve --data DIR [--port 8790] [--behind-proxy]   (listens on this machine only; behind a proxy here, that proxy says who sends)\n       TfBots.Server publish --data DIR --bot FILE.tfbot --key PRIVATE.pem [--min-mod 0.3.0]\n       TfBots.Server key --out PRIVATE.pem   (prints the public key; never overwrites)");
+            Console.Error.WriteLine("usage: TfBots.Server serve --data DIR [--port 8790] [--each-hour 60] [--behind-proxy]   (listens on this machine only; behind a proxy here, that proxy says who sends)\n       TfBots.Server publish --data DIR --bot FILE.tfbot --key PRIVATE.pem [--min-mod 0.3.0]\n       TfBots.Server key --out PRIVATE.pem   (prints the public key; never overwrites)");
             return 2;
         }
-        await using var app = Build(new Options(data, int.TryParse(Value("--port"), out int p) ? p : 8790, BehindProxy: args.Contains("--behind-proxy")));
+        int each = new Options(data).EachHour;
+        // A limit that cannot be read must not become no limit, nor the usual one in silence.
+        if (Value("--each-hour") is { } asked && (!int.TryParse(asked, out each) || each < 1)) { Console.Error.WriteLine("--each-hour: a number of matches, 1 at least"); return 2; }
+        await using var app = Build(new Options(data, int.TryParse(Value("--port"), out int p) ? p : 8790, EachHour: each, BehindProxy: args.Contains("--behind-proxy")));
         await app.RunAsync();
         return 0;
     }
