@@ -24,6 +24,12 @@ static partial class Program
         Check(b.Kills(new Vector2(220, 109), false, 10) && !b.Kills(new Vector2(220, 109), true, 10), "co-op: a beam passes over a ducking archer");
         b.Clear(); b.Add(at, new Vector2(0f, 1f), true, 0);
         Check(b.Kills(new Vector2(165, 40), false, 0) && b.Kills(new Vector2(165, 180), false, 0) && !b.Kills(new Vector2(175, 40), false, 0), "co-op: a beam to both sides, straight up and down");
+        b.Clear(); b.Rise(80f, 230f, 20); var on = new Vector2(80, 222);
+        Check(!b.Kills(on, false, 19) && b.Kills(on, false, 20) && b.Kills(on, false, 110) && !b.Kills(on, false, 111), "co-op: a tentacle kills from when it comes out until it is back");
+        Check(!b.Kills(new Vector2(92, 222), false, 30) && !b.Kills(new Vector2(68, 222), false, 30) && b.Kills(new Vector2(91, 222), false, 30), "co-op: beside a tentacle one is safe");
+        Check(!b.Kills(new Vector2(80, 180), false, 20) && b.Kills(new Vector2(80, 180), false, 40) && b.Kills(new Vector2(80, 100), false, 80) && !b.Kills(new Vector2(80, 85), false, 80), "co-op: a tentacle grows, up to 140 px");
+        b.Clear(); b.Rise(80f, 230f, -50);
+        Check(b.Count == 1 && b.Kills(new Vector2(80, 110), false, 0) && !b.Kills(on, false, 41), "co-op: a tentacle already out is followed too");
         Check(BotBeams.ShieldKills(new Vector2(30, 0), 0f) && !BotBeams.ShieldKills(new Vector2(-30, 0), 0f) && !BotBeams.ShieldKills(new Vector2(40, 0), 0f), "co-op: a boss's shield kills on its side only, and close");
         Check(BotBeams.ShieldKills(new Vector2(-30, 1), -MathF.PI + 0.1f) && BotBeams.Covered(new Vector2(-30, 1), 7f * MathF.PI) && !BotBeams.Covered(new Vector2(30, 1), 7f * MathF.PI), "co-op: a shield that has turned round more than once");
     }
