@@ -65,3 +65,21 @@ from a model only (25/12/2026: made-up bots whose strength falls with the distan
 - Tried again the same day with three other starts, 20 pairs each (57.5, 36.2 and 43.8 %). The lowest (`Kill=500`, `WorstWeight=0`) was then played on 40 new
   pairs: 45.0 % (35.6 to 54.9), not proven weaker either, so it did not learn. The 36.2 % came from picking the lowest of three. Two or three weights at
   the end of their range do not weaken ORACLE enough to be seen in 40 pairs; what a bot learns in the game is still not known.
+
+## Two styles by settings alone, tried and not shipped (25/12)
+
+ORACLE with other `Strat*` weights against ORACLE, 40 pairs each in the real game (seeds 61 to 64), the rules fixed beforehand:
+
+| Style | Weights | Score | 95 % interval | What had to show | A against B |
+|---|---|---|---|---|---|
+| Centre | `StratPull` 3, `StratCentre` 1 | 43.8 % | 34.6 to 53.5 | time near the middle of the screen | 15.7 % against 19.6 (difference -13.6 to +5.7) |
+| Thief | `StratPull` 3, `StratChest` 1, `StratArrow` 1 | 48.8 % | 38.8 to 58.8 | chests or arrows a minute | 3.1 against 2.9 (-1.5 to +2.0); 3.8 against 4.3 (-2.5 to +1.5) |
+
+Neither style shows, so neither is shipped. A likely reason for the first, not checked: `StratCentre` goes to the cell quickest to reach from the others
+(`BotMapInfo.Centre`), not to the middle of the screen that was measured.
+
+## Cutting a dodge short to shoot, tried and not shipped (26/12)
+
+ORACLE that may cut its dodge short to shoot at once, against ORACLE, in the real game: 100 pairs (seed 1401), the rule fixed beforehand (kept only if
+the whole 95 % interval is above 50 %). 73 pairs won, 60 drawn, 67 lost: 51.5 %, 45.9 to 57.1. Not proven either way, so it is not shipped; the trial
+was not extended. How often the bot used it was not counted.

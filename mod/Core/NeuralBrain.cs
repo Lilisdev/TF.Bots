@@ -54,11 +54,14 @@ internal sealed class NeuralScene
     /// <summary>The level's dangers (null: none read) and the archer's seat: no input of the network, only NeuralGuard's.</summary>
     public BotHazards? Hazards;
     public int Seat = -1;
+    /// <summary>The archer with its walls (slide, wall jump, ledge) for NeuralGuard: <see cref="Me"/> goes without them, as in training.
+    /// Null: <see cref="Me"/>.</summary>
+    public SimArcher? Body;
 
     public void Clear()
     {
         FoeCount = 0; Arrows.Clear(); Pending.Clear(); PrevJump = PrevDodge = false;
-        Task = 0; Array.Clear(TaskBlock); Blast = false; Hazards = null; Seat = -1;
+        Task = 0; Array.Clear(TaskBlock); Blast = false; Hazards = null; Seat = -1; Body = null;
     }
 
     public void AddFoe(in SimArcher foe) { if (FoeCount < MaxFoes) Foes[FoeCount++] = foe; }
@@ -631,6 +634,7 @@ internal sealed class NeuralBrain
 
     /// <summary>Decisions changed because they ran into a danger of the level (<see cref="NeuralGuard"/>).</summary>
     public int Guarded { get; private set; }
+    public string? Trace;
     public int Repeat => net.Repeat;
     /// <summary>The last decision's logits and observation.</summary>
     public ReadOnlySpan<float> LastLogits => act[^1];
@@ -676,7 +680,15 @@ internal sealed class NeuralBrain
             for (int j = 1; j < HeadSizes[h]; j++) if (!NeuralMask.Masked(mask, h, j) && logits[o + j] > logits[o + pick]) pick = j;
             choice[h] = pick;
         }
-        if (NeuralGuard.Apply(scene, choice, logits, mask, Repeat)) Guarded++;
+        Span<int> was = stackalloc int[Heads]; choice.AsSpan().CopyTo(was);
+        bool did = NeuralGuard.Apply(scene, choice, logits, mask, Repeat); if (did) Guarded++;
+        if (Trace != null)
+        {
+            int own = NeuralGuard.OwnLives, best = NeuralGuard.BestLives, used = own >= BotBoxes.Horizon && !did ? 0 : NeuralGuard.Steps, cap = NeuralGuard.MaxSteps;
+            int free = best;
+            if (best < BotBoxes.Horizon) { NeuralGuard.MaxSteps = 1000000; NeuralGuard.Apply(scene, was, logits, mask, Repeat); free = NeuralGuard.BestLives; NeuralGuard.MaxSteps = cap; }
+            Trace = $"own {own} best {best} free {free} steps {used} changed {(did ? 1 : 0)}";
+        }
         Array.Copy(Last, 0, Last, Heads, Last.Length - Heads);
         Array.Copy(choice, Last, Heads);
         var input = Input(choice, 0);

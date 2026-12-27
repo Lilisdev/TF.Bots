@@ -16,7 +16,8 @@ namespace TfBotsE2E;
 
 /// <summary>Test-only (E2E_THINGS=rounds): seats 2 and 3 play Versus against each other. E2E_LEVELS: a folder of levels, one a round
 /// (none: the game's). E2E_ARROWS: the kinds given, one a round (Trigger,Prism...), six to each. E2E_WORN: what both wear, one of
-/// them a round (boots, wings, shield, wings+boots, -). E2E_CUT: no time limit (the game's variant), and a round still going after that
+/// them a round (boots, wings, shield, wings+boots, -). E2E_QUEST=seconds: the first Quest's waves on those levels, that long on each, lives
+/// given back, instead of Versus. E2E_CUT: no time limit (the game's variant), and a round still going after that
 /// many frames is ended, both archers dead. E2E_DRAW=N: round r is played on level N + r of all the towers' (in one fixed order), its places,
 /// treasures and balls drawn from that number: the same rounds each time. It says what became of each round and knows nothing about TF.Bots.</summary>
 public sealed class ThingsMod : Mod
@@ -36,6 +37,13 @@ public sealed class ThingsMod : Mod
         Say($"ready, {Rounds} rounds, {Levels.Length} levels"); StepPatch.Watch();
     }
     internal static void Say(string line) => Console.WriteLine("[things] " + line);
+    internal static readonly int Quest = int.TryParse(Environment.GetEnvironmentVariable("E2E_QUEST"), out int s) ? s : 0;
+    internal static void Begin()
+    {
+        MainMenu.CurrentMatchSettings = Quest > 0 ? MatchSettings.GetDefaultQuest() : MatchSettings.GetDefaultVersus();
+        if (Cut > 0 && Quest <= 0) { MainMenu.CurrentMatchSettings.Variants.NoTimeLimit.Value = true; Say($"no time limit: {(bool)MainMenu.CurrentMatchSettings.Variants.NoTimeLimit}, cut at {Cut} frames"); }
+        new Session(MainMenu.CurrentMatchSettings).StartGame();
+    }
     internal static T? Turn<T>(T[] of, int round) => of.Length == 0 ? default : of[round % of.Length];
 }
 
@@ -49,9 +57,7 @@ static class StartPatch
         begun = true;
         for (int i = 0; i < 4; i++) { TFGame.Players[i] = i is 1 or 2; TFGame.Characters[i] = i; }
         ThingsMod.Say("seats: " + string.Join(", ", TFGame.PlayerInputs.Take(3).Select(p => p?.GetType().Name ?? "none")));
-        MainMenu.CurrentMatchSettings = MatchSettings.GetDefaultVersus();
-        if (ThingsMod.Cut > 0) { MainMenu.CurrentMatchSettings.Variants.NoTimeLimit.Value = true; ThingsMod.Say($"no time limit: {(bool)MainMenu.CurrentMatchSettings.Variants.NoTimeLimit}, cut at {ThingsMod.Cut} frames"); }
-        new Session(MainMenu.CurrentMatchSettings).StartGame();
+        ThingsMod.Begin();
     }
 }
 
@@ -92,9 +98,10 @@ static class StepPatch
 [HarmonyPatch(typeof(Session), nameof(Session.GetWinner))]
 static class EndlessPatch { static void Postfix(Session __instance, ref int __result) { __result = -1; Array.Clear(__instance.Scores); } }
 
-[HarmonyPatch(typeof(VersusLevelSystem), nameof(VersusLevelSystem.GetNextRoundLevel))]
+[HarmonyPatch]
 static class OwnLevelPatch
 {
+    static IEnumerable<System.Reflection.MethodBase> TargetMethods() => new[] { AccessTools.Method(typeof(VersusLevelSystem), nameof(VersusLevelSystem.GetNextRoundLevel)), AccessTools.Method(typeof(QuestLevelSystem), nameof(QuestLevelSystem.GetNextRoundLevel)) };
     static int given;
     static void Postfix(ref XmlElement __result, ref int randomSeed)
     {
@@ -157,7 +164,7 @@ static class TreasurePatch { static void Prefix(Session __instance) => FixedPatc
 static class RoundPatch
 {
     sealed class Seat { public Vector2 From; public float Far; public int Shot, Set, Moved; public string End = "alive"; public readonly HashSet<(int, int)> Cells = new(); public Vector2 Was; }
-    static Level? seen; static readonly Seat[] seats = { new(), new() }; static float frames; static int round, way, steps; static bool exited, told = true;
+    static Level? seen; static readonly Seat[] seats = { new(), new() }; static float frames, played; static int round, way, steps; static bool exited, told = true;
     static Seat? Of(int player) => player is 1 or 2 ? seats[player - 1] : null;
 
     static void Postfix() => StepPatch.Mark("after the level's update");
@@ -168,7 +175,7 @@ static class RoundPatch
         if (!ReferenceEquals(seen, __instance))
         {
             if (__instance.GetPlayer(1) is not { } a || __instance.GetPlayer(2) is not { } b) return;
-            Tell(); seen = __instance; told = false; frames = 0f;
+            Tell(); seen = __instance; told = false; frames = played = 0f;
             for (int k = 0; k < 2; k++) { var p = k == 0 ? a : b; seats[k] = new Seat { From = p.Position, Was = p.Position }; Give(p); }
             round++; way = steps = 0;
         }
@@ -191,7 +198,14 @@ static class RoundPatch
             seats[0].End = seats[1].End = "cut";
             one.Die(DeathCause.Miasma, -1, false, false); two.Die(DeathCause.Miasma, -1, false, false);
         }
-        if (round <= ThingsMod.Rounds) return;
+        if (ThingsMod.Quest > 0 && __instance.Session.RoundLogic is QuestRoundLogic quest)
+        {
+            for (int i = 0; i < 4; i++) quest.ExtraLives[i] = 5;
+            if ((played += Engine.TimeMult) < 60f * ThingsMod.Quest) return;
+            if (round < ThingsMod.Rounds) { played = float.MinValue; ThingsMod.Begin(); return; }
+            Tell();
+        }
+        else if (round <= ThingsMod.Rounds) return;
         exited = true; ThingsMod.Say("done"); Console.WriteLine("[e2e] exit"); Engine.Instance.Exit();
     }
 

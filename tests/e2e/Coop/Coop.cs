@@ -50,8 +50,14 @@ static class StartPatch
         var tower = (Environment.GetEnvironmentVariable("E2E_TOWER") ?? "quest:0").Split(':');
         int n = int.Parse(tower[1], CultureInfo.InvariantCulture);
         CoopMod.Say($"tower {tower[0]} {n}");
-        return tower[0] == "dark" ? new MatchSettings(GameData.DarkWorldTowers[n].GetLevelSystem(), Modes.DarkWorld, MatchSettings.MatchLengths.Standard)
-            : new MatchSettings(GameData.QuestLevels[n].GetLevelSystem(), Modes.Quest, MatchSettings.MatchLengths.Standard);
+        if (tower[0] == "dark")
+        {
+            var match = new MatchSettings(GameData.DarkWorldTowers[n].GetLevelSystem(), Modes.DarkWorld, MatchSettings.MatchLengths.Standard);
+            // dark:N:boss: its last level, where the boss is.
+            if (tower.Length > 2) ((DarkWorldLevelSystem)match.LevelSystem).StartOnLevel(GameData.DarkWorldTowers[n][match.DarkWorldDifficulty].Count - 1);
+            return match;
+        }
+        return new MatchSettings(GameData.QuestLevels[n].GetLevelSystem(), Modes.Quest, MatchSettings.MatchLengths.Standard);
     }
 }
 
@@ -149,6 +155,35 @@ static class Stats
 {
     internal static readonly bool On = Environment.GetEnvironmentVariable("E2E_STATS") == "1";
     static float frames; static int wave = -1, round = -1, kills, deaths; static bool over;
+    static readonly bool[] down = new bool[4];
+    /// <summary>E2E_BOSS=seconds: every boss dies that long into the level, for what its death does to the archers.</summary>
+    static readonly float bossDies = float.TryParse(Environment.GetEnvironmentVariable("E2E_BOSS"), CultureInfo.InvariantCulture, out float b) ? b : 0f;
+    static bool bossDead; static int bossHealth = -1;
+    /// <summary>E2E_REAPER=seconds: the King Reaper comes that long into a Quest, on whatever tower.</summary>
+    static readonly float reaperComes = float.TryParse(Environment.GetEnvironmentVariable("E2E_REAPER"), CultureInfo.InvariantCulture, out float r) ? r : 0f;
+    static bool reaperCame; static KingReaper? reaper; static int reaperHealth;
+    static void Reaper(Level level)
+    {
+        if (reaperComes <= 0f || Seconds < reaperComes) return;
+        if (!reaperCame)
+        {
+            var control = level.Layers.Values.SelectMany(l => l.Entities).OfType<QuestControl>().FirstOrDefault(); if (control == null) return;
+            reaperCame = true; level.Add(reaper = new KingReaper(control, new Vector2(160f, 120f), false, true, 1)); reaperHealth = 3; Say($"KingReaper comes at {Seconds:0} s");
+        }
+        if (reaper != null && reaper.Health != reaperHealth) { reaperHealth = reaper.Health; Say($"KingReaper is hurt at {Seconds:0} s, health {reaperHealth}"); }
+    }
+    static void Boss(Level level)
+    {
+        // What the archers do to a boss, all of it: Dreadwood's and the others' health is the round's.
+        if (level.Session.RoundLogic is DarkWorldRoundLogic { MaxBossHealth: > 0 } fight && fight.BossHealth != bossHealth)
+        { bossHealth = fight.BossHealth; Say($"boss health {bossHealth} of {fight.MaxBossHealth} at {Seconds:0} s"); }
+        if (bossDies <= 0f || bossDead || Seconds < bossDies) return;
+        var all = level[GameTags.DarkWorldBoss].OfType<DarkWorldBoss>().ToArray(); if (all.Length == 0 && reaper == null) return;
+        bossDead = true;
+        foreach (var b in all) { Say($"{b.GetType().Name} is killed at {Seconds:0} s, at {b.X:0},{b.Y:0}, archers at {string.Join(" ", level[GameTags.Player].Select(p => $"{(int)p.X},{(int)p.Y}"))}"); b.Hurt(Vector2.Zero, 100000, -1); if (b.Alive) b.Die(-1); if (b is CataclysmEye) b.State = 4; }
+        // A shut boss is not hurt, hence Die; Cataclysm fights on for a minute without a life left: straight to its end.
+        if (reaper != null) { Say($"KingReaper is killed at {Seconds:0} s, at {reaper.X:0},{reaper.Y:0}"); reaper.Die(-1); }
+    }
     static Vector2? from; static string arrow = "";
     static float Seconds => frames / 60f;
     static void Say(FormattableString line) => Console.WriteLine("[stats] " + FormattableString.Invariant(line));
@@ -156,11 +191,24 @@ static class Stats
     internal static void Update(Level level)
     {
         if (over || level.Paused || level.Frozen) return;
+        if (frames == 0f && level.Session.RoundLogic is QuestRoundLogic first && Environment.GetEnvironmentVariable("E2E_LIVES") is { Length: > 0 } given)
+        {
+            var each = Array.ConvertAll(given.Split(','), int.Parse); for (int i = 0; i < each.Length; i++) first.ExtraLives[i] = each[i];
+            Say($"lives given {string.Join(" ", first.ExtraLives)}");
+        }
         frames += Engine.TimeMult;
+        if (level.Session.RoundLogic is QuestRoundLogic now)
+            for (int i = 0; i < 4; i++)
+            {
+                bool dead = TFGame.Players[i] && level.GetPlayer(i) is not { Dead: false };
+                if (dead != down[i]) Say($"P{i + 1} {(dead ? "is out" : "is back")} at {Seconds:0} s, lives left {string.Join(" ", now.ExtraLives)}");
+                down[i] = dead;
+            }
         if (level.Session.RoundLogic is QuestRoundLogic q && q.TotalWaves > 0 && q.CurrentWave != wave)
         { wave = q.CurrentWave; Say($"wave {wave + 1} of {q.TotalWaves} at {Seconds:0} s, lives left {string.Join(" ", q.ExtraLives)}"); }
         if (level.Session.RoundLogic is DarkWorldRoundLogic && level.Session.RoundIndex != round)
         { round = level.Session.RoundIndex; Say($"level {round + 1} at {Seconds:0} s, lives left {level.Session.DarkWorldState.ExtraLives}"); }
+        Boss(level); Reaper(level);
         if (Seconds >= CoopMod.Seconds) End("time up");
     }
 

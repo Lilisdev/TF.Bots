@@ -92,7 +92,11 @@ public sealed class BotInput : PlayerInput
         return false;
     }
     public override bool MenuConfirmCheck => false;
-    public override bool MenuBack => false;
+    public override bool MenuBack => TakesLife();
+    static readonly System.Reflection.FieldInfo? mayTake = AccessTools.Field(typeof(QuestRoundLogic), "canStealLife");
+    /// <summary>Dead without a life left in Quest: the button that takes one of the other archer's (BotLives).</summary>
+    bool TakesLife() => TFGame.Instance?.Scene is Level { Paused: false, Ending: false, Session.RoundLogic: QuestRoundLogic quest }
+        && Index is >= 0 and < 4 && mayTake?.GetValue(quest) is bool[] may && BotLives.Takes(may[Index], quest.ExtraLives);
     public override bool MenuBackCheck => false;
     public override bool MenuStart => false;
     public override bool MenuStartCheck => false;

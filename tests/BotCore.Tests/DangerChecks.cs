@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using TF.Bots.Core;
 
@@ -46,6 +47,12 @@ static class DangerChecks
         // The nearest one in a straight line is behind a wall: 150 frames away. The other is there in 20.
         int rival = BotRace.Rival(true, 60, 80f, new[] { 150, 20 }, new[] { 50f, 60f });
         check(rival == 1, "race: the enemy that gets there first counts, not the nearest");
+        // Three enemies as well placed as this archer: a quarter each, not a half.
+        float One(params int[] f) => BotRace.Of(true, 60, 80f, f, f.Select(_ => 80f).ToArray(), 0.05f, 3).first;
+        check(Math.Abs(One(60) - 0.5f) < 0.001f && Math.Abs(One(60, 60, 60) - 0.25f) < 0.001f, $"race: three equal enemies, a quarter each ({One(60, 60, 60)})");
+        var pair = BotRace.Of(true, 60, 80f, new[] { 20 }, new[] { 60f }, 0.05f, 3); var more = BotRace.Of(true, 60, 80f, new[] { 20, 40 }, new[] { 60f, 70f }, 0.05f, 3);
+        check(pair.takes == BotRace.Takes(true, 60, 20, 80f, 60f, 0.05f, 3) && pair.first == BotRace.First(true, 60, 20, 80f, 60f), "race: one enemy, the fitted numbers");
+        check(more.takes < pair.takes && more.first < pair.first, $"race: a second enemy takes its share ({more.takes} < {pair.takes})");
         check(BotRace.Rival(true, 60, 80f, new[] { 20, 150 }, new[] { 60f, 50f }) == 0 && BotRace.Rival(true, 60, 80f, default, default) == -1, "race: in any order, and none without an enemy");
     }
 }

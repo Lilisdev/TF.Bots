@@ -7,7 +7,28 @@ namespace BotCore.Tests;
 /// <summary>What lies in a level and what the arrows do, against figures worked out from the game's rules (docs/things.md).</summary>
 static partial class Program
 {
-    static void Things() { Loot(); Bombs(); Arrows(); Prisms(); Worn(); Steps(); }
+    static void Lives()
+    {
+        Check(BotLives.Takes(true, new[] { 3, 0, 0, 0 }) && BotLives.Takes(true, new[] { 0, 0, 2, 0 }), "co-op: a bot out of lives takes one of the other archer's");
+        Check(!BotLives.Takes(true, new[] { 1, 0, 0, 0 }) && !BotLives.Takes(true, new[] { 1, 0, 4, 0 }), "co-op: never the last one of the archer the game takes it from");
+        Check(!BotLives.Takes(false, new[] { 3, 0, 0, 0 }) && !BotLives.Takes(true, new int[4]), "co-op: no life taken before the game allows it, or when there is none");
+    }
+
+    static void Bosses()
+    {
+        var b = new BotBeams(); var at = new Vector2(160, 100);
+        b.Add(at, new Vector2(1f, 0f), false, 10);
+        Check(!b.Kills(new Vector2(220, 100), false, 9) && b.Kills(new Vector2(220, 100), false, 10), "co-op: a beam burns once its time has come");
+        Check(!b.Kills(new Vector2(100, 100), false, 10), "co-op: a beam to one side leaves the other alone");
+        Check(!b.Kills(new Vector2(220, 80), false, 10) && !b.Kills(new Vector2(220, 115), false, 10) && b.Kills(new Vector2(220, 90), false, 10), "co-op: over and under a beam one is safe");
+        Check(b.Kills(new Vector2(220, 109), false, 10) && !b.Kills(new Vector2(220, 109), true, 10), "co-op: a beam passes over a ducking archer");
+        b.Clear(); b.Add(at, new Vector2(0f, 1f), true, 0);
+        Check(b.Kills(new Vector2(165, 40), false, 0) && b.Kills(new Vector2(165, 180), false, 0) && !b.Kills(new Vector2(175, 40), false, 0), "co-op: a beam to both sides, straight up and down");
+        Check(BotBeams.ShieldKills(new Vector2(30, 0), 0f) && !BotBeams.ShieldKills(new Vector2(-30, 0), 0f) && !BotBeams.ShieldKills(new Vector2(40, 0), 0f), "co-op: a boss's shield kills on its side only, and close");
+        Check(BotBeams.ShieldKills(new Vector2(-30, 1), -MathF.PI + 0.1f) && BotBeams.Covered(new Vector2(-30, 1), 7f * MathF.PI) && !BotBeams.Covered(new Vector2(30, 1), 7f * MathF.PI), "co-op: a shield that has turned round more than once");
+    }
+
+    static void Things() { Lives(); Bosses(); Loot(); Bombs(); Arrows(); Prisms(); Worn(); Steps(); }
 
     static void Steps()
     {
@@ -49,6 +70,31 @@ static partial class Program
         var w = Room(); var h = new BotHazards(); h.AddBomb(new Vector2(140, 214), 20);
         int near = Dies(w, h, Standing(140)), far = Dies(w, h, Standing(190)), slow = Dies(w, h, Standing(140) with { Dodging = true, DodgeEnd = 40 });
         Check(near is >= 19 and <= 21 && far == BotSearch.H && slow < BotSearch.H, $"a bomb kills who is near when it goes off, dodging or not, not before ({near}, {slow}) nor farther ({far})");
+        var f = new BotFuses(); var spot = new Vector2(140, 214); f.Add(spot, 20);
+        Check(!f.Kills(w, spot, false, 18) && f.Kills(w, spot, false, 19) && f.Kills(w, spot, true, 21) && !f.Kills(w, spot, false, 22) && !f.Kills(w, new Vector2(190, 214), false, 20), "co-op: a blast to come kills around its frame only, and near only");
+        f.Clear(); f.Add(spot, 20, true); Check(f.Kills(w, new Vector2(190, 214), false, 20) && !f.Kills(w, new Vector2(170, 184), false, 20), "co-op: a super bomb's blast is a cross");
+        var slid = BotFuses.Slowing(w, new Vector2(100, 100), new Vector2(1f, 0f), 0.15f, 30); var stopped = BotFuses.Slowing(w, new Vector2(100, 215), new Vector2(0f, 3f), 0f, 30); var fell = BotFuses.Falling(w, new Vector2(100, 100), default, 10);
+        Check(slid.X is > 102.8f and < 102.9f && stopped.Y is > 215f and < 230f && fell.Y is > 112.3f and < 112.5f, $"co-op: where a monster blows up: it slows down, a floor stops it, a bat falls ({slid.X}, {stopped.Y}, {fell.Y})");
+        // From 60 to the archer at 100 at 2.5 a frame: its box is met after 13 frames, 0-based 12 (one pixel allowed).
+        var stand = new Vector2(100, 100); var right = new Vector2(1f, 0f);
+        int First(Vector2 who, int from = 0) { for (int t = from; t < 36; t++) if (f.Kills(w, who, false, t)) return t; return -1; }
+        f.Clear(); f.Missile(w, new Vector2(60, 100), right, 2.5f, 0, 0, BotFuses.MageTurn, null, 36); int met = First(stand);
+        f.Clear(); f.Missile(w, new Vector2(60, 100), right, 2.5f, 0, 14, BotFuses.MageTurn, null, 36); int young = First(stand);
+        Check(met == 12 && young == 14, $"co-op: a missile blows up on who it touches, once it can ({met}, {young})");
+        // Half a degree a frame: about 3 pixels lower when it gets there, just enough to touch who straight on passes over.
+        f.Clear(); f.Missile(w, new Vector2(60, 100), right, 2.5f, 0, 0, BotFuses.MageTurn, null, 36); bool aside = First(new Vector2(100, 113)) >= 0;
+        f.Clear(); f.Missile(w, new Vector2(60, 100), right, 2.5f, 0, 0, BotFuses.MageTurn, new Vector2(100, 113), 36);
+        Check(!aside && First(new Vector2(100, 113)) >= 0, "co-op: a missile turns toward its target");
+        // Down on the floor (its top at 230): 8 frames to it, then it slides, or blows up beside it.
+        var down = new Vector2(0.6f, 0.8f); var beside = new Vector2(150, 222);
+        f.Clear(); f.Missile(w, new Vector2(120, 210), down, 2.5f, 36, 36, 0f, null, 36); bool slides = First(beside) < 0;
+        f.Clear(); f.Missile(w, new Vector2(120, 210), down, 2.5f, 0, 36, 0f, null, 36); int wall = First(beside);
+        Check(slides && wall is >= 6 and <= 9, $"co-op: a young missile slides along a wall, an older one blows up on it ({slides}, {wall})");
+        f.Clear(); f.ReaperBomb(w, stand, default, 10, 36); int soon = First(new Vector2(125, 100));
+        f.Clear(); f.ReaperBomb(w, stand, new Vector2(0.032f * 5, 0f), -1, 36); int later = First(new Vector2(125, 100)); bool touched = First(stand) == 0;
+        Check(soon is >= 9 and <= 10 && later is >= 23 and <= 26 && touched, $"co-op: the Reaper's bomb goes off 20 frames after it stopped, or when touched ({soon}, {later}, {touched})");
+        f.Clear(); bool none = !f.AnyZone && f.Inside(stand) == 0f; f.Around(stand, 30f);
+        Check(none && f.AnyZone && f.Count == 0 && f.Inside(stand) is > 76f and < 78f && f.Inside(new Vector2(170, 100)) is > 6f and < 8f && f.Inside(new Vector2(180, 100)) == 0f && !f.Kills(w, stand, false, 5), "co-op: around a dying boss the bot is pushed away, not told it dies");
         h.Clear(); h.AddBomb(new Vector2(140, 214), BotBoxes.Horizon + 5);
         Check(!h.Any, "a bomb that goes off later than the bots look is not there yet");
     }

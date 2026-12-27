@@ -48,9 +48,23 @@ Reaction time: blocks and dangers are read as they are now, as blocks always wer
   21 deaths instead of 221; with buttons 6 frames late, 42 instead of 226. In 1,000 other rooms (seed 1): 75 for 740, 131 for 708. Enemy arrows are not in that test. Those numbers are SYNAPSE's: for ECHO only its
   aim, its held dodge and that it answers on any drawn level are checked. In the real game, SYNAPSE over 41 rounds with the guard and 41 without: 5.1 deaths a minute by the level instead of 14.4
   (chance under 0.001). It still dies in almost every round, mostly on spike balls. ECHO's guard has not been measured in the game.
+- Much of what still dies in the model is the cap on simulated frames (300 rooms, before the change below): 50 deaths with a cap of 2,000, 31 with
+  4,000, 23 with 8,000; buttons 6 frames late, 61, 33, 22, and 15 without a cap. The guard now simulates once the frames its tries share, and skips
+  buttons that leave the archer where others already did, so the same cap reaches further: with today's model and the cap of 4,000, 8 deaths in those 300 rooms instead of 220, and 15 instead of 216
+  with buttons 6 frames late, decision counts equal to the former guard's without a cap (2,864 frames at most instead of 30,479). In the game it now also knows walls (slide, wall jump,
+  ledge): it foresaw a plain fall there. `TFBOTS_PREVIEW=guardflat`: without them. Both changes together, in the real game in the dangers' room, 88 rounds
+  each in 8 series (rule fixed before: all series added up, chance under 5 %, one-sided): 69 deaths by the level in 1,079 s alive instead of 75 in 860 s, 3.8 a minute instead of
+  5.2, chance 3.75 %. The proof is thin: no series shows it alone, and two of the eight went the other way. It says nothing about which of the two changes helps, nor about matches won.
 
 - The co-op brain (Quest, Dark World) plays its moves against the same dangers and moving blocks as the search. Built only: it reads the
   game itself, so nothing but the real game can check it.
+- It also foresees blasts (`BotFuses`): an exploder armed or killed (30 frames), a bomb bat (10) or a techno mage (60) killed, lit arrows, the bomb
+  out of a chest, a falling exploding orb. The missiles of techno mages and of
+  Cataclysm and the King Reaper's bombs are followed too: touched, they blow up, and that kills a dodging archer. Of the bosses it also knows the Amaranth's shield,
+  the beams, the King Reaper's crystals, that a shut boss kills whoever jumps on it, and it shoots
+  at Dreadwood's open eyes and Cataclysm's heart, which the game counts as dead. Darkfang, Cataclysm, the King Reaper
+  and Dreadwood's eyes blow up as they die, some here and there: the bot keeps away from them for 12 seconds at most. Not foreseen: a corpse's blast (a variant). `TFBOTS_PREVIEW=blastblind` turns it off, to compare.
+  In the game (Quest tower 2, two bots, 12 matches of 110 s each way, rule set before): 0.27 deaths a minute by a blast with it, 1.68 without; all deaths 0.73 and 2.18. One of the four series showed no gap in all deaths. Other towers and bosses: not measured.
 - `BotTriggers`: no brain has an output for the button that sets off trigger arrows, so the mod presses it for every bot: when an enemy is in
   a blast now and a frame later, and neither the bot nor a teammate it can hurt is even pushed. In a dodge SHOOT sets them off too: held
   back when the bot stands beside one. Not with a host's match or a button delay. In the game (25/12, ORACLE against itself, 13 rounds with

@@ -56,7 +56,9 @@ internal sealed class NeuralBot : TF.Bots.IBotBrain
             if (started) frameAccum = 0f;
             started = true;
             int t = frame % brain.Repeat;
+            if (check && brain.Trace == null) brain.Trace = "";
             current = t == 0 ? brain.Decide(Fill(view, tm)) : brain.Held(t);
+            if (check) Record(view, tm, t);
             brain.Played(current);
             if (t == 0 && dumped < DumpCount) Dump(view);
             sent[sentCount % sent.Length] = current; sentCount++;
@@ -69,6 +71,31 @@ internal sealed class NeuralBot : TF.Bots.IBotBrain
         };
     }
 
+    /// <summary>The frames before each death in the console (with TFBOTS_BOT_CHECK=1; TFBOTS_BOT_TRACE=0: not, a game being measured).</summary>
+    static readonly bool check = Environment.GetEnvironmentVariable("TFBOTS_BOT_CHECK") == "1" && Environment.GetEnvironmentVariable("TFBOTS_BOT_TRACE") != "0";
+    internal static readonly System.Collections.Generic.List<string>[] Rings = { new(), new(), new(), new(), new(), new(), new(), new() };
+    SimArcher expected; bool expects;
+    void Record(in TF.Bots.BotView view, float tm, int t)
+    {
+        var me = view.Me; var a = flat ? Snapshot(me) : BotSearch.SnapshotFull(me); var ring = Rings[view.Index];
+        if (ring.Count > 40) ring.RemoveAt(0);
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        var h = new BotHazards(); h.Read(view.Level, BotWorld.For(view.Level), null);
+        var near = new System.Text.StringBuilder();
+        for (int m = 0; m < h.Boxes.Count; m++)
+        {
+            float cx = (h.Boxes.Left(m, 0) + h.Boxes.Right(m, 0)) / 2, cy = (h.Boxes.Top(m, 0) + h.Boxes.Bottom(m, 0)) / 2;
+            if (Math.Abs(cx - a.Pos.X) < 40 && Math.Abs(cy - a.Pos.Y) < 40) near.Append(string.Create(inv, $" {h.KindOf(m)}:{cx:0.0},{cy:0.0}>{(h.Boxes.Left(m, 1) + h.Boxes.Right(m, 1)) / 2:0.0},{(h.Boxes.Top(m, 1) + h.Boxes.Bottom(m, 1)) / 2:0.0}"));
+        }
+        ring.Add(string.Create(inv, $"f {frame} t {t} tm {tm:0.000} at {a.Pos.X:0.00},{a.Pos.Y:0.00} v {a.Speed.X:0.00},{a.Speed.Y:0.00} {me.State} g{(a.OnGround ? 1 : 0)} cd{(a.DodgeCooldown ? 1 : 0)} miss {(expects ? a.Pos.X - expected.Pos.X : 0):0.0},{(expects ? a.Pos.Y - expected.Pos.Y : 0):0.0} in {current.MoveX},{current.MoveY},{(current.Jump ? 'j' : '-')}{(current.DodgeCheck ? 'd' : '-')}{(current.Shoot ? 's' : '-')} pend {scene.Pending.Count} {(t == 0 ? brain.Trace : "")} |{near}"));
+        var w = BotWorld.For(view.Level); w.T = 0; var i = current; var last = sentCount > 0 ? sent[(sentCount - 1) % sent.Length] : default;
+        i.JumpPressed = i.Jump && !last.Jump; i.DodgePressed = i.DodgeCheck && !last.DodgeCheck;
+        expected = a; BotSim.Step(w, ref expected, i, out _); expects = true;
+    }
+
+    /// <summary>Trials only (TFBOTS_PREVIEW=guardflat): the guard without the archer's walls, as before.</summary>
+    static readonly bool flat = (Environment.GetEnvironmentVariable("TFBOTS_PREVIEW") ?? "").Contains("guardflat");
+
     NeuralScene Fill(in TF.Bots.BotView view, float tm)
     {
         var level = view.Level; var me = view.Me;
@@ -78,7 +105,7 @@ internal sealed class NeuralBot : TF.Bots.IBotBrain
         scene.Me = Snapshot(me);
         // The level's dangers, seen at once as the blocks are (docs/decor.md).
         dangers.Read(level, scene.World, null, true);
-        scene.Hazards = dangers; scene.Seat = me.PlayerIndex;
+        scene.Hazards = dangers; scene.Seat = me.PlayerIndex; if (!flat) scene.Body = BotSearch.SnapshotFull(me);
         scene.RoundTime = Math.Min(1f, frame / (float)RoundFrames);
         Span<int> foeIndex = stackalloc int[NeuralScene.MaxFoes];
         if (lag > 0) { FillSeen(level, me, foeIndex); return Pending(tm); }

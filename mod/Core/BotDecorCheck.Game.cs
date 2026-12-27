@@ -70,3 +70,18 @@ internal static class BotDecorCheck
         foreach (var (kind, f) in found) Console.WriteLine(FormattableString.Invariant($"[TF.Bots] bot check: decor {kind} {After} frames ahead: {f.n} compared, {f.far} over 3 px, worst {f.worst:0.0} px"));
     }
 }
+
+[HarmonyPatch(typeof(Player), nameof(Player.Die), new[] { typeof(DeathCause), typeof(int), typeof(bool), typeof(bool) })]
+internal static class BotGuardDeath
+{
+    static void Prefix(Player __instance, DeathCause deathCause)
+    {
+        if (__instance.Dead) return;
+        // Empty unless NeuralBot records (TFBOTS_BOT_CHECK=1).
+        var ring = NeuralBot.Rings[__instance.PlayerIndex];
+        if (ring.Count == 0) return;
+        Console.WriteLine(FormattableString.Invariant($"[TF.Bots] trace death {deathCause} at {__instance.X:0.00},{__instance.Y:0.00} {__instance.State}"));
+        for (int k = Math.Max(0, ring.Count - 30); k < ring.Count; k++) Console.WriteLine("[TF.Bots] trace " + ring[k]);
+        ring.Clear();
+    }
+}

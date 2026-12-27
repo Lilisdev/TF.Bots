@@ -125,7 +125,7 @@ internal sealed partial class BotWorld
             var v = SpeedOf(e, frame);
             if (!Planned(level, e, pos, v, path)) BotMotion.Constant(pos, v, path);
             float l = e.Collider.AbsoluteLeft - pos.X, t = e.Collider.AbsoluteTop - pos.Y;
-            AddMover(path, l, t, l + e.Collider.Width, t + e.Collider.Height, e is TowerFall.JumpPad);
+            AddMover(path, l, t, l + e.Collider.Width, t + e.Collider.Height, e is TowerFall.JumpPad, e is ProximityBlock);
         }
         foreach (var e in level[GameTags.JumpThru])
         {

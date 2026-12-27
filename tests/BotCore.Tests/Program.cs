@@ -26,6 +26,7 @@ static partial class Program
         if (args.Length > 1 && args[0] == "cost") return CostChecks.Time(int.Parse(args[1]));
         if (args.Length > 2 && args[0] == "nav") { AnyMap.NavCost(int.Parse(args[1]), int.Parse(args[2])); return 0; }
         if (args.Length > 2 && args[0] == "standoff") { TriggerDuel.Standoff(int.Parse(args[1]), int.Parse(args[2])); return 0; }
+        if (args.Length > 3 && args[0] == "measure") { Measure.Go(args); return 0; }
         if (args.Length > 2 && args[0] == "triggers")
         {
             foreach (bool b in new[] { true, false }) TriggerDuel.Run(int.Parse(args[1]), int.Parse(args[2]), true, b);
@@ -56,7 +57,7 @@ static partial class Program
         // "groups": their names; "only NAME...": those alone (mutate.py: a mutant needs the group of its own check).
         var groups = new (string Name, Action Run)[]
         {
-            ("Blocks", Blocks), ("Motions", Motions), ("Dangers", Dangers), ("Floors", Floors), ("Rafts", Rafts), ("Choices", Choices), ("Things", Things), ("BlastPoint", BlastPoint), ("Unknown", Unknown),
+            ("Blocks", Blocks), ("Motions", Motions), ("Dangers", Dangers), ("Floors", Floors), ("Rafts", Rafts), ("Choices", Choices), ("Things", Things), ("BlastPoint", BlastPoint), ("Unknown", Unknown), ("Balls", Balls), ("GuardRules", GuardRules), ("Triggers", Triggers),
             ("DangerChecks", () => DangerChecks.Run(Check)), ("RouteChecks", () => RouteChecks.Run(Check)), ("EchoChecks", () => EchoChecks.Run(Check)),
             ("Flights", () => CheapChecks.Flights(Check)), ("Fours", () => CheapChecks.Fours(Check)), ("Scores", () => CheapChecks.Scores(Check)), ("Boxes", () => CheapChecks.Boxes(Check)),
             ("Sight", () => CheapChecks.Sight(Check)), ("Allocations", () => CheapChecks.Allocations(Check)), ("CostChecks", () => CostChecks.Run(Check)), ("Learnt", Learnt), ("NavChecks", () => AnyMap.NavChecks(Check)), ("Dragging", () => TriggerDuel.Dragging(Check)),
@@ -165,6 +166,13 @@ static partial class Program
         Check(ball.changed && ball.c[3] == 1, "the guard: a ball about to arrive changes the move, never the shot");
         Check(!Ask(HazardKind.Deadly, 0, 0, 112).changed, "the guard: silent while the next decision can still save the archer");
         Check(!Ask(HazardKind.Deadly, 1, 0).changed, "the guard: a danger that spares this seat changes nothing");
+        // The archer with its walls is the one that is played forward (the network's own stays as in training).
+        (bool changed, int[] c) Walls(SimArcher me, SimArcher? body)
+        {
+            var h = new BotHazards(); BotMotion.Constant(new Vector2(120, 222), new Vector2(4f, 0f), p); h.Add(HazardKind.Deadly, p, -7f, -7f, 7f, 7f, 0);
+            int[] c = { 1, 1, 0, 1, 0 }; return (NeuralGuard.Apply(new NeuralScene { World = w, Me = me, Body = body, Hazards = h, Seat = 0 }, c, logits, 0, 4), c);
+        }
+        Check(!Walls(Standing(140), Standing(40)).changed && Walls(Standing(40), Standing(140)).changed, "the guard: plays the archer with its walls when it is given");
         // ECHO's hands: an aim of its own, a dodge held ten frames, an earlier dodge still held.
         (bool changed, int[] c) Echo(Vector2 aim, int dodge, int held)
         {
@@ -178,9 +186,15 @@ static partial class Program
         BotMotion.Constant(new Vector2(118, 222), new Vector2(4f, 0f), p); busy.Add(HazardKind.Deadly, p, -7f, -7f, 7f, 7f);
         Check(Press(0)[0] == 1 && Press(10)[0] == 2, "the guard: a dodge button still held is not a new dodge: it runs at once, instead of waiting to dodge");
         Check(Press(10, 0)[4] == 1 && Echo(new Vector2(-1, 0), 1, 10).changed && !Echo(new Vector2(1, 0), 1, 10).changed, "the guard: chosen again while held, the dodge is pressed anew (EchoHands)");
-        int cap = NeuralGuard.MaxSteps, free, held; Ask(HazardKind.Deadly, 0, 0, 132); free = NeuralGuard.Steps;
-        try { NeuralGuard.MaxSteps = 40; Ask(HazardKind.Deadly, 0, 0, 132); held = NeuralGuard.Steps; } finally { NeuralGuard.MaxSteps = cap; }
-        Check(free > 40 + H && held <= 40 + H, $"the guard: its work stops at the cap ({held} frames for 40, {free} without)");
+        // No way out: a slab as wide as the room comes down, every try runs until it lands (elsewhere the runs are shared and cost less than the cap).
+        int Work(int most)
+        {
+            int cap = NeuralGuard.MaxSteps; var h = new BotHazards(); int[] c = { 1, 1, 0, 0, 0 };
+            BotMotion.Constant(new Vector2(160, 100), new Vector2(0f, 4f), p); h.Add(HazardKind.Deadly, p, -160f, -7f, 160f, 7f);
+            try { NeuralGuard.MaxSteps = most; NeuralGuard.Apply(new NeuralScene { World = w, Me = Standing(140), Hazards = h, Seat = 0 }, c, logits, 0, 4); return NeuralGuard.Steps; } finally { NeuralGuard.MaxSteps = cap; }
+        }
+        int free = Work(int.MaxValue), held = Work(100);
+        Check(free > 2 * (100 + H) && held is >= 100 and <= 100 + H, $"the guard: its work stops at the cap ({held} frames for 100, {free} without)");
         var tied = Ask(HazardKind.Deadly, 0, NeuralMask.Jump | NeuralMask.Dodge);
         Check(tied.c[2] == 0 && tied.c[4] == 0, "the guard: a masked button stays unpressed");
     }
@@ -283,21 +297,26 @@ static partial class Program
         Check(top == new Vector2(100f, 235f) && left == new Vector2(315f, 100f) && inside == new Vector2(100f, 50f), $"a bomb arrow's blast point past the top or left edge, as the game cuts it ({top}; {left}; inside {inside})");
     }
 
+    static void Balls()
+    {
+        foreach (int ping in new[] { 0, 6 })
+        {
+            Guard.Result blind = Guard.Play(400, 1, false, false, ping), sees = Guard.Play(400, 1, true, false, ping);
+            Check(blind.Deaths >= 20 && sees.Deaths * 4 <= blind.Deaths && sees.WorstSteps <= NeuralGuard.MaxSteps + BotBoxes.Horizon, $"SYNAPSE among moving balls, buttons {ping} frames late: dies {sees.Deaths} times in 400, {blind.Deaths} without the guard ({sees.Guarded} decisions changed, {sees.Frames} frames, slowest {sees.WorstMs:0.0} ms)");
+            // What the guard gave before its shared frames, without a cap (same rooms): sharing them saves work and changes nothing.
+            var (deaths, guarded, asked) = ping == 0 ? (18, 1482, 58589) : (15, 1225, 58686);
+            Check(sees.Deaths == deaths && sees.Guarded == guarded && sees.Frames / 4 == asked, $"the guard's shared frames change no decision, buttons {ping} late ({sees.Deaths} deaths for {deaths}, {sees.Guarded} changed for {guarded}, {sees.Frames / 4} asked for {asked})");
+        }
+    }
+
     static void Unknown()
     {
         Check(BotStrategy.ContestIn(["botsync", "chestrace:duel.a"], "duel.a") && !BotStrategy.ContestIn(["botsync", "chestrace:duel.a"], "duel.b") && BotStrategy.ContestIn(["chestrace"], "duel.b") && !BotStrategy.ContestIn([""], "duel.a"), "a trial can be one bot's alone");
         var wrong = AnyMap.Run(60, 1);
         foreach (var l in wrong) Console.WriteLine("     " + l);
         Check(wrong.Count == 0, $"any map: a plan for every shipped search bot on drawn levels of {AnyMap.Shapes.Length} shapes ({wrong.Count} failures)");
-        foreach (int ping in new[] { 0, 6 })
-        {
-            Guard.Result blind = Guard.Play(400, 1, false, false, ping), sees = Guard.Play(400, 1, true, false, ping);
-            Check(blind.Deaths >= 20 && sees.Deaths * 4 <= blind.Deaths && sees.WorstSteps <= NeuralGuard.MaxSteps + BotBoxes.Horizon, $"SYNAPSE among moving balls, buttons {ping} frames late: dies {sees.Deaths} times in 400, {blind.Deaths} without the guard ({sees.Guarded} decisions changed, {sees.Frames} frames, slowest {sees.WorstMs:0.0} ms)");
-        }
         Guard.Result none = Guard.Play(5, 1, false, true), far = Guard.Play(5, 1, true, true);
         Check(none.Buttons == far.Buttons && far.Guarded == 0, "SYNAPSE plays the same buttons when no danger is near");
-        GuardRules();
-        Triggers();
         foreach (var (who, bad) in new[] { ("the policy network", AnyMap.Neural(60, 1)), ("ECHO", AnyMap.Echo(60, 1)), ("NOVA", AnyMap.Nova(20, 1)) })
         {
             foreach (var l in bad) Console.WriteLine("     " + l);

@@ -28,5 +28,5 @@ The table is in [docs/elo.md](../../docs/elo.md). The Elo is that of these duels
 
 ## Style
 
-`style.py DUEL.json RECORDS` tells what each bot did in a duel played with `--record RECORDS --out DUEL.json`: time near the middle, chests opened,
+`style.py DUEL.json RECORDS [DUEL.json RECORDS]...` tells what each bot did in a duel played with `--record RECORDS --out DUEL.json`: time near the middle, chests opened,
 arrows picked up, distance from the other. Checks: `python3 tools/duel/style_test.py`.

@@ -65,7 +65,7 @@ internal sealed class EchoBot : TF.Bots.IBotBrain
         var world = BotWorld.For(level);
         var mine = Archer(me);
         dangers.Read(level, world, null, true);
-        scene.Clear(); scene.World = world; scene.Me = mine; scene.Hazards = dangers; scene.Seat = me.PlayerIndex;
+        scene.Clear(); scene.World = world; scene.Me = mine; scene.Hazards = dangers; scene.Seat = me.PlayerIndex; scene.Body = BotSearch.SnapshotFull(me);
         scene.PrevJump = current.Jump; scene.PrevDodge = current.Dodge;
         SimArcher foe = default; ArrowKind foeNext = ArrowKind.Normal; Player? who = null; float near = float.MaxValue;
         Vector2 at = default, foeAt = default; float best = float.MaxValue, foeBest = float.MaxValue;

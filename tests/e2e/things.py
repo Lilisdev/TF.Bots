@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Two bots in the real game, with arrows and worn items given to them, or on levels nobody made.
 
-Usage: things.py {arrows,triggers,maps,duel,standoff} --game DIR --launcher DLL --dotnet DIR --xvfb DIR [--bots ID,ID] [--rounds N] [--seed N]
+Usage: things.py {arrows,triggers,maps,coop,duel,routes,standoff} --game DIR --launcher DLL --dotnet DIR --xvfb DIR [--bots ID,ID] [--rounds N] [--seed N]
   arrows    every kind of arrow, boots and wings: how far the bots' own rules are from the game (TFBOTS_BOT_CHECK=1)
   triggers  six trigger arrows each: detonations, and whom they kill
   maps      a drawn level a round (the shapes of tests/BotCore.Tests/AnyMap.cs, a way dug between the archers, loose decor)
+  coop      the same levels with the co-op bot, and the waves of monsters of the first Quest, 40 s on each, lives given back
   standoff  ORACLE against itself without a time limit, --rounds (2) with what it does in a round that drags and the same ones without
             (TFBOTS_PREVIEW=nodrags); a round nobody ended in 7,200 frames is cut and counted;
   duel      ORACLE knowing how the arrows of --kinds fly against ORACLE as it was before (TFBOTS_PREVIEW=oldarrows), half on each seat;
             judged by the rounds only one of them survived, and only if both halves were played to the end without a failure
+  routes    on drawn levels, archers that fetch items by the ways BotAnalysis announces: frames announced and frames taken, by shape
 Build first: mod, tests/e2e/Player1, tests/e2e/Things. Exit 0 when every match ends, no bot reports a failure, leaves its seat or
 stays where it was a whole round. The strength of the bots is not judged.
 """
@@ -32,7 +34,10 @@ W, H = 32, 24
 STILL_PX = 12     # an archer that never went farther than this from where it began did not play
 
 
-def level(shape, rng):
+SPAWNERS = ['TopLeft', 'TopMid', 'TopRight', 'MidLeft', 'MidRight', 'BotLeft', 'BotLeftMid', 'BotRightMid', 'BotRight']   # the names the Quest's waves ask for
+
+
+def level(shape, rng, quest=False):
     solid = [[False] * W for _ in range(H)]
     thru = []
     for y in range(H):
@@ -62,9 +67,9 @@ def level(shape, rng):
             solid[(y + 1) % H][i] = True
     out = []
 
-    def add(name, x, y, node=None, **more):
+    def add(kind, x, y, node=None, /, **more):
         attrs = ''.join(f' {k}="{v}"' for k, v in more.items())
-        out.append(f'<{name} x="{x}" y="{y}"{attrs}>' + (f'<node x="{node[0]}" y="{node[1]}" />' if node else '') + f'</{name}>')
+        out.append(f'<{kind} x="{x}" y="{y}"{attrs}>' + (f'<node x="{node[0]}" y="{node[1]}" />' if node else '') + f'</{kind}>')
     for x, y in spots:
         add('PlayerSpawn', x * 10 + 10, y * 10)      # 10 px over its floor
         for team in 'AB':
@@ -91,6 +96,9 @@ def level(shape, rng):
             add(name, x * 10, y * 10, width=20)
         else:
             add(name, x * 10, y * 10)
+    for n, name in enumerate(SPAWNERS if quest else []):     # out of anywhere, as long as each has a place and a way in
+        x, y = free[n % len(free)] if free else spots[n % 2]
+        add('Spawner', x * 10 + 5, y * 10, (spots[n % 2][0] * 10 + 10, spots[n % 2][1] * 10), name=name)
     bits = '\n'.join(''.join('01'[c] for c in r) for r in solid)
     return ('<level width="320" height="240" Darkness="0" WrapMode="Both" CanUnlockMoonstone="False" CanUnlockPurple="False">'
             f'<BG exportMode="Bitstring"></BG><BGTiles></BGTiles><Solids exportMode="Bitstring">{bits}</Solids><SolidTiles></SolidTiles>'
@@ -126,8 +134,12 @@ def play(args, bot, label, extra, levels=()):
             for n, (shape, xml) in enumerate(levels):
                 (work / 'levels' / f'{n:03} {shape}.xml').write_text(xml)
             extra = {**extra, 'E2E_LEVELS': str(work / 'levels')}
+        if args.file:
+            (work / 'game/Bots').mkdir(exist_ok=True)
+            for file in args.file:
+                shutil.copy2(file, work / 'game/Bots' / file.name)
         if args.what == 'duel':
-            (work / 'game/Bots').mkdir()
+            (work / 'game/Bots').mkdir(exist_ok=True)
             for name in ('new', 'old'):
                 renamed(run.REPO / 'mod/bots/oracle.tfbot', work / f'game/Bots/{name}.tfbot', 'duel.' + name)
         run.settings(work, {'Kind': bot, 'Seat3': args.against or bot, 'Learn': False, 'SendMatches': False, 'LookForUpdates': False})
@@ -158,21 +170,74 @@ def play(args, bot, label, extra, levels=()):
     return text, rounds, whole and not failures and not still and not left
 
 
+# Trips that say whether what was announced is right: the others were cut short by something else (item gone or moved, round over, slowed down).
+JUDGED = ('arrived', 'too long', 'no plan')
+
+
+def right(trips):
+    """Trips (announced, planned, taken, off, new plans, end) -> how many say something, how many came in the frames announced (6 more or a
+    tenth), and the 95 % interval of that share (Wilson's)."""
+    some = [t for t in trips if t[5] in JUDGED]
+    n, k = len(some), sum(t[5] == 'arrived' and t[2] - t[0] <= max(6, t[0] / 10) for t in some)
+    if not n:
+        return 0, 0, 0., 1.
+    z, share = 1.96, k / n
+    middle, half = (share + z * z / 2 / n) / (1 + z * z / n), z * math.sqrt(share * (1 - share) / n + z * z / 4 / n / n) / (1 + z * z / n)
+    return n, k, middle - half, middle + half
+
+
+def routes(args):
+    args.rounds = args.rounds or 2 * len(SHAPES)
+    rng = random.Random(f'routes {args.seed}')
+    names = [SHAPES[(args.seed + n) % len(SHAPES)] for n in range(args.rounds)]
+    # An archer with nothing to fetch may stand still: that is no failure here.
+    text, rounds, _ = play(args, 'routewalk', f'routes-{args.seed}', {'TFBOTS_PREVIEW': 'routewalk'}, [(s, level(s, rng)) for s in names])
+    shape, trips, ends = '?', collections.defaultdict(list), collections.Counter()
+    for line in text.splitlines():
+        if m := re.search(r'\[things\] level \d+ (.*)', line):
+            shape = m[1].strip()
+        if m := re.search(r'way P\d: (\w+) announced (\d+), planned (-?\d+), took (\d+), off ([\d.]+) px, (\d+) new plans, (.*)', line):
+            ends[m[7]] += 1
+            trips[shape].append((int(m[2]), int(m[3]), int(m[4]), float(m[5]), int(m[6]), m[7]))
+    everything = [t for v in trips.values() for t in v]
+    for name, some in [*sorted(trips.items()), ('all', everything)]:
+        n, k, low, high = right(some)
+        print(f'  {name}: {k} of {n} came in time ({100 * low:.0f} to {100 * high:.0f} %), {sum(t[5] in JUDGED[1:] for t in some)} never came, {len(some) - n} cut short')
+        came = [t for t in some if t[5] == 'arrived']
+        late = sorted(t[2] - t[0] for t in came)
+        if not came:
+            print(f'  {name}: {len(some)} trips, none arrived')
+            continue
+        near = sum(abs(t[2] - t[0]) <= max(6, t[0] / 10) for t in came)
+        print(f'  {name}: {len(some)} trips, {len(came)} arrived; taken minus announced: half {late[len(late) // 2]} frames, one in ten over {late[len(late) * 9 // 10]}; '
+              f'{near} within 6 frames or a tenth; {sum(t[4] > 0 for t in came)} lost their way and found another')
+    print('  ends:', dict(ends))
+    # Fixed before the first match: right if the interval is above 80 % over 100 trips at least, wrong if it is under; the shapes are only shown.
+    n, k, low, high = right(everything)
+    print('  announced frames:', 'not enough trips' if n < 100 else 'RIGHT' if low > .8 else 'WRONG' if high < .8 else 'not settled')
+    whole = '[things] done' in text and not re.search(r'^\[TF\.Bots\].*Exception', text, re.M)
+    print('PLAYED' if whole and everything else 'FAIL')
+    raise SystemExit(0 if whole and everything else 1)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('what', choices=['arrows', 'triggers', 'maps', 'duel', 'standoff'])
+    p.add_argument('what', choices=['arrows', 'triggers', 'maps', 'coop', 'duel', 'routes', 'standoff'])
     for name in ('launcher', 'dotnet', 'xvfb'):
         p.add_argument('--' + name, required=True)
     p.add_argument('--game', type=Path, required=True)
     p.add_argument('--bots', default='')
     p.add_argument('--against', default='', help='the bot of the other seat (default: the same)')
     p.add_argument('--build', type=Path, help="another TF.Bots build's folder")
+    p.add_argument('--file', type=Path, action='append', default=[], help="a .tfbot put in the game's Bots folder")
     p.add_argument('--rounds', type=int, default=0)
     p.add_argument('--seed', type=int, default=1)
     p.add_argument('--limit', type=int, default=560)
     p.add_argument('--hz', type=int, default=60, help='the screen pretended')
     p.add_argument('--kinds', default=','.join(KINDS))
     args = p.parse_args()
+    if args.what == 'routes':
+        routes(args)
     if args.what == 'standoff':
         args.rounds = args.rounds or 2
         fine, both, ways = True, {}, {}
@@ -216,11 +281,12 @@ def main():
     ok = True
     for bot in (args.bots or (','.join(run.shipped_ids()) if args.what == 'maps' else run.ORACLE)).split(','):
         label = f'{args.what}-{bot}-{args.seed}'
-        if args.what == 'maps':
+        if args.what in ('maps', 'coop'):
             args.rounds = args.rounds or len(SHAPES)
             rng = random.Random(f'{bot} {args.seed}')
             names = [SHAPES[(args.seed + n) % len(SHAPES)] for n in range(args.rounds)]
-            ok = play(args, bot, label, {}, [(s, level(s, rng)) for s in names])[2] and ok
+            quest = args.what == 'coop'
+            ok = play(args, bot, label, {'E2E_QUEST': '40'} if quest else {}, [(s, level(s, rng, quest)) for s in names])[2] and ok
             continue
         args.rounds = args.rounds or 11
         extra = {'E2E_ARROWS': args.kinds, 'E2E_WORN': '-,boots,wings,-,wings+boots', 'TFBOTS_BOT_CHECK': '1'} if args.what == 'arrows' else {'E2E_ARROWS': 'Trigger'}

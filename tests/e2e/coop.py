@@ -67,7 +67,7 @@ def main():
     p.add_argument('--label', default='one')
     p.add_argument('--repeat', type=int, default=1)
     p.add_argument('--mods', action='append', help='NAME=DIR, the built TF.Bots folder')
-    p.add_argument('--towers', nargs='+', help='quest:N or dark:N')
+    p.add_argument('--towers', nargs='+', help='quest:N, dark:N or dark:N:boss (its last level; E2E_BOSS=SECONDS kills the boss then)')
     args = p.parse_args()
     if args.one is not None:
         builds = [m.split('=', 1) for m in args.mods] if args.mods else [('mod', str(run.RELEASE))]

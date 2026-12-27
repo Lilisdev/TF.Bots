@@ -21,7 +21,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
 
     internal static bool Plays(Level level) => level.Session?.MatchSettings?.Mode is Modes.Quest or Modes.DarkWorld;
 
-    struct Foe { public Entity Who; public Vector2 Pos, Speed; public float L, T, R, B, HL, HT, HR, HB; public bool Stompable, Attack, Stays, Lava, Flashing; }
+    struct Foe { public Entity Who; public Vector2 Pos, Speed; public float L, T, R, B, HL, HT, HR, HB; public bool Stompable, Attack, Stays, Lava, Flashing, Shut, Harmless; public float? Shield; }
 
     static readonly BotMacro[] Next =
     {
@@ -34,7 +34,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
     readonly System.Diagnostics.Stopwatch watch = new(); double worstMs;   // for the log line only
     Entity? shotAt; int shotWait, sinceLog, shots;
 
-    public void Reset() { Drop(); ticked = false; current = new BotMacro(BotMacro.Kind.Idle); clock = 0; sincePlan = Every; sent = default; accum = 0f; started = false; shotAt = null; shotWait = 0; chases.Clear(); given.Clear(); }
+    public void Reset() { Drop(); ticked = false; current = new BotMacro(BotMacro.Kind.Idle); clock = 0; sincePlan = Every; sent = default; accum = 0f; started = false; shotAt = null; shotWait = 0; chases.Clear(); given.Clear(); dying.Clear(); bats.Clear(); }
 
     public TF.Bots.BotButtons Decide(in TF.Bots.BotView view)
     {
@@ -148,17 +148,150 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
     /// what foreseeing them is worth.</summary>
     static readonly bool Blind = (Environment.GetEnvironmentVariable("TFBOTS_PREVIEW") ?? "").Contains("botblind");
 
-    static bool Deadly(Entity e) => e is EnemyAttack or AmaranthShot or BrambleSpore or Brambles or CataclysmBlade or CataclysmBullet
+    /// <summary>Trials only (TFBOTS_PREVIEW=blastblind): the blasts to come are not foreseen, as before.</summary>
+    static readonly bool BlastBlind = Blind || (Environment.GetEnvironmentVariable("TFBOTS_PREVIEW") ?? "").Contains("blastblind");
+    readonly BotFuses fuses = new();
+    static readonly System.Reflection.FieldInfo? exploderTween = HarmonyLib.AccessTools.Field(typeof(Exploder), "explodeTween"), batKind = HarmonyLib.AccessTools.Field(typeof(Bat), "batType");
+    static readonly (System.Reflection.FieldInfo? Heading, System.Reflection.FieldInfo? Speed, System.Reflection.FieldInfo? Slides, System.Reflection.FieldInfo? Safe, System.Reflection.FieldInfo? Target)
+        mageMissile = MissileFields(typeof(TechnoMage.TechnoMissile)), cataclysmMissile = MissileFields(typeof(CataclysmMissile));
+    static (System.Reflection.FieldInfo?, System.Reflection.FieldInfo?, System.Reflection.FieldInfo?, System.Reflection.FieldInfo?, System.Reflection.FieldInfo?) MissileFields(Type t) =>
+        (HarmonyLib.AccessTools.Field(t, "normal"), HarmonyLib.AccessTools.Field(t, "speed"), HarmonyLib.AccessTools.Field(t, "explodeCounter"), HarmonyLib.AccessTools.Field(t, "collidableCounter"), HarmonyLib.AccessTools.Field(t, "target"));
+    /// <summary>Longer than any boss takes to die.</summary>
+    const int BossDies = 720;
+    /// <summary>CataclysmEye's and KingReaper's last state.</summary>
+    const int BossDead = 4;
+    readonly HashSet<Entity> seenDying = new();
+    const int ExploderKilled = 3, ExploderArmed = 4;   // Exploder's states
+    // When a monster with no clock to read was first seen dead: up to Every frames late.
+    readonly Dictionary<Enemy, float> dying = new();
+    /// <summary>The bomb bats met: a dead one leaves the level's list of monsters at once, and blows up 10 frames later.</summary>
+    readonly List<Bat> bats = new();
+
+    /// <summary>What is about to blow up: monsters, lit arrows, bombs out of chests, exploding orbs on their way down.</summary>
+    void Fuses(Level level, BotWorld world)
+    {
+        fuses.Clear(); seenDying.Clear();
+        if (BlastBlind) return;
+        foreach (var e in level[GameTags.Enemy])
+            switch (e)
+            {
+                case Exploder { State: ExploderKilled or ExploderArmed } m:
+                {
+                    int left = exploderTween?.GetValue(m) is Tween { Active: true } clock ? (int)Math.Ceiling(clock.FramesLeft) : 0;
+                    fuses.Add(BotFuses.Slowing(world, m.Position, m.Speed, m.State == ExploderArmed ? BotFuses.ArmedSlowing : BotFuses.KilledSlowing, left), left);
+                    break;
+                }
+                case Bat m when batKind?.GetValue(m) is Bat.BatType.Bomb or Bat.BatType.SuperBomb: if (!bats.Contains(m)) bats.Add(m); break;
+                case TechnoMage { Alive: false } m:
+                {
+                    int left = Left(m, BotFuses.Mage);
+                    fuses.Add(BotFuses.Slowing(world, m.Position, m.Speed, 0f, left), left, false, Every);
+                    break;
+                }
+            }
+        bats.RemoveAll(m => !ReferenceEquals(m.Scene, level));
+        foreach (var m in bats)
+        {
+            if (m.Alive) continue;
+            int left = Left(m, BotFuses.Bat);
+            fuses.Add(BotFuses.Falling(world, m.Position, m.Speed, left), left, batKind!.GetValue(m) is Bat.BatType.SuperBomb, Every);
+        }
+        foreach (var e in level[GameTags.Arrow])
+            if (e is Arrow a && BotSearch.FuseLeft(a) is >= 0 and <= Horizon) fuses.Add(BotSearch.BlastOf(level, world, a), BotSearch.FuseLeft(a), a is SuperBombArrow);
+
+        // A boss that dies blows up here and there for a while; not for ever: its body may stay.
+        foreach (var e in level[GameTags.Enemy]) if (e is DarkWorldBoss or KingReaper) Dying((Enemy)e);
+        foreach (var e in level[GameTags.DarkWorldBoss]) if (e is DarkWorldBoss m) Dying(m);
+        foreach (var e in level[GameTags.LightSource]) if (e is DreadEye { AlwaysShake: true } eye) fuses.Around(eye.Position + new Vector2(0f, 10f), 0f);
+        // What flies and blows up when touched, a dodge or not.
+        foreach (var e in level[GameTags.PlayerCollider])
+            switch (e)
+            {
+                case TechnoMage.TechnoMissile: Missile(e, mageMissile, BotFuses.MageTurn); break;
+                case CataclysmMissile: Missile(e, cataclysmMissile, BotFuses.CataclysmTurn); break;
+                case KingReaper.ReaperBomb b:
+                {
+                    int left = -1;
+                    foreach (var part in b.Components) if (part is Tween { Active: true } clock) left = (int)Math.Ceiling(clock.FramesLeft);
+                    fuses.ReaperBomb(world, b.Position, b.Speed, left, Horizon);
+                    break;
+                }
+            }
+
+        void Missile(Entity e, (System.Reflection.FieldInfo? Heading, System.Reflection.FieldInfo? Speed, System.Reflection.FieldInfo? Slides, System.Reflection.FieldInfo? Safe, System.Reflection.FieldInfo? Target) of, float turn)
+        {
+            if (of.Heading?.GetValue(e) is not Vector2 heading || of.Speed?.GetValue(e) is not float speed) return;
+            fuses.Missile(world, e.Position, heading, speed, Frames(of.Slides), Frames(of.Safe), turn, of.Target?.GetValue(e) is Player { Dead: false } p ? p.Position : null, Horizon);
+            int Frames(System.Reflection.FieldInfo? f) => f?.GetValue(e) is Counter c ? (int)Math.Ceiling(Math.Max(0f, c.Value)) : 0;
+        }
+
+        void Dying(Enemy m)
+        {
+            // Only once its blasts come: Cataclysm fights on for long without a life left, and the King Reaper just goes away before the last wave.
+            // Dreadwood's are its eyes', above; the Amaranth has none.
+            bool blows = m switch { CyclopsEye => !m.Alive, CataclysmEye or KingReaper => m.State == BossDead && !Weak(m), _ => false };
+            if (!blows || !seenDying.Add(m)) return;
+            if (!dying.TryGetValue(m, out float since)) dying[m] = since = level.FrameCounter;
+            if (level.FrameCounter - since > BossDies) return;
+            // Cataclysm's go from 30 px before its middle to 60 after it, the others' stay within 30 px.
+            if (m is CataclysmEye) fuses.Around(m.Position + new Vector2(15f, 15f), 64f); else fuses.Around(m.Position, 30f);
+        }
+
+        int Left(Enemy m, int whole)
+        {
+            if (!dying.TryGetValue(m, out float since)) dying[m] = since = level.FrameCounter;
+            return Math.Max(0, whole - (int)(level.FrameCounter - since));
+        }
+    }
+
+    static readonly System.Reflection.FieldInfo? reaperShield = HarmonyLib.AccessTools.Field(typeof(KingReaper), "shieldCounter"), eyeOpen = HarmonyLib.AccessTools.Field(typeof(CataclysmEye), "open"),
+        amaranthShield = HarmonyLib.AccessTools.Field(typeof(AmaranthBoss), "shield"), beamWay = HarmonyLib.AccessTools.Field(typeof(KingReaper.ReaperBeam), "normal"),
+        beamBoth = HarmonyLib.AccessTools.Field(typeof(KingReaper.ReaperBeam), "bothSides"), beamFading = HarmonyLib.AccessTools.Field(typeof(KingReaper.ReaperBeam), "fading");
+    /// <summary>Trials only (TFBOTS_PREVIEW=bossblind): a boss's shield, beams and crystals not known, as before.</summary>
+    static readonly bool BossBlind = Blind || (Environment.GetEnvironmentVariable("TFBOTS_PREVIEW") ?? "").Contains("bossblind");
+    readonly BotBeams beams = new();
+
+    /// <summary>A boss nothing hurts for now, and that kills whoever touches it, from above too.</summary>
+    static bool Shut(Enemy m) => !BossBlind && (m is KingReaper && reaperShield?.GetValue(m) is Counter { Value: > 0f }
+        || m is CataclysmEye && heartBeats?.GetValue(m) is not true && (m.State >= 3 || eyeOpen?.GetValue(m) is false));
+
+    static readonly System.Reflection.FieldInfo? heartBeats = HarmonyLib.AccessTools.Field(typeof(CataclysmEye), "heart"), heartHealth = HarmonyLib.AccessTools.Field(typeof(CataclysmEye), "heartHealth"), dreadOpen = HarmonyLib.AccessTools.Field(typeof(DreadEye), "open"),
+        dreadControl = HarmonyLib.AccessTools.Field(typeof(DreadEye), "control"), cyclopsOpen = HarmonyLib.AccessTools.Field(typeof(CyclopsEye), "open");
+
+    /// <summary>What wins a boss's fight though the game counts it as dead: Dreadwood's open eyes, which have no health of their own, and
+    /// Cataclysm's heart. Touching them does nothing.</summary>
+    static bool Weak(Enemy m) => !BossBlind && (m is DreadEye { Alive: true } eye && dreadOpen?.GetValue(eye) is true && dreadControl?.GetValue(eye) is DreadwoodBossControl { CanHurtEyes: true }
+        || m is CataclysmEye && heartBeats?.GetValue(m) is true && heartHealth?.GetValue(m) is > 0);
+
+    /// <summary>Darkfang with its eye shut: arrows fall off it, touching it does nothing.</summary>
+    static bool Asleep(Enemy m) => !BossBlind && m is CyclopsEye && cyclopsOpen?.GetValue(m) is false;
+
+    void Beams(Level level)
+    {
+        beams.Clear();
+        if (BossBlind) return;
+        foreach (var e in level[GameTags.LightSource])
+        {
+            if (e is not KingReaper.ReaperBeam b || beamFading?.GetValue(b) is not false || beamWay?.GetValue(b) is not Vector2 way) continue;
+            int from = 0;
+            // It shows for a second before it burns.
+            if (!b.Collidable) { from = Horizon; foreach (var part in b.Components) if (part is Tween { Active: true } clock) from = (int)Math.Max(0f, clock.FramesLeft - 1f); }
+            beams.Add(b.Position, way, beamBoth?.GetValue(b) is true, from);
+        }
+    }
+
+    static bool Deadly(Entity e) => !BossBlind && e is KingReaper.ReaperCrystal || e is EnemyAttack or AmaranthShot or BrambleSpore or Brambles or CataclysmBlade or CataclysmBullet
         or CyclopsShot or DreadTentacle || Blind && e is Icicle or Spikeball or Tornado;
 
     void Look(Level level, Player me)
     {
         foes.Clear(); flights.Clear(); allies.Clear();
         foreach (var e in level[GameTags.Enemy])
-            if (e is Enemy m && m.Alive && m.Collidable && m.Collider is Collider c)
+            if (e is Enemy m && (m.Collidable && (m.Alive || m is CataclysmEye && Shut(m)) || Weak(m)) && m.Collider is Collider c)
             {
                 var h = m.TargetCollider ?? c;
-                foes.Add(new Foe { Who = m, Pos = m.Position, Speed = m.Speed, L = c.Left, T = c.Top, R = c.Right, B = c.Bottom, HL = h.Left, HT = h.Top, HR = h.Right, HB = h.Bottom, Stompable = m.CanBounceOn, Flashing = m.Flashing });
+                foes.Add(new Foe { Who = m, Pos = m.Position, Speed = m.Speed, L = c.Left, T = c.Top, R = c.Right, B = c.Bottom, HL = h.Left, HT = h.Top, HR = h.Right, HB = h.Bottom, Stompable = m.CanBounceOn && !Shut(m), Flashing = m.Flashing, Shut = Shut(m) || Asleep(m), Harmless = Weak(m) || Asleep(m),
+                    Shield = !BossBlind && m is AmaranthBoss && amaranthShield?.GetValue(m) is GraphicsComponent s ? s.Rotation : null });
             }
         foreach (var e in level[GameTags.PlayerCollider])
             if (Deadly(e) && e.Collidable && e.Collider is Collider c && ArrowPath.Distance(e.Position, me.Position) < 160f)
@@ -195,7 +328,9 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
             BotSim.Step(w, ref a, i, out _);
             // Before the dodge's rule below: an exploding ball or orb kills a dodging archer too, the others throw it.
             if (dangers.Meet(ref a, t, seat, i.MoveX, ref met) || (met.BlastAt > 0 && t == met.BlastAt && BotBlast.Kills(w, met.Blast, a.Pos, false, a.Ducking))) { score -= Death - 60f * t; return false; }
+            if (fuses.Count > 0 && fuses.Kills(w, a.Pos, a.Ducking, t)) { score -= Death - 60f * t; return false; }
             if (a.Dodging) continue;   // nothing hurts a dodging archer, lava included (Player.CanHurt)
+            if (beams.Count > 0 && beams.Kills(a.Pos, a.Ducking, t)) { score -= Death - 60f * t; return false; }
             if (w.InMiasma(a.Pos.X, t)) { score -= Death - 60f * t; return false; }
             float top = a.Ducking ? 2f : -6f;
             foreach (var path in flights)
@@ -203,7 +338,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
             for (int f = 0; f < foes.Count; f++)
             {
                 if (f < 64 && (gone >> f & 1) != 0) continue;
-                var foe = foes[f];
+                var foe = foes[f]; if (foe.Harmless) continue;
                 // Carried on at its speed for a third of a second: after that nobody knows.
                 float dt = foe.Attack ? 0f : Math.Min(t + 1, 20);
                 // The lava's box is as wide as the screen: no wrapping to the nearest side.
@@ -213,6 +348,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
                     continue;
                 }
                 float dx = BotWorld.Delta(foe.Pos.X + foe.Speed.X * dt - a.Pos.X, BotWorld.Width), dy = BotWorld.Delta(foe.Pos.Y + foe.Speed.Y * dt - a.Pos.Y, BotWorld.Height);
+                if (foe.Shield is float turned && BotBeams.ShieldKills(new Vector2(-dx, -dy), turned)) { score -= Death - 60f * t; return false; }
                 if (dx + foe.L > 4f + Near || dx + foe.R < -4f - Near || dy + foe.T > 8f + Near || dy + foe.B < top - Near) continue;
                 bool touch = dx + foe.L < 4f && dx + foe.R > -4f && dy + foe.T < 8f && dy + foe.B > top;
                 bool above = 8f - a.Speed.Y - (dy + foe.T) <= 6f;
@@ -237,10 +373,15 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
                 if (Math.Abs(BotWorld.Delta(ally.X - p.X, BotWorld.Width)) < 9f + 0.4f * Math.Min(k, 20) && Math.Abs(BotWorld.Delta(ally.Y + 1f - p.Y, BotWorld.Height)) < 12f + 0.4f * Math.Min(k, 20)) return 0f;
             foreach (var foe in foes)
             {
-                if (foe.Attack || (foe.Who == shotAt && shotWait > 0) || foe.Flashing) continue;
+                if (foe.Attack || foe.Shut || (foe.Who == shotAt && shotWait > 0) || foe.Flashing) continue;
                 float dt = Math.Min(k + 2, 30);
                 float x = BotWorld.Delta(foe.Pos.X + foe.Speed.X * dt - p.X, BotWorld.Width), y = BotWorld.Delta(foe.Pos.Y + foe.Speed.Y * dt - p.Y, BotWorld.Height);
-                if (x + foe.HL < 1f && x + foe.HR > -1f && y + foe.HT < 1f && y + foe.HB > -1f) { target = foe.Who; return Shot - 28f * k; }
+                if (x + foe.HL < 1f && x + foe.HR > -1f && y + foe.HT < 1f && y + foe.HB > -1f)
+                {
+                    // The side it comes from, a few steps back: on the shield it bounces off.
+                    if (foe.Shield is float turned && BotBeams.Covered(new Vector2(BotWorld.Delta(shotPath[Math.Max(0, k - 3)].X - foe.Pos.X, BotWorld.Width), BotWorld.Delta(shotPath[Math.Max(0, k - 3)].Y - foe.Pos.Y, BotWorld.Height)), turned)) return 0f;
+                    target = foe.Who; return Shot - 28f * k;
+                }
             }
         }
         return 0f;
@@ -323,10 +464,10 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
         // Dark World, level cleared: the way out, after what is left to pick up nearby.
         foreach (var e in level[GameTags.LightSource]) if (e is DarkWorldPortal { Collidable: true }) Offer(e.Position, foes.Count == 0 ? 60f : 400f, "portal");
         foreach (var e in level[GameTags.Arrow])
-            if (e is Arrow { State: Arrow.ArrowStates.Stuck or Arrow.ArrowStates.LayingOnGround }) Offer(e.Position, me.Arrows.Count == 0 ? -120f : me.Arrows.Count < 3 ? 20f : 120f, "arrow");
-        foreach (var e in level[GameTags.TreasureChest]) if (e is TreasureChest { State: TreasureChest.States.Closed }) Offer(e.Position, 0f, "chest");
-        foreach (var e in level[GameTags.PlayerCollectible]) if (e is Pickup && e.Collidable) Offer(e.Position, 0f, "pickup");
-        if (me.Arrows.HasArrows || best == null) foreach (var f in foes) if (!f.Attack) Offer(f.Pos, 40f, "monster");
+            if (e is Arrow lying && BotLootGame.Lies(lying)) Offer(e.Position, me.Arrows.Count == 0 ? -120f : me.Arrows.Count < 3 ? 20f : 120f, "arrow");
+        foreach (var e in level[GameTags.TreasureChest]) if (BotLootGame.Closed(e)) Offer(e.Position, 0f, "chest");
+        foreach (var e in level[GameTags.PlayerCollectible]) if (BotLootGame.Takes(e, me)) Offer(e.Position, 0f, "pickup");
+        if (me.Arrows.HasArrows || best == null) foreach (var f in foes) if (!f.Attack && !f.Shut) Offer(f.Pos, 40f, "monster");
         why = kind;
         if (best is not Vector2 to) return null;
         if (ArrowPath.Distance(lastGoal, to) > 10f) { changes++; lastGoal = to; }
@@ -353,7 +494,8 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
         // Its own copy: the level's is read again while the plan runs.
         var shared = BotWorld.For(level); Lap(1);
         own = shared.CopyInto(own); own.T = 0; Lap(2);
-        if (Blind) dangers.Clear(); else dangers.Read(level, own, null); Lap(3);
+        Fuses(level, own); Beams(level);
+        if (Blind) dangers.Clear(); else dangers.Read(level, own, BlastBlind ? null : (at, frames) => fuses.Add(at, frames)); Lap(3);
         start = BotSearch.SnapshotFull(me); seat = me.PlayerIndex; dodging = me.State == Player.PlayerStates.Dodging;
         var paths = BotPaths.For(level); Lap(4);
         Map(paths); Lap(5);
@@ -362,7 +504,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
         if (goal is Vector2 g && me.OnGround && paths.FirstStep(BotPaths.CellOf(me.Position), BotPaths.CellOf(g)) is BotPaths.Step s) nav = BotPaths.ToMacro(s, me.Position);
         Lap(7);
         canShoot = me.Arrows.HasArrows && me.State == Player.PlayerStates.Normal;
-        calm = flights.Count == 0 && !dangers.Any && dangers.GhostTarget < 0 && !foes.Exists(f => f.Stays || ArrowPath.Distance(f.Pos, me.Position) < 110f);
+        calm = flights.Count == 0 && fuses.Count == 0 && beams.Count == 0 && !dangers.Any && dangers.GhostTarget < 0 && !foes.Exists(f => f.Stays || !f.Harmless && ArrowPath.Distance(f.Pos, me.Position) < 110f);
         for (int c = 0; c < shotPaths.Length; c++)
         {
             (shotPaths[c] ??= new()).Clear(); var m = BotMacro.All[c];
@@ -380,6 +522,9 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
     static readonly int[] StageList = { 0, 1, 2, 3, 4, 5, 6, 7, 8 };
     readonly double[] laps = new double[9]; double lapped;
     void Lap(int k) { double now = watch.Elapsed.TotalMilliseconds; if (k == 0) lapped = 0; laps[k] = now - lapped; lapped = now; }
+
+    /// <summary>Points for each pixel deep among a dying boss's blasts: more than any goal is worth.</summary>
+    const float ZonePull = 8f;
 
     /// <summary>The best move from what <see cref="Read"/> left: nothing of the game is touched, so it runs on any thread.</summary>
     void Think()
@@ -411,6 +556,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
                     if (n2.What == BotMacro.Kind.Dodge && (a.DodgeCooldown || a.Dodging)) continue;
                     var b = a; var l = last; ulong g2 = gone; var met2 = met; float s2 = 0f;
                     if (Run(world, ref b, n2, 0, cut, Horizon, ref l, ref s2, ref g2, ref met2, seat) && goal is Vector2 to) s2 -= Left(b.Pos, to);
+                    if (fuses.AnyZone) s2 -= ZonePull * fuses.Inside(b.Pos);
                     if (n2.What == BotMacro.Kind.Dodge) s2 -= 70f;
                     if (s2 > follow) follow = s2;
                 }
