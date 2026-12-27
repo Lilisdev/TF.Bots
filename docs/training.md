@@ -51,3 +51,9 @@ ORACLE with other `Strat*` weights against ORACLE, 40 pairs each in the real gam
 
 Neither style shows, so neither is shipped. A likely reason for the first, not checked: `StratCentre` goes to the cell quickest to reach from the others
 (`BotMapInfo.Centre`), not to the middle of the screen that was measured.
+
+## Cutting a dodge short to shoot, tried and not shipped (26/12)
+
+ORACLE that may cut its dodge short to shoot at once, against ORACLE, in the real game: 100 pairs (seed 1401), the rule fixed beforehand (kept only if
+the whole 95 % interval is above 50 %). 73 pairs won, 60 drawn, 67 lost: 51.5 %, 45.9 to 57.1. Not proven either way, so it is not shipped; the trial
+was not extended. How often the bot used it was not counted.
