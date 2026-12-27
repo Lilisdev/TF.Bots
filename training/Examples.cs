@@ -12,7 +12,7 @@ internal static class Examples
 {
     internal const int Horizon = 60;
 
-    internal static IEnumerable<Example> Of(TfMatchFile m, ValueLayout layout)
+    internal static IEnumerable<Example> Of(TfMatchFile m, ValueLayout layout, int horizon = Horizon)
     {
         // Two archers alone, ordinary rules: what the network was made for.
         if (m.Seats.Count != 2 || m.Variants || m.Mode == MatchMode.TeamDeathmatch) yield break;
@@ -26,11 +26,11 @@ internal static class Examples
                 {
                     var now = r.Snapshots[s];
                     if (!now.Archers[0].Alive || !now.Archers[1].Alive) break;
-                    int look = Math.Min(s + Horizon / TfMatchFile.Every, r.Snapshots.Count - 1);
+                    int look = Math.Min(s + horizon / TfMatchFile.Every, r.Snapshots.Count - 1);
                     bool mine = false, theirs = false;
                     for (int k = s + 1; k <= look && !mine && !theirs; k++) { mine = !r.Snapshots[k].Archers[side].Alive; theirs = !r.Snapshots[k].Archers[other].Alive; }
                     // The recording stops with the round: past its end nothing is known, unless somebody won it.
-                    if (!mine && !theirs && s + Horizon / TfMatchFile.Every >= r.Snapshots.Count)
+                    if (!mine && !theirs && s + horizon / TfMatchFile.Every >= r.Snapshots.Count)
                     {
                         if (r.Winner == m.Seats[side].Index) theirs = true; else if (r.Winner == m.Seats[other].Index) mine = true; else continue;
                     }

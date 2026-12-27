@@ -24,7 +24,7 @@ Not the same as a match at home: no human, one round at a time (the first round'
 
 `elo.py ORACLE:NOVA:d1.json "ORACLE 50 ms:NOVA:d2.json" ...` turns finished duels into a table, NOVA (0 ms) held at 1000. It takes duels of the
 real game only, refuses an unfinished one or a bot no duel links to NOVA, and gives a 95 % interval. Checks: `python3 tools/duel/elo_test.py`.
-No table is published yet: the duels against NOVA are not played. The Elo is that of these duels (two bots, one round at a time), not of a match against people.
+The table is in [docs/elo.md](../../docs/elo.md). The Elo is that of these duels (two bots, one round at a time), not of a match against people.
 
 ## Style
 

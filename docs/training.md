@@ -31,6 +31,19 @@ Same method, 2,430 matches between bots (the first 487 and those of the [Elo tab
 161 rounds won, 142 lost, 97 drawn, 52.4 % (95 % interval 48.0 to 56.7), no round cut by the clock. Not proven better, so nothing was published.
 This was the second candidate tried; each has its own duel, never prolonged.
 
+**Why a smaller error did not win** (measured the same day with `Training look A.tfbot B.tfbot --matches DIR`, judging matches only, 60 updates ahead). "Order" is the
+chance that a moment before the enemy's death gets a higher value than a moment before the archer's own (0.5: a guess). "Spread" is the standard deviation of the values,
+which the search multiplies by a fixed scale.
+
+| Network | Order, first 487 matches | Order, Elo matches | Spread, first / Elo |
+|---|---|---|---|
+| published ORACLE | 0.63 | 0.59 | 0.047 / 0.050 |
+| first candidate | 0.75 | 0.59 | 0.063 / 0.082 |
+| second candidate | 0.72 | 0.78 | 0.076 / 0.114 |
+
+The candidates do order these moments better, and their values also weigh up to twice as much in the search. The duels do not tell these two effects apart, and the Elo
+matches all have NOVA in them, which a network may simply learn to recognise as the loser. The cause is not known.
+
 ## Learning at home, from one player's matches
 
 A `.tfbot` may also learn its search weights by itself ([tfbot.md](tfbot.md), "Learning the search weights"). **No shipped bot does.** What to expect of it,
