@@ -329,6 +329,28 @@ def own_look(args, work):
     require(f'the bot wears its own look ({worn})', worn == [(looked(args)['name'] if args.look else 'ORACLE') + ' BOT'])
 
 
+def shipped_looks(args, work):
+    """Every shipped bot that brings a look, three a match: each wears its own from the seats to the level."""
+    dressed_ones = []
+    for f in sorted((REPO / 'mod/bots').glob('*.tfbot')):
+        with zipfile.ZipFile(f) as z:
+            m = json.loads(z.read('bot.json'))
+        dressed_ones += [(m['id'], m['name'])] if 'character' in m else []
+    require('shipped bots bring looks', bool(dressed_ones))
+    for k in range(0, len(dressed_ones), 3):
+        table = dressed_ones[k:k + 3]
+        settings(work, dict(zip(('Kind', 'Seat3', 'Seat4'), (i for i, _ in table))))
+        shots = args.shots / str(k // 3) if args.shots else None
+        if shots:
+            shots.mkdir(parents=True, exist_ok=True)
+        text = run_game(args, work / 'game', work / 'launcher', work / f'game-{k // 3}.log', 280, {'E2E_SHOTS': str(shots)} if shots else {}, end='[e2e] the archers were seen')
+        in_menu(text)
+        require('no bot plays without its look', not [m for m in mod_messages(text) if 'without its own look' in m])
+        for seat, (_, name) in enumerate(table, 2):
+            worn = [l.split(' archer: ', 1)[1] for l in lines(text, f'[e2e] seat {seat} archer: ')]
+            require(f'seat {seat} wears the look of {name} ({worn})', worn == [name + ' BOT'])
+
+
 def wrong_look(args, work):
     """A picture whose header is right and whose pixels are not."""
     text, worn = dressed(args, work, {'body': drawn((80, 60), 1)[:60] + bytes(20)})
@@ -510,7 +532,7 @@ def slow_device(args, work):
     require('the match reached a winner', bool(lines(text, '[e2e] match over: ')))
 
 
-SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, oracle_plays, player_file, refused_file, removed_file, own_look, wrong_look, look_off, options, slow_device, server_yes, server_no, trained_bot)}
+SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, oracle_plays, player_file, refused_file, removed_file, own_look, shipped_looks, wrong_look, look_off, options, slow_device, server_yes, server_no, trained_bot)}
 
 
 def main():

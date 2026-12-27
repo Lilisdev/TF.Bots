@@ -90,7 +90,7 @@ Imports (module `tfbot`), all optional:
 |---|---|
 | `file_len(name_ptr, name_len) -> i32`, `file_read(name_ptr, name_len, dst, len) -> i32` | Read a data file of the same `.tfbot` (read-only). |
 | `log(ptr, len)` | One line in the host's log (rate-limited). |
-| `live_len() -> i32`, `live_read(dst, len)` | The live state saved by a previous `tfbot_save`, if any. |
+| `live_len() -> i32`, `live_read(dst, len) -> i32` | The live state saved by a previous `tfbot_save`: its length, then the bytes written. -1 without one. |
 
 No clock, no randomness, no file system, no network: given the same views and the same number of `think` steps, a brain makes the same plans, so a match can be replayed exactly.
 
@@ -106,14 +106,33 @@ wrap). The first field of each record is its version, 1.
 
 | Part | Fields |
 |---|---|
-| Header, 48 bytes | `i` version, frame, round, state (0 waiting, 1 playing, 2 over); `f` the miasma's width from the left and from the right; `i` whether it kills; `i` how many archers, arrows, boxes and bytes of tiles follow; `i` 0 |
+| Header, 48 bytes | `i` version, frame, round, state (0 waiting, 1 playing, 2 over); `f` the miasma's width from the left and from the right; `i` whether it kills; `i` how many archers, arrows, boxes and bytes of tiles follow; `i` lead: frames from this view's to the first one a plan can still change, 0 for this very one |
 | Archer, 64 bytes, 8 at most | `i` seat, team; `f` x, y, speed x, speed y; `i` state (0 normal, 1 on a ledge, 2 ducking, 3 dodging, 4 dead, 5 other), facing (-1 or 1), flags (1 on the ground, 2 aiming, 4 shield, 8 wings, 16 sliding on a wall), arrows held, frames before the next dodge; then the kinds of the first 20 arrows held, a byte each, the next one to be shot first, 255 for none |
 | Arrow, 32 bytes, 128 at most | `i` kind, owner's seat (-1: none); `f` x, y, speed x, speed y; `i` stuck, frames before it blasts (-1: never) |
-| Box, 32 bytes, 256 at most | `i` family (1 block, 2 jump-through that moves, 3 jump pad, 4 hot coals, 5 ice, 6 mud, 7 danger, 8 closed chest, 9 arrow to pick up, 10 other pickup), `i` detail (the arrow's kind for 9, else 0); `f` left, top, right, bottom, speed x, speed y |
+| Box, 32 bytes, 256 at most | `i` family (1 block, 2 jump-through that moves, 3 jump pad, 4 hot coals, 5 ice, 6 mud, 7 danger, 8 closed chest, 9 arrow to pick up, 10 other pickup), `i` detail (below); `f` left, top, right, bottom, speed x, speed y |
 | Tiles, 768 bytes or none | 32 x 24 of 10 px, a byte each, row by row: 0 empty, 1 solid, 2 jump-through. Sent with a level's first view and when they change; none: as before |
 
 Kinds of arrows: 0 normal, 1 bomb, 2 super bomb, 3 laser, 4 bramble, 5 drill, 6 bolt, 7 toy, 8 feather, 9 trigger, 10 prism. Past a limit the host
 leaves out what matters least. A number that is not finite is written as 0.
+
+Detail of a box: for 9, the arrow's kind; for 7, the frames before it hurts, 0 when it hurts now; for 10, 1 shield, 2 wings, 3 speed boots, 4 mirror, 5 time
+orb, 6 dark orb, 7 lava orb, 8 space orb, 9 chaos orb, 10 gem, 0 for anything else; 0 for the other families.
+
+What the host shows, so that every host shows the same:
+
+- **Frames are sixtieths of a second of the game's own time**, whatever the screen's rate, and speeds are pixels a frame. One view and one input a frame; between
+  two frames the buttons are held. `frame` grows through the whole match: a new round does not start it again.
+- **Lead** is the reaction time and the button delay together. The state is that of the view's `frame`; the first input that still counts is the one for `frame` + lead.
+- **Round over**: when the round is given to somebody, or to nobody, not at the last death.
+- **Archers**: every seat of the match, always. Dead (4) as soon as the game counts it dead; its place then means nothing. Frozen, or anything else: 5.
+- **Arrows on the ground or in a wall**: a box 9 when it can be picked up, of the game's 2 x 2 px, and no arrow; an arrow, stuck, when it is going to blast or cannot be
+  picked up. Arrows out of a chest: one box 9 of its own size, with their kind.
+- **Dangers to come** are boxes 7 with their frames: a bomb out of a chest (the square around its blast), brambles that grow, an icicle that shakes. What the host
+  cannot foresee is shown once it hurts.
+- **Closed chests** only, the one that falls with its speed; not one that is still appearing.
+- **Speeds of boxes** keep their fraction of a pixel.
+- **Borders**: a box across one is given whole, its edges past 0, 320 or 240, and wraps. Lava does not wrap: its box stops at the screen's edge.
+- No input for the game's button that changes arrows, nor for its second shooting button: a plan has none, and the host never presses them.
 
 **Plan** (`tfbot_plan`): `i` version, the first frame, how many inputs (1 to 120), `think_until` (the frame until which the brain means to think before
 its next plan), urgency (0 calm, 1 wants more time now); then 8 bytes an input, one a frame:
@@ -136,7 +155,8 @@ plan is refused; the running one goes on.
 
 A new plan replaces the running one from its first frame, or from the next frame if that one is past: a late plan is taken at the frame it is for, not from
 its beginning. Until then the running plan goes on. When no plan covers a frame, the last input is held for `hold_max` frames, without pressing
-anything anew, then nothing is pressed; both are counted. A new round or a new life forgets the plans. The plans published during a match can be
+anything anew, then nothing is pressed; both are counted. A new round or a new life forgets the plans, and the one a `tfbot_think` begun before it gives; the
+brain leaves what it was working on when `round` changes or its archer comes back. The plans published during a match can be
 recorded with it.
 
 The map view is the same for every tower, known or new ([ADR 0004](adr/0004-bots-never-leave-any-map.md)).

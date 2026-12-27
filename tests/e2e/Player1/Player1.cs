@@ -174,7 +174,7 @@ internal static class Script
         }
         catch (Exception e) { Say("no picture: " + e.Message); }
     }
-    static int seen, joined;
+    static int seen, joined, inLevel;
     static int wish = 1, presses, idle, waited; internal static IModInterop? Interop;
 
     static bool Options(MainMenu menu)
@@ -265,6 +265,8 @@ internal static class Script
             if (lastP2ArrowCount >= 0 && count > lastP2ArrowCount) p2Arrows += count - lastP2ArrowCount;
             lastP2ArrowCount = count;
         }
+        for (int i = 2; i < 4; i++) if (level.GetPlayer(i) is { } p) Once($"seat {i + 1} archer: {p.ArcherData.Name0} {p.ArcherData.Name1}");
+        if (++inLevel == 1300) Say("the archers were seen");
         int winner = s.GetWinner();
         if (winner >= 0 && level.Ending && !endChosen)
             Once($"match over: winner seat {winner + 1}, scores {string.Join("/", s.Scores.Take(2))}, rounds {s.RoundIndex + 1}, seat 2 cells {p2Cells.Count}, seat 2 arrows {p2Arrows}");
