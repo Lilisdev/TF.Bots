@@ -10,6 +10,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 DOTNET = sys.argv[1:] or ['dotnet']
 R = 'src/TfBot/BrainRecords.cs'
+C = 'src/TfBot/TfBotCharacter.cs'
 # file, line, replacement, the check that must fail (part of its text)
 MUTANTS = [
     (R, 'w.I(seat); w.I(players);', 'w.I(players); w.I(seat + 1 - 1);', 'the match record'),
@@ -34,6 +35,24 @@ MUTANTS = [
     (R, ' & ~(BrainButtons.JumpAgain | BrainButtons.DodgeAgain)', '', 'without a new press'),
     (R, 'now = next = null; ', '', 'a new round keeps nothing'),
     (R, 'if (frame <= played) throw', 'if (false) throw', 'a frame is played once'),
+    (C, 'catch (Exception x) when (x is TfBotException or InvalidOperationException)', 'catch (Exception x) when (x is InvalidOperationException)', 'costs the look, not the seat'),
+    (C, 'b.Length > MaxPictureBytes', 'b.Length >= MaxPictureBytes', 'at both limits'),
+    (C, 'if (b.Length > MaxPictureBytes)', 'if (false)', 'one byte over'),
+    (C, 'b.Length < 33 || ', '', 'cut in its header'),
+    (C, 'width is 0 or > MaxPictureSide', 'width is 0', '1,025 px wide'),
+    (C, 'height is 0 or > MaxPictureSide', 'height is 0', '4 billion px high'),
+    (C, 'if (z.ReadByte() >= 0) throw', 'if (false) throw', 'a row more'),
+    (C, 'x is InvalidDataException or EndOfStreamException', 'x is InvalidDataException', 'pixels'),
+    (C, 'if (how > 4) throw', 'if (false) throw', 'an unknown way'),
+    (C, ' || b[28] != 0)', ')', 'byte 28'),
+    (C, '3 => (left + up) / 2', '3 => left', 'written way 3'),
+    (C, 'pl <= pu && pl <= pc ? left : pu <= pc ? up : corner', 'left', 'written way 4'),
+    ('mod/BotFiles.cs', 'if (f.CharacterWhy != null) warn', 'if (false) warn', 'told in the log'),
+    (C, 'width > MaxHatSide || height > MaxHatSide', 'width > MaxHatSide', 'a hat too high'),
+    (C, 'width > MaxHatSide || height > MaxHatSide', 'width >= MaxHatSide || height > MaxHatSide', 'a hat of 20 x 20'),
+    (C, ' && s != (width, height))', ' && s.Width != width && s.Height == height)', 'of another size'),
+    (C, 'if (Parts.Keys.FirstOrDefault(p => !pictures.ContainsKey(p)) is { } missing)', 'if (Parts.Keys.Skip(1).FirstOrDefault(p => !pictures.ContainsKey(p)) is { } missing)', 'no body'),
+    (C, 'if (rgb is not { Length: 6 } ||', 'if (rgb is null ||', 'the colour'),
 ]
 
 

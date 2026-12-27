@@ -17,6 +17,9 @@ public sealed class BotSettings : ModuleSettings
     /// <summary>Learning bots learn from the matches played here. Off: they play what they know.</summary>
     public bool Learn { get; set; } = true;
 
+    /// <summary>In Versus a bot wears the look its file brings, if any. Off: a free archer.</summary>
+    public bool Looks { get; set; } = true;
+
     /// <summary>Local matches with bots go to the TF.Bots server. Null: the player was not asked yet, and nothing is sent.</summary>
     public bool? SendMatches { get; set; }
     /// <summary>Looks for newer bots once a start. Nothing is installed without a yes.</summary>
@@ -44,6 +47,7 @@ public sealed class BotSettings : ModuleSettings
             settings.CreateOptions("Reaction time", BotOptions.ReactionName(BotOptions.Reaction(ReactionMs)), BotOptions.ReactionNames,
                 pick => { ReactionMs = BotOptions.Reactions[pick.Item2]; BotSeats.Apply(); }, "HOW LATE BOTS SEE WHAT YOU DO");
         }
+        settings.CreateOnOff("Bots own looks", Looks, on => Looks = on, "IN VERSUS, WHEN A BOT BRINGS ONE. OFF: A FREE ARCHER");
         settings.CreateOnOff("Bots learn", Learn, on => { Learn = on; TfBotsMod.Instance?.Scan(true); }, "BOTS MADE TO LEARN IMPROVE FROM YOUR MATCHES");
         settings.CreateHeader("SERVER"); // the font has no small letters, and a header is drawn as written
         // Without a server the choice is shown, and says why it does nothing.
