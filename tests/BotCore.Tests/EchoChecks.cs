@@ -23,7 +23,7 @@ static class EchoChecks
         check(!h.Shoot(false, true, true, 0.99), "ECHO: letting go shoots at once");
         // A network that always answers "held": the aims last as the recorded player's did (half of them 2 frames, nine in ten 4 at most).
         var r = new Random(1); int aims = 4000, decisions = 0; h = default;
-        for (int n = 0; n < aims; n++) { h.Shoot(true, false, false, r.NextDouble()); do decisions++; while (h.Shoot(true, true, true, r.NextDouble())); }
+        for (int n = 0; n < aims; n++) { h.Shoot(true, false, false, r.NextDouble()); do decisions++; while (h.Shoot(true, true, true, r.NextDouble()) && decisions < 10 * aims); }   // never let go: the check fails, it does not run for ever
         check(h.Shoot(true, false, false, 0) && decisions / (double)aims is > 2.1 and < 2.4, $"ECHO: a drawn bow is let go as often as the player's ({decisions / (double)aims:0.00} decisions an aim)");
         // The recorded player's usual dodge: pressed, pressed again two frames later, held ten frames in all.
         h = default; bool one = h.Dodge(true, 2, out bool first), two = h.Dodge(true, 2, out bool second); int rows = 2; bool more = false;
