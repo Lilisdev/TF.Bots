@@ -44,6 +44,17 @@ which the search multiplies by a fixed scale.
 The candidates do order these moments better, and their values also weigh up to twice as much in the search. The duels do not tell these two effects apart, and the Elo
 matches all have NOVA in them, which a network may simply learn to recognise as the loser. The cause is not known.
 
+## The third training (27/12/2026): proven better
+
+1,214 matches, 215 of them only to judge: ORACLE against WARDEN, BERSERK, SWIRL, SHIMMER and itself, without NOVA, and the first 487. Three networks were trained,
+which differ only by how far ahead they foresee (60, 120 and 240 updates). Before any of them existed, the rules were changed and fixed: 200 pairs prove a true
+53 % only 27 times in 100, so one candidate alone plays 860 pairs (80 times in 100). It is chosen out of the game, by its order on the judging matches among good bots
+(120 updates: 0.69, the published network 0.57), and its scale is set so that its values spread as the published network's (5,000 to 5,189.4).
+
+In the real game, against the published ORACLE, both on `ea4eb63`, seed 122: 693 rounds won, 604 lost, 423 drawn, **52.6 % (95 % interval 50.5 to 54.6)**, none cut by
+the clock. **Proven better, by a little.** It is the third candidate tried, each with its own duel. Not told: which of the changes helped (matches, horizon, scale), nor
+how it does against the other bots, people, or on a later version.
+
 ## Learning at home, from one player's matches
 
 A `.tfbot` may also learn its search weights by itself ([tfbot.md](tfbot.md), "Learning the search weights"). **No shipped bot does.** What to expect of it,
