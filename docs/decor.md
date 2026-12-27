@@ -67,6 +67,10 @@ Reaction time: blocks and dangers are read as they are now, as blocks always wer
   In the game (Quest tower 2, two bots, 12 matches of 110 s each way, rule set before): 0.27 deaths a minute by a blast with it, 1.68 without; all deaths 0.73 and 2.18. One of the four series showed no gap in all deaths. Other towers: not measured.
   Bosses (27/12/2026, 8 matches each way, boss killed on purpose at 25 s): **no verdict**. In two matches, one each way, both archers were dead before that. What was seen does not speak for the
   foresight: 2 deaths by the dying boss's blasts with it (both by the King Reaper's, in one match), none without; blasts before the boss's death killed 2 with it, 1 without. Too few to conclude either way.
+  Fighting bosses (27/12/2026, two bots, at most 120 s, 2 matches each way against each of the Amaranth, Cataclysm and Dreadwood, rule set before), with what is known of shields, beams, crystals and
+  weak spots, and without (`bossblind`): the boss is hit 8.7 times a minute instead of 2.2 (58 and 12 hits, more in both matches than in either of the others for each boss), **deaths not proven
+  fewer**: 3.0 a minute instead of 2.2 (20 and 12). One boss was beaten with it (the Amaranth, once), none without. Cataclysm: both matches lasted the 120 s, both were lost within 23 s without.
+  Dreadwood went the other way: 8 deaths and both matches lost with it, 2 deaths and both matches still going at 120 s without. All 8 were by its tentacles; why is not known.
 - `BotTriggers`: no brain has an output for the button that sets off trigger arrows, so the mod presses it for every bot: when an enemy is in
   a blast now and a frame later, and neither the bot nor a teammate it can hurt is even pushed. In a dodge SHOOT sets them off too: held
   back when the bot stands beside one. Not with a host's match or a button delay. In the game (25/12, ORACLE against itself, 13 rounds with
