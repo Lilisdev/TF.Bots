@@ -58,6 +58,13 @@ static NeuralNet Net(int[] sizes, int seed)
     Check(x[19] == 1f && Math.Abs(x[20] - 10f / 160f) < 1e-5, "the nearest chest is seen");
     Check(!Examples.Of(Match(1, variants: true), layout).Any() && !Examples.Of(Match(1, MatchMode.TeamDeathmatch), layout).Any(), "matches with variants or teams teach nothing");
     var open = Examples.Of(Match(-1, dies: false), layout).ToList(); Check(open.Count == 2 * 25 && open.All(e => e.IDie == 0f && e.EnemyDies == 0f), $"the end of a round nobody won is not taken for survival ({open.Count})");
+    // Snapshots are 4 updates apart: a death at snapshot 20 is told from 7 snapshots before with 28 updates, from the start with 120.
+    int Told(int h) => Examples.Of(Match(1), layout, h).Take(20).Count(e => e.EnemyDies == 1f);
+    Check(Told(60) == 15 && Told(28) == 7 && Told(120) == 20, $"another horizon tells the death from further or nearer ({Told(28)}, {Told(60)}, {Told(120)})");
+    Check(Look.Order([(0.9f, true), (0.8f, true), (0.1f, false)]) == 1 && Look.Order([(0.1f, true), (0.9f, false)]) == 0, "who dies: always right is 1, always wrong 0");
+    Check(Look.Order([(0.5f, true), (0.5f, false), (0.5f, false)]) == 0.5 && Look.Order([(0.5f, true), (0.2f, false), (0.7f, false), (0.5f, false)]) == 0.5, "who dies: a tie counts for half");
+    Check(Math.Abs(Look.Spread([1f, 3f]) - 1) < 1e-9 && Look.Spread([2f, 2f]) == 0, "values spread: 1 around 2 is 1, all the same is 0");
+    Check(double.IsNaN(Look.Order([(0.5f, true)])), "who dies: nothing to compare gives no figure");
     var judges = Enumerable.Range(0, 2000).Count(k => TfBots.Training.Program.Judges(new TfMatchFile { Id = new Guid(k, 0, 0, new byte[8]) })); Check(judges is > 320 and < 480, $"about one match in five only judges ({judges} of 2000)");
 }
 Console.WriteLine($"{checks - failures}/{checks} checks passed"); return failures == 0 ? 0 : 1;

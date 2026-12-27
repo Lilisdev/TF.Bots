@@ -15,15 +15,18 @@ internal static class Program
     static int Main(string[] args)
     {
         string? Value(string name) { int i = Array.IndexOf(args, name); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
+        if (args.Length > 0 && args[0] == "look") return Look.Run(args[1..]);
         if (Value("--bot") is not { } botPath || Value("--matches") is not { } folder || Value("--out") is not { } to)
         {
-            Console.Error.WriteLine("usage: Training --bot PUBLISHED.tfbot --matches DIR --out CANDIDATE.tfbot [--version 2a] [--epochs 20] [--least 50] [--rate 0.0001]\n  exit 0: a candidate to try in duels; 1: nothing better was found; 2: not enough matches");
+            Console.Error.WriteLine("usage: Training --bot PUBLISHED.tfbot --matches DIR --out CANDIDATE.tfbot [--version 2a] [--epochs 20] [--least 50] [--rate 0.0001] [--horizon 60]\n  exit 0: a candidate to try in duels; 1: nothing better was found; 2: not enough matches");
             return 3;
         }
         var bot = TfBotReader.Read(botPath);
         if (bot.Brain.Kind != TfBotReader.SearchKind || bot.Brain.ValueNet is not { } value) { Console.Error.WriteLine("this bot has no value network to train"); return 3; }
         int least = int.Parse(Value("--least") ?? "50"), epochs = int.Parse(Value("--epochs") ?? "20");
         float rate = float.Parse(Value("--rate") ?? "0.0001", System.Globalization.CultureInfo.InvariantCulture);
+        int horizon = int.Parse(Value("--horizon") ?? $"{Examples.Horizon}");
+        if (horizon < TfMatchFile.Every) { Console.Error.WriteLine($"--horizon: {TfMatchFile.Every} updates at least"); return 3; }
         var net = NeuralNet.Read(new MemoryStream(bot.FileBytes[value.File]));
         if (net.Outputs != 2 || ValueLayout.Of(net.Inputs) is not { } layout) { Console.Error.WriteLine("this bot's network is of another kind"); return 3; }
 
@@ -31,10 +34,10 @@ internal static class Program
         foreach (var f in Directory.EnumerateFiles(folder, "*.tfmatch", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
         {
             TfMatchFile m; try { m = TfMatchFile.Read(TfMatchFile.Open(File.ReadAllBytes(f))); } catch (TfMatchException) { broken++; continue; }
-            int before = learn.Count + judge.Count; bool side = Judges(m); (side ? judge : learn).AddRange(Examples.Of(m, layout));
+            int before = learn.Count + judge.Count; bool side = Judges(m); (side ? judge : learn).AddRange(Examples.Of(m, layout, horizon));
             if (learn.Count + judge.Count > before) { matches++; if (side) judges++; }
         }
-        Console.WriteLine($"{matches} matches of two archers ({judges} only judge, {broken} unreadable): {learn.Count} examples to learn from, {judge.Count} to judge with");
+        Console.WriteLine($"{matches} matches of two archers ({judges} only judge, {broken} unreadable): {learn.Count} examples to learn from, {judge.Count} to judge with, {horizon} updates ahead");
         if (matches < least || judges < 5) { Console.WriteLine($"not enough: {least} matches are needed, 5 of them to judge"); return 2; }
 
         double start = Trainer.Loss(net, judge), best = start; NeuralNet? found = null; int stale = 0;
