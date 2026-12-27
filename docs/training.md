@@ -64,7 +64,11 @@ from a model only (25/12/2026: made-up bots whose strength falls with the distan
   proven weaker than ORACLE before learning. It was not: 46.2 % over 40 pairs (95 % interval 36.3 to 56.5). So nothing is known yet of what a bot learns in the game.
 - Tried again the same day with three other starts, 20 pairs each (57.5, 36.2 and 43.8 %). The lowest (`Kill=500`, `WorstWeight=0`) was then played on 40 new
   pairs: 45.0 % (35.6 to 54.9), not proven weaker either, so it did not learn. The 36.2 % came from picking the lowest of three. Two or three weights at
-  the end of their range do not weaken ORACLE enough to be seen in 40 pairs; what a bot learns in the game is still not known.
+  the end of their range do not weaken ORACLE enough to be seen in 40 pairs.
+- Third trial, 27/12/2026, rules fixed before, never prolonged: one start, eight weights at the end of their range. It was weaker than ORACLE (40 pairs, seed 91:
+  30.0 %, 95 % interval 20.8 to 41.1), so it learned against ORACLE for 200 pairs (seed 92; it learned from 316 of the 400 rounds). Then what it had become played the
+  start it came from, 100 pairs on other draws (seed 93): 95 rounds won, 83 lost, 22 drawn, 53.0 % (45.9 to 59.9). **No progress is proven.** A gain of a few points is not
+  ruled out: 100 pairs do not see it. While learning it scored 44.8 % (40.5 to 49.1) against ORACLE; those are other draws than the 30.0 %, and its weights changed all along, so the two do not compare.
 
 ## Two styles by settings alone, tried and not shipped (25/12)
 
