@@ -8,7 +8,7 @@ virtual display and judges only observable output: the game log and files writte
 
 Usage: run.py --game DIR --launcher DLL --dotnet DIR --xvfb DIR [--only NAME] [--keep]
   --game      a FortRise-patched game folder (TowerFall.exe, TowerFall.Patch.dll, FortRise)
-  --launcher  the FortRise launcher DLL that runs the patched game (mkpatch.dll or equivalent); its folder
+  --launcher  the FortRise launcher DLL that runs the patched game (made by kit.py); its folder
               is copied per scenario because FortRise keeps Saves/ next to it
 Exit 0 only when every scenario passes.
 """

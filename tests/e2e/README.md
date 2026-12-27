@@ -37,6 +37,16 @@ ORACLE is the bot under test: it ships with TF.Bots, so the test needs no extra 
 A licensed TowerFall installation patched with FortRise 5.5.0-beta.4, outside this repository.
 Never copy game files, saves or logs into the repository. The harness refuses a game folder inside it.
 
+`kit.py` makes that folder and the launcher from two things only: a licensed TowerFall for Windows and FortRise's own release for Linux,
+checked by its SHA-256. No other mod or project is needed. `Launcher/` calls FortRise's own steps without its windows. The game asks Steam
+when it starts: Steam must run, with an account that owns TowerFall. `--steamworks` takes another Steamworks.NET.dll, not provided here.
+
+    python3 tests/e2e/kit.py --towerfall DIR --fortrise FortRise.v5.5.0-beta.4-linux-x64.zip --dotnet DIR --out KIT
+    python3 tests/e2e/run.py --game KIT/game --launcher KIT/launcher/TfBotsE2E.Launcher.dll --dotnet DIR --xvfb DIR
+
+Run on 27/12/2026 with that folder and a Steamworks.NET.dll of our own (`--steamworks`): `standalone-load` and `oracle-plays` pass; `coop.py`, `duel.py`, `things.py` and `decor.py` each play a short
+trial to see that they run, which says nothing of the bots' strength. The builds, the checks outside the game and those four were run with the folders of our other projects hidden.
+
 The scripted player-1 controller is a small test-only FortRise mod in `tests/e2e/Player1/`. It only
 presses buttons (as a pad would) and reports the score through the log. It does not reference TF.Bots.
 
