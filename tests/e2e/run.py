@@ -17,6 +17,8 @@ import ctypes
 import gzip
 import hashlib
 import json
+import struct
+import zlib
 import os
 import re
 import shutil
@@ -93,6 +95,23 @@ def dies_with_us():
 MOST_LOG = 50 << 20
 
 
+def threads(group):
+    """What a silent game's threads do, looked at twice 2 s apart: name, state (R runs, S waits, D disk), time on a core between the two. Linux only."""
+    def look():
+        found = {}
+        for stat in Path('/proc').glob('[0-9]*/task/[0-9]*/stat'):
+            try:
+                name, rest = stat.read_text().split('(', 1)[1].rsplit(')', 1)
+                rest = rest.split()
+                if int(rest[2]) == group:
+                    found[stat.parent.name] = (name, rest[0], int(rest[11]) + int(rest[12]))
+            except (OSError, IndexError, ValueError):
+                pass   # a thread that ended meanwhile
+        return found
+    first = look(); time.sleep(2); ticks = os.sysconf('SC_CLK_TCK')
+    return ''.join(f'[harness] thread {k} {name}: {state}, {(took - first[k][2]) / ticks:.2f} s of 2 on a core\n' for k, (name, state, took) in look().items() if k in first)
+
+
 def run_game(args, game, launcher, log, seconds, extra=None, end='[e2e] exit', display=91, silence=None):
     """One game start; returns the log text. Kills the game and the display at the end."""
     # The software renderer's drivers come from the toolchain, for the game and for the display.
@@ -136,6 +155,7 @@ def run_game(args, game, launcher, log, seconds, extra=None, end='[e2e] exit', d
                     size, since = Path(log).stat().st_size, time.time()
                 elif silence and time.time() - since > silence:
                     out.write(f'\n[harness] nothing said for {silence} s: stopped\n')
+                    out.write(threads(proc.pid))
                     break
                 if size > MOST_LOG:
                     # Its end only: read whole, it takes the memory this guard is here to save.
@@ -267,6 +287,51 @@ def refused_file(args, work):
     in_menu(text)
     require('the broken file is refused with its name', any(m.startswith('refused ') and 'broken.tfbot' in m for m in mod_messages(text)))
     require('the shipped bots still load', set(shipped_ids()) <= set(registered(text)))
+
+
+def drawn(size, n):
+    """A picture of the test's own: one colour a frame of 10 px, a clear border."""
+    w, h = size
+    rows = b''.join(b'\0' + b''.join(bytes((60 + 40 * (x // 10 % 5), 60 + 40 * (y // 10 % 5), 20 * n, 255)) if x % 10 and y % 10 else bytes(4) for x in range(w)) for y in range(h))
+    chunk = lambda name, data: struct.pack('>I', len(data)) + name + data + struct.pack('>I', zlib.crc32(name + data))
+    return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 6, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b'')
+
+
+def dressed(args, work, spoil=None, **options):
+    """A match against ORACLE, its file bringing a look (one picture replaced: spoil)."""
+    (work / 'game/Bots').mkdir()
+    sys.path.insert(0, str(REPO / 'tools'))
+    import character
+    pictures = {part: drawn(size, k) for k, (part, size) in enumerate(character.PARTS.items())}
+    if args.look and not spoil:
+        shutil.copy2(args.look, work / 'game/Bots/my-oracle.tfbot')
+    else:
+        character.pack(REPO / 'mod/bots/oracle.tfbot', {**pictures, **(spoil or {})}, 'B9A3F0', work / 'game/Bots/my-oracle.tfbot')
+    settings(work, {'Kind': ORACLE, **options})
+    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900, {'E2E_SHOTS': str(args.shots)} if args.shots else {})
+    in_menu(text)
+    require("the player's copy is the one registered", registered(text).get(ORACLE, '').endswith('/Bots/my-oracle.tfbot'))
+    require('no failure from player 1', not lines(text, '[e2e] FAIL'))
+    require('the match reached a winner', bool(lines(text, '[e2e] match over: ')))
+    return text, [l.split('seat 2 archer: ', 1)[1] for l in lines(text, '[e2e] seat 2 archer: ')]
+
+
+def own_look(args, work):
+    text, worn = dressed(args, work)
+    require(f'the bot wears its own look ({worn})', worn == ['ORACLE BOT'])
+
+
+def wrong_look(args, work):
+    """A picture whose header is right and whose pixels are not."""
+    text, worn = dressed(args, work, {'body': drawn((80, 60), 1)[:60] + bytes(20)})
+    require('the log says why', any('plays without its own look: ' in m and 'body.png' in m for m in mod_messages(text)))
+    require(f'the bot takes a free archer ({worn})', len(worn) == 1 and 'ORACLE' not in worn[0])
+
+
+def look_off(args, work):
+    text, worn = dressed(args, work, Looks=False)
+    require('the look is there', any(m.endswith('has its own look') for m in mod_messages(text)))
+    require(f'the option is off: a free archer ({worn})', len(worn) == 1 and 'ORACLE' not in worn[0])
 
 
 def removed_file(args, work):
@@ -411,7 +476,7 @@ def options(args, work):
     require('an ordinary computer sees no warning', bool(lines(text, '[TF.Bots] ORACLE is fast enough')) and 'may be slow' not in text and '[TF.Bots] shown: MAY BE' not in text)
     shown = lines(text, '[e2e] options shown: ')
     require('the page opens', bool(shown))
-    for title in ('PLAYER 2 BOT = ORACLE |', 'PLAYER 3 BOT = OFF', 'PLAYER 4 BOT = OFF', 'REACTION TIME = ITS OWN', 'BOTS LEARN = ON', 'SEND MY MATCHES = OFF', 'LOOK FOR BOT UPDATES = ON'):
+    for title in ('PLAYER 2 BOT = ORACLE |', 'PLAYER 3 BOT = OFF', 'PLAYER 4 BOT = OFF', 'REACTION TIME = ITS OWN', 'BOTS OWN LOOKS = ON', 'BOTS LEARN = ON', 'SEND MY MATCHES = OFF', 'LOOK FOR BOT UPDATES = ON'):
         require(f'it shows {title}', title in shown[0])
     require('no failure from player 1', not lines(text, '[e2e] FAIL'))
     offered = [m for m in re.findall(r'PLAYER 3 BOT = ([^|]*) \|', '\n'.join(shown))]
@@ -437,7 +502,7 @@ def slow_device(args, work):
     require('the match reached a winner', bool(lines(text, '[e2e] match over: ')))
 
 
-SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, oracle_plays, player_file, refused_file, removed_file, options, slow_device, server_yes, server_no, trained_bot)}
+SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, oracle_plays, player_file, refused_file, removed_file, own_look, wrong_look, look_off, options, slow_device, server_yes, server_no, trained_bot)}
 
 
 def main():
@@ -449,7 +514,8 @@ def main():
     p.add_argument('--only', choices=sorted(SCENARIOS))
     p.add_argument('--trained', type=Path, help='trained-bot: the data folder where training/improve.py published (copied, never written)')
     p.add_argument('--trained-key', type=Path, help='trained-bot: a file with the public key of its publications')
-    p.add_argument('--shots', type=Path, help='slow-device: a folder for pictures of the options')
+    p.add_argument('--shots', type=Path, help='slow-device, own-look: a folder for pictures of the screen')
+    p.add_argument('--look', type=Path, help='own-look: an ORACLE .tfbot with its pictures, instead of those the test draws')
     p.add_argument('--keep', action='store_true', help='keep the work folders (logs) after the run')
     args = p.parse_args()
     game = args.game.resolve()

@@ -75,7 +75,10 @@ static class RouteChecks
         check(Way(routes, live, archer, item).frames < BotRoutes.Far, "ways: a block that opens when one comes near is no shut gate");
         // On its way down through the corridor, after the archer is past; where it will stop is not known.
         live = new BotWorld(solid, new bool[768]); live.AddMover(DangerChecks.Path(new Vector2(70, 150), new Vector2(0f, 1.9f)), 0f, 0f, 10f, 20f);
-        check(Way(routes, live, archer, item).frames < BotRoutes.Far, "ways: a block still moving is no shut gate");
+        // Asked of the tables too: one script alone may touch the chest, whatever they say. The same block, stopped there, shuts them.
+        var stopped = new BotWorld(solid, new bool[768]); stopped.AddMover(DangerChecks.Path(new Vector2(70, 150 + 1.9f * (BotBoxes.Horizon - 1)), Vector2.Zero), 0f, 0f, 10f, 20f);
+        int Table(BotWorld w) => routes.To(item, true, w)[routes.At(archer.Pos)];
+        check(Way(routes, live, archer, item).frames < BotRoutes.Far && Table(live) < BotRoutes.Far && Table(stopped) == BotRoutes.Far, "ways: a block still moving is no shut gate");
         Mirrored(check);
         // On a lift at the foot of the open part: the chest above is touched on the way up.
         live = new BotWorld(solid, new bool[768]); live.AddMover(DangerChecks.Path(new Vector2(230, 230), new Vector2(0f, -4f)), 0f, 0f, 30f, 10f);

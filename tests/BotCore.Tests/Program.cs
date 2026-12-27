@@ -56,7 +56,7 @@ static partial class Program
         // "groups": their names; "only NAME...": those alone (mutate.py: a mutant needs the group of its own check).
         var groups = new (string Name, Action Run)[]
         {
-            ("Blocks", Blocks), ("Motions", Motions), ("Dangers", Dangers), ("Floors", Floors), ("Rafts", Rafts), ("Choices", Choices), ("Things", Things), ("BlastPoint", BlastPoint), ("Unknown", Unknown),
+            ("Blocks", Blocks), ("Motions", Motions), ("Dangers", Dangers), ("Floors", Floors), ("Rafts", Rafts), ("Choices", Choices), ("Things", Things), ("BlastPoint", BlastPoint), ("Unknown", Unknown), ("Balls", Balls), ("GuardRules", GuardRules), ("Triggers", Triggers),
             ("DangerChecks", () => DangerChecks.Run(Check)), ("RouteChecks", () => RouteChecks.Run(Check)), ("EchoChecks", () => EchoChecks.Run(Check)),
             ("Flights", () => CheapChecks.Flights(Check)), ("Fours", () => CheapChecks.Fours(Check)), ("Scores", () => CheapChecks.Scores(Check)), ("Boxes", () => CheapChecks.Boxes(Check)),
             ("Sight", () => CheapChecks.Sight(Check)), ("Allocations", () => CheapChecks.Allocations(Check)), ("CostChecks", () => CostChecks.Run(Check)), ("Learnt", Learnt), ("Dragging", () => TriggerDuel.Dragging(Check)),
@@ -336,21 +336,23 @@ static partial class Program
         Check(top == new Vector2(100f, 235f) && left == new Vector2(315f, 100f) && inside == new Vector2(100f, 50f), $"a bomb arrow's blast point past the top or left edge, as the game cuts it ({top}; {left}; inside {inside})");
     }
 
+    static void Balls()
+    {
+        foreach (int ping in new[] { 0, 6 })
+        {
+            Guard.Result blind = Guard.Play(400, 1, false, false, ping), sees = Guard.Play(400, 1, true, false, ping);
+            Check(blind.Deaths >= 20 && sees.Deaths * 4 <= blind.Deaths && sees.WorstSteps <= NeuralGuard.MaxSteps + BotBoxes.Horizon, $"SYNAPSE among moving balls, buttons {ping} frames late: dies {sees.Deaths} times in 400, {blind.Deaths} without the guard ({sees.Guarded} decisions changed, {sees.Frames} frames, slowest {sees.WorstMs:0.0} ms)");
+        }
+    }
+
     static void Unknown()
     {
         Check(BotStrategy.ContestIn(["botsync", "chestrace:duel.a"], "duel.a") && !BotStrategy.ContestIn(["botsync", "chestrace:duel.a"], "duel.b") && BotStrategy.ContestIn(["chestrace"], "duel.b") && !BotStrategy.ContestIn([""], "duel.a"), "a trial can be one bot's alone");
         var wrong = AnyMap.Run(60, 1);
         foreach (var l in wrong) Console.WriteLine("     " + l);
         Check(wrong.Count == 0, $"any map: a plan for every shipped search bot on drawn levels of {AnyMap.Shapes.Length} shapes ({wrong.Count} failures)");
-        foreach (int ping in new[] { 0, 6 })
-        {
-            Guard.Result blind = Guard.Play(400, 1, false, false, ping), sees = Guard.Play(400, 1, true, false, ping);
-            Check(blind.Deaths >= 20 && sees.Deaths * 4 <= blind.Deaths && sees.WorstSteps <= NeuralGuard.MaxSteps + BotBoxes.Horizon, $"SYNAPSE among moving balls, buttons {ping} frames late: dies {sees.Deaths} times in 400, {blind.Deaths} without the guard ({sees.Guarded} decisions changed, {sees.Frames} frames, slowest {sees.WorstMs:0.0} ms)");
-        }
         Guard.Result none = Guard.Play(5, 1, false, true), far = Guard.Play(5, 1, true, true);
         Check(none.Buttons == far.Buttons && far.Guarded == 0, "SYNAPSE plays the same buttons when no danger is near");
-        GuardRules();
-        Triggers();
         foreach (var (who, bad) in new[] { ("the policy network", AnyMap.Neural(60, 1)), ("ECHO", AnyMap.Echo(60, 1)), ("NOVA", AnyMap.Nova(20, 1)) })
         {
             foreach (var l in bad) Console.WriteLine("     " + l);

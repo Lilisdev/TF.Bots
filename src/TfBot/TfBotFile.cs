@@ -100,6 +100,10 @@ public sealed class TfBotFile
     public TfBotRules? Rules { get; init; }
     public TfBotLearning? Learning { get; init; }
     public TfBotLineage? Lineage { get; init; }
+    /// <summary><c>character</c>: the bot's own look, or null (none, or a wrong one: <see cref="CharacterWhy"/>).</summary>
+    public TfBotCharacter? Character { get; init; }
+    /// <summary>What is wrong in <c>character</c>, for the log; null when nothing is.</summary>
+    public string? CharacterWhy { get; init; }
     /// <summary><c>files</c>: entry name to "sha256:..." (checked against the bytes).</summary>
     public IReadOnlyDictionary<string, string> Files { get; init; } = new Dictionary<string, string>();
     /// <summary>The bytes of every entry listed in <c>files</c>.</summary>

@@ -1,0 +1,142 @@
+using System;
+using System.Buffers.Binary;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Text.Json.Nodes;
+using TfBot;
+
+namespace TfBot.Tests;
+
+/// <summary><c>character</c> (docs/tfbot.md): read when right, and never a reason to refuse the bot. The pictures are made here, none comes from the game.</summary>
+static class CharacterChecks
+{
+    static byte Colour(int x, int y, int c) => (byte)(x * 37 + y * 91 + c * 53 + x * y);
+
+    /// <summary>A real PNG, its rows written the way <paramref name="how"/> says (0 to 4), its data in two chunks.</summary>
+    static byte[] Real(int width, int height, int how = 0, int extra = 0, bool cut = false)
+    {
+        int row = 4 * width; var raw = new MemoryStream();
+        int At(int x, int y) => x < 0 || y < 0 ? 0 : Colour(x / 4, y, x % 4);
+        for (int y = 0; y < height; y++)
+        {
+            raw.WriteByte((byte)how);
+            for (int x = 0; x < row; x++)
+            {
+                int left = At(x - 4, y), up = At(x, y - 1), corner = x < 4 ? 0 : At(x - 4, y - 1), p = left + up - corner;
+                int paeth = new[] { left, up, corner }.OrderBy(v => Math.Abs(p - v)).First();
+                raw.WriteByte((byte)(At(x, y) - how switch { 0 => 0, 1 => left, 2 => up, 3 => (left + up) / 2, 4 => paeth, _ => 0 }));
+            }
+        }
+        raw.Write(new byte[extra]);
+        var packed = new MemoryStream(); using (var z = new ZLibStream(packed, CompressionLevel.Optimal, true)) z.Write(raw.ToArray());
+        var data = packed.ToArray(); if (cut) data = data[..(data.Length / 2)];
+        var png = new MemoryStream(); png.Write(Png((uint)width, (uint)height, 33));
+        void Chunk(string name, byte[] b) { var n = new byte[4]; BinaryPrimitives.WriteInt32BigEndian(n, b.Length); png.Write(n); png.Write(System.Text.Encoding.ASCII.GetBytes(name)); png.Write(b); png.Write(new byte[4]); }
+        Chunk("IDAT", data[..(data.Length / 2)]); Chunk("tEXt", new byte[3]); Chunk("IDAT", data[(data.Length / 2)..]); Chunk("IEND", []);
+        return png.ToArray();
+    }
+
+    /// <summary>The start of a PNG: enough for its size to be read.</summary>
+    static byte[] Png(uint width, uint height, int length = 64)
+    {
+        var b = new byte[length];
+        new byte[] { 0x89, (byte)'P', (byte)'N', (byte)'G', 13, 10, 26, 10, 0, 0, 0, 13, (byte)'I', (byte)'H', (byte)'D', (byte)'R' }.CopyTo(b, 0);
+        BinaryPrimitives.WriteUInt32BigEndian(b.AsSpan(16), width); BinaryPrimitives.WriteUInt32BigEndian(b.AsSpan(20), height); b[24] = 8; b[25] = 6;
+        return b;
+    }
+
+    static byte[] Pack(JsonNode? character, params (string Name, byte[] Data)[] pictures)
+    {
+        var m = Program.SearchManifest(); m["character"] = character;
+        var files = Program.SearchFiles(); foreach (var (name, data) in pictures) files[name] = data;
+        return TfBotWriter.Pack(m, files);
+    }
+
+    static readonly (string Name, byte[] Data)[] Twelve = TfBotCharacter.Parts.Select(p => (p.Key + ".png", p.Key == "hat" ? Real(7, 5) : Real(p.Value.Width, p.Value.Height))).ToArray();
+
+    /// <summary>A whole character, one part's entry named otherwise, and its colour.</summary>
+    static JsonObject Whole(string part = "body", JsonNode? entry = null, JsonNode? color = null)
+    {
+        var pictures = new JsonObject(); foreach (string p in TfBotCharacter.Parts.Keys) pictures[p] = p + ".png";
+        if (entry != null) pictures[part] = entry;
+        return new() { ["color"] = color ?? "b9A3f0", ["pictures"] = pictures };
+    }
+
+    static (string, byte[])[] But(string name, byte[] data) => Twelve.Select(p => p.Name == name ? (name, data) : p).ToArray();
+
+    internal static void Run(Action<bool, string> check)
+    {
+        var plain = TfBotReader.Read(TfBotWriter.Pack(Program.SearchManifest(), Program.SearchFiles()));
+        check(plain.Character == null && plain.CharacterWhy == null, "character: a bot without one has none, and nothing to say");
+
+        var more = Whole("cape", "body.png"); more["later"] = 3;
+        var f = TfBotReader.Read(Pack(more, Twelve));
+        check(f.CharacterWhy == null && f.Character is { Color: 0xB9A3F0 } c && c.Pictures.Count == 13 && c.Pictures["body"] == new TfBotCharacter.Picture("body.png", 80, 60)
+            && c.Pictures["hat"] == new TfBotCharacter.Picture("hat.png", 7, 5), "character: its colour, its pictures and their sizes, a part and a field not known here ignored");
+        check(f.Brain.Known && f.Brain.Params.Count == plain.Brain.Params.Count && f.Id == plain.Id, "character: the same bot plays");
+
+        // Wrong in any way: the bot is read, without its look, and the reason is given.
+        void Loses(string what, string reason, JsonNode? character, params (string, byte[])[] pictures)
+        {
+            TfBotFile? g = null; string? refused = null;
+            try { g = TfBotReader.Read(Pack(character, pictures)); } catch (Exception e) { refused = e.GetType().Name + ": " + e.Message; }   // of any kind: this check fails, the others still run
+            check(g is { Character: null, Brain.Known: true } && g.CharacterWhy?.Contains(reason, StringComparison.Ordinal) == true, $"character: {what} costs the look, not the seat ({refused ?? g?.CharacterWhy ?? "nothing said"})");
+        }
+        Loses("null", "an object expected", null, Twelve);
+        Loses("a string", "an object expected", "body.png", Twelve);
+        var bare = Whole(); bare.Remove("pictures"); Loses("no pictures", "required", bare, Twelve);
+        var grey = Whole(); grey.Remove("color"); Loses("no colour", "required", grey, Twelve);
+        foreach (JsonNode bad in new JsonNode[] { "B9A3F", "B9A3F00", "#B9A3F", "B9A3G0", 3 }) Loses($"the colour {bad.ToJsonString()}", "RRGGBB", Whole(color: bad), Twelve);
+        foreach (string part in TfBotCharacter.Parts.Keys) { var less = Whole(); ((JsonObject)less["pictures"]!).Remove(part); Loses($"no {part}", $"{part}: missing", less, Twelve); }
+        foreach (string part in TfBotCharacter.Parts.Keys) Loses($"{part} of another size", "expected", Whole(), But(part + ".png", Png(21, 20)));
+        Loses("a hat too high", "expected", Whole(), But("hat.png", Png(20, 21)));
+        Loses("a part's name in capitals", "a part's name", Whole("Body", "body.png"), Twelve);
+        Loses("a part's name too long", "a part's name", Whole(new string('a', 33), "body.png"), Twelve);
+        Loses("a picture that is not text", ".png entry expected", Whole(entry: 3), Twelve);
+        Loses("a network for a picture", ".png entry expected", Whole(entry: "value.hfnn"), Twelve);
+        Loses("a picture not in the file", "not listed", Whole(entry: "other.png"), Twelve);
+        Loses("bytes that are not a PNG", "not a PNG", Whole(), But("body.png", new byte[64]));
+        Loses("a PNG cut in its header", "not a PNG", Whole(), But("body.png", Png(80, 60)[..32]));
+        // The header is right, what follows is not: the game must never be the one to find out.
+        Loses("a picture without its pixels", "cannot be opened", Whole(), But("body.png", Png(80, 60, 33)));
+        Loses("pixels cut short", "cannot be opened", Whole(), But("body.png", Real(80, 60, cut: true)));
+        Loses("a file cut in its pixels", "is cut", Whole(), But("body.png", Real(80, 60)[..^40]));
+        Loses("a row more than its size", "more than its size", Whole(), But("body.png", Real(80, 60, extra: 1)));
+        Loses("a row written in an unknown way", "cannot be opened", Whole(), But("body.png", Real(80, 60, 5)));
+        foreach (int at in new[] { 24, 25, 28 }) { var odd = Real(80, 60); odd[at] ^= 1; Loses($"another kind of PNG (byte {at})", "8 bits a channel", Whole(), But("body.png", odd)); }
+        for (int how = 0; how <= 4; how++)
+        {
+            var px = TfBotCharacter.Pixels(Real(13, 9, how), "x.png"); bool same = px.Length == 4 * 13 * 9;
+            for (int k = 0; same && k < px.Length; k++) same = px[k] == Colour(k / 4 % 13, k / 52, k % 4);
+            check(same, $"character: rows written way {how} give their pixels back");
+        }
+        // A part not known here is held to the same limits.
+        (string, byte[])[] With(byte[] cape) => [.. Twelve, ("cape.png", cape)];
+        Loses("a picture 0 px wide", "0 x 16", Whole("cape", "cape.png"), With(Png(0, 16)));
+        Loses("a picture 1,025 px wide", "1025 x 16", Whole("cape", "cape.png"), With(Png(1025, 16)));
+        Loses("a picture 4 billion px high", "16 x 4294967295", Whole("cape", "cape.png"), With(Png(16, uint.MaxValue)));
+        Loses("a picture one byte over 1 MiB", "larger than", Whole("cape", "cape.png"), With(Png(16, 16, TfBotCharacter.MaxPictureBytes + 1)));
+        check(TfBotReader.Read(Pack(Whole("cape", "cape.png"), With(Png(1024, 1024, TfBotCharacter.MaxPictureBytes)))).Character != null, "character: a picture at both limits is read");
+        check(TfBotReader.Read(Pack(Whole(), But("hat.png", Real(20, 20)))).Character != null, "character: a hat of 20 x 20 is read");
+
+        // A learning bot keeps its look from one generation to the next.
+        string dir = Path.Combine(Path.GetTempPath(), "tfbot-character-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            // Listed all the same by the mod, with the reason in the log.
+            string bots = Directory.CreateDirectory(Path.Combine(dir, "bots")).FullName, odd = Path.Combine(bots, "odd.tfbot");
+            // The writer reads what it wrote: refused there, this check fails and the ones after it still run.
+            try { File.WriteAllBytes(odd, Pack(Whole())); } catch (Exception) { }
+            var said = new List<string>(); var listed = TF.Bots.BotFiles.Choose(new[] { odd }, null, (text, args) => said.Add(text + " " + string.Join(' ', args)));
+            check(listed.Count == 1 && said.Count == 1 && said[0].Contains("without its own look") && said[0].Contains("not listed"), "character: a wrong one is told in the log, and the bot is listed");
+            var m = Program.SearchManifest(); m["character"] = Whole(); m["learning"] = new JsonObject { ["mode"] = "online" };
+            var files = Program.SearchFiles(); foreach (var (name, data) in Twelve) files[name] = data;
+            var live = TfBotLive.Open(TfBotReader.Read(TfBotWriter.Pack(m, files)), Path.Combine(dir, "live"));
+            var next = live.Save(new Dictionary<string, byte[]>(), 1);
+            check(next.Lineage?.Generation == 1 && next.Character?.Pictures["body"].File == "body.png", "character: a learning bot keeps its look when it is saved");
+        }
+        finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+    }
+}
