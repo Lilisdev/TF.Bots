@@ -15,6 +15,7 @@ C = 'src/TfBot/TfBotCharacter.cs'
 MUTANTS = [
     (R, 'w.I(seat); w.I(players);', 'w.I(players); w.I(seat + 1 - 1);', 'the match record'),
     (R, 'float.IsFinite(v) ? v : 0f', 'v', 'not finite is written as 0'),
+    (R, 'w.I(now.Lead);', 'w.I(0);', "v2: the view's header"),
     (R, 'archers = Most(archers, MaxArchers);', 'archers = Most(archers, MaxArchers - 1);', 'cut at the limits'),
     (R, 'a.Arrows[k] : (byte)None', 'a.Arrows[a.Arrows.Count - 1 - k] : (byte)None', 'the next arrow first'),
     (R, ': (byte)None);', ': (byte)0);', 'the next arrow first'),

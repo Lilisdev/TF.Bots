@@ -24,7 +24,7 @@ Playing online is out of scope.
 
 ## For other mods
 
-`BotRegistry` (add a kind of bot), `BotHost` (the controller of a seat) and the `.tfbot` format are the public surface. What changes in it is in [CHANGELOG.md](CHANGELOG.md).
+`BotRegistry` (add a kind of bot), `BotHost` (the controller of a seat) and the `.tfbot` format are the public surface. What changes in it is in [CHANGELOG.md](CHANGELOG.md). How strong each shipped bot is: [docs/elo.md](docs/elo.md).
 
 ## Credits
 

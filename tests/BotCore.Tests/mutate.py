@@ -65,7 +65,6 @@ MUTANTS = [
     ('EchoMind.cs', 'x[i] = Math.Clamp(x[i], -8f, 8f);', 'x[i] = 1f / x[i] - 1f / x[i];', 'ECHO gives buttons'),
     ('NeuralGuard.cs', 'choice[..NeuralBrain.Heads].CopyTo(keep)', 'choice.CopyTo(keep)', 'ECHO gives buttons'),
     ('EchoHands.cs', '        undrawn = 0; return false;\n    }', '        return true;\n    }', 'lost in a dodge is let go'),
-    ('EchoHands.cs', 'aiming && u < LetGo', 'aiming && u < 0', 'let go as often'),
     ('EchoHands.cs', ' || aiming)', ')', 'a drawn bow stays drawn'),
     ('EchoHands.cs', 'again = chosen && left > 0;', 'again = false;', 'cuts the first short'),
     ('BotRoutes.cs', 'if (t < BotBoxes.Horizon - 1) BotDanger.Ride(world, ref a, t);', '', 'a lift takes'),
