@@ -81,7 +81,7 @@ static class CharacterChecks
         void Loses(string what, string reason, JsonNode? character, params (string, byte[])[] pictures)
         {
             TfBotFile? g = null; string? refused = null;
-            try { g = TfBotReader.Read(Pack(character, pictures)); } catch (TfBotException e) { refused = e.Message; }
+            try { g = TfBotReader.Read(Pack(character, pictures)); } catch (Exception e) { refused = e.GetType().Name + ": " + e.Message; }   // of any kind: this check fails, the others still run
             check(g is { Character: null, Brain.Known: true } && g.CharacterWhy?.Contains(reason, StringComparison.Ordinal) == true, $"character: {what} costs the look, not the seat ({refused ?? g?.CharacterWhy ?? "nothing said"})");
         }
         Loses("null", "an object expected", null, Twelve);
@@ -128,7 +128,7 @@ static class CharacterChecks
             // Listed all the same by the mod, with the reason in the log.
             string bots = Directory.CreateDirectory(Path.Combine(dir, "bots")).FullName, odd = Path.Combine(bots, "odd.tfbot");
             // The writer reads what it wrote: refused there, this check fails and the ones after it still run.
-            try { File.WriteAllBytes(odd, Pack(Whole())); } catch (TfBotException) { }
+            try { File.WriteAllBytes(odd, Pack(Whole())); } catch (Exception) { }
             var said = new List<string>(); var listed = TF.Bots.BotFiles.Choose(new[] { odd }, null, (text, args) => said.Add(text + " " + string.Join(' ', args)));
             check(listed.Count == 1 && said.Count == 1 && said[0].Contains("without its own look") && said[0].Contains("not listed"), "character: a wrong one is told in the log, and the bot is listed");
             var m = Program.SearchManifest(); m["character"] = Whole(); m["learning"] = new JsonObject { ["mode"] = "online" };
