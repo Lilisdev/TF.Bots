@@ -272,12 +272,29 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
         if (BossBlind) return;
         foreach (var e in level[GameTags.LightSource])
         {
+            if (e is DreadTentacle root) { Root(root); continue; }
             if (e is not KingReaper.ReaperBeam b || beamFading?.GetValue(b) is not false || beamWay?.GetValue(b) is not Vector2 way) continue;
             int from = 0;
             // It shows for a second before it burns.
             if (!b.Collidable) { from = Horizon; foreach (var part in b.Components) if (part is Tween { Active: true } clock) from = (int)Math.Max(0f, clock.FramesLeft - 1f); }
             beams.Add(b.Position, way, beamBoth?.GetValue(b) is true, from);
         }
+    }
+
+    /// <summary>Trials only (TFBOTS_PREVIEW=rootblind): Dreadwood's tentacles seen only once they are out, as before.</summary>
+    static readonly bool RootBlind = BossBlind || (Environment.GetEnvironmentVariable("TFBOTS_PREVIEW") ?? "").Contains("rootblind");
+    static readonly System.Reflection.FieldInfo? rootWarns = HarmonyLib.AccessTools.Field(typeof(DreadTentacle), "drawFlash"), rootShows = HarmonyLib.AccessTools.Field(typeof(DreadTentacle), "showLight"),
+        rootFloor = HarmonyLib.AccessTools.Field(typeof(DreadTentacle), "startY"), rootTurn = HarmonyLib.AccessTools.Field(typeof(DreadTentacle), "attackCoroutine"), waits = HarmonyLib.AccessTools.Field(typeof(Coroutine), "waitTimer");
+
+    /// <summary>A tentacle flashes where it will come out, for more than a second, before it kills.</summary>
+    void Root(DreadTentacle e)
+    {
+        bool warns = rootWarns?.GetValue(e) is true;
+        if (RootBlind || !(warns || e.Collidable) || rootFloor?.GetValue(e) is not float floor) return;
+        int left = rootTurn?.GetValue(e) is Coroutine turn && waits?.GetValue(turn) is Counter c ? (int)Math.Ceiling(Math.Max(0f, c.Value)) : 0;
+        // On its way down its turn is over: what it still kills is read as it is seen, by Look.
+        int from = warns ? Math.Max(0, left - 1) : rootShows?.GetValue(e) is true ? left - BotBeams.RootUp : 1;
+        if (from <= (warns ? Horizon : 0)) beams.Rise(e.Position.X, floor, from);
     }
 
     static bool Deadly(Entity e) => !BossBlind && e is KingReaper.ReaperCrystal || e is EnemyAttack or AmaranthShot or BrambleSpore or Brambles or CataclysmBlade or CataclysmBullet

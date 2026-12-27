@@ -10,7 +10,7 @@ namespace TfBot;
 /// <summary>A whole bot in the host: NOVA in C (nova/nova.c) over the made-up matches of tests/TfBot.Tests, whose digests are the leaderboard's Nova's.</summary>
 static class NovaInWasm
 {
-    static readonly byte[] Wasm = Read("nova.wasm");
+    internal static readonly byte[] Wasm = Read("nova.wasm");
     static byte[] Read(string name) { using var s = typeof(NovaInWasm).Assembly.GetManifestResourceStream(name)!; using var m = new MemoryStream(); s.CopyTo(m); return m.ToArray(); }
 
     /// <summary>One match: the digest of its buttons, and the milliseconds of each frame, the view's writing included.</summary>

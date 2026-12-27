@@ -7,6 +7,7 @@ using TfBot;
 using Wasmtime;
 
 // Brains written here as WebAssembly text: one that plays, and those that must not harm the game.
+if (args.Length == 2 && args[0] == "replay") return NovaReplay.Run(args[1]);
 int checks = 0, failures = 0;
 void Check(bool ok, string what) { checks++; if (!ok) failures++; Console.WriteLine((ok ? "ok   " : "FAIL ") + what); }
 

@@ -25,7 +25,7 @@ internal static class BotLootGame
         return BotLoot.Takes(kind, room, me.HasShield, me.HasWings, me.HasSpeedBoots, me.Invisible);
     }
 
-    static ArrowTypes Arrows(Pickups p) => p switch
+    internal static ArrowTypes Arrows(Pickups p) => p switch
     {
         Pickups.BombArrows => ArrowTypes.Bomb, Pickups.SuperBombArrows => ArrowTypes.SuperBomb, Pickups.LaserArrows => ArrowTypes.Laser, Pickups.BrambleArrows => ArrowTypes.Bramble,
         Pickups.DrillArrows => ArrowTypes.Drill, Pickups.BoltArrows => ArrowTypes.Bolt, Pickups.FeatherArrows => ArrowTypes.Feather, Pickups.TriggerArrows => ArrowTypes.Trigger,
