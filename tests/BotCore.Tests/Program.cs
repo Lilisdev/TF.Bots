@@ -305,8 +305,9 @@ static partial class Program
         Check(clumsy.Dodging && clumsy.Arrows == Standing(100).Arrows - 1, "variants: a clumsy archer's dodge drops an arrow");
         float Weighs(int arrows, bool heavy) { var s = Standing(100) with { Arrows = arrows, Heavy = heavy }; for (int t = 0; t < 30; t++) BotSim.Step(w, ref s, new SimInput { MoveX = 1 }, out _); return s.Speed.X; }
         Check(Is(Weighs(4, true), 1f) && Is(Weighs(4, false), 1.5f) && Is(Weighs(0, true), 1.5f), "variants: arrows weigh");
-        float Rises(byte air, bool walls) { var s = new SimArcher { Pos = new Vector2(100, 150), Speed = new Vector2(1.5f, 0f), Facing = 1, AirJump = air, Walls = walls }; for (int t = 0; t < 12; t++) BotSim.Step(w, ref s, new SimInput { JumpPressed = t is 0 or 6, Jump = true, MoveX = -1 }, out _); return s.Pos.Y; }
-        Check(Rises(2, false) < 135f && Is(Rises(2, true), Rises(2, false)) && Rises(1, false) > 150f && Rises(0, true) > 150f, $"variants: one more jump in the air, one only ({Rises(2, false):0}, {Rises(1, false):0} without)");
+        float Rises(byte air, bool walls, bool twice = true) { var s = new SimArcher { Pos = new Vector2(100, 150), Speed = new Vector2(1.5f, 0f), Facing = 1, AirJump = air, Walls = walls }; for (int t = 0; t < 12; t++) BotSim.Step(w, ref s, new SimInput { JumpPressed = t == 0 || twice && t == 6, Jump = true, MoveX = -1 }, out _); return s.Pos.Y; }
+        Check(Rises(2, false) < 135f && Is(Rises(2, true), Rises(2, false)) && Rises(1, false) > 150f && Rises(0, true) > 150f
+            && Is(Rises(2, false), Rises(2, false, false)) && Is(Rises(2, true), Rises(2, true, false)), $"variants: one more jump in the air, one only ({Rises(2, false):0}, {Rises(2, false, false):0} pressed once, {Rises(1, false):0} without)");
         w = Room(); w.AddFloor(BotWorld.Floor.Mud, 0f, 160f, 230f);
         float Runs(float x) { var s = Standing(x); for (int t = 0; t < 30; t++) BotSim.Step(w, ref s, new SimInput { MoveX = 1 }, out _); return s.Pos.X - x; }
         Check(Is(Runs(50) / Runs(200), 0.42f, 0.05f), $"mud: slower ({Runs(50):0.0} px, {Runs(200):0.0} on a floor)");
