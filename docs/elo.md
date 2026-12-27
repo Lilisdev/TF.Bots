@@ -21,6 +21,7 @@ In brackets, the 95 % interval.
 - **Every bot is stronger than NOVA**, at each of the three reaction times.
 - **The order of the first five is not known**: their intervals overlap widely. They win 87 to 98 % of the rounds against NOVA, too many for it to tell them apart.
   SYNAPSE and SLEDGE are below all five at 0 ms.
+- SYNAPSE's guard against the level's dangers changed after these duels (`d72a0fe`): its three figures are those of the former one, not measured again yet.
 - **What a reaction time costs one bot is not proven either**: the intervals of a row overlap, and ORACLE scores better at 100 ms than at 50, which is chance.
 - Only duels against NOVA: a bot that beats NOVA by more may still lose to another. SWIRL and WARDEN, for instance, were even against each other (50.5 % of 100 pairs).
 - Not a measure against people, nor of Headhunters, teams, three or four archers.

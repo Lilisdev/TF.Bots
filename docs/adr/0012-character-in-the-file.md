@@ -18,7 +18,8 @@ A bot takes whichever archer is free. It should be possible to give it a look of
 
 ## Open
 - Not seen yet: co-op, teams, the same bot twice, a phone, the return to a free archer. An archer is made when the mod loads: a bot added later has not been tried.
-- `files` is part of the identity hash: a new look is a new identity, so a learning bot would start again. To be settled before the first file is published.
+- `files` is part of the identity hash: a new look is a new identity, so a learning bot would start again. No bot shipped on 27/12/2026 learns, so dressing them
+  loses nothing. Still to be settled before a bot that learns is shipped or given a new look.
 
 ## Consequences
 - An update can bring a look as well as a brain, checked by the same signature and hashes.
