@@ -73,22 +73,22 @@ internal static class BotThingsCheck
     }
 }
 
+// No Prepare() in a patch class: in a browser the patches are made before the game starts, where a choice made at start is refused.
 [HarmonyPatch(typeof(Level), nameof(Level.Update))]
 internal static class BotFlightCheckPatch
 {
-    static bool Prepare() => BotThingsCheck.On;
-    static void Postfix(Level __instance) { try { BotThingsCheck.Arrows(__instance); } catch (Exception e) { Console.WriteLine("[TF.Bots] bot check: flight " + e.Message); } }
+    static void Postfix(Level __instance) { if (!BotThingsCheck.On) return; try { BotThingsCheck.Arrows(__instance); } catch (Exception e) { Console.WriteLine("[TF.Bots] bot check: flight " + e.Message); } }
 }
 
 [HarmonyPatch(typeof(Player), nameof(Player.Update))]
 internal static class BotArcherCheckPatch
 {
     static readonly System.Reflection.FieldInfo? played = AccessTools.Field(typeof(Player), "input");
-    static bool Prepare() => BotThingsCheck.On;
 
     static void Prefix(Player __instance, out (SimArcher A, int State, bool Ok) __state)
     {
         __state = default;
+        if (!BotThingsCheck.On) return;
         try
         {
             if (__instance.Dead || !BotThingsCheck.Steady(__instance.Level) || __instance.State is not (Player.PlayerStates.Normal or Player.PlayerStates.Ducking or Player.PlayerStates.Dodging or Player.PlayerStates.LedgeGrab)) return;
