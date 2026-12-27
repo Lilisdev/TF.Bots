@@ -2,6 +2,8 @@
 
 ## 0.3.0
 
+- Against 0.2.0 in the real game (27/12/2026): ORACLE of each version against the same NOVA, 100 pairs of rounds each, 96.0 % and 93.2 % (2.8 points more, 95 % interval -1.9 to 7.3). Not weaker, by the limit of 10 points written before; not proven stronger.
+- Tried on a desktop only. A start in a browser was broken for a while during this version; its known cause is gone, but no start there has been checked since. Not measured on a phone.
 - TF.Bots is for local matches only. It no longer looks for any other mod: `optionalDependencies` is gone, so is the reading of recorded matches. A mod that carries the seats itself says so through `BotHost.Configure`, whose signature is unchanged; its `online` argument is no longer read.
 - Without such a mod, TF.Bots no longer steps aside by itself when a network mod is installed: leave "Player 2 bot" on OFF there.
 - `.tfbot`: the brain kinds are written `tfbots.search`, `tfbots.neural` and `tfbots.echo`. The former names `hyperfold.*` are read for ever, as the same brains. **A TF.Bots before 0.3.0 does not know the new names**: write the former ones in a file meant for both. `TfBotReader.SearchKind` and the other constants hold the new names, and `Brain.Kind` always gives them.
