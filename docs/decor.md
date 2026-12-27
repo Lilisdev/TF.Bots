@@ -96,11 +96,14 @@ Reaction time: blocks and dangers are read as they are now, as blocks always wer
 
 ## Match variants
 
-What the versus bots know of the variants that change the rules. Written from the game's code; only bodies and ghosts were tried in the game. The co-op bot reads its
+What the versus bots know of the variants that change the rules. Written from the game's code; what was tried in the game is said below. The co-op bot reads its
 archer the same way: Dark World's variants (super dodging, double jumping, slippery floors, encumbrance, curses) reach it too.
 
 Tried on 27/12/2026, ORACLE against itself, 4 matches of 25 rounds each way, rule set before (`things.py bodies`, `ghosts`). Rounds whose winner is killed by its victim: by the body that
 blows up, **0 of 100 foreseen, 14 of 100 not** (chance under 0.0001); by the ghost, **12 of 100 foreseen, 33 of 100 not** (chance 0.0003). It says nothing of the other bots, nor of matches won.
+
+Tried the same day (`things.py variants`), ORACLE against itself, 10 rounds with each on: No Dodging, Cursed Dodges, Cursed Bows, Super Dodging, Slippery Floors, No Slipping, Encumbrance, Double Jumping,
+Super Seeking Arrows, Clumsy Archers, Infinite Lasers, Infinite Drills. All 120 rounds were played, no bot failed, none died of a curse. It shows that it plays with them, not that it plays better by knowing them.
 
 | Variant | Bots |
 |---|---|
