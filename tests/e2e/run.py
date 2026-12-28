@@ -375,6 +375,17 @@ def same_bot(args, work):
     require(f'four archers, all different ({archers})', len(archers) == 4 and len(set(archers)) == 4 and '-' not in archers)
 
 
+def quest_look(args, work):
+    """In Quest a bot seat is DOPPLE, whatever bot the options name: it wears that look from the seats to the level."""
+    settings(work, {'Kind': ORACLE})
+    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 280, {'E2E_QUEST': '1', **({'E2E_SHOTS': str(args.shots)} if args.shots else {})}, end='[e2e] the archers were seen')
+    in_menu(text)
+    require('no failure from player 1', not lines(text, '[e2e] FAIL'))
+    require('Quest was chosen', bool(lines(text, '[e2e] selection of Quest')))
+    worn = [l.split(' archer: ', 1)[1] for l in lines(text, '[e2e] seat 2 archer: ')]
+    require(f'seat 2 wears the look of DOPPLE ({worn})', worn == ['DOPPLE BOT'])
+
+
 def wrong_look(args, work):
     """A picture whose header is right and whose pixels are not."""
     text, worn = dressed(args, work, {'body': drawn((80, 60), 1)[:60] + bytes(20)})
@@ -569,7 +580,7 @@ def slow_device(args, work):
     require('the match reached a winner', bool(lines(text, '[e2e] match over: ')))
 
 
-SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, own_look, shipped_looks, same_bot, wrong_look, look_off, options, removed_bot, slow_device, server_yes, server_no, trained_bot)}
+SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, own_look, shipped_looks, same_bot, quest_look, wrong_look, look_off, options, removed_bot, slow_device, server_yes, server_no, trained_bot)}
 
 
 def main():

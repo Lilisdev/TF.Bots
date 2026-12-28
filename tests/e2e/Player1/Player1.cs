@@ -210,6 +210,9 @@ internal static class Script
     static bool wasSeated, leaving;
     static string Seat2 { get { var a = ArcherData.Get(TFGame.Characters[1], TFGame.AltSelect[1]); return a.Name0 + " " + a.Name1; } }
 
+    /// <summary>E2E_QUEST=1: the archer selection of Quest instead of VERSUS.</summary>
+    static readonly bool Quest = Environment.GetEnvironmentVariable("E2E_QUEST") == "1";
+
     /// <summary>Main menu updates to wait before VERSUS: what comes from a server takes a moment.</summary>
     static readonly int Patience = int.TryParse(Environment.GetEnvironmentVariable("E2E_WAIT"), out int n) ? n : 0;
     static int patient; static string lastPage = "";
@@ -233,6 +236,7 @@ internal static class Script
             case MainMenu.MenuState.PressStart: Press(Pad.Button.Confirm, 60); break;
             case MainMenu.MenuState.Main:
                 if (!menu.CanAct) break;
+                if (Quest) { MainMenu.RollcallMode = MainMenu.RollcallModes.Quest; menu.State = MainMenu.MenuState.Rollcall; Once("selection of Quest"); break; }
                 // VERSUS is selected first, but back from the options MODS is.
                 var items = menu.Layers.Values.SelectMany(l => l.Entities).OfType<MenuItem>().ToList();
                 if (items.Find(i => i.Selected) is { } other && other is not FightButton && items.Find(i => i is FightButton) is { } fight) { other.Selected = false; fight.Selected = true; break; }
@@ -254,8 +258,18 @@ internal static class Script
 
     static void Fail(string why) { Say("FAIL " + why); matchDone = true; exiting = true; doneAt = Tick; }
 
+    static bool questStarted;
     internal static void Map(MapScene map)
     {
+        if (Quest)
+        {
+            // The archers are those of the selection; the tower is the first one, without walking the map to it.
+            if (questStarted || sceneTicks <= 90) return;
+            questStarted = true; Say("starts the first Quest");
+            MainMenu.CurrentMatchSettings = new MatchSettings(GameData.QuestLevels[0].GetLevelSystem(), Modes.Quest, MatchSettings.MatchLengths.Standard);
+            new Session(MainMenu.CurrentMatchSettings).StartGame();
+            return;
+        }
         if (sceneTicks > 90 && !map.MatchStarting) Press(Pad.Button.Confirm, 60);
     }
 
