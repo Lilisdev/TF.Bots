@@ -391,9 +391,9 @@ class Server:
         self.env = {'PATH': '/usr/bin:/bin', 'HOME': str(work), 'DOTNET_ROOT': args.dotnet}
         if version is None:
             shutil.copytree(args.trained, self.data)
-            releases = sorted((self.data / 'bots' / ORACLE).glob('*.tfbot'), key=lambda f: int(f.stem))
+            releases = sorted((self.data / 'bots' / args.trained_bot).glob('*.tfbot'), key=lambda f: int(f.stem))
             if not releases:
-                raise RuntimeError(f'nothing was published for {ORACLE} in {args.trained}')
+                raise RuntimeError(f'nothing was published for {args.trained_bot} in {args.trained}')
             self.bot, key = releases[-1], args.trained_key.read_text().strip()
         else:
             self.data.mkdir()
@@ -460,7 +460,8 @@ def trained_bot(args, work):
 
 
 def accepted(args, work, version):
-    settings(work, {'Kind': ORACLE})
+    kind = ORACLE if version else args.trained_bot
+    settings(work, {'Kind': kind})
     with Server(args, work, version) as server:
         had = server.matches()
         text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900,
@@ -469,7 +470,7 @@ def accepted(args, work, version):
         got = server.matches()
     require('the player was asked, once', len(lines(text, '[e2e] answered YES')) == 1)
     require('the newer bot was offered and accepted', len(lines(text, '[e2e] answered INSTALL')) == 1)
-    installed = work / 'game/Bots/.updates' / ORACLE / 'current.tfbot'
+    installed = work / 'game/Bots/.updates' / kind / 'current.tfbot'
     require('the file installed is the one published', installed.is_file() and installed.read_bytes() == server.bot.read_bytes())
     require('the match reached a winner', bool(lines(text, '[e2e] match over: ')))
     new = [m for m in got if m not in had]
@@ -556,6 +557,7 @@ def main():
     p.add_argument('--xvfb', required=True)
     p.add_argument('--only', choices=sorted(SCENARIOS))
     p.add_argument('--trained', type=Path, help='trained-bot: the data folder where training/improve.py published (copied, never written)')
+    p.add_argument('--trained-bot', default=ORACLE, help='trained-bot: the id of the bot published there (default: %(default)s)')
     p.add_argument('--trained-key', type=Path, help='trained-bot: a file with the public key of its publications')
     p.add_argument('--shots', type=Path, help='slow-device, own-look: a folder for pictures of the screen')
     p.add_argument('--look', type=Path, help='own-look: a .tfbot with its pictures, instead of those the test draws')
