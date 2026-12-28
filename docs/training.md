@@ -66,7 +66,19 @@ the third training.
 
 Rules fixed before the first match: one candidate, trained from edca5a, 120 updates ahead, then 860 pairs against edca5a. 590 matches to learn from, 137 to judge. The error on
 those went from 0.12744 to 0.12730 at best, 0.1 % less where 0.5 % is asked for: **no candidate, so no duel, and nothing was published**. Why is not known; that network had
-already learned from matches of the same kind. **No bot trained on matches received by the server has yet been proven better.**
+already learned from matches of the same kind. At that point no bot trained on matches received by the server had been proven better.
+
+## The fifth training (28/12/2026): matches received by the server, proven better
+
+The same 727 matches received by the server, and no other, for WARDEN: it still had the network ORACLE left behind (version 2025b8). Rules fixed before: this one bot, one
+candidate, 120 updates ahead, its scale set so that its values spread as before (5,000 to 4,538), then 860 pairs. 590 matches to learn from, 137 to judge: the error on those
+went from 0.14809 to 0.12776.
+
+In the real game, against the shipped WARDEN, seed 191: 608 rounds won, 492 lost, 620 drawn, **53.4 % (95 % interval 51.5 to 55.2)**, one round cut by the clock.
+**Proven better, by a little: the first bot trained only on matches the game had sent to the server.** WARDEN ships with it (version e618fe), its look and weights unchanged.
+
+What this does not say: the matches were played by bots on our own machine, not by people, and that server is not open. ORACLE had already gained by leaving that same network,
+with other matches. It is the fifth training and the fourth candidate to play a duel. Not compared against the other bots or people.
 
 ## Learning at home, from one player's matches
 
