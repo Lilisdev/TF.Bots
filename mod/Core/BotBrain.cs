@@ -88,7 +88,8 @@ internal sealed partial class BotBrain
         BotMacro.Kind.Shoot or BotMacro.Kind.ShootOn => 2, BotMacro.Kind.Hyper => 2, BotMacro.Kind.Dodge => 1,
         BotMacro.Kind.JumpHeld or BotMacro.Kind.Hop or BotMacro.Kind.Drop => 1,
         // The aerial macros: the jump (or the first dodge), the slide, its cancel and the jump.
-        BotMacro.Kind.JumpDodge or BotMacro.Kind.DodgeChain or BotMacro.Kind.WallJump or BotMacro.Kind.LedgeDrop => 1, BotMacro.Kind.HyperLong => BotMacro.HyperCancel + 2, _ => 0,
+        BotMacro.Kind.JumpDodge or BotMacro.Kind.DodgeChain or BotMacro.Kind.WallJump or BotMacro.Kind.LedgeDrop => 1, BotMacro.Kind.HyperLong => BotMacro.HyperCancel + 2,
+        BotMacro.Kind.Skate => BotMacro.HyperCancel + 1, BotMacro.Kind.WallHyper => BotMacro.WallKickAt + 1, _ => 0,
     };
 
     /// <summary>Runs the search from the state set on it (Bot.Arena: <see cref="Search"/>'s

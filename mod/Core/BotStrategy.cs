@@ -76,6 +76,25 @@ internal sealed class BotMapInfo
         }
     }
 
+    int[]? tour;
+    /// <summary>Stops all around the level, clockwise on the screen: in each eighth of a turn round its middle, the standing cell
+    /// farthest from it. Fewer where an eighth has no floor. Made on first use.</summary>
+    internal int[] Tour => tour ??= Around();
+    int[] Around()
+    {
+        var best = new int[8]; var far = new float[8]; Array.Fill(best, -1);
+        for (int i = 0; i < N; i++)
+        {
+            // In half-widths and half-heights: a level is wider than it is high.
+            float dx = (Cells[i].X + 0.5f - W / 2f) / (W / 2f), dy = (Cells[i].Y + 0.5f - H / 2f) / (H / 2f);
+            int eighth = (int)Math.Floor((Math.Atan2(dy, dx) + Math.PI) / (Math.PI / 4)) & 7;
+            float d = dx * dx + dy * dy;
+            // Nobody else comes back from a hole: only stops that others can be reached from.
+            if (d > far[eighth] && time[i * N + Centre] < Far) { far[eighth] = d; best[eighth] = i; }
+        }
+        return Array.FindAll(best, i => i >= 0);
+    }
+
     static int FallFrames(int cells) => cells == 0 ? 0 : 4 + cells * 4;
 
     static int Frames(Point from, BotPaths.Step s)
@@ -111,8 +130,8 @@ internal sealed class BotMapInfo
 /// Off while <see cref="BotParams.StratPull"/> is 0.</summary>
 internal sealed class BotStrategy
 {
-    internal enum Plan : byte { None, Chest, Arrow, Centre, Top, Survive, Attack }
-    const int Plans = 7, Every = 10, Past = 20;
+    internal enum Plan : byte { None, Chest, Arrow, Centre, Top, Survive, Attack, Tour }
+    const int Plans = 8, Every = 10, Past = 20;
 
     internal BotMapInfo? Map { get; private set; }
     internal Plan Now { get; private set; }
@@ -130,7 +149,7 @@ internal sealed class BotStrategy
 
     internal void Think(BotPaths paths, in SimArcher me, in SimArcher foe, bool hasFoe, Vector2[] items, bool[] chest, int itemCount, BotParams p)
     {
-        if (!ReferenceEquals(mapOf, paths)) { mapOf = paths; Map = paths.Info; Reset(); }
+        if (!ReferenceEquals(mapOf, paths)) { mapOf = paths; Map = paths.Info; stop = -1; Reset(); }
         var map = Map!;
         if (hasFoe)
         {
@@ -162,6 +181,7 @@ internal sealed class BotStrategy
         Offer(Plan.Arrow, p.StratArrow * need * Race(map, myArrowTime, foe, hasFoe, myArrow), myArrow);
         Offer(Plan.Chest, p.StratChest * (0.4f + 0.6f * need) * Race(map, myChestTime, foe, hasFoe, myChest), myChest);
         Offer(Plan.Centre, p.StratCentre, map.Centre);
+        if (p.StratTour > 0f) Offer(Plan.Tour, p.StratTour, NextStop(map, me.Pos));
         if (hasFoe && foeAt >= 0)
         {
             float edge = Math.Clamp((me.Arrows - foeArrows) / 3f, -1f, 1f);
@@ -176,6 +196,30 @@ internal sealed class BotStrategy
         }
         Now = best; Goal = bestGoal; Pull = Math.Min(1f, bestValue);
         Chosen[(int)best]++;
+    }
+
+    // The tour: BotMapInfo.Tour's stops in turn. A stop is passed when near, out of reach, or not reached in Patience thoughts.
+    const int Close = 25, Patience = 18;
+    int stop = -1, tried;
+    internal int Stop => stop;
+    int NextStop(BotMapInfo map, Vector2 me)
+    {
+        var tour = map.Tour;
+        if (tour.Length < 2) return -1;
+        if (stop < 0)
+        {
+            int near = BotMapInfo.Far;
+            for (int i = 0; i < tour.Length; i++) if (map.Time(me, tour[i]) is int t && t < near) { near = t; stop = i; }
+            if (stop < 0) return -1;
+            tried = 0;
+        }
+        for (int k = 0; k < tour.Length; k++)
+        {
+            int t = map.Time(me, tour[stop]);
+            if (t >= Close && t < BotMapInfo.Far && tried < Patience) { tried++; return tour[stop]; }
+            stop = (stop + 1) % tour.Length; tried = 0;
+        }
+        return -1;
     }
 
     void Reset() { foeCount = 0; wait = 0; Now = Plan.None; Goal = -1; Pull = 0f; FoeIntent = Plan.None; FoeSure = 0f; }

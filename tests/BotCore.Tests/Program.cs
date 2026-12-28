@@ -58,7 +58,7 @@ static partial class Program
         var groups = new (string Name, Action Run)[]
         {
             ("Blocks", Blocks), ("Motions", Motions), ("Dangers", Dangers), ("Floors", Floors), ("Rafts", Rafts), ("Choices", Choices), ("Things", Things), ("BlastPoint", BlastPoint), ("Unknown", Unknown), ("Balls", Balls), ("GuardRules", GuardRules), ("Triggers", Triggers),
-            ("DangerChecks", () => DangerChecks.Run(Check)), ("RouteChecks", () => RouteChecks.Run(Check)), ("EchoChecks", () => EchoChecks.Run(Check)),
+            ("DangerChecks", () => DangerChecks.Run(Check)), ("RouteChecks", () => RouteChecks.Run(Check)), ("TourChecks", () => TourChecks.Run(Check)), ("EchoChecks", () => EchoChecks.Run(Check)),
             ("Flights", () => CheapChecks.Flights(Check)), ("Fours", () => CheapChecks.Fours(Check)), ("Scores", () => CheapChecks.Scores(Check)), ("Boxes", () => CheapChecks.Boxes(Check)),
             ("Sight", () => CheapChecks.Sight(Check)), ("Allocations", () => CheapChecks.Allocations(Check)), ("CostChecks", () => CostChecks.Run(Check)), ("Learnt", Learnt), ("NavChecks", () => AnyMap.NavChecks(Check)), ("Dragging", () => TriggerDuel.Dragging(Check)),
         };

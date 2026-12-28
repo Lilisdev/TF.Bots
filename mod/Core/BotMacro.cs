@@ -14,7 +14,7 @@ internal readonly struct BotMacro
     /// <summary>JumpDodge, DodgeChain and HyperLong are the composite aerial macros (docs/bot.md,
     /// "Aerial macros (11/12)"): only in <see cref="WithAerial"/>'s candidate sets, never in <see cref="All"/>. ShootOn: shoot from a
     /// hyperdash and keep going (K: 0 left, 2 right; the aim held in the air keeps the speed), added by BotParams.Across.</summary>
-    public enum Kind : byte { Idle, Walk, JumpHeld, Hop, Drop, Dodge, Hyper, Shoot, JumpDodge, DodgeChain, HyperLong, WallJump, LedgeDrop, ShootOn }
+    public enum Kind : byte { Idle, Walk, JumpHeld, Hop, Drop, Dodge, Hyper, Shoot, JumpDodge, DodgeChain, HyperLong, WallJump, LedgeDrop, ShootOn, Skate, WallHyper }
 
     public readonly Kind What;
     public readonly sbyte Dx, Dy;
@@ -34,6 +34,9 @@ internal readonly struct BotMacro
     /// <summary>WallJump: the frame JUMP is pressed again (Jimmy's walljump figures: a jump to the
     /// wall, then the wall jump).</summary>
     public const int WallJumpAt = 9;
+    /// <summary>WallHyper: dodge into a wall up to about 17 px away, and at this frame JUMP and DODGE together: the dodge starts again
+    /// up and away from the wall, and is cancelled at once, its speed kept.</summary>
+    public const int WallKickAt = 4;
 
     /// <summary>Frames the script itself lasts (the plan is re-made by then at the latest).</summary>
     public int Length => What switch
@@ -41,7 +44,8 @@ internal readonly struct BotMacro
         Kind.Idle => 6, Kind.Walk => 8, Kind.JumpHeld => 12, Kind.Hop => 8, Kind.Drop => 6,
         Kind.Dodge => 8, Kind.Hyper => 10, Kind.Shoot => 3,
         Kind.JumpDodge => K + 8, Kind.DodgeChain => ChainRedodge + ChainCancel + 1, Kind.HyperLong => HyperCancel + 13,
-        Kind.WallJump => WallJumpAt + 12, Kind.LedgeDrop => 4, Kind.ShootOn => 8, _ => 6,
+        Kind.WallJump => WallJumpAt + 12, Kind.LedgeDrop => 4, Kind.ShootOn => 8,
+        Kind.Skate => HyperCancel + 8, Kind.WallHyper => WallKickAt + 10, _ => 6,
     };
 
     Vector2 Dir => Dx == 0 && Dy == 0 ? Vector2.Zero : Vector2.Normalize(new Vector2(Dx, Dy));
@@ -109,6 +113,19 @@ internal readonly struct BotMacro
                 // jump off it within the ledge's grace).
                 if (t < 2) i.MoveY = 1;
                 break;
+            case Kind.Skate:
+                // The slide of HyperLong, cancelled and never jumped out of: it speeds along the floor.
+                i.MoveX = Dx;
+                if (t == 0) { i.Aim = Dir; i.MoveY = 1; i.DodgeCheck = true; }
+                else if (t == HyperCancel) i.DodgeCheck = true;
+                break;
+            case Kind.WallHyper:
+                // Dx: toward the wall, then away from it.
+                i.MoveX = t < WallKickAt ? Dx : -Dx;
+                if (t == 0) { i.Aim = Dir; i.DodgeCheck = true; }
+                else if (t == WallKickAt) { i.Jump = i.DodgeCheck = true; }
+                else if (t > WallKickAt) i.Jump = t < WallKickAt + 10;
+                break;
             case Kind.ShootOn:
                 i.MoveX = K - 1;
                 if (t <= 1) { i.Aim = Dir; i.Shoot = t == 0; }
@@ -171,6 +188,20 @@ internal readonly struct BotMacro
         acrobatWalls = WithAerial(Aerial.JumpDodge | Aerial.DodgeChain | Aerial.HyperLong, walls: true);
     /// <summary>The candidates of BotParams.Acrobat.</summary>
     public static BotMacro[] Acrobat(bool walls) => walls ? acrobatWalls : acrobat;
+
+    static readonly BotMacro[] skater = BuildSkater(false), skaterWalls = BuildSkater(true);
+    /// <summary>The candidates of BotParams.Skate: the fast moves before the dodges and the shots, so that a budget cut-off never drops
+    /// them; jump dodges at frame 6 only, to stay under BotSearch.MaxCand.</summary>
+    public static BotMacro[] Skater(bool walls) => walls ? skaterWalls : skater;
+    static BotMacro[] BuildSkater(bool walls)
+    {
+        var list = new System.Collections.Generic.List<BotMacro>(WithAerial(Aerial.JumpDodge | Aerial.DodgeChain | Aerial.HyperLong, walls));
+        list.RemoveAll(m => m.What == Kind.HyperLong || m.What == Kind.JumpDodge && m.K != 6);
+        int at = list.FindIndex(m => m.What == Kind.Dodge);
+        list.InsertRange(at, new BotMacro[] { new(Kind.HyperLong, -1, 1), new(Kind.HyperLong, 1, 1), new(Kind.Skate, -1, 1), new(Kind.Skate, 1, 1) });
+        if (walls) list.InsertRange(at + 4, new BotMacro[] { new(Kind.WallHyper, -1), new(Kind.WallHyper, 1) });
+        return list.ToArray();
+    }
 
     /// <summary><see cref="All"/> with the chosen aerial macros after it (last in the order: a
     /// budget cut-off drops them first, ties go to the older moves): JumpDodge up, up-diagonals

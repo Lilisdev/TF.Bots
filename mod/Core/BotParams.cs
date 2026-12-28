@@ -115,6 +115,10 @@ internal sealed class BotParams
     [BotParamRange(0f, 1f)] public float StratTop = 0.2f;
     [BotParamRange(0f, 1f)] public float StratSurvive = 0.6f;
     [BotParamRange(0f, 1f)] public float StratAttack = 0.4f;
+    /// <summary>For going round the level, one stop after the other, always the same way (user, 28/12: LOOPING).</summary>
+    [BotParamRange(0f, 1f)] public float StratTour = 0f;
+    /// <summary>At 1 the search also tries Acrobat's moves (fewer jump dodges), the cancelled slide along the floor and the wall hyperdash.</summary>
+    [BotParamRange(0f, 1f)] public float Skate = 0f;
     /// <summary>Rules of a constrained bot (user, 22/12), all off by default. NoShoot at 1: it never shoots,
     /// neither from the search nor as a reflex, and comes close whatever its quiver.</summary>
     [BotParamRange(0f, 1f)] public float NoShoot = 0f;

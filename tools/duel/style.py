@@ -14,7 +14,8 @@ import sys
 from pathlib import Path
 
 FIGURES = [('near the middle of the screen, % of the time', 'middle'), ('distance from the middle column, px', 'column'), ('chests opened a minute', 'chests'),
-           ('arrows picked up a minute', 'arrows'), ('distance from the other archer, px', 'gap')]
+           ('arrows picked up a minute', 'arrows'), ('distance from the other archer, px', 'gap'),
+           ('way travelled, px a second', 'way'), ('turns round the middle, one way less the other, a minute', 'laps')]
 
 
 def read(path):
@@ -69,7 +70,7 @@ def far(a, b):
 
 
 def figures(shots, seat):
-    alive = middle = column = gap = pairs = chests = arrows = 0
+    alive = middle = column = gap = pairs = chests = arrows = way = turned = 0
     before = None
     for archers, items in shots:
         me, other = archers[seat], archers[1 - seat]
@@ -83,15 +84,21 @@ def figures(shots, seat):
                 gap += far(me[1:3], other[1:3])
                 pairs += 1
             if before:
-                was, had, lay = before
+                was, had, lay, at = before
+                way += far(me[1:3], at)
+                # Not across an edge of the screen: the other side is not half a turn.
+                if abs(me[1] - at[0]) < 100 and abs(me[2] - at[1]) < 100:
+                    step = math.atan2(me[2] - 120, me[1] - 160) - math.atan2(at[1] - 120, at[0] - 160)
+                    turned += (step + math.pi) % (2 * math.pi) - math.pi
                 # A chest no longer closed, an arrow no longer lying: this archer's when it was the nearer one, and near.
                 for gone in [c for c in had if c not in closed]:
                     chests += far(me[1:3], gone) <= 24 and (not other[0] or far(me[1:3], gone) <= far(other[1:3], gone))
                 near = sum(far(me[1:3], a) <= 24 for a in lay if a not in lying)
                 arrows += min(near, max(0, me[3] - was))
-        before = (me[3], closed, lying) if me[0] else None
+        before = (me[3], closed, lying, me[1:3]) if me[0] else None
     minutes = max(alive, 1) * 4 / 3600
-    return {'middle': 100 * middle / max(alive, 1), 'column': column / max(alive, 1), 'chests': chests / minutes, 'arrows': arrows / minutes, 'gap': gap / max(pairs, 1)}
+    return {'middle': 100 * middle / max(alive, 1), 'column': column / max(alive, 1), 'chests': chests / minutes, 'arrows': arrows / minutes, 'gap': gap / max(pairs, 1),
+            'way': way / (60 * minutes), 'laps': abs(turned) / (2 * math.pi) / minutes}
 
 
 def rounds_of(duel, folder):

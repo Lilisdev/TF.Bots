@@ -46,9 +46,18 @@ def main():
                 rounds.append([str(pair), str(side), who, '410', 'level', '0'])
         n, out = style.compare(({'rounds': rounds}, folder))
         got = {name: (a, b, low, high) for name, a, b, _, low, high in out}
-        middle, column, chests, arrows, gap = [got[name] for name, _ in style.FIGURES]
+        middle, column, chests, arrows, gap, way, laps = [got[name] for name, _ in style.FIGURES]
         checks += [('three pairs', n == 3), ('A is in the middle, B is not', middle[:2] == (100, 0) and middle[2] > 0), ('columns', column[:2] == (0, 140)),
                    ('the chest is A\'s', chests[0] > 0 and chests[1] == 0), ('the arrow is B\'s', arrows[0] == 0 and arrows[1] > 0), ('the same gap for both', gap[0] == gap[1] and gap[2] == gap[3] == 0)]
+        checks.append(('nobody moves, nobody turns', way[:2] == (0, 0) and laps[:2] == (0, 0)))
+        # A square round the middle, twice; then the same way back.
+        ring = [(60, 40), (260, 40), (260, 200), (60, 200)]
+        corners = [ring[k % 4] for k in range(9)]
+        twice = [(ax + (bx - ax) * i / 10, ay + (by - ay) * i / 10) for (ax, ay), (bx, by) in zip(corners, corners[1:]) for i in range(10)]
+        there, back = (style.figures([([(True, x, y, 3), (True, 160, 120, 3)], []) for x, y in points], 0) for points in (twice, twice + twice[::-1]))
+        minutes = len(twice) * 4 / 3600
+        checks.append(('two turns are two turns', abs(there['laps'] * minutes - 2) < 0.05 and there['way'] > 0))
+        checks.append(('there and back is no turn', back['laps'] * minutes < 0.05))
         checks.append(('borders wrap', abs(style.far((5, 10), (315, 230)) - math_hypot(10, 20)) < 1e-6))
         checks.append(('a wrong winner is refused', refused({'rounds': [[*rounds[0][:2], 'a', *rounds[0][3:]], *rounds[1:]]}, folder)))
         def lasting(frames, many=1):
