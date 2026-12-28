@@ -2,6 +2,10 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## 0.3.3
+
+- In the archer selection a bot locks its archer at once, instead of a third of a second later.
+
 ## 0.3.2
 
 - NOVA is taken out: its file, its code and its brain kind (`ebe1kenobi.nova`). A seat set to it is empty (OFF) until another bot is chosen. A `.tfbot` of that kind is listed as not known, never seated.

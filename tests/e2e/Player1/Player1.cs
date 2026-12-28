@@ -174,7 +174,7 @@ internal static class Script
         }
         catch (Exception e) { Say("no picture: " + e.Message); }
     }
-    static int seen, joined, inLevel, scoresSeen; static bool scoresShot;
+    static int seen, joined, inLevel, scoresSeen, rolled; static bool scoresShot;
     static int wish = 1, presses, idle, waited; internal static IModInterop? Interop;
 
     static bool Options(MainMenu menu)
@@ -238,6 +238,7 @@ internal static class Script
                 if (items.Find(i => i.Selected) is { } other && other is not FightButton && items.Find(i => i is FightButton) is { } fight) { other.Selected = false; fight.Selected = true; break; }
                 Press(Pad.Button.Confirm, 90); break;
             case MainMenu.MenuState.Rollcall:
+                if (++rolled == 5) Say("after 5 updates of the selection, joined: " + string.Join("", TFGame.Players.Select(p => p ? "1" : "0")));
                 if (leaving) { Press(Pad.Button.Back, 60); break; }
                 if (!TFGame.Players[0]) { Press(Pad.Button.Confirm, 60); break; }
                 Once("seats joined: " + string.Join("", TFGame.Players.Select(p => p ? "1" : "0")));

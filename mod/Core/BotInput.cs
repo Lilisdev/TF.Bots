@@ -23,7 +23,7 @@ public sealed class BotInput : PlayerInput
     Vector2 aim;
     // A planned shot: aim held with SHOOT down this update, released on the next.
     Vector2? release;
-    int menuTick, debugClock;
+    int debugClock;
     float scanClock;
 
     public BotInput() : this(null) { }
@@ -61,18 +61,24 @@ public sealed class BotInput : PlayerInput
         int i = Index;
         if (i < 0 || TFGame.Players[i] || TakenByOther(i)) return false;
         if (BotHost.Held()) return false;
-        return Pulse(20, 0);
+        return join.Now(20);
     }
 
-    // A press held for one whole frame every `every` frames: the same answer to every read in the
-    // frame (CONFIRM may be read before the game does; counting reads made the game miss it, 08/12).
-    float pulseFrame = -1f;
-    bool Pulse(int every, int at)
+    // A press at once (user, 28/12: bots lock right away), held for one whole frame, then again every `every` frames while it is still
+    // wanted: the same answer to every read in the frame (CONFIRM may be read before the game does; counting reads made the game miss it, 08/12).
+    struct Pulse
     {
-        float frame = Engine.Instance?.Scene?.FrameCounter ?? 0f;
-        if (frame != pulseFrame) { pulseFrame = frame; menuTick++; }
-        return menuTick % every == at;
+        float last; int tick; bool asked;
+        public bool Now(int every)
+        {
+            float frame = Engine.Instance?.Scene?.FrameCounter ?? 0f;
+            // Not asked for a while, or another screen: a new wish, pressed at once.
+            if (!asked || frame < last || frame > last + 4f) { asked = true; tick = 0; last = frame; }
+            else if (frame != last) { last = frame; tick++; }
+            return tick % every == 0;
+        }
     }
+    Pulse join, step;
 
     public override bool MenuConfirm => JoinPulse();
 
@@ -82,7 +88,7 @@ public sealed class BotInput : PlayerInput
         if (TFGame.Instance?.Scene is not MainMenu menu || menu.State != MainMenu.MenuState.Rollcall) return false;
         int i = Index;
         if (i < 0 || TFGame.Players[i] || !TakenByOther(i)) return false;
-        return Pulse(10, 5);
+        return step.Now(10);
     }
 
     static bool TakenByOther(int i)
