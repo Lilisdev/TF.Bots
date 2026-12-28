@@ -2,6 +2,11 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## 0.3.7
+
+- A bot wears the middle grey; the same bot in a second seat the dark one, in a third seat the light one. Before: light, dark, middle.
+- `.tfbot`: the third shade of a look is called `_light` instead of `_grey` ([docs/tfbot.md](docs/tfbot.md)).
+
 ## 0.3.6
 
 - The bot of Quest and Dark World is called DOPPLE and has its own look, all grey, in the three shades (its drawing is WARDEN's without its colour until it has one of its own).

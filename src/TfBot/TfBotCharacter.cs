@@ -28,7 +28,7 @@ public sealed class TfBotCharacter
 
     /// <summary>The other shades a look may bring, for the same bot seated twice (the first of these) or three times (the second): a part's name and one of these (<c>body_dark</c>),
     /// of the part's own size. All optional: a part without its shade is the plain one.</summary>
-    public static readonly IReadOnlyList<string> Shades = new[] { "_dark", "_grey" };
+    public static readonly IReadOnlyList<string> Shades = new[] { "_dark", "_light" };
 
     /// <summary>The part of <see cref="Parts"/> or <see cref="Optional"/> a picture is drawn for, whatever its shade, or null.</summary>
     static string? PartOf(string name) => Of(name, out _) ? name : Shades.Where(s => name.EndsWith(s, StringComparison.Ordinal)).Select(s => name[..^s.Length]).FirstOrDefault(p => Of(p, out _));

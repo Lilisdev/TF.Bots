@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Puts a character in a .tfbot (docs/tfbot.md, "character"). The result is a new file: the bot plays the same, its identity changes.
 
-Usage: character.py BOT.tfbot PICTURES RRGGBB OUT.tfbot [NAME [NAME_DARK [NAME_GREY]]]
+Usage: character.py BOT.tfbot PICTURES RRGGBB OUT.tfbot [NAME [NAME_DARK [NAME_LIGHT]]]
 The last three, RRGGBB: the colour of the bot's name with each shade.
 PICTURES holds body.png, head.png, head_nohat.png, head_crown.png, bow.png, hat.png, card.png, card_free.png, win.png, lose.png,
-gem_menu.png and gem.png, and if you like corpse.png and other shades of some of them (body_dark.png, body_grey.png...), for the same bot in several seats: your own drawings, nothing taken from TowerFall. The game's log says what is wrong with a picture.
+gem_menu.png and gem.png, and if you like corpse.png and other shades of some of them (body_dark.png, body_light.png...), for the same bot in several seats: your own drawings, nothing taken from TowerFall. The game's log says what is wrong with a picture.
 """
 import hashlib
 import json
@@ -17,7 +17,7 @@ PARTS = {'body': (80, 60), 'head': (50, 10), 'head_nohat': (50, 10), 'head_crown
 
 
 OPTIONAL = {'corpse': (72, 20)}
-SHADES = ('_dark', '_grey')
+SHADES = ('_dark', '_light')
 
 
 def pack(bot, pictures, colour, out, names=()):

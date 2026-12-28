@@ -83,9 +83,9 @@ The look the bot brings with it. Without it, or when the reader finds anything w
 ```
 
 - `color`: `RRGGBB`, for the bot's arrows, shield, frame and light, and for its texts without the next field.
-- `name_colors`, optional: up to three `RRGGBB`, the colour of the bot's name (under its portrait, P2 to P4 above it and beside the scores) with the plain look, then with `_dark`, then with `_grey`. TF.Bots before 0.3.2 ignores it.
+- `name_colors`, optional: up to three `RRGGBB`, the colour of the bot's name (under its portrait, P2 to P4 above it and beside the scores) with the plain look, then with `_dark`, then with `_light`. TF.Bots before 0.3.2 ignores it.
 - `pictures`: every part below (`corpse` may be left out: the green archer's body then; TF.Bots before 0.3.6 ignores it), and its entry in this file. Another part's name is `[a-z0-9_-]`, 1 to 32 characters. Each entry ends with `.png` and is listed in `files`, as any other entry.
-- Other shades, optional: a part's name followed by `_dark` or `_grey` (`body_dark`), of the part's own size. The same bot in two or three seats wears the plain look, then the dark one, then the grey one; a part without its shade is the plain one. Several parts may name the same entry. TF.Bots before 0.3.2 ignores them: the second seat takes a free archer.
+- Other shades, optional: a part's name followed by `_dark` or `_light` (`body_dark`), of the part's own size. The same bot in two or three seats wears the plain look, then the dark one, then the light one; a part without its shade is the plain one. Several parts may name the same entry. TF.Bots before 0.3.2 ignores them: the second seat takes a free archer. From 0.3.2 to 0.3.6 the third shade was called `_grey`: that name is no longer read, and the third seat takes a free archer.
 - A picture is a PNG of 8 bits a channel, with opacity, not interlaced, of 1,024 x 1,024 pixels and 1 MiB at most. Its size is read from its header before it is opened.
 - Your own pictures only: nothing taken from TowerFall's files.
 - It changes nothing in how the bot plays.
