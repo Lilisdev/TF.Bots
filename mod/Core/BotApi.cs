@@ -108,7 +108,7 @@ public static class BotRegistry
     {
         if (TF.Bots.Core.BotRouteWalk.On) kinds.Add(new BotKind(TF.Bots.Core.BotRouteWalk.Id, "ROUTES", () => new TF.Bots.Core.BotRouteWalk()));   // tests only
         foreach (var (id, name, p) in Styles)
-            kinds.Add(new BotKind(id, name, () => throw new InvalidOperationException("built in"), TF.Bots.Core.BotVersion.BuildCommit) { Search = TF.Bots.Core.BotSearchSetup.Style(p) });
+            kinds.Add(new BotKind(id, name, () => throw new InvalidOperationException("built in"), TF.Bots.Core.BotVersion.BuildCommit) { Search = TF.Bots.Core.BotSearchSetup.Style(p), Modes = TF.Bots.Core.BotStyles.VersusOnly(id) ? BotModes.Versus : BotModes.Both });
     }
 
     /// <summary>A kind by id (null when none is registered under it).</summary>
