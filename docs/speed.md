@@ -108,7 +108,7 @@ appears or goes, or the running move ends. It changes what the bot does. A bot's
 it also thinks less often.
 
 `tests/e2e/versus_time.py`, ORACLE against ORACLE, 40 s of play a match, plans on the game's own thread (`botsync`), in turn, desktop .NET on a
-shared server, 25/12/2026. **Not proven**: 3 or 4 matches a setting, fewer than the 5 asked for.
+shared server, 25/12/2026. **Not proven**: 3 or 4 matches a setting, fewer than the 5 asked for (played again below).
 
 | A plan every | matches | median of an update | 99 % | mean | updates over 16.7 ms |
 |---|---|---|---|---|---|
@@ -119,8 +119,19 @@ shared server, 25/12/2026. **Not proven**: 3 or 4 matches a setting, fewer than 
 - Median and 99 %: the median of the matches' own. The whole update of the game, two bots.
 - The two slow updates hold no .NET compiling.
 - Per second of play (60 means): 36, 32 and 31 ms.
-- The strength lost (duels) is not measured yet. Until it is, no setting is proposed for slow devices; `replan2` is the first candidate.
 - Not a phone: nothing here says the game holds 55 images a second on one.
+
+**Played again on 27 and 28/12/2026**, on `6ce7ff8` (ORACLE's former network on both sides), with the rules fixed before: 5 matches a setting in turn for the time, 240
+pairs of rounds a setting for the strength, against ORACLE planning at every frame.
+
+| A plan every | mean time of an update, against every frame (97.5 % interval) | score in duels (95 % interval) |
+|---|---|---|
+| 2 frames | x 0.68 (0.54 to 0.86) | 52.1 % (48.2 to 56.0) |
+| 4 frames | x 0.57 (0.39 to 0.83) | 50.9 % (47.2 to 54.7) |
+
+- Both are proven faster on average on this computer, and both pass the rule for strength: the whole interval above 45 %. Neither is proven stronger, nor exactly as strong.
+- The slowest updates did not visibly change: the 99 % (1.7 to 2.8 ms against 1.9 to 2.1) and the updates over 16.7 ms (0 or 1 a match) were not judged, too few matches.
+- By the rule, `replan2` is the one to propose for slow devices. **It stays off**: the gain on a phone is not measured, and only ORACLE was tried.
 
 ## Warm-up of the search bots
 
