@@ -94,7 +94,7 @@ of 20 s each, in turn, load 3 to 8:
 | SLEDGE | 0.22 ms | 3.2 ms | 14.7 ms |
 | SYNAPSE | 0.20 ms | 3.1 ms | 15.3 ms |
 | SHIMMER | 0.26 ms | 2.6 ms | 17.7 ms |
-| BERSERK | 0.24 ms | 2.2 ms | 19.0 ms |
+| ZEALOT (then BERSERK) | 0.24 ms | 2.2 ms | 19.0 ms |
 | SWIRL | 0.26 ms | 3.6 ms | 20.0 ms |
 | ORACLE | 0.24 ms | 2.7 ms | 30.0 ms |
 

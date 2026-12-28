@@ -46,7 +46,7 @@ matches all have NOVA in them, which a network may simply learn to recognise as 
 
 ## The third training (27/12/2026): proven better
 
-1,214 matches, 215 of them only to judge: ORACLE against WARDEN, BERSERK, SWIRL, SHIMMER and itself, without NOVA, and the first 487. Three networks were trained,
+1,214 matches, 215 of them only to judge: ORACLE against WARDEN, BERSERK (now ZEALOT), SWIRL, SHIMMER and itself, without NOVA, and the first 487. Three networks were trained,
 which differ only by how far ahead they foresee (60, 120 and 240 updates). Before any of them existed, the rules were changed and fixed: 200 pairs prove a true
 53 % only 27 times in 100, so one candidate alone plays 860 pairs (80 times in 100). It is chosen out of the game, by its order on the judging matches among good bots
 (120 updates: 0.69, the published network 0.57), and its scale is set so that its values spread as the published network's (5,000 to 5,189.4).

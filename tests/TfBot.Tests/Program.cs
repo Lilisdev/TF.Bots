@@ -484,7 +484,7 @@ static class Program
         var policies = read.Where(f => f.Brain.PolicyNet != null).ToArray();
         var incremental = read.Where(f => f.Brain.ValueNet?.Incremental == true).ToArray();
         // User, 22/12: only the best bot of each algorithm and style is published.
-        Check(read.Select(f => f.Name).OrderBy(n => n, StringComparer.Ordinal).SequenceEqual(new[] { "BERSERK", "NOVA", "ORACLE", "SHIMMER", "SLEDGE", "SWIRL", "SYNAPSE", "WARDEN" }), "one bot per algorithm and style");
+        Check(read.Select(f => f.Name).OrderBy(n => n, StringComparer.Ordinal).SequenceEqual(new[] { "NOVA", "ORACLE", "SHIMMER", "SLEDGE", "SWIRL", "SYNAPSE", "WARDEN", "ZEALOT" }), "one bot per algorithm and style");
         Check(policies.Select(f => f.Name).SequenceEqual(new[] { "SYNAPSE" }), "one direct policy");
         Check(incremental.Select(f => f.Name).SequenceEqual(new[] { "SHIMMER" }), "one incremental evaluator");
         Check(read.Where(f => f.Brain.Params.TryGetValue("NoShoot", out var n) && n >= 1f).Select(f => f.Name).OrderBy(n => n, StringComparer.Ordinal).SequenceEqual(new[] { "SLEDGE" }), "one bot never shoots");

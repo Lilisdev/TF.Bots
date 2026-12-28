@@ -19,7 +19,7 @@ Playing online is out of scope.
 | `docs/analyses.md`, `docs/decor.md` | What a bot can ask about an archer; what a level does to an archer and what each bot sees of it. |
 | `src/TfBot/` | The reference reader (.NET base library only): limits, validation, identity hash, live copies, learning, writer. |
 | `mod/` | The FortRise mod (`Mods/Lili.TF.Bots/`). Build: `dotnet build mod -c Release -p:TowerFallRefs=DIR`; the references come from your own game install, none is in this repository. |
-| `mod/bots/` | The bots it ships with: ORACLE, WARDEN (careful), BERSERK (attacks), SLEDGE (never shoots, jumps on heads), SWIRL (long hyperdashes, shoots arrows down), SHIMMER (another evaluation network), SYNAPSE (a policy network) and NOVA, by ebe1kenobi (see Credits). |
+| `mod/bots/` | The bots it ships with: ORACLE, WARDEN (careful), ZEALOT (attacks), SLEDGE (never shoots, jumps on heads), SWIRL (long hyperdashes, shoots arrows down), SHIMMER (another evaluation network), SYNAPSE (a policy network) and NOVA, by ebe1kenobi (see Credits). |
 | `tests/` | `TfBot.Tests` (format, learning), `BotCore.Tests` (the search's world), `BotAhead.Tests` (plans in advance): `dotnet run --project tests/NAME`. `tests/e2e`: the real game. |
 
 ## For other mods
