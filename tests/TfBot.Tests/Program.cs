@@ -493,7 +493,8 @@ static class Program
         Check(read.Single(f => f.Name == "VANGUARD").Brain.Params is var l && l.GetValueOrDefault("Skate") >= 1 && l.GetValueOrDefault("StratTour") > 0 && l.GetValueOrDefault("StratPull") > 0 && l.GetValueOrDefault("Speed") > 0, "VANGUARD's own ways");
         // User, 28/12: NOVA is taken out. A file of its kind is one this reader does not know: listed, never seated.
         var gone = SearchManifest(); gone["brain"] = new JsonObject { ["kind"] = "ebe1kenobi.nova", ["version"] = 1 };
-        Check(TfBotReader.Read(TfBotWriter.Pack(gone, new Dictionary<string, byte[]>())).Brain is { Known: false }, "a file of the former NOVA is read, never seated");
+        Check(TfBotReader.Read(TfBotWriter.Pack(gone, new Dictionary<string, byte[]>())).Brain is { Known: false } old && old.WhyUnknown.Contains("taken out")
+            && new TfBotBrain { Kind = "someone.else" }.WhyUnknown.Contains("newer"), "a file of the former NOVA is read, never seated, and does not ask for a newer TF.Bots");
         Check(files.Length == 8 && read.Count == 8 && read.All(f => f.Brain.Known && !f.Learns) && read.Select(f => f.Id).Distinct().Count() == 8,
             $"mod/bots: {read.Count} shipped bots read ({string.Join(", ", read.Select(f => $"{f.Name} {f.Version} {f.ShortHash}"))})");
     }

@@ -132,7 +132,7 @@ def play(args, first, pairs, number):
         if args.send:
             # As a player who said yes: the game sends each match itself.
             run.settings(work, {'SendMatches': True, 'LookForUpdates': False})
-        order = f'duel.a,duel.b,{first},{pairs},{args.seed},{args.reaction_a},{args.reaction_b}'
+        order = f'duel.a,duel.b,{first},{pairs},{args.seed},{args.reaction_a},{args.reaction_b}' + (f',{args.matches}' if args.matches else '')
         text = run.run_game(args, work / 'game', work / 'launcher', work / 'game.log', args.seconds,
                             {**({'TFBOTS_RECORD': str(args.record.resolve())} if args.record else {}), **({'TFBOTS_SERVER': f'http://127.0.0.1:{PORT}'} if args.send else {}), 'TFBOTS_DUEL': order, 'TFBOTS_PREVIEW': ','.join(filter(None, ['botsync', args.preview]))}, end='[duel] done', display=100 + number, silence=600)
         if args.log:
@@ -150,7 +150,7 @@ def play(args, first, pairs, number):
         raise SystemExit('ERROR: ' + '\n'.join([l for l in text.splitlines() if '[duel]' in l][-3:] or text.splitlines()[-5:]))
     if args.learn and not (args.keep / f'{first}.live').is_dir():
         raise SystemExit('ERROR: A learned nothing in this part')
-    return (re.findall(r'\[duel\] round (\d+) ([01]) (a|b|draw) (\d+) (\S+) (\d+)', text),
+    return (re.findall(rf'\[duel\] {"match" if args.matches else "round"} (\d+) ([01]) (a|b|draw) (\d+) (\S+) (\d+)', text),
             re.findall(r'\[duel\] death (\d+) ([01]) (a|b) (\w+) (a|b|-) (\d+)', text))
 
 
@@ -174,7 +174,7 @@ def order(args):
     """What the rounds depend on. A part kept from another duel, or from another build, is never mixed in."""
     def sha(path):
         return hashlib.sha256(Path(path).read_bytes()).hexdigest()
-    return {'a': sha(args.a), 'b': sha(args.b), 'params': [args.params_a, args.params_b], 'reaction': [args.reaction_a, args.reaction_b], 'preview': args.preview, 'learn': args.learn,
+    return {'a': sha(args.a), 'b': sha(args.b), 'params': [args.params_a, args.params_b], 'reaction': [args.reaction_a, args.reaction_b], 'preview': args.preview, 'learn': args.learn, **({'matches': args.matches} if args.matches else {}),
             'pairs': args.pairs, 'part': args.part, 'seed': args.seed, 'mod': sha(run.RELEASE / 'TF.Bots.dll'), 'tool': sha(DUEL / 'TfBotsDuel.dll')}
 
 
@@ -209,7 +209,8 @@ def main():
     p.add_argument('--pairs', type=int, required=True)
     p.add_argument('--seed', type=int, default=1)
     p.add_argument('--jobs', type=int, default=1, help='games at once, about 1 GB of memory each')
-    p.add_argument('--part', type=int, default=10, help='pairs a game plays before the next one starts')
+    p.add_argument('--matches', type=int, default=0, metavar='GOAL', help="whole matches as Quick Play's instead of rounds: a tower to the first to GOAL rounds, the match to the first to two towers")
+    p.add_argument('--part', type=int, help='pairs a game plays before the next one starts (10; of whole matches: 1)')
     p.add_argument('--lock', help='take this lock file for each part: other tests get their turn')
     p.add_argument('--seconds', type=int, default=7200, help='at most')
     p.add_argument('--game', type=Path, required=True)
@@ -230,6 +231,9 @@ def main():
         p.error('--learn needs --keep and one job: each part goes on from what the one before learned')
     if args.send and args.record:
         p.error('--record keeps the matches here: with it the game sends nothing')
+    if args.matches and (args.record or args.send or args.learn):
+        p.error('--matches only plays: no --record, --send or --learn')
+    args.part = args.part or (1 if args.matches else 10)
     args.began, args.order = time.time(), order(args)
     parts = [(k, min(args.part, args.pairs - k), n) for n, k in enumerate(range(0, args.pairs, args.part))]
     with receiving(args), ThreadPoolExecutor(args.jobs) as pool:
@@ -242,7 +246,7 @@ def main():
     for (who, cause, by), times in Counter((d[2], d[3], d[4]) for d in deaths).most_common():
         print(f'  {who.upper()} died of {cause} by {"the level" if by == "-" else "itself" if by == who else by.upper()}: {times}')
     wins = sum(r[2] == 'a' for r in rounds), sum(r[2] == 'draw' for r in rounds), sum(r[2] == 'b' for r in rounds)
-    print(f'{n} pairs: A {wins[0]} won, {wins[1]} drawn, {wins[2]} lost; score {100 * mean:.1f} %, 95 % interval {100 * low:.1f} to {100 * high:.1f}; {sum(int(r[3]) for r in rounds) / len(rounds) / 60:.1f} s a round')
+    print(f'{n} pairs: A {wins[0]} won, {wins[1]} drawn, {wins[2]} lost; score {100 * mean:.1f} %, 95 % interval {100 * low:.1f} to {100 * high:.1f}; {sum(int(r[3]) for r in rounds) / len(rounds) / 60:.1f} s a {"match" if args.matches else "round"}')
     if args.learn:
         now = args.keep / f'{parts[-1][0]}.live/duel.a/current.tfbot'
         with zipfile.ZipFile(now) as z:

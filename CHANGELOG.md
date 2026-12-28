@@ -2,6 +2,11 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## 0.3.4
+
+- The log says that NOVA was taken out, instead of asking for a newer TF.Bots, when one of its files is found.
+- How a bot is replaced by its new version has a new rule, played by `tools/duel/replace.py`: 100 whole matches as Quick Play's against each shipped bot and its own former version, and better than that former version against every one of them. `training/improve.py` publishes by it.
+
 ## 0.3.3
 
 - In the archer selection a bot locks its archer at once, instead of a third of a second later.

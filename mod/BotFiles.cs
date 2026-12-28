@@ -42,7 +42,7 @@ internal static class BotFiles
             }
             if (!f.Brain.Known)
             {
-                warn("{file}: {id} plays brain {kind} version {version}: needs a newer TF.Bots (not seated)", path, f.Id, f.Brain.Kind, f.Brain.Version);
+                warn("{file}: {id} plays brain {kind} version {version}: {why} (not seated)", path, f.Id, f.Brain.Kind, f.Brain.Version, f.Brain.WhyUnknown);
                 continue;
             }
             if (chosen.TryGetValue(f.Id, out var had))

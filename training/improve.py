@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""From received matches to a published bot: train a candidate, make it play the published one in the real game, publish it only if it wins.
+"""From received matches to a published bot: train a candidate, and publish it only if tools/duel/replace.py says that it replaces the published one.
 
-Usage: improve.py --data DIR --bot ID --key PRIVATE.pem --pairs 200 --game DIR --launcher DLL --dotnet DIR --xvfb DIR [--jobs 1] [--lock FILE] [--least 50] [--work DIR --minutes 10]
+Usage: improve.py --data DIR --bot ID --key PRIVATE.pem --game DIR --launcher DLL --dotnet DIR --xvfb DIR [--jobs 1] [--lock FILE] [--least 50] [--work DIR --minutes 10]
   --data   the server's folder: matches/ is read, bots/ is written
   The published bot is the server's latest release of ID, or the one the mod ships.
 Build first: mod, server, training, tools/duel/Duel. Each duel draws its own levels: the seed comes from the candidate itself.
@@ -33,9 +33,9 @@ def published(data, wanted):
     return next(f for f in sorted((REPO / 'mod/bots').glob('*.tfbot')) if bot_id(f) == wanted)
 
 
-def better(result, pairs):
-    """Every pair asked for was played, and the whole interval is above one half."""
-    return result['pairs'] == pairs == result['asked'] and result['low'] > 0.5
+def better(result, old, new, pairs):
+    """The rule was played to its end, for these two files, and says yes."""
+    return result['replace'] is True and result['pairs'] == pairs and (result['old'], result['new']) == (sha(old), sha(new))
 
 
 def main():
@@ -43,7 +43,7 @@ def main():
     p.add_argument('--data', type=Path, required=True)
     p.add_argument('--bot', required=True)
     p.add_argument('--key', type=Path, required=True)
-    p.add_argument('--pairs', type=int, required=True)
+    p.add_argument('--pairs', type=int, default=50, help='against each bot: a pair is two matches')
     p.add_argument('--jobs', type=int, default=1)
     p.add_argument('--lock', help='as duel.py')
     p.add_argument('--least', type=int, default=50)
@@ -87,16 +87,16 @@ def improve(args, work):
         return 3
     seed = int(sha(candidate)[:6], 16) % 100000
     out.unlink(missing_ok=True)
-    duel = subprocess.run([sys.executable, str(REPO / 'tools/duel/duel.py'), '--a', str(candidate), '--b', str(now), '--pairs', str(args.pairs), '--seed', str(seed),
+    duel = subprocess.run([sys.executable, str(REPO / 'tools/duel/replace.py'), '--new', str(candidate), '--old', str(now), '--bots', str(REPO / 'mod/bots'), '--pairs', str(args.pairs), '--seed', str(seed),
                            '--jobs', str(args.jobs), '--out', str(out), '--game', args.game, '--launcher', args.launcher, '--dotnet', args.dotnet, '--xvfb', args.xvfb,
                            *(['--lock', args.lock] if args.lock else []),
-                           *(['--keep', str(work / 'duel'), '--minutes', str(args.minutes)] if args.minutes else [])])
+                           '--keep', str(work / 'duel'), *(['--minutes', str(args.minutes)] if args.minutes else [])])
     if duel.returncode == 4 and args.minutes:
         return 4
     if not out.is_file():
         return 3
-    if duel.returncode != 0 or not better(json.loads(out.read_text()), args.pairs):
-        print('not proven better: nothing is published')
+    if duel.returncode != 0 or not better(json.loads(out.read_text()), now, candidate, args.pairs):
+        print('it does not replace the published bot: nothing is published')
         verdict.write_text('not published\n')
         return 1
     done = subprocess.run([dotnet, str(REPO / 'server/bin/Release/net10.0/TfBots.Server.dll'), 'publish', '--data', str(args.data), '--bot', str(candidate), '--key', str(args.key)])

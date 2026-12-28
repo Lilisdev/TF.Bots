@@ -27,7 +27,7 @@ Never: a name, an account, a machine id, a path, a time more precise than the da
 1. **Reception** (`POST /v1/matches`): the size is limited before reading, then opening is limited too. Everything is checked (ranges, counts, finite numbers, a result that agrees with its rounds); anything else is refused and not kept. The SHA-256 of the opened content and the match id refuse duplicates. Limits by address and for the whole server; a full disk quota refuses new files.
 2. **Keeping:** 180 days, then deleted. Only totals are kept after that.
 3. **Training:** a candidate starts from the published bot. Matches are split by match, not by moment: one part trains, another only judges. A match cannot be proved honest, so data never publishes a bot by itself.
-4. **Duel:** the candidate plays the published bot in the real game, sides exchanged, on levels and draws fixed beforehand. It is published only if the lower end of the 95 % interval of its score is above 50 %. The number of games is fixed before the duel: no stopping when it looks good.
+4. **Duel:** the candidate plays whole matches in the real game against the published bot and every shipped one, sides exchanged, on levels and draws fixed beforehand. It is published only if it beats the published bot and does better than it against each of the others (since 28/12/2026; before, a single duel whose whole 95 % interval had to be above 50 %). The number of games is fixed before the duel: no stopping when it looks good.
 5. **Publication:** a new `.tfbot` with the same `id`, and a line in the index. Former versions are kept.
 
 ## Updates

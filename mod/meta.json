@@ -1,7 +1,7 @@
 {
   "name": "TF.Bots",
   "displayName": "TF.Bots",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "author": "Lilisdev",
   "description": "TowerFall bots as files: every .tfbot in <TowerFall>/Bots/ (and the bots it ships with) can be picked for a Local Play seat, in the modes its file allows. Includes the bot controllers and engines.",
   "dll": "TF.Bots.dll",

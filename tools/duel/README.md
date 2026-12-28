@@ -22,6 +22,17 @@ frame, nothing drawn. About 7 s a round on our small server (25/12/2026), one pr
 
 Not the same as a match at home: no human, one round at a time (the first round's chests), two players, no variant.
 
+## Replacing a bot
+
+A shipped bot is replaced by its new version only by this rule (28/12/2026), which `replace.py --old OLD.tfbot --new NEW.tfbot --bots mod/bots --keep DIR` plays:
+
+- Whole matches as Quick Play's (`duel.py --matches 5`): Last Man Standing, a tower to the first to 5 rounds, the match to the first to 2 towers, each tower drawn, the tournament's rules.
+- 100 matches (50 pairs, seats exchanged) of the new version against each other bot of the folder, and against the old version. The old version plays the others too, on the same draws.
+- The new one replaces the old one if it scores more than half against it, **and** more than the old one did against every other bot. Equal is not better, except when both won everything.
+
+It stops at the first bot against which this fails: the answer is no already. 100 matches tell a small gain from chance badly: against one bot, an equal version does better about once in two.
+All the bots together make it rare for an equal version, and hard for one that is only a little better.
+
 ## Elo
 
 `elo.py --anchor SLEDGE ORACLE:SLEDGE:d1.json "ORACLE 50 ms:SLEDGE:d2.json" ...` turns finished duels into a table, the anchor held at 1000. It takes duels of the

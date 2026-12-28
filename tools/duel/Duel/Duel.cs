@@ -14,8 +14,9 @@ using TowerFall;
 
 namespace TfBotsDuel;
 
-/// <summary>TFBOTS_DUEL="A ID,B ID,first pair,number of pairs,seed[,reaction ms of A,of B]": rounds of Last Man Standing between two bots, in the real
-/// game. A pair is one level and one draw played twice, the seats exchanged. Every update is a whole 60 Hz frame, whatever time it takes;
+/// <summary>TFBOTS_DUEL="A ID,B ID,first pair,number of pairs,seed[,reaction ms of A,of B[,goal]]": rounds of Last Man Standing between two bots, in the real
+/// game. A pair is one level and one draw played twice, the seats exchanged. With a goal, a pair is two whole matches as Quick Play's: the first to
+/// that many rounds takes the tower, the first to two towers the match, each tower drawn, with the tournament's rules. Every update is a whole 60 Hz frame, whatever time it takes;
 /// nothing is drawn. Lines start with "[duel] ".</summary>
 public sealed class DuelMod : Mod
 {
@@ -28,9 +29,10 @@ public sealed class DuelMod : Mod
 
 internal static class Duel
 {
+    internal static int Goal => goal;
     const int MostFrames = 60 * 180, UpdatesATick = 200;
     static readonly string a = DuelMod.Order![0], b = DuelMod.Order[1];
-    static readonly int first = Int(2), pairs = Int(3), seed = Int(4), reactionA = DuelMod.Order!.Length > 5 ? Int(5) : -1, reactionB = DuelMod.Order!.Length > 6 ? Int(6) : -1;
+    static readonly int first = Int(2), pairs = Int(3), seed = Int(4), reactionA = DuelMod.Order!.Length > 5 ? Int(5) : -1, reactionB = DuelMod.Order!.Length > 6 ? Int(6) : -1, goal = DuelMod.Order!.Length > 7 ? Int(7) : 0;
     static int Int(int i) => int.Parse(DuelMod.Order![i], CultureInfo.InvariantCulture);
     static readonly List<(VersusTowerData Tower, string Level)> levels = new();
     static int round; static bool running, stopped, decided; static float frames; static int updates;
@@ -80,14 +82,78 @@ internal static class Duel
     {
         if (round >= pairs * 2) { Stop(); return; }
         int pair = first + round / 2, draw = unchecked(seed * 1000003 + pair * 7919); bool swapped = round % 2 == 1;
+        if (goal > 0) { Match(draw); return; }
         var rng = new Random(draw); var (tower, level) = levels[rng.Next(levels.Count)]; levelNow = level;
+        Start(tower, draw);
+    }
+
+    static void Start(VersusTowerData tower, int draw)
+    {
+        bool swapped = round % 2 == 1;
         for (int i = 0; i < 4; i++) { TFGame.Players[i] = i < 2; TFGame.Characters[i] = i; }
         TFGame.PlayerInputs[0] = Bot(swapped ? b : a, swapped ? reactionB : reactionA); TFGame.PlayerInputs[1] = Bot(swapped ? a : b, swapped ? reactionA : reactionB);
         var settings = MatchSettings.GetDefaultVersus();
-        settings.Mode = Modes.LastManStanding; settings.MatchLength = MatchSettings.MatchLengths.Instant; settings.LevelSystem = tower.GetLevelSystem(); settings.Variants.DisableAll();
+        settings.Mode = Modes.LastManStanding; settings.MatchLength = goal > 0 ? MatchSettings.MatchLengths.Standard : MatchSettings.MatchLengths.Instant; settings.LevelSystem = tower.GetLevelSystem(); settings.Variants.DisableAll();
+        if (goal > 0) settings.Variants.TournamentRules();
         MainMenu.VersusMatchSettings = MainMenu.CurrentMatchSettings = settings;
-        Calc.Random = new Random(draw); decided = false; frames = 0f; updates = 0; drawn = 0; drawOf = draw;
+        Draw(draw);
         new Session(settings).StartGame();
+    }
+
+    static void Draw(int draw) { Calc.Random = new Random(draw); decided = false; frames = 0f; updates = 0; drawn = 0; drawOf = draw; }
+
+    // A whole match. A tower that never ends goes to who leads after MostRounds rounds, or to nobody.
+    const int TowersToWin = 2, MostRounds = 40;
+    static List<VersusTowerData> towers = new(); static readonly List<string> left = new(); static string last = "";
+    static readonly int[] towersWon = new int[2], roundsWon = new int[2], before = new int[2];   // by seat
+    static int towerAt, towerRounds, matchRounds, matchDraw; static float matchFrames;
+
+    static List<T> Shuffled<T>(IEnumerable<T> all, Random rng) { var l = all.ToList(); for (int i = l.Count - 1; i > 0; i--) { int j = rng.Next(i + 1); (l[i], l[j]) = (l[j], l[i]); } return l; }
+
+    static void Match(int draw)
+    {
+        matchDraw = draw; towers = Shuffled(levels.Select(l => l.Tower).Distinct(), new Random(draw));
+        Array.Clear(towersWon); Array.Clear(roundsWon); towerAt = 0; matchRounds = 0; matchFrames = 0f;
+        Tower();
+    }
+
+    static void Tower()
+    {
+        left.Clear(); last = ""; towerRounds = 0; Array.Clear(before);
+        NextLevel(); Start(towers[towerAt], RoundDraw());
+    }
+
+    static int RoundDraw() => unchecked(matchDraw * 31 + towerAt * 1009 + towerRounds * 9176 + 1);
+
+    /// <summary>As the game does: every level of the tower once in a drawn order, the first one fixed where the tower says so, never one twice in a row.</summary>
+    static void NextLevel()
+    {
+        var tower = towers[towerAt];
+        if (left.Count == 0)
+        {
+            var all = tower.GetLevels(MatchSettings.GetDefaultVersus()); var rng = new Random(unchecked(RoundDraw() * 17 + 3));
+            if (tower.FixedFirst && last == "") { left.Add(all[0]); left.AddRange(Shuffled(all.Skip(1), rng)); }
+            else { left.AddRange(Shuffled(all, rng)); if (left[0] == last) { left.RemoveAt(0); left.Add(last); } }
+        }
+        last = levelNow = left[0]; left.RemoveAt(0);
+    }
+
+    static void RoundOver(Session session, bool late)
+    {
+        bool swapped = round % 2 == 1; int pair = first + round / 2, side = swapped ? 1 : 0;
+        string Side(int seat) => (seat == 0) != swapped ? "a" : "b";
+        int one = session.Scores[0] - before[0], two = session.Scores[1] - before[1];
+        Say(FormattableString.Invariant($"round {pair} {side} {(one == two ? "draw" : Side(one > two ? 0 : 1))} {(int)frames} {System.IO.Path.GetFileNameWithoutExtension(levelNow)} {session.MatchSettings.LevelSystem.ID.X}{(late ? " late" : "")}"));
+        for (int i = 0; i < 2; i++) { roundsWon[i] += Math.Max(0, session.Scores[i] - before[i]); before[i] = session.Scores[i]; }
+        matchFrames += frames; matchRounds++; towerRounds++;
+        int winner = before[0] == before[1] ? -1 : before[0] > before[1] ? 0 : 1;
+        if ((winner < 0 || before[winner] < goal) && towerRounds < MostRounds) { NextLevel(); Draw(RoundDraw()); session.GotoNextRound(); return; }
+        if (winner >= 0) towersWon[winner]++;
+        towerAt++;
+        if (towersWon.Max() < TowersToWin && towerAt < TowersToWin * 2 - 1) { Tower(); return; }
+        int best = towersWon[0] == towersWon[1] ? -1 : towersWon[0] > towersWon[1] ? 0 : 1, a = swapped ? 1 : 0;
+        Say(FormattableString.Invariant($"match {pair} {side} {(best < 0 ? "draw" : Side(best))} {(int)matchFrames} {towersWon[a]}-{towersWon[1 - a]}:{roundsWon[a]}-{roundsWon[1 - a]} {matchRounds}"));
+        round++; Next();
     }
 
     static int drawOf, drawn;
@@ -131,7 +197,9 @@ internal static class Duel
     internal static void Over(Session session, bool late)
     {
         if (!running || decided) return;
-        decided = true; bool swapped = round % 2 == 1; int one = session.Scores[0], two = session.Scores[1];
+        decided = true;
+        if (goal > 0) { RoundOver(session, late); return; }
+        bool swapped = round % 2 == 1; int one = session.Scores[0], two = session.Scores[1];
         string who = late || one == two ? "draw" : one > two != swapped ? "a" : "b";
         Say(FormattableString.Invariant($"round {first + round / 2} {(swapped ? 1 : 0)} {who} {(int)frames} {System.IO.Path.GetFileNameWithoutExtension(levelNow)} {session.MatchSettings.LevelSystem.ID.X}{(late ? " late" : "")}"));
         round++; Next();
@@ -179,3 +247,5 @@ static class ConfirmPatch { static void Postfix(ref bool __result) { if (Duel.Fa
 /// <summary>So does the page about trigger arrows, shown once in a save.</summary>
 [HarmonyPatch(typeof(TriggerArrowScreen), nameof(TriggerArrowScreen.ShouldShow), MethodType.Getter)]
 static class TriggerPagePatch { static bool Prefix(ref bool __result) { __result = false; return false; } }
+[HarmonyPatch(typeof(MatchSettings), nameof(MatchSettings.GoalScore), MethodType.Getter)]
+static class GoalPatch { static void Postfix(ref int __result) { if (Duel.Goal > 0) __result = Duel.Goal; } }

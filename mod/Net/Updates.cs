@@ -57,7 +57,7 @@ internal sealed class Updates(string root, Version mod)
         if (bytes.Length != offer.Size || Hash(bytes) != offer.Sha256) throw new TfMatchException("the file is not the one announced");
         TfBotFile bot; try { bot = TfBotReader.Read(bytes); } catch (TfBotException e) { throw new TfMatchException("the file is refused: " + e.Message); }
         if (bot.Id != offer.Id || shipped.Id != offer.Id) throw new TfMatchException("the file is another bot's");
-        if (!bot.Brain.Known) throw new TfMatchException("the file needs a newer TF.Bots");
+        if (!bot.Brain.Known) throw new TfMatchException("the file cannot play here: " + bot.Brain.WhyUnknown);
         var s = Of(offer.Id);
         if (offer.Release <= s.Seen) throw new TfMatchException("an older release");
         Directory.CreateDirectory(Dir(offer.Id));
