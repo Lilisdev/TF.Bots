@@ -246,7 +246,7 @@ internal static class Script
                 if (leaving) { Press(Pad.Button.Back, 60); break; }
                 if (!TFGame.Players[0]) { Press(Pad.Button.Confirm, 60); break; }
                 Once("seats joined: " + string.Join("", TFGame.Players.Select(p => p ? "1" : "0")));
-                if (TFGame.Players[1] && ++joined == 45) Shot("seats");
+                if (TFGame.Players[1] && ++joined is 1 or 10 or 45) Shot("seats");   // the last one stays: with every seat taken the game leaves at once
                 if (SeatedFirst && TFGame.Players[1] && joined > 60) { Say("seat 2 seated as: " + Seat2); leaving = true; break; }
                 if (TFGame.Players[1]) { if (joined > 60) { Press(Pad.Button.Start, 60); startPressed = true; } }   // a second to be seen
                 else if (sceneTicks > 1800) Fail("seat 2 never joined");
