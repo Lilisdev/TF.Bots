@@ -75,7 +75,8 @@ static class TourChecks
             return -1;
         }
         int wrong = 0; for (int k = 1; k < seen.Count; k++) if (seen[k] != After(seen[k - 1])) wrong++;
-        check(first >= 0 && seen.Count > tour.Length && wrong == 0 && seen.Distinct().Count() >= tour.Length - 2 && seen.Skip(1).Contains(seen[0]),
+        // The first goal is only the stop nearest to the start: it may be at hand from the one before it, so the lap is told by the second.
+        check(first >= 0 && seen.Count > tour.Length && wrong == 0 && seen.Distinct().Count() >= tour.Length - 2 && seen.Skip(2).Contains(seen[1]),
             $"it goes from stop to stop, always the same way, then again ({seen.Count} goals, {seen.Distinct().Count()} of {tour.Length} stops, {wrong} out of order: {string.Join(' ', seen.Select(g => Array.IndexOf(tour, g)))})");
         // One that never gets there gives the stop up.
         s = new BotStrategy(); me = Stand(160); var tried = new System.Collections.Generic.HashSet<int>();
