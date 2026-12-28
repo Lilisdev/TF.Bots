@@ -275,6 +275,7 @@ internal static class Script
             lastP2ArrowCount = count;
         }
         for (int i = 2; i < 4; i++) if (level.GetPlayer(i) is { } p) Once($"seat {i + 1} archer: {p.ArcherData.Name0} {p.ArcherData.Name1}");
+        if (inLevel == 60) Say("archers: " + string.Join('/', TFGame.Characters.Select((c, i) => TFGame.Players[i] ? c.ToString() : "-")));
         if (++inLevel == 1300) Say("the archers were seen");
         int winner = s.GetWinner();
         if (winner >= 0 && level.Ending && !endChosen)

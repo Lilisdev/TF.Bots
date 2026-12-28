@@ -1,5 +1,13 @@
 # Changes
 
+From 0.3.1 on, a number is never used again for another content.
+
+## 0.3.1
+
+- ORACLE, WARDEN, ZEALOT, VANGUARD, SLEDGE, SWIRL, SYNAPSE and SHIMMER have new drawings, each in three shades of grey. The same bot in two or three seats wears another shade in each: before, the second one took a free archer. They play the same, under a new version.
+- `.tfbot`: a look may bring other shades of its pictures, `_dark` and `_light` ([docs/tfbot.md](docs/tfbot.md)). An older TF.Bots reads the file and shows the plain look.
+- For a host mod: `BotLooks.FreeArcherOf(id, taken)` gives a shade nobody wears. `BotLooks.ArcherOf` is unchanged.
+
 ## 0.3.0
 
 - Against 0.2.0 in the real game (27/12/2026): ORACLE of each version against the same NOVA, 100 pairs of rounds each, 96.0 % and 93.2 % (2.8 points more, 95 % interval -1.9 to 7.3). Not weaker, by the limit of 10 points written before; not proven stronger.

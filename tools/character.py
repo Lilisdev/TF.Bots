@@ -3,7 +3,7 @@
 
 Usage: character.py BOT.tfbot PICTURES RRGGBB OUT.tfbot
 PICTURES holds body.png, head.png, head_nohat.png, head_crown.png, bow.png, hat.png, card.png, card_free.png, win.png, lose.png,
-gem_menu.png and gem.png: your own drawings, nothing taken from TowerFall. The game's log says what is wrong with a picture.
+gem_menu.png and gem.png, and if you like other shades of some of them (body_dark.png, body_light.png...), for the same bot in several seats: your own drawings, nothing taken from TowerFall. The game's log says what is wrong with a picture.
 """
 import hashlib
 import json
@@ -15,15 +15,26 @@ PARTS = {'body': (80, 60), 'head': (50, 10), 'head_nohat': (50, 10), 'head_crown
          'card': (60, 120), 'card_free': (60, 120), 'win': (50, 50), 'lose': (50, 50), 'gem_menu': (180, 20), 'gem': (70, 10)}
 
 
+SHADES = ('_dark', '_light')
+
+
 def pack(bot, pictures, colour, out):
-    """pictures: the PNG bytes of each part."""
+    """pictures: the PNG bytes of each part, and of its other shades. A shade that is the same picture as another is not written twice."""
+    files, seen = {}, {}
+    for part, data in sorted(pictures.items(), key=lambda p: p[0] not in PARTS):
+        files[part] = f'{part}.png' if part in PARTS else seen.get(data, f'{part}.png')
+        seen.setdefault(data, files[part])
+    written = {files[part]: data for part, data in pictures.items()}
     with zipfile.ZipFile(bot) as z:
         entries = {n: z.read(n) for n in z.namelist()}
     manifest = json.loads(entries.pop('bot.json'))
-    entries.update({f'{part}.png': data for part, data in pictures.items()})
-    manifest['character'] = {'color': colour, 'pictures': {part: f'{part}.png' for part in pictures}}
-    listed = manifest.get('files', {})
-    listed.update({f'{part}.png': 'sha256:' + hashlib.sha256(data).hexdigest() for part, data in pictures.items()})
+    # The former look goes whole: a shade left from it would not match.
+    old = set(manifest.get('character', {}).get('pictures', {}).values())
+    entries = {n: b for n, b in entries.items() if n not in old}
+    entries.update(written)
+    manifest['character'] = {'color': colour, 'pictures': {part: files[part] for part in pictures}}
+    listed = {n: h for n, h in manifest.get('files', {}).items() if n not in old}
+    listed.update({name: 'sha256:' + hashlib.sha256(data).hexdigest() for name, data in written.items()})
     manifest['files'] = listed
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
         for name, data in [('bot.json', (json.dumps(manifest, indent=2) + '\n').encode()), *sorted(entries.items())]:
@@ -33,4 +44,7 @@ def pack(bot, pictures, colour, out):
 if __name__ == '__main__':
     if len(sys.argv) != 5:
         raise SystemExit(__doc__)
-    pack(sys.argv[1], {part: (Path(sys.argv[2]) / f'{part}.png').read_bytes() for part in PARTS}, sys.argv[3], sys.argv[4])
+    folder = Path(sys.argv[2])
+    given = {part: (folder / f'{part}.png').read_bytes() for part in PARTS}
+    given.update({part + s: (folder / f'{part}{s}.png').read_bytes() for part in PARTS for s in SHADES if (folder / f'{part}{s}.png').is_file()})
+    pack(sys.argv[1], given, sys.argv[3], sys.argv[4])

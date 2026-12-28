@@ -351,6 +351,18 @@ def shipped_looks(args, work):
             require(f'seat {seat} wears the look of {name} ({worn})', worn == [name + ' BOT'])
 
 
+def same_bot(args, work):
+    """The same bot in seats 2, 3 and 4: its look in three shades, one a seat."""
+    settings(work, {'Kind': ORACLE, 'Seat3': ORACLE, 'Seat4': ORACLE})
+    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 280, {'E2E_SHOTS': str(args.shots)} if args.shots else {}, end='[e2e] the archers were seen')
+    in_menu(text)
+    for seat in (2, 3, 4):
+        worn = [l.split(' archer: ', 1)[1] for l in lines(text, f'[e2e] seat {seat} archer: ')]
+        require(f'seat {seat} wears the look of ORACLE ({worn})', worn == ['ORACLE BOT'])
+    archers = lines(text, '[e2e] archers: ')[0].split('archers: ', 1)[1].strip().split('/')
+    require(f'four archers, all different ({archers})', len(archers) == 4 and len(set(archers)) == 4 and '-' not in archers)
+
+
 def wrong_look(args, work):
     """A picture whose header is right and whose pixels are not."""
     text, worn = dressed(args, work, {'body': drawn((80, 60), 1)[:60] + bytes(20)})
@@ -546,7 +558,7 @@ def slow_device(args, work):
     require('the match reached a winner', bool(lines(text, '[e2e] match over: ')))
 
 
-SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, oracle_plays, player_file, refused_file, removed_file, own_look, shipped_looks, wrong_look, look_off, options, removed_bot, slow_device, server_yes, server_no, trained_bot)}
+SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, oracle_plays, player_file, refused_file, removed_file, own_look, shipped_looks, same_bot, wrong_look, look_off, options, removed_bot, slow_device, server_yes, server_no, trained_bot)}
 
 
 def main():

@@ -84,11 +84,12 @@ The look the bot brings with it. Without it, or when the reader finds anything w
 
 - `color`: `RRGGBB`, for the bot's texts and light.
 - `pictures`: every part below, and its entry in this file. Another part's name is `[a-z0-9_-]`, 1 to 32 characters. Each entry ends with `.png` and is listed in `files`, as any other entry.
+- Other shades, optional: a part's name followed by `_dark` or `_light` (`body_dark`), of the part's own size. The same bot in two or three seats wears the plain look, then the dark one, then the light one; a part without its shade is the plain one. Several parts may name the same entry. TF.Bots before 0.3.1 ignores them: the second seat takes a free archer.
 - A picture is a PNG of 8 bits a channel, with opacity, not interlaced, of 1,024 x 1,024 pixels and 1 MiB at most. Its size is read from its header before it is opened.
 - Your own pictures only: nothing taken from TowerFall's files.
 - It changes nothing in how the bot plays.
-- In Versus, unless the option BOTS OWN LOOKS is off, or another seat wears it already. In Quest and Dark World another bot plays: a free archer. A look added or changed while the game runs is worn from the next start.
-- The look is one more archer in the game's list, so a player scrolling through the archers can pick it too (read in FortRise's code, not tried in the game).
+- In Versus, unless the option BOTS OWN LOOKS is off, or other seats wear all its shades already. In Quest and Dark World another bot plays: a free archer. A look added or changed while the game runs is worn from the next start.
+- The look is one more archer in the game's list, so a player scrolling through the archers can pick it too, but not its other shades (read in FortRise's code, not tried in the game).
 - `tools/character.py` puts pictures in a `.tfbot`. Why it is so: [ADR 0012](adr/0012-character-in-the-file.md). A part or a field a reader does not know is ignored.
 
 | Part | Whole picture | Frames | Origin of a frame |
