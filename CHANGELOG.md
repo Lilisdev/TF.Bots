@@ -2,6 +2,10 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## TF.HyperfoldBots 0.1.3
+
+- PEBBLE can be picked in Versus (`lili.pebble`): ORACLE's search with ORACLE's weights and no neural network, its moves judged by the written rules alone. In Quest and Dark World PEBBLE stays the bot that plays there, another brain. Its strength is not measured. TF.Bots stays 0.3.10.
+
 ## 0.3.10 and TF.HyperfoldBots 0.1.2
 
 - New names, same ids and same play: VANGUARD is DRIFT, SLEDGE is RUMBLE, SHIVER is QUIVER, and DOPPLE, the bot of Quest and Dark World, is PEBBLE. Install both mods: the names of TF.Bots' built-in styles go with those of the files.
