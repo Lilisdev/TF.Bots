@@ -174,7 +174,7 @@ internal static class Script
         }
         catch (Exception e) { Say("no picture: " + e.Message); }
     }
-    static int seen, joined, inLevel;
+    static int seen, joined, inLevel, scoresSeen; static bool scoresShot;
     static int wish = 1, presses, idle, waited; internal static IModInterop? Interop;
 
     static bool Options(MainMenu menu)
@@ -275,6 +275,8 @@ internal static class Script
             lastP2ArrowCount = count;
         }
         for (int i = 2; i < 4; i++) if (level.GetPlayer(i) is { } p) Once($"seat {i + 1} archer: {p.ArcherData.Name0} {p.ArcherData.Name1}");
+        if (inLevel is 5 or 25) Shot("names-" + inLevel);
+        if (!scoresShot && level.Layers.Values.SelectMany(l => l.Entities).OfType<VersusRoundResults>().Any() && ++scoresSeen == 40) { scoresShot = true; Shot("scores"); }
         if (inLevel == 60) Say("archers: " + string.Join('/', TFGame.Characters.Select((c, i) => TFGame.Players[i] ? c.ToString() : "-")));
         if (++inLevel == 1300) Say("the archers were seen");
         int winner = s.GetWinner();

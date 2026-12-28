@@ -20,6 +20,9 @@ public static class BotLooks
     /// <summary>By bot, its archers: the plain one, then one for each other shade its file brings.</summary>
     static readonly Dictionary<string, int[]> archers = new(StringComparer.Ordinal);
 
+    /// <summary>By archer made here, the colour its name is written in, when its file gives one.</summary>
+    static readonly Dictionary<int, Color> names = new();
+
     /// <summary>The archer (index in ArcherData.Archers) that is this bot's own look, or null. For a host mod that dresses the seats itself.</summary>
     public static int? ArcherOf(string? botId) => botId != null && archers.TryGetValue(botId, out var a) ? a[0] : null;
 
@@ -40,9 +43,33 @@ public static class BotLooks
     {
         if (bot.Character is not { } look || archers.ContainsKey(bot.Id)) return;
         var made = new List<int>();
-        try { foreach (string shade in TfBotCharacter.Shades.Where(s => TfBotCharacter.Parts.Keys.Any(p => look.Pictures.ContainsKey(p + s))).Prepend("")) made.Add(Make(r, bot, look, shade)); }
+        try { foreach (string shade in TfBotCharacter.Shades.Where(s => TfBotCharacter.Parts.Keys.Any(p => look.Pictures.ContainsKey(p + s))).Prepend("")) 
+            {
+                int archer = Make(r, bot, look, shade), at = shade.Length == 0 ? 0 : 1 + TfBotCharacter.Shades.ToList().IndexOf(shade);
+                made.Add(archer);
+                if (at < look.NameColors.Count) names[archer] = Rgb(look.NameColors[at]);
+            }
+        }
         // What was made is kept, a shade that fails is only one less: without the plain one, the bot has no look.
         finally { if (made.Count > 0) archers[bot.Id] = made.ToArray(); }
+    }
+
+    static Color Rgb(int c) => new(c >> 16 & 255, c >> 8 & 255, c & 255);
+
+    /// <summary>The game writes a name in the archer's own two colours, which are also those of its arrows, shield and frame. They are
+    /// changed only while a name is drawn, and put back by <see cref="Named"/>.</summary>
+    internal static (Color A, Color B)? Naming(int archer, bool a, bool b)
+    {
+        if (!names.TryGetValue(archer, out var c) || archer >= ArcherData.Archers.Length) return null;
+        var d = ArcherData.Archers[archer]; var kept = (d.ColorA, d.ColorB);
+        if (a) d.ColorA = c;
+        if (b) d.ColorB = c;
+        return kept;
+    }
+
+    internal static void Named(int archer, (Color A, Color B)? kept)
+    {
+        if (kept is { } k) (ArcherData.Archers[archer].ColorA, ArcherData.Archers[archer].ColorB) = k;
     }
 
     static int Make(IModRegistry r, TfBotFile bot, TfBotCharacter look, string shade)
@@ -77,7 +104,7 @@ public static class BotLooks
         ISpriteContainerEntry Head(string part) => Part(part, 10, 10, 6, 0, 8, HeadMoves);
 
         var hat = Pic("hat");
-        var colour = new Color(look.Color >> 16 & 255, look.Color >> 8 & 255, look.Color & 255);
+        var colour = Rgb(look.Color);
         return r.Archers.RegisterArcher(bot.Id + shade, new ArcherConfiguration
         {
             TopName = bot.Name, BottomName = "BOT", ColorA = colour, ColorB = Color.Lerp(colour, Color.White, .4f), LightbarColor = colour,
@@ -161,4 +188,47 @@ static class BotDresses
 static class BotShades
 {
     static void Postfix(int archerID, ref bool __result) { if (BotLooks.IsShade(archerID)) __result = false; }
+}
+
+/// <summary>The bot's name under its portrait. Once it has joined, the name is in ColorB and the frame in ColorA; before, the name is in ColorA.</summary>
+[HarmonyPatch(typeof(ArcherPortrait), nameof(ArcherPortrait.Render))]
+static class BotPortraitNames
+{
+    static void Prefix(ArcherPortrait __instance, bool ___joined, out (Color A, Color B)? __state) => __state = BotLooks.Naming(__instance.CharacterIndex, !___joined, ___joined);
+    static void Postfix(ArcherPortrait __instance, (Color A, Color B)? __state) => BotLooks.Named(__instance.CharacterIndex, __state);
+}
+
+/// <summary>P2, P3 or P4 above the bot when a round starts.</summary>
+[HarmonyPatch(typeof(PlayerIndicator), nameof(PlayerIndicator.Render))]
+static class BotIndicatorNames
+{
+    // Before a host mod that draws the name itself instead of the game.
+    [HarmonyPriority(Priority.First + 100)]
+    static void Prefix(int ___characterIndex, out (Color A, Color B)? __state) => __state = BotLooks.Naming(___characterIndex, true, true);
+    static void Postfix(int ___characterIndex, (Color A, Color B)? __state) => BotLooks.Named(___characterIndex, __state);
+}
+
+/// <summary>BOT under the portrait, where a player's seat says its controller.</summary>
+[HarmonyPatch(typeof(RollcallElement), nameof(RollcallElement.Render))]
+static class BotSeatNames
+{
+    static void Prefix(ArcherPortrait ___portrait, StateMachine ___state, out (int Archer, (Color A, Color B)? Kept) __state)
+    {
+        int archer = ___portrait.CharacterIndex; bool joined = ___state.State == 1;
+        __state = (archer, BotLooks.Naming(archer, !joined, joined));
+    }
+    static void Postfix((int Archer, (Color A, Color B)? Kept) __state) => BotLooks.Named(__state.Archer, __state.Kept);
+}
+
+/// <summary>P2, P3 or P4 beside the scores: the texts are made during the update, in ColorA, and nothing else reads it there.</summary>
+[HarmonyPatch(typeof(VersusRoundResults), nameof(VersusRoundResults.Update))]
+static class BotScoreNames
+{
+    static void Prefix(out (Color A, Color B)?[] __state)
+    {
+        __state = new (Color A, Color B)?[TFGame.Players.Length];
+        for (int i = 0; i < __state.Length; i++) if (TFGame.Players[i]) __state[i] = BotLooks.Naming(TFGame.Characters[i], true, false);
+    }
+    // Backwards: an archer in two seats is put back as the first one found it.
+    static void Postfix((Color A, Color B)?[] __state) { for (int i = __state.Length - 1; i >= 0; i--) BotLooks.Named(TFGame.Characters[i], __state[i]); }
 }

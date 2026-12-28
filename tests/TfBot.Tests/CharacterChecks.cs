@@ -77,9 +77,12 @@ static class CharacterChecks
             && c.Pictures["hat"] == new TfBotCharacter.Picture("hat.png", 7, 5), "character: its colour, its pictures and their sizes, a part and a field not known here ignored");
         check(f.Brain.Known && f.Brain.Params.Count == plain.Brain.Params.Count && f.Id == plain.Id, "character: the same bot plays");
 
-        var shaded = Whole("body_dark", "dark.png"); shaded["pictures"]!["card_light"] = "card.png";
+        var shaded = Whole("body_dark", "dark.png"); shaded["pictures"]!["card_grey"] = "card.png";
         var two = TfBotReader.Read(Pack(shaded, [.. Twelve, ("dark.png", Real(80, 60, 2))]));
-        check(two.Character is { } t && t.Pictures.Count == 14 && t.Pictures["body_dark"].File == "dark.png" && t.Pictures["card_light"].File == "card.png", "character: other shades of some parts, one of them another part's own picture");
+        check(two.Character is { } t && t.Pictures.Count == 14 && t.Pictures["body_dark"].File == "dark.png" && t.Pictures["card_grey"].File == "card.png", "character: other shades of some parts, one of them another part's own picture");
+
+        var called = Whole(); called["name_colors"] = new JsonArray("E2DEE3", "817d82");
+        check(TfBotReader.Read(Pack(called, Twelve)).Character is { } named && named.NameColors.SequenceEqual([0xE2DEE3, 0x817D82]) && f.Character!.NameColors.Count == 0, "character: the colours of its name, none when the file gives none");
 
         // Wrong in any way: the bot is read, without its look, and the reason is given.
         void Loses(string what, string reason, JsonNode? character, params (string, byte[])[] pictures)
@@ -93,6 +96,7 @@ static class CharacterChecks
         var bare = Whole(); bare.Remove("pictures"); Loses("no pictures", "required", bare, Twelve);
         var grey = Whole(); grey.Remove("color"); Loses("no colour", "required", grey, Twelve);
         foreach (JsonNode bad in new JsonNode[] { "B9A3F", "B9A3F00", "#B9A3F", "B9A3G0", 3 }) Loses($"the colour {bad.ToJsonString()}", "RRGGBB", Whole(color: bad), Twelve);
+        foreach (JsonNode bad in new JsonNode[] { "E2DEE3", new JsonArray("E2DEE"), new JsonArray(3), new JsonArray("E2DEE3", "E2DEE3", "E2DEE3", "E2DEE3") }) { var wrong = Whole(); wrong["name_colors"] = bad; Loses($"the name colours {bad.ToJsonString()}", "name_colors", wrong, Twelve); }
         foreach (string part in TfBotCharacter.Parts.Keys) { var less = Whole(); ((JsonObject)less["pictures"]!).Remove(part); Loses($"no {part}", $"{part}: missing", less, Twelve); }
         foreach (string part in TfBotCharacter.Parts.Keys) Loses($"{part} of another size", "expected", Whole(), But(part + ".png", Png(21, 20)));
         Loses("a hat too high", "expected", Whole(), But("hat.png", Png(20, 21)));
@@ -127,8 +131,8 @@ static class CharacterChecks
 
         // A shade is held to its part's size, and opened too.
         Loses("a shade of another size", "80 x 60 expected", Whole("body_dark", "cape.png"), With(Real(80, 40)));
-        Loses("a hat's shade too high", "at most", Whole("hat_light", "cape.png"), With(Real(20, 21)));
-        Loses("a shade that cannot be opened", "cannot be opened", Whole("card_light", "cape.png"), With(Png(60, 120, 33)));
+        Loses("a hat's shade too high", "at most", Whole("hat_grey", "cape.png"), With(Real(20, 21)));
+        Loses("a shade that cannot be opened", "cannot be opened", Whole("card_grey", "cape.png"), With(Png(60, 120, 33)));
         check(TfBotReader.Read(Pack(Whole("cape_dark", "cape.png"), With(Png(16, 16)))).Character != null, "character: the shade of a part not known here is only a part not known here");
 
         // A learning bot keeps its look from one generation to the next.

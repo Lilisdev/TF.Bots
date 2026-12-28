@@ -21,15 +21,18 @@ public sealed class TfBotCharacter
         ["card"] = (60, 120), ["card_free"] = (60, 120), ["win"] = (50, 50), ["lose"] = (50, 50), ["gem_menu"] = (180, 20), ["gem"] = (70, 10),
     };
 
-    /// <summary>The other shades a look may bring, for the same bot seated twice or three times: a part's name and one of these (<c>body_dark</c>),
+    /// <summary>The other shades a look may bring, for the same bot seated twice (the first of these) or three times (the second): a part's name and one of these (<c>body_dark</c>),
     /// of the part's own size. All optional: a part without its shade is the plain one.</summary>
-    public static readonly IReadOnlyList<string> Shades = new[] { "_dark", "_light" };
+    public static readonly IReadOnlyList<string> Shades = new[] { "_dark", "_grey" };
 
     /// <summary>The part of <see cref="Parts"/> a picture is drawn for, whatever its shade, or null.</summary>
     static string? PartOf(string name) => Parts.ContainsKey(name) ? name : Shades.Where(s => name.EndsWith(s, StringComparison.Ordinal)).Select(s => name[..^s.Length]).FirstOrDefault(Parts.ContainsKey);
 
     /// <summary>The bot's colour, 0xRRGGBB: its texts and its light.</summary>
     public int Color { get; init; }
+
+    /// <summary>The colours of the bot's name, 0xRRGGBB: with the plain look, then with each of <see cref="Shades"/>. Empty, or cut short: <see cref="Color"/>.</summary>
+    public IReadOnlyList<int> NameColors { get; init; } = Array.Empty<int>();
 
     /// <summary>One picture: its PNG entry in the file, and the size its header gives.</summary>
     public readonly record struct Picture(string File, int Width, int Height);
@@ -44,8 +47,13 @@ public sealed class TfBotCharacter
         try
         {
             var all = TfBotReader.Obj(e, "character");
-            string? rgb = TfBotReader.Need(all, "color") is { ValueKind: JsonValueKind.String } given ? given.GetString() : null;
-            if (rgb is not { Length: 6 } || !rgb.All(char.IsAsciiHexDigit)) throw new TfBotException("character.color: RRGGBB expected");
+            int color = Rgb(TfBotReader.Need(all, "color"), "color");
+            int[] names = [];
+            if (all.TryGetValue("name_colors", out var given))
+            {
+                if (given.ValueKind != JsonValueKind.Array || given.GetArrayLength() > 1 + Shades.Count) throw new TfBotException($"character.name_colors: a list of {1 + Shades.Count} colours at most expected");
+                names = given.EnumerateArray().Select(v => Rgb(v, "name_colors")).ToArray();
+            }
             var pictures = new Dictionary<string, Picture>(StringComparer.Ordinal);
             foreach (var (part, v) in TfBotReader.Obj(TfBotReader.Need(all, "pictures"), "character.pictures"))
             {
@@ -61,11 +69,14 @@ public sealed class TfBotCharacter
                 pictures[part] = new Picture(file, width, height);
             }
             if (Parts.Keys.FirstOrDefault(p => !pictures.ContainsKey(p)) is { } missing) throw new TfBotException($"character.pictures.{missing}: missing");
-            return new TfBotCharacter { Pictures = pictures, Color = Convert.ToInt32(rgb, 16) };
+            return new TfBotCharacter { Pictures = pictures, Color = color, NameColors = names };
         }
         // An escaped half of a surrogate pair fails only when the string is read.
         catch (Exception x) when (x is TfBotException or InvalidOperationException) { why = x.Message; return null; }
     }
+
+    static int Rgb(JsonElement v, string field) =>
+        v.ValueKind == JsonValueKind.String && v.GetString() is { Length: 6 } s && s.All(char.IsAsciiHexDigit) ? Convert.ToInt32(s, 16) : throw new TfBotException($"character.{field}: RRGGBB expected");
 
     /// <summary>A picture's pixels, 4 bytes each (red, green, blue, opacity), row by row. PNG of 8 bits a channel with opacity, not interlaced:
     /// anything else is refused, and so is what does not hold exactly the size its header gives.</summary>
