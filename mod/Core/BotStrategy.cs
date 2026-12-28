@@ -89,10 +89,13 @@ internal sealed class BotMapInfo
             float dx = (Cells[i].X + 0.5f - W / 2f) / (W / 2f), dy = (Cells[i].Y + 0.5f - H / 2f) / (H / 2f);
             int eighth = (int)Math.Floor((Math.Atan2(dy, dx) + Math.PI) / (Math.PI / 4)) & 7;
             float d = dx * dx + dy * dy;
-            // Nobody else comes back from a hole: only stops that others can be reached from.
-            if (d > far[eighth] && time[i * N + Centre] < Far) { far[eighth] = d; best[eighth] = i; }
+            // Only stops with a way there and back: with others in the round, the archer went to and fro between the few it could reach.
+            if (d > far[eighth] && time[i * N + Centre] < Far && time[Centre * N + i] < Far) { far[eighth] = d; best[eighth] = i; }
         }
-        return Array.FindAll(best, i => i >= 0);
+        // A round needs stops on every side: with half a turn or more between two, it is only a way to and fro.
+        int gap = 0, run = 0;
+        for (int k = 0; k < 16; k++) { run = best[k & 7] >= 0 ? 0 : run + 1; gap = Math.Max(gap, run); }
+        return gap >= 4 ? [] : Array.FindAll(best, i => i >= 0);
     }
 
     static int FallFrames(int cells) => cells == 0 ? 0 : 4 + cells * 4;
