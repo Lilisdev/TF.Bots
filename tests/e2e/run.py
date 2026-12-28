@@ -518,6 +518,18 @@ def options(args, work):
     require('the match reached a winner', bool(lines(text, '[e2e] match over: ')))
 
 
+def removed_bot(args, work):
+    """A bot seated in its own look, then removed in the options: its seat gives the look back and takes a free archer."""
+    settings(work, {'Kind': ORACLE})
+    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 280, {'E2E_SEATED_FIRST': '1', 'E2E_OPTIONS': 'TF.Bots|PLAYER 2 BOT=OFF'})
+    in_menu(text)
+    require('no failure from player 1', not lines(text, '[e2e] FAIL'))
+    before, after = ([l.split(said, 1)[1] for l in lines(text, said)] for said in ('seat 2 seated as: ', 'seat 2 left with: '))
+    require(f'the bot was seated in its look ({before})', before == ['ORACLE BOT'])
+    require('it was removed', bool(lines(text, '[e2e] option PLAYER 2 BOT is OFF')))
+    require(f'its seat takes a free archer ({after})', len(after) == 1 and not after[0].endswith(' BOT'))
+
+
 def slow_device(args, work):
     """On a device that plans 40 times slower: a warning beside the bot chosen, never for NOVA, and the bot can still be chosen and played."""
     settings(work, {'Kind': ORACLE})
@@ -533,7 +545,7 @@ def slow_device(args, work):
     require('the match reached a winner', bool(lines(text, '[e2e] match over: ')))
 
 
-SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, oracle_plays, player_file, refused_file, removed_file, own_look, shipped_looks, wrong_look, look_off, options, slow_device, server_yes, server_no, trained_bot)}
+SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, oracle_plays, player_file, refused_file, removed_file, own_look, shipped_looks, wrong_look, look_off, options, removed_bot, slow_device, server_yes, server_no, trained_bot)}
 
 
 def main():

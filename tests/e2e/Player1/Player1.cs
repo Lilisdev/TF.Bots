@@ -179,7 +179,7 @@ internal static class Script
 
     static bool Options(MainMenu menu)
     {
-        if (wishes.Length < 2 || matchDone) return false;
+        if (wishes.Length < 2 || matchDone || SeatedFirst && !wasSeated) return false;
         if (menu.State == MainMenu.MenuState.Main && wish < wishes.Length)
         {
             if (!menu.CanAct || sceneTicks < 60) return true;
@@ -205,6 +205,11 @@ internal static class Script
         return true;
     }
 
+    /// <summary>E2E_SEATED_FIRST=1: the archer selection first, until seat 2 is taken, then back out of it to the options, and no match.</summary>
+    static readonly bool SeatedFirst = Environment.GetEnvironmentVariable("E2E_SEATED_FIRST") == "1";
+    static bool wasSeated, leaving;
+    static string Seat2 { get { var a = ArcherData.Get(TFGame.Characters[1], TFGame.AltSelect[1]); return a.Name0 + " " + a.Name1; } }
+
     /// <summary>Main menu updates to wait before VERSUS: what comes from a server takes a moment.</summary>
     static readonly int Patience = int.TryParse(Environment.GetEnvironmentVariable("E2E_WAIT"), out int n) ? n : 0;
     static int patient; static string lastPage = "";
@@ -213,7 +218,9 @@ internal static class Script
     {
         string page = $"page {menu.State}, back to {menu.BackState}, can act {menu.CanAct}, moving {menu.Transitioning}";
         if (page != lastPage) { lastPage = page; Say(page); }
+        if (leaving && menu.State == MainMenu.MenuState.Main) wasSeated = true;
         if (Answered(menu) || Options(menu)) return;
+        if (wasSeated && wish >= wishes.Length && !matchDone && menu.State == MainMenu.MenuState.Main) { Say("seat 2 left with: " + Seat2); matchDone = true; return; }
         if (!matchDone && menu.State == MainMenu.MenuState.Main && patient++ < Patience) return;
         if (matchDone)
         {
@@ -231,9 +238,11 @@ internal static class Script
                 if (items.Find(i => i.Selected) is { } other && other is not FightButton && items.Find(i => i is FightButton) is { } fight) { other.Selected = false; fight.Selected = true; break; }
                 Press(Pad.Button.Confirm, 90); break;
             case MainMenu.MenuState.Rollcall:
+                if (leaving) { Press(Pad.Button.Back, 60); break; }
                 if (!TFGame.Players[0]) { Press(Pad.Button.Confirm, 60); break; }
                 Once("seats joined: " + string.Join("", TFGame.Players.Select(p => p ? "1" : "0")));
                 if (TFGame.Players[1] && ++joined == 45) Shot("seats");
+                if (SeatedFirst && TFGame.Players[1] && joined > 60) { Say("seat 2 seated as: " + Seat2); leaving = true; break; }
                 if (TFGame.Players[1]) { if (joined > 60) { Press(Pad.Button.Start, 60); startPressed = true; } }   // a second to be seen
                 else if (sceneTicks > 1800) Fail("seat 2 never joined");
                 break;
