@@ -32,7 +32,7 @@ public static class TfBotReader
 
     /// <summary>Weights that are switches: the brain only asks whether they reach 1. Never learned, or a bot that
     /// must not shoot would shoot in the games that try 0.9.</summary>
-    public static readonly IReadOnlyList<string> SwitchParams = new[] { "NoShoot", "Acrobat", "HyperOnly", "AdaptiveReplies" };
+    public static readonly IReadOnlyList<string> SwitchParams = new[] { "NoShoot", "Acrobat", "Skate", "HyperOnly", "AdaptiveReplies" };
 
     /// <summary><c>tfbots.search</c> version 1's weights: TF.Bots' BotParams fields and their
     /// BotParamRange (TF.Bots' Bot.Arena `test --only tfbot` checks this table against BotParams).</summary>

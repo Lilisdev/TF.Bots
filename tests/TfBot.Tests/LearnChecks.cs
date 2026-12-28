@@ -113,7 +113,7 @@ static class LearnChecks
     /// <summary>A bot's rules stay its rules while it learns: in every game played and every generation saved.</summary>
     static void Switches(string root)
     {
-        var ps = new Dictionary<string, double>(ThreeWeights) { ["NoShoot"] = 1, ["Acrobat"] = 1, ["HyperOnly"] = 0, ["AdaptiveReplies"] = 4 };
+        var ps = new Dictionary<string, double>(ThreeWeights) { ["NoShoot"] = 1, ["Acrobat"] = 1, ["Skate"] = 1, ["HyperOnly"] = 0, ["AdaptiveReplies"] = 4 };
         var learn = TfBotLearn.Open(Open(Place(root, "switches", ps)), new TfBotSpsaSettings { GamesPerSide = 1, Gain = 1 });
         bool kept = true, moved = false;
         string start = Show(learn.ParamsForNextGame());
@@ -122,9 +122,9 @@ static class LearnChecks
             var played = learn.ParamsForNextGame();
             moved |= Show(played) != start;
             var saved = learn.Report(ResultOf(g))!.Brain.Params;
-            foreach (var p in new[] { played, saved }) kept &= p["NoShoot"] == 1f && p["Acrobat"] == 1f && p["HyperOnly"] == 0f && p["AdaptiveReplies"] == 4f;
+            foreach (var p in new[] { played, saved }) kept &= p["NoShoot"] == 1f && p["Acrobat"] == 1f && p["Skate"] == 1f && p["HyperOnly"] == 0f && p["AdaptiveReplies"] == 4f;
         }
-        Check(kept && moved, "learn: the switches (NoShoot, Acrobat, HyperOnly, AdaptiveReplies) keep the file's value while the other weights move");
+        Check(kept && moved, "learn: the switches (NoShoot, Acrobat, Skate, HyperOnly, AdaptiveReplies) keep the file's value while the other weights move");
         string only = Place(root, "only-switches", new() { ["NoShoot"] = 1 });
         bool refused = false; try { TfBotLearn.Open(Open(only)); } catch (InvalidOperationException) { refused = true; }
         Check(refused, "learn: a file that lists only switches has nothing to learn");
