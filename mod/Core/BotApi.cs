@@ -98,8 +98,8 @@ public static class BotRegistry
     // The picker lists the policies installed from .tfbot files, not a third default NN.
     static readonly BotKind legacyPolicy = new(Neural, "MOINEAU", () => new TF.Bots.Core.NeuralBot(), TF.Bots.Core.BotVersion.NeuralNetHash);
 
-    /// <summary>The bot of Quest and Dark World: never listed, never picked.</summary>
-    internal static readonly BotKind Coop = new(TF.Bots.Core.CoopBrain.Id, "BOT", () => new TF.Bots.Core.CoopBrain()) { Modes = BotModes.Coop };
+    /// <summary>DOPPLE, the bot of Quest and Dark World (named by the user, 28/12): never listed, never picked.</summary>
+    internal static readonly BotKind Coop = new(TF.Bots.Core.CoopBrain.Id, "DOPPLE", () => new TF.Bots.Core.CoopBrain()) { Modes = BotModes.Coop };
 
     /// <summary>User 13/12: bots with a play style the player can pick (TF.Bots/mod/Core/BotStyles.cs).</summary>
     internal static (string Id, string Name, TF.Bots.Core.BotParams Params)[] Styles => TF.Bots.Core.BotStyles.All;

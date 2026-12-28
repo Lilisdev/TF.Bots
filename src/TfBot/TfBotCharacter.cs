@@ -21,12 +21,17 @@ public sealed class TfBotCharacter
         ["card"] = (60, 120), ["card_free"] = (60, 120), ["win"] = (50, 50), ["lose"] = (50, 50), ["gem_menu"] = (180, 20), ["gem"] = (70, 10),
     };
 
+    /// <summary>The parts a look may do without: the game's own then, or for the corpse the green archer's.</summary>
+    public static readonly IReadOnlyDictionary<string, (int Width, int Height)> Optional = new Dictionary<string, (int, int)>(StringComparer.Ordinal) { ["corpse"] = (72, 20) };
+
+    static bool Of(string part, out (int Width, int Height) size) => Parts.TryGetValue(part, out size) || Optional.TryGetValue(part, out size);
+
     /// <summary>The other shades a look may bring, for the same bot seated twice (the first of these) or three times (the second): a part's name and one of these (<c>body_dark</c>),
     /// of the part's own size. All optional: a part without its shade is the plain one.</summary>
     public static readonly IReadOnlyList<string> Shades = new[] { "_dark", "_grey" };
 
-    /// <summary>The part of <see cref="Parts"/> a picture is drawn for, whatever its shade, or null.</summary>
-    static string? PartOf(string name) => Parts.ContainsKey(name) ? name : Shades.Where(s => name.EndsWith(s, StringComparison.Ordinal)).Select(s => name[..^s.Length]).FirstOrDefault(Parts.ContainsKey);
+    /// <summary>The part of <see cref="Parts"/> or <see cref="Optional"/> a picture is drawn for, whatever its shade, or null.</summary>
+    static string? PartOf(string name) => Of(name, out _) ? name : Shades.Where(s => name.EndsWith(s, StringComparison.Ordinal)).Select(s => name[..^s.Length]).FirstOrDefault(p => Of(p, out _));
 
     /// <summary>The bot's colour, 0xRRGGBB: its texts and its light.</summary>
     public int Color { get; init; }
@@ -62,9 +67,10 @@ public sealed class TfBotCharacter
                 if (file == null || !file.EndsWith(".png", StringComparison.Ordinal)) throw new TfBotException($"character.pictures.{part}: the name of a .png entry expected");
                 if (!files.ContainsKey(file)) throw new TfBotException($"character.pictures.{part}: {file} is not listed in files");
                 var (width, height) = Size(data[file], file);
-                string? of = PartOf(part);
-                if (of == "hat" ? width > MaxHatSide || height > MaxHatSide : of != null && Parts[of] != (width, height))
-                    throw new TfBotException($"character.pictures.{part}: {width} x {height}, " + (of == "hat" ? $"at most {MaxHatSide} x {MaxHatSide}" : $"{Parts[of!].Width} x {Parts[of!].Height}") + " expected");
+                string? of = PartOf(part); (int Width, int Height) want = default;
+                if (of != null) Of(of, out want);
+                if (of == "hat" ? width > MaxHatSide || height > MaxHatSide : of != null && want != (width, height))
+                    throw new TfBotException($"character.pictures.{part}: {width} x {height}, " + (of == "hat" ? $"at most {MaxHatSide} x {MaxHatSide}" : $"{want.Width} x {want.Height}") + " expected");
                 if (of != null) Pixels(data[file], file);   // a picture that cannot be opened is found here, not in the game
                 pictures[part] = new Picture(file, width, height);
             }

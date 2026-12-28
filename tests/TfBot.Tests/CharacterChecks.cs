@@ -135,6 +135,17 @@ static class CharacterChecks
         Loses("a shade that cannot be opened", "cannot be opened", Whole("card_grey", "cape.png"), With(Png(60, 120, 33)));
         check(TfBotReader.Read(Pack(Whole("cape_dark", "cape.png"), With(Png(16, 16)))).Character != null, "character: the shade of a part not known here is only a part not known here");
 
+        // The corpse: a look may do without it, but a wrong one is wrong.
+        var dead = TfBotReader.Read(Pack(Whole("corpse", "cape.png"), With(Real(72, 20))));
+        check(dead.Character?.Pictures["corpse"] == new TfBotCharacter.Picture("cape.png", 72, 20) && !f.Character!.Pictures.ContainsKey("corpse"), "character: its corpse, when it brings one");
+        Loses("a corpse of another size", "72 x 20 expected", Whole("corpse", "cape.png"), With(Real(72, 21)));
+        Loses("a corpse's shade of another size", "72 x 20 expected", Whole("corpse_dark", "cape.png"), With(Real(60, 20)));
+
+        // DOPPLE's look, compiled in the mod: whole, in three shades, no brain of its own to play.
+        string at0 = AppContext.BaseDirectory; while (at0.Length > 3 && !File.Exists(Path.Combine(at0, "mod", "Core", "Dopple.tfbot"))) at0 = Path.GetDirectoryName(at0)!;
+        var dopple = TfBotReader.Read(File.ReadAllBytes(Path.Combine(at0, "mod", "Core", "Dopple.tfbot")));
+        check(dopple is { Id: "hyperfold.coop", Name: "DOPPLE", Brain.Known: false, CharacterWhy: null, Character: { } d } && d.Pictures.ContainsKey("corpse") && d.Pictures.ContainsKey("body_dark") && d.Pictures.ContainsKey("body_grey") && d.NameColors.Count == 3, $"DOPPLE's own look is read ({dopple.CharacterWhy ?? "whole"})");
+
         // A learning bot keeps its look from one generation to the next.
         string dir = Path.Combine(Path.GetTempPath(), "tfbot-character-" + Guid.NewGuid().ToString("N"));
         try

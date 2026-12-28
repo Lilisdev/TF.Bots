@@ -12,12 +12,14 @@
     <AssemblyName>TF.Bots</AssemblyName>
     <RootNamespace>TF.Bots</RootNamespace>
     <!-- The same as meta.json's (tests/TfBot.Tests checks it). -->
-    <Version>0.3.5</Version>
+    <Version>0.3.6</Version>
     <TowerFallRefs Condition="'$(TowerFallRefs)' == ''">$(MSBuildThisFileDirectory)../.refs/towerfall</TowerFallRefs>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Core/BotValue.bin" LogicalName="TF.Bots.Core.BotValue.bin" />
     <EmbeddedResource Include="Core/NeuralPolicy.bin" LogicalName="TF.Bots.Core.NeuralPolicy.bin" />
+    <!-- DOPPLE's look alone: the brain it names is this mod's own code. -->
+    <EmbeddedResource Include="Core/Dopple.tfbot" LogicalName="TF.Bots.Core.Dopple.tfbot" />
     <Reference Include="0Harmony"><HintPath>$(TowerFallRefs)/0Harmony.dll</HintPath><Private>false</Private></Reference>
     <Compile Include="../src/TfBot/*.cs" Link="TfBot/%(Filename)%(Extension)" />
     <Compile Include="../src/TfMatch/*.cs" Link="TfMatch/%(Filename)%(Extension)" />

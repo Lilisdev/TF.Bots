@@ -308,7 +308,7 @@ def dressed(args, work, spoil=None, **options):
     (work / 'game/Bots').mkdir()
     sys.path.insert(0, str(REPO / 'tools'))
     import character
-    pictures = {part: drawn(size, k) for k, (part, size) in enumerate(character.PARTS.items())}
+    pictures = {part: drawn(size, k) for k, (part, size) in enumerate({**character.PARTS, **character.OPTIONAL}.items())}
     if args.look and not spoil:
         shutil.copy2(args.look, work / 'game/Bots/my-oracle.tfbot')
         bot = looked(args)['id']

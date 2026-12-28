@@ -76,6 +76,12 @@ public sealed class TfBotsMod : Mod
         try { Directory.CreateDirectory(PlayerFolder); }
         catch (Exception e) { logger.LogWarning("cannot create {dir}: {e}", PlayerFolder, e.Message); }
         looks = context.Registry;
+        try
+        {
+            using var from = typeof(TfBotsMod).Assembly.GetManifestResourceStream("TF.Bots.Core.Dopple.tfbot")!; using var all = new MemoryStream(); from.CopyTo(all);
+            BotLooks.Make(looks, TfBotReader.Read(all.ToArray()));
+        }
+        catch (Exception e) { logger.LogWarning("DOPPLE plays without its own look: {why}", e.Message); }
         Scan(true);
         looks = null;
         BotRegistry.Listing += () => Scan(false);

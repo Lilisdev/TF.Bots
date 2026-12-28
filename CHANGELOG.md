@@ -2,6 +2,11 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## 0.3.6
+
+- The bot of Quest and Dark World is called DOPPLE and has its own look, all grey, in the three shades (its drawing is WARDEN's without its colour until it has one of its own).
+- A bot's body stays its own once dead, in its own shade. Before, it was the green archer's. A `.tfbot` may bring it (`corpse`, docs/tfbot.md).
+
 ## 0.3.5
 
 - ZEALOT attacks much more (version 3.1.0). In the real game against ORACLE, 40 pairs of rounds on the same draws as the former one: while it holds an arrow it closes in at 19 px a second instead of 6, and a round lasts 12 s instead of 27. It scores 35.6 % there, the former one 41.9 %: a change of style, not of strength. On average it is not nearer its enemy. Its speed on a slow device was not measured.
