@@ -10,7 +10,7 @@ using TowerFall;
 namespace TF.Bots.Core;
 
 /// <summary>The running level as a tfbot/2 brain is shown it (docs/tfbot-v2.md, "What the host shows"). No WebAssembly here, and no shipped bot
-/// reads it: <see cref="BrainViewLog"/> writes it down for a check out of the game.</summary>
+/// reads it.</summary>
 internal sealed class BrainView
 {
     readonly List<BrainArcher> archers = new(); readonly List<BrainArrow> arrows = new(); readonly List<BrainBox> boxes = new();
@@ -147,33 +147,5 @@ internal sealed class BrainView
         foreach (var e in level[GameTags.HotCoals]) if (e.Collidable) Box(BrainFamily.Coals, 0, e, Vector2.Zero);
         foreach (var e in level[GameTags.Ice]) if (e.Collidable) Box(BrainFamily.Ice, 0, e, Vector2.Zero);
         foreach (var e in level[GameTags.Mud]) if (e.Collidable) Box(BrainFamily.Mud, 0, e, Vector2.Zero);
-    }
-}
-
-/// <summary>Tests only (TFBOTS_VIEWS=a folder): a file for each NOVA of a match, "TFBVIEW1", the match record, then for each of its frames the view's
-/// length, the view, what it pressed (move x, move y, JUMP, DODGE, SHOOT) and whether it saw a danger that the check leaves out. tests/TfBotWasm.Tests plays NOVA in C over them.</summary>
-internal sealed class BrainViewLog
-{
-    static readonly string? folder = Environment.GetEnvironmentVariable("TFBOTS_VIEWS") is { Length: > 0 } f ? f : null;
-    internal static BrainViewLog? New() => folder == null ? null : new();
-
-    readonly BrainView view = new(); readonly byte[] bytes = new byte[4 + BrainRecords.MaxViewBytes + 6]; FileStream? to; int frame, length;
-
-    internal void See(Level level, Player me)
-    {
-        if (to == null)
-        {
-            Directory.CreateDirectory(folder!); to = new FileStream(Path.Combine(folder!, Guid.NewGuid().ToString("N") + ".views"), FileMode.CreateNew);
-            to.Write("TFBVIEW1"u8); to.Write(BrainView.Match(level, me.PlayerIndex));
-        }
-        length = view.Write(bytes.AsSpan(4), level, me, frame++);
-    }
-
-    internal void Pressed(in NovaButtons b, bool apart)
-    {
-        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(bytes, length); int at = 4 + length;
-        bytes[at++] = (byte)(sbyte)b.MoveX; bytes[at++] = (byte)(sbyte)b.MoveY; bytes[at++] = b.Jump ? (byte)1 : (byte)0; bytes[at++] = b.Dodge ? (byte)1 : (byte)0; bytes[at++] = b.Shoot ? (byte)1 : (byte)0;
-        bytes[at++] = apart ? (byte)1 : (byte)0;
-        to!.Write(bytes, 0, at); to.Flush();
     }
 }

@@ -19,15 +19,11 @@ Playing online is out of scope.
 | `docs/analyses.md`, `docs/decor.md` | What a bot can ask about an archer; what a level does to an archer and what each bot sees of it. |
 | `src/TfBot/` | The reference reader (.NET base library only): limits, validation, identity hash, live copies, learning, writer. |
 | `mod/` | The FortRise mod (`Mods/Lili.TF.Bots/`). Build: `dotnet build mod -c Release -p:TowerFallRefs=DIR`; the references come from your own game install, none is in this repository. |
-| `mod/bots/` | The bots it ships with: ORACLE, WARDEN (careful), ZEALOT (attacks), VANGUARD (never stops: goes fast, round the level), SLEDGE (never shoots, jumps on heads), SWIRL (long hyperdashes, shoots arrows down), SHIMMER (another evaluation network), SYNAPSE (a policy network) and NOVA, by ebe1kenobi (see Credits). |
+| `mod/bots/` | The bots it ships with: ORACLE, WARDEN (careful), ZEALOT (attacks), VANGUARD (never stops: goes fast, round the level), SLEDGE (never shoots, jumps on heads), SWIRL (long hyperdashes, shoots arrows down), SHIMMER (another evaluation network) and SYNAPSE (a policy network). |
 | `tests/` | `TfBot.Tests` (format, learning), `BotCore.Tests` (the search's world), `BotAhead.Tests` (plans in advance): `dotnet run --project tests/NAME`. `tests/e2e`: the real game. |
 
 ## For other mods
 
 `BotRegistry` (add a kind of bot), `BotHost` (the controller of a seat) and the `.tfbot` format are the public surface. What changes in it is in [CHANGELOG.md](CHANGELOG.md). How strong each shipped bot is: [docs/elo.md](docs/elo.md).
 
-## Credits
-
-NOVA is the work of **ebe1kenobi**: [tf-mod-fortrise-ai-nova](https://github.com/ebe1kenobi/tf-mod-fortrise-ai-nova), ported from commit `03a3847`. It was published without a licence, so the MIT licence below does not cover it: `mod/Core/Nova.cs`, `mod/Core/NovaBot.Game.cs`, `mod/bots/nova.tfbot` and the test copy `tests/TfBotWasm.Tests/nova/`.
-
-Licence: MIT ([LICENSE](LICENSE)), except NOVA (see Credits). No TowerFall code or asset is in this repository.
+Licence: MIT ([LICENSE](LICENSE)). No TowerFall code or asset is in this repository.

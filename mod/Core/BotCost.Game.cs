@@ -9,8 +9,7 @@ using TowerFall;
 namespace TF.Bots.Core;
 
 /// <summary>"May be slow on this device" (user, 25/12): said where a bot is chosen, never a refusal. A bot that searches is tried while the menu is
-/// shown, one plan at a time beside it; any other is timed when it plays. NOVA is never said slow: it held 59 pictures a second on the
-/// phone where ORACLE fell to 11.</summary>
+/// shown, one plan at a time beside it; any other is timed when it plays.</summary>
 internal static class BotCosts
 {
     internal const string Text = "MAY BE SLOW ON THIS DEVICE";
@@ -35,7 +34,6 @@ internal static class BotCosts
     /// <see cref="Together"/> in a row.</summary>
     internal static void Played(BotKind kind, IBotBrain brain, double ms)
     {
-        if (brain is NovaBot) return;
         if (!longest.TryGetValue(kind.Id, out var l)) l = (0, 0);
         l = (l.N + 1, Math.Max(l.Ms, ms));
         if (l.N >= Together) { Add(kind.Id, l.Ms); l = (0, 0); }

@@ -125,7 +125,6 @@ The kinds `tfbots.*` were written `hyperfold.*` before TF.Bots 0.3.0. A reader t
 
 - **`tfbots.search`, version 1:** the planner bot. It covers Oracle and its styles (Warden, Zealot, …), and Oracle with a value network.
 - **`tfbots.neural`, version 1:** the policy network bot.
-- **`ebe1kenobi.nova`, version 1:** NOVA, by ebe1kenobi (<https://github.com/ebe1kenobi/tf-mod-fortrise-ai-nova>), a planner that draws random plays and keeps the best. It takes no other field. It reads the level itself, so `reaction_ms` does not apply to it.
 
 ### `rules`
 

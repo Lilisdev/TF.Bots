@@ -1,5 +1,7 @@
 # How strong the shipped bots are
 
+NOVA, by ebe1kenobi, was the yardstick of this measure. TF.Bots no longer has it since 0.3.2: the figures stay as they were measured.
+
 Elo in the real game, NOVA held at 1000. Last Man Standing, one against one, 27/12/2026, TF.Bots at commit `691332b`; SYNAPSE at `d72a0fe`.
 
 Each bot, at three reaction times, played 50 pairs of rounds (a pair: one level, both seats; 100 rounds) against NOVA at 0 ms, all on the same 50 draws

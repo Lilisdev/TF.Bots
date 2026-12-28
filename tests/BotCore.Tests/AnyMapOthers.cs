@@ -7,7 +7,7 @@ using TF.Bots.Core;
 namespace BotCore.Tests;
 
 /// <summary>The same drawn levels for the brains that are not the search: the policy network (SYNAPSE's file), ECHO past its reading of the
-/// game, and NOVA. That reading, and the co-op brain, only the real game can check.</summary>
+/// game. That reading, and the co-op brain, only the real game can check.</summary>
 static partial class AnyMap
 {
     static List<string> Each(string who, int each, int seed, Func<string, Random, bool, string?> play)
@@ -108,19 +108,4 @@ static partial class AnyMap
             return null;
         });
     }
-
-    internal static List<string> Nova(int each, int seed) => Each("NOVA", each, seed, (shape, rng, crowded) =>
-    {
-        var logic = new NovaLogic(rng.Next(4)); var w = logic.world; var (solid, _) = Tiles(shape, rng);
-        for (int x = 0; x < NovaWorld.Columns; x++) for (int y = 0; y < NovaWorld.Rows; y++) { w.Solid[x, y] = solid[y * NovaWorld.Columns + x]; w.Deadly[x, y] = rng.Next(crowded ? 3 : 40) == 0; }
-        var kinds = Enum.GetValues<ArrowKind>();
-        for (int k = 0; k < (crowded ? 70 : rng.Next(5)); k++) w.AddThreat(kinds[rng.Next(kinds.Length)], Anywhere(rng), new Vector2(rng.Next(-6, 7), rng.Next(-6, 7)));
-        for (int k = 0; k < (crowded ? 9 : rng.Next(3)); k++) { w.Enemies.Add(Anywhere(rng)); if (k % 2 == 0) w.ArmedEnemies.Add(Anywhere(rng)); w.LooseArrows.Add(Anywhere(rng)); }
-        for (int t = 0; t < 8; t++)
-        {
-            var b = logic.Next(new NovaArcher(Anywhere(rng), new Vector2(rng.Next(-5, 6), rng.Next(-5, 6)), rng.Next(2) == 0, rng.Next(6) == 0, rng.Next(12), rng.Next(2) == 0, rng.Next(5)));
-            if (Math.Abs(b.MoveX) > 1 || Math.Abs(b.MoveY) > 1) return $"moves {b.MoveX},{b.MoveY}";
-        }
-        return null;
-    });
 }

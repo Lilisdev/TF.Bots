@@ -134,7 +134,7 @@ def play(args, first, pairs, number):
             run.settings(work, {'SendMatches': True, 'LookForUpdates': False})
         order = f'duel.a,duel.b,{first},{pairs},{args.seed},{args.reaction_a},{args.reaction_b}'
         text = run.run_game(args, work / 'game', work / 'launcher', work / 'game.log', args.seconds,
-                            {**({'TFBOTS_RECORD': str(args.record.resolve())} if args.record else {}), **({'TFBOTS_VIEWS': str(args.views.resolve())} if args.views else {}), **({'TFBOTS_SERVER': f'http://127.0.0.1:{PORT}'} if args.send else {}), 'TFBOTS_DUEL': order, 'TFBOTS_PREVIEW': ','.join(filter(None, ['botsync', args.preview]))}, end='[duel] done', display=100 + number, silence=600)
+                            {**({'TFBOTS_RECORD': str(args.record.resolve())} if args.record else {}), **({'TFBOTS_SERVER': f'http://127.0.0.1:{PORT}'} if args.send else {}), 'TFBOTS_DUEL': order, 'TFBOTS_PREVIEW': ','.join(filter(None, ['botsync', args.preview]))}, end='[duel] done', display=100 + number, silence=600)
         if args.log:
             shutil.copy2(work / 'game.log', f'{args.log}.{number}')
         if args.learn and '[duel] done' in text and (live / 'duel.a/current.tfbot').is_file():
@@ -218,7 +218,6 @@ def main():
     p.add_argument('--xvfb', required=True)
     p.add_argument('--log', help='keep the game logs under this name')
     p.add_argument('--record', type=Path, help='write each round won as a match (tfmatch) in this folder')
-    p.add_argument('--views', type=Path, help='what a tfbot/2 brain would be shown at each frame of NOVA, written in this folder (docs/tfbot-v2.md, Checks)')
     p.add_argument('--send', type=Path, help='each round won is sent by the game to the TF.Bots server, started here with this data folder (build server first)')
     p.add_argument('--out', type=Path)
     p.add_argument('--keep', type=Path, help='a folder that keeps each part played: the same command again goes on from there')

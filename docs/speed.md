@@ -48,7 +48,6 @@ MAY BE SLOW ON THIS DEVICE, in orange, on the line of a seat's bot in TF.Bots' o
 - A bot that searches is tried while its line is shown: plans on made-up moments, beside the menu. Slow: the median of its last 20 plans is above 3 ms,
   after 60 plans and 3 s at least (.NET's code is slow until compiled for good). Fast enough is said as soon as 20 plans show it.
 - SYNAPSE, ECHO and other mods' bots are timed when they play: the warning shows from the next visit on. Nothing is kept between two starts.
-- NOVA never has it: 59 pictures a second on the phone where ORACLE fell to 11 at times (25/12/2026).
 - 3 ms lies between a PC (0.3 to 0.6 ms) and that phone (4 to 13 ms, measured before plans went to another core). The trial's own plans, on our
   loaded server (26/12/2026, three runs in turn, medians once warm): 0.4 to 0.9 ms in compiled .NET, 4.8 to 13.5 ms in the interpreted WebAssembly
   engine .NET has for browsers. The shipped search bots are on one side of 3 ms or the other, none between. The warning was not tried on a phone.
@@ -89,7 +88,6 @@ of 20 s each, in turn, load 3 to 8:
 
 | Bot | median of all updates | 99 % | worst once the bots move |
 |---|---|---|---|
-| NOVA | 0.17 ms | 2.1 ms | 5.2 ms |
 | WARDEN | 0.25 ms | 3.0 ms | 14.0 ms |
 | SLEDGE | 0.22 ms | 3.2 ms | 14.7 ms |
 | SYNAPSE | 0.20 ms | 3.1 ms | 15.3 ms |

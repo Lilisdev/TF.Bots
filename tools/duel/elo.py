@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Elo of the bots from finished duels in the real game (duel.py --out), one of them held at 1000.
 
-Usage: elo.py [--anchor NOVA] A:B:FILE.json ...     A and B name the two sides, e.g. ORACLE:NOVA:d.json or "ORACLE 50 ms:NOVA:d2.json"
+Usage: elo.py --anchor BOT A:B:FILE.json ...     A and B name the two sides, e.g. ORACLE:SLEDGE:d.json or "ORACLE 50 ms:SLEDGE:d2.json"
 A bot at two reaction times is two names. The 95 % intervals come from drawing the pairs again (a pair is one level, both seats).
 Refused: a duel not finished, a bot no chain of duels links to the anchor. A draw is half a win. Each duel also counts one
 drawn round that was not played: a bot that never lost has a finite Elo, a little too close to its opponent's.
@@ -77,7 +77,7 @@ def table(duels, anchor, draws=1000, seed=1):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('--anchor', default='NOVA')
+    p.add_argument('--anchor', required=True, help='the bot held at 1000')
     p.add_argument('duels', nargs='+', metavar='A:B:FILE')
     args = p.parse_args()
     print('| Bot | Elo | 95 % interval | rounds |\n|---|---|---|---|')

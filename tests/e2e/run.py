@@ -544,17 +544,16 @@ def removed_bot(args, work):
 
 
 def slow_device(args, work):
-    """On a device that plans 40 times slower: a warning beside the bot chosen, never for NOVA, and the bot can still be chosen and played."""
+    """On a device that plans 40 times slower: a warning beside the bot chosen, and another one can still be chosen and played."""
     settings(work, {'Kind': ORACLE})
     # "Slow" is said after 60 plans and 3 s at least: a busy computer took more than 5 s, and ORACLE was no longer the bot chosen.
     text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900,
-                    {'TFBOTS_PREVIEW': 'slowdevice', 'E2E_OPTIONS': 'TF.Bots|WAIT=20|PLAYER 2 BOT=NOVA|WAIT=5', **({'E2E_SHOTS': str(args.shots)} if args.shots else {})})
+                    {'TFBOTS_PREVIEW': 'slowdevice', 'E2E_OPTIONS': 'TF.Bots|WAIT=20|PLAYER 2 BOT=SYNAPSE|WAIT=5', **({'E2E_SHOTS': str(args.shots)} if args.shots else {})})
     in_menu(text)
     require('no failure from player 1', not lines(text, '[e2e] FAIL'))
     require('ORACLE is timed, and said slow', bool(lines(text, '[TF.Bots] ORACLE may be slow on this device: ')))
     require(f'the warning is drawn for ORACLE alone ({lines(text, "[TF.Bots] shown: ")})', [l for l in text.splitlines() if l.startswith('[TF.Bots] shown: MAY BE SLOW')] == ['[TF.Bots] shown: MAY BE SLOW ON THIS DEVICE for ORACLE'])
-    require('NOVA was chosen after it', bool(lines(text, '[e2e] option PLAYER 2 BOT is NOVA')))
-    require('and never said slow', 'NOVA may be slow' not in text)
+    require('SYNAPSE was chosen after it', bool(lines(text, '[e2e] option PLAYER 2 BOT is SYNAPSE')))
     require('the match reached a winner', bool(lines(text, '[e2e] match over: ')))
 
 

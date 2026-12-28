@@ -52,8 +52,8 @@ public sealed class BotKind
     /// bot the first 6 hex digits of its network's SHA-256, a mod's bot what it registered ("" if none).</summary>
     public string Version => version ??= Shorten(versionOf?.Invoke() ?? "");
     /// <summary>What a player sees for this bot in place of "P1"/"P2": the leaderboard's name and "BOT"
-    /// ("ORACLE BOT", "NOVA BOT"), then its version when it has one (user 13/12: the bot used in game has
-    /// the same name as in the leaderboard, with "Bot" written after it, like NovaBot).</summary>
+    /// ("ORACLE BOT", "WARDEN BOT"), then its version when it has one (user 13/12: the bot used in game has
+    /// the same name as in the leaderboard, with "Bot" written after it).</summary>
     public string Tag => Name + " BOT" + (Version.Length == 0 ? "" : " " + Version);
     readonly Func<string>? versionOf;
     string? version;

@@ -21,10 +21,10 @@ public static class TfBotReader
     public const long MaxBytes = 64L << 20;
     public const int MaxEntries = 32, MaxEntryName = 64, MaxId = 48, MaxName = 12, MaxVersion = 6, MaxDescription = 200;
     public const int MaxUrl = 2048;
-    public const string SearchKind = "tfbots.search", NeuralKind = "tfbots.neural", NovaKind = "ebe1kenobi.nova", EchoKind = "tfbots.echo";
+    public const string SearchKind = "tfbots.search", NeuralKind = "tfbots.neural", EchoKind = "tfbots.echo";
     /// <summary>The kinds' names in files from before TF.Bots 0.3.0: read for ever, as the names above.</summary>
     static string CurrentKind(string kind) => kind switch { "hyperfold.search" => SearchKind, "hyperfold.neural" => NeuralKind, "hyperfold.echo" => EchoKind, _ => kind };
-    public const int SearchVersion = 1, NeuralVersion = 1, NovaVersion = 1, EchoVersion = 1;
+    public const int SearchVersion = 1, NeuralVersion = 1, EchoVersion = 1;
     /// <summary>Entries a reader ignores (free text for people).</summary>
     public static readonly IReadOnlyList<string> TextEntries = new[] { "README.md", "LICENSE" };
     /// <summary>The special arrows <c>brain.models.specials</c> may name (bombs are <c>blasts</c>).</summary>
@@ -229,12 +229,10 @@ public static class TfBotReader
     {
         string kind = CurrentKind(Str(b, "kind", true)!);
         int version = Int(b, "version", true, 0, int.MaxValue)!.Value;
-        bool search = kind == SearchKind, neural = kind == NeuralKind, nova = kind == NovaKind, echo = kind == EchoKind;
+        bool search = kind == SearchKind, neural = kind == NeuralKind, echo = kind == EchoKind;
         // Another kind: listed as "needs a newer TF.Bots", never seated; its fields mean nothing to this reader.
-        if (!search && !neural && !nova && !echo) return new TfBotBrain { Kind = kind, Version = version, Known = false };
-        if (search && version != SearchVersion || neural && version != NeuralVersion || nova && version != NovaVersion || echo && version != EchoVersion) throw new TfBotException($"brain: {kind} version {version} is not known");
-        // Nova takes no data: everything it needs is in its code.
-        if (nova) return new TfBotBrain { Kind = kind, Version = version, Known = true };
+        if (!search && !neural && !echo) return new TfBotBrain { Kind = kind, Version = version, Known = false };
+        if (search && version != SearchVersion || neural && version != NeuralVersion || echo && version != EchoVersion) throw new TfBotException($"brain: {kind} version {version} is not known");
         if (search)
         {
             var ps = new Dictionary<string, float>(StringComparer.Ordinal);

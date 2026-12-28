@@ -7,7 +7,6 @@ using TfBot;
 using Wasmtime;
 
 // Brains written here as WebAssembly text: one that plays, and those that must not harm the game.
-if (args.Length == 2 && args[0] == "replay") return NovaReplay.Run(args[1]);
 int checks = 0, failures = 0;
 void Check(bool ok, string what) { checks++; if (!ok) failures++; Console.WriteLine((ok ? "ok   " : "FAIL ") + what); }
 
@@ -122,6 +121,5 @@ using (var b = Load(Brain()))
     var t = Stopwatch.StartNew(); for (int f = 3000; f < 13000; f++) { See(b, f, 1, 2); b.Think(1, out _); }
     Console.WriteLine($"a view in and a plan out: {t.Elapsed.TotalMicroseconds / 10000:0.0} microseconds on this machine (not a phone)");
 }
-NovaInWasm.Run(Check);
 Console.WriteLine($"{checks - failures}/{checks} checks passed");
 return failures == 0 ? 0 : 1;

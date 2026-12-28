@@ -25,4 +25,4 @@ flowchart LR
 | A seat's controller | `mod/Core/BotInput.cs` |
 | Search | `BotSearch*.cs`, `BotSim.cs`, `BotWorld*.cs`, `BotHazards*.cs`, `BotEval.cs`, `BotValue.cs` |
 | When and where plans are made | `BotBrain*.cs`, `BotWork.cs` ([ADR 0009](adr/0009-bots-plan-ahead.md)) |
-| Other brains | `NeuralBot`, `EchoBot`, `NovaBot`, `CoopBrain` |
+| Other brains | `NeuralBot`, `EchoBot`, `CoopBrain` |

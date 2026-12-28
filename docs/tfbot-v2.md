@@ -1,6 +1,6 @@
 # The `.tfbot` format, version 2 (draft)
 
-Status: **draft**. Written: the records below (`src/TfBot/BrainRecords.cs`), and a desktop host kept out of the mod (`src/TfBotWasm`, Wasmtime; its checks pass on Linux x64 and its 20 mutants are caught, with made-up brains; NOVA written in C decides there as the mod's): no TF.Bots plays such a file yet (decision: [ADR 0008](adr/0008-tfbot-v2-portable-code.md)). Version 1 ([`tfbot.md`](tfbot.md)) stays valid and readable.
+Status: **draft**. Written: the records below (`src/TfBot/BrainRecords.cs`), and a desktop host kept out of the mod (`src/TfBotWasm`, Wasmtime; its checks pass on Linux x64 and its 20 mutants are caught, with made-up brains): no TF.Bots plays such a file yet (decision: [ADR 0008](adr/0008-tfbot-v2-portable-code.md)). Version 1 ([`tfbot.md`](tfbot.md)) stays valid and readable.
 
 A `tfbot/2` file is one bot: its identity, its **code** (a WebAssembly module) and its **data** (neural networks, weights, anything its code reads). The same file plays in the game (TF.Bots) and where it is trained, with the same decisions.
 
@@ -179,15 +179,11 @@ The map view is the same for every tower, known or new ([ADR 0004](adr/0004-bots
 `dotnet run --project tests/TfBot.Tests` compares the records with bytes written by hand and gives the plan reader 20,000 spoilt plans; `mutate.py`
 beside it breaks them one line at a time.
 
-`mod/Core/BrainView.Game.cs` fills the view from the running game. Tests only: no shipped bot reads it, and nothing is written unless `TFBOTS_VIEWS` names a folder.
-`duel.py --views DIR` then keeps, for each frame of NOVA, the view and the buttons the mod's NOVA pressed, and
-`dotnet run --project tests/TfBotWasm.Tests -- replay DIR` plays NOVA in C over them: it must press the same.
+`mod/Core/BrainView.Game.cs` fills the view from the running game. No shipped bot reads it.
 
-Played on 27/12/2026 (FortRise 5.5.0-beta.4, desktop, 70 pairs of rounds): 156 seats played by NOVA, 99,586 frames compared, none apart. Four faults put in NOVA in C on purpose
-(blocks, arrows out of chests, the rest after a dodge, the miasma) were each seen.
-
-What that does not check: a seat is no longer compared once NOVA has seen a danger of the level (3,906 frames left out), since the mod's NOVA knows where it goes. The fields
-NOVA does not read (the round's state, flags other than "on the ground", platforms, floors, other pickups, the time before a danger) are written, not checked. Two archers, Last Man Standing only.
+Checked on 27/12/2026 with a bot that TF.Bots had then (NOVA, taken out in 0.3.2), written again in C: over views of the real game (FortRise 5.5.0-beta.4, desktop, 70 pairs of rounds),
+99,586 frames compared, none apart. The fields that bot did not read (the round's state, flags other than "on the ground", platforms, floors, other pickups, the time before a danger) were never
+checked, nor more than two archers. That check went with it: a change of the view now needs a new one.
 
 ## Versioning
 

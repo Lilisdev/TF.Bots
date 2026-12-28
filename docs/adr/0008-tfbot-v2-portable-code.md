@@ -50,7 +50,7 @@ All five gave the same results bit for bit.
 
 ## A whole bot, tried (26/12/2026)
 
-NOVA written again in C (`tests/TfBotWasm.Tests/nova`, a 16 KB module), run by a Wasmtime host kept out of the mod (`src/TfBotWasm`).
+NOVA, a bot TF.Bots had until 0.3.2, written again in C (a 16 KB module, taken out with it), run by a Wasmtime host kept out of the mod (`src/TfBotWasm`).
 
 - Over 12 made-up matches of 1,500 frames, it decides as the mod's NOVA, frame for frame.
 - A frame took 2.4 ms on average against 2.0 ms for the mod's code, in turn on a heavily loaded server. One run: a hint, not a ratio to rely on.

@@ -4,6 +4,8 @@ From 0.3.1 on (made, never delivered), a number is never used again for another 
 
 ## 0.3.2
 
+- NOVA is taken out: its file, its code and its brain kind (`ebe1kenobi.nova`). A seat set to it is empty (OFF) until another bot is chosen. A `.tfbot` of that kind is listed as not known, never seated.
+- The portraits of these bots have a black background, like the game's archers have a full one: before, the bot's colour showed through.
 - ORACLE, WARDEN, ZEALOT, VANGUARD, SLEDGE, SWIRL, SYNAPSE and SHIMMER have new drawings, each in three shades of grey: a bot wears the light one, the same bot in a second seat the dark one, in a third seat the middle one. Before, the second one took a free archer. They play the same, under a new version.
 - The name of these bots is written in the grey of the shade they wear. Their arrows, shield and frame keep each bot's colour.
 - `.tfbot`: `name_colors`, the colour of the bot's name for each shade.

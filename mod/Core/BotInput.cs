@@ -266,7 +266,7 @@ public sealed class BotInput : PlayerInput
     {
         prevJump = jump; prevShoot = shoot; prevDodge = dodge;
         jump = shoot = dodge = false; moveX = moveY = 0; aim = Vector2.Zero;
-        brainUsed = false; pressAgain = dodgeAgain = false;
+        brainUsed = false; dodgeAgain = false;
         // A bot added by another mod (BotRegistry): its brain decides in a match.
         // Quest and Dark World: one bot, whatever the seat was given (user, 22/12: it "cannot be chosen").
         var kind = TFGame.Instance?.Scene is Level l && CoopBrain.Plays(l) ? TF.Bots.BotRegistry.Coop : Kind;
@@ -320,9 +320,9 @@ public sealed class BotInput : PlayerInput
         var buttons = new InputState
         {
             MoveX = moveX, MoveY = moveY, AimAxis = aim,
-            JumpCheck = jump, JumpPressed = jump && (!prevJump || pressAgain),
+            JumpCheck = jump, JumpPressed = jump && !prevJump,
             ShootCheck = shoot, ShootPressed = shoot && !prevShoot,
-            DodgeCheck = dodge, DodgePressed = dodge && (!prevDodge || pressAgain || dodgeAgain),
+            DodgeCheck = dodge, DodgePressed = dodge && (!prevDodge || dodgeAgain),
         };
         // Buttons that reach the archer later (a host's match, the bot ping) would go off at the wrong time: without it there.
         if (!BotHost.InMatch() && BotHost.Delay() <= 0 && TFGame.Instance?.Scene is Level l && l.GetPlayer(Index) is { Dead: false, AmountOfTriggerArrowsActive: > 0 }) detonator.Press(ref buttons, Index, DetonatorSight());
@@ -339,9 +339,7 @@ public sealed class BotInput : PlayerInput
         return ownSight;
     }
 
-    /// <summary>JUMP and DODGE held are pressed again this update (NovaBot).</summary>
-    bool pressAgain;
-    /// <summary>DODGE alone is (EchoHands).</summary>
+    /// <summary>DODGE held is pressed again this update (EchoHands).</summary>
     bool dodgeAgain;
     static bool failed, failedExternal;
     int saidReaction = -1;
@@ -365,7 +363,7 @@ public sealed class BotInput : PlayerInput
         if (kind.Id != CoopBrain.Id) BotCosts.Played(kind, external, System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds);
         moveX = Math.Sign(b.MoveX); moveY = Math.Sign(b.MoveY); aim = b.Aim;
         jump = b.Jump; shoot = b.Shoot; dodge = b.Dodge;
-        pressAgain = external is NovaBot { NewFrame: true }; dodgeAgain = external is EchoBot { DodgeAgain: true };
+        dodgeAgain = external is EchoBot { DodgeAgain: true };
         if (externalLog++ % 120 == 0) Console.WriteLine($"[TF.Bots] bot {kind.Id} P{Index + 1}: at {me.X:0},{me.Y:0} move {moveX},{moveY} jump {jump} shoot {shoot} dodge {dodge}");
         return true;
     }
