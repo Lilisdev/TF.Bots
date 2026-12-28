@@ -20,7 +20,7 @@ Playing online is out of scope.
 | `docs/analyses.md`, `docs/decor.md` | What a bot can ask about an archer; what a level does to an archer and what each bot sees of it. |
 | `src/TfBot/` | The reference reader (.NET base library only): limits, validation, identity hash, live copies, learning, writer. |
 | `mod/` | The FortRise mod (`Mods/Lili.TF.Bots/`). Build: `dotnet build mod -c Release -p:TowerFallRefs=DIR`; the references come from your own game install, none is in this repository. |
-| `hyperfold-bots/` | The mod TF.HyperfoldBots (`Mods/Lili.TF.HyperfoldBots/`), nothing to build: ORACLE, WARDEN (careful), ZEALOT (attacks), DRIFT (never stops: goes fast, round the level), RUMBLE (never shoots, jumps on heads), SWIRL (long hyperdashes, shoots arrows down), QUIVER (another evaluation network), TRACE (a policy network), ECHO (imitates a strong human player), PEBBLE (no network: search and written rules only). |
+| `hyperfold-bots/` | The mod TF.HyperfoldBots (`Mods/Lili.TF.HyperfoldBots/`), nothing to build. **NNPlanner** (search, its moves judged with a neural network): ORACLE, WARDEN (careful), ZEALOT (attacks), DRIFT (never stops: goes fast, round the level), RUMBLE (never shoots, jumps on heads), SWIRL (long hyperdashes, shoots arrows down). **NNUE** (the same search, a small network updated move by move): QUIVER. **DNN** (a network that plays by itself, trained by reward): TRACE. **NN** (a network that imitates a strong human player): ECHO. **Planner** (search and written rules, no network): PEBBLE. |
 | `tests/` | `TfBot.Tests` (format, learning), `BotCore.Tests` (the search's world), `BotAhead.Tests` (plans in advance): `dotnet run --project tests/NAME`. `tests/e2e`: the real game. |
 
 ## For other mods
