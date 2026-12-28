@@ -2,6 +2,10 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## 0.3.9
+
+- In the archer selection of Quest and Dark World a bot's card says DOPPLE, not BOT; `BotRegistry.For(Coop)` lists DOPPLE alone. TF.HyperfoldBots 0.1.0 does not change.
+
 ## 0.3.8
 
 - TF.Bots no longer brings bots to pick. Ours are in a mod of their own, TF.HyperfoldBots 0.1.0, the same files byte for byte: install both. Settings, updates and what a bot learnt stay.

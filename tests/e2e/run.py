@@ -384,6 +384,8 @@ def quest_look(args, work):
     require('Quest was chosen', bool(lines(text, '[e2e] selection of Quest')))
     worn = [l.split(' archer: ', 1)[1] for l in lines(text, '[e2e] seat 2 archer: ')]
     require(f'seat 2 wears the look of DOPPLE ({worn})', worn == ['DOPPLE BOT'])
+    named = [l.split(' controller: ', 1)[1] for l in lines(text, '[e2e] seat 2 controller: ')]
+    require(f'its card says DOPPLE ({named})', named == ['BotInput DOPPLE'])
 
 
 def wrong_look(args, work):

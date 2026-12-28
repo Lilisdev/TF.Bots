@@ -148,7 +148,8 @@ public sealed class BotInput : PlayerInput
     public override Subtexture LeftIcon => Stick;
     public override Subtexture RightIcon => Stick;
     public override bool Attached => true;
-    public override string Name => "BOT";
+    /// <summary>Under its card in the archer selection. In Quest and Dark World every bot is DOPPLE (user, 28/12: "oui affiche Dopple").</summary>
+    public override string Name => MainMenu.RollcallMode is MainMenu.RollcallModes.Quest or MainMenu.RollcallModes.DarkWorld ? TF.Bots.BotRegistry.Coop.Name : "BOT";
     public override string ID => "TF.BOTS";
 
     // The game reads a controller more than once per update (a mod may read it too): the
