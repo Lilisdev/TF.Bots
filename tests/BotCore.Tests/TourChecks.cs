@@ -5,7 +5,7 @@ using TF.Bots.Core;
 
 namespace BotCore.Tests;
 
-/// <summary>LOOPING (user, 28/12): the cancelled slide, the wall hyperdash and the way round the level.</summary>
+/// <summary>VANGUARD (user, 28/12): the cancelled slide, the wall hyperdash and the way round the level.</summary>
 static class TourChecks
 {
     static BotWorld Room(out BotPaths paths, bool shelves = false)

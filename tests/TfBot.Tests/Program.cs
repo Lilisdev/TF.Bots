@@ -484,14 +484,14 @@ static class Program
         var policies = read.Where(f => f.Brain.PolicyNet != null).ToArray();
         var incremental = read.Where(f => f.Brain.ValueNet?.Incremental == true).ToArray();
         // User, 22/12: only the best bot of each algorithm and style is published.
-        Check(read.Select(f => f.Name).OrderBy(n => n, StringComparer.Ordinal).SequenceEqual(new[] { "LOOPING", "NOVA", "ORACLE", "SHIMMER", "SLEDGE", "SWIRL", "SYNAPSE", "WARDEN", "ZEALOT" }), "one bot per algorithm and style");
+        Check(read.Select(f => f.Name).OrderBy(n => n, StringComparer.Ordinal).SequenceEqual(new[] { "NOVA", "ORACLE", "SHIMMER", "SLEDGE", "SWIRL", "SYNAPSE", "VANGUARD", "WARDEN", "ZEALOT" }), "one bot per algorithm and style");
         Check(policies.Select(f => f.Name).SequenceEqual(new[] { "SYNAPSE" }), "one direct policy");
         Check(incremental.Select(f => f.Name).SequenceEqual(new[] { "SHIMMER" }), "one incremental evaluator");
         Check(read.Where(f => f.Brain.Params.TryGetValue("NoShoot", out var n) && n >= 1f).Select(f => f.Name).OrderBy(n => n, StringComparer.Ordinal).SequenceEqual(new[] { "SLEDGE" }), "one bot never shoots");
         // User, 24/12: SWIRL makes long hyperdashes, shoots across them and shoots arrows down to defend itself.
         Check(read.Single(f => f.Name == "SWIRL").Brain.Params is var w && w.GetValueOrDefault("HyperFar") > 0 && w.GetValueOrDefault("Across") > 0 && w.GetValueOrDefault("Tink") > 0, "SWIRL's own ways");
-        // User, 28/12: LOOPING goes fast and round the level, by wall hyperdashes and cancelled slides.
-        Check(read.Single(f => f.Name == "LOOPING").Brain.Params is var l && l.GetValueOrDefault("Skate") >= 1 && l.GetValueOrDefault("StratTour") > 0 && l.GetValueOrDefault("StratPull") > 0 && l.GetValueOrDefault("Speed") > 0, "LOOPING's own ways");
+        // User, 28/12: VANGUARD goes fast and round the level, by wall hyperdashes and cancelled slides.
+        Check(read.Single(f => f.Name == "VANGUARD").Brain.Params is var l && l.GetValueOrDefault("Skate") >= 1 && l.GetValueOrDefault("StratTour") > 0 && l.GetValueOrDefault("StratPull") > 0 && l.GetValueOrDefault("Speed") > 0, "VANGUARD's own ways");
         var nova = read.Find(f => f.Id == "lili.nova");
         Check(nova is { Name: "NOVA", ReactionMs: 0, Modes: TfBotModes.Versus, License: null } && nova.Brain.Kind == TfBotReader.NovaKind
             && nova.Author == "ebe1kenobi" && nova.Description!.Contains("tf-mod-fortrise-ai-nova"), "NOVA: its author named, no licence claimed, 0 ms, Versus");
