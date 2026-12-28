@@ -78,7 +78,13 @@ internal static class BotSeats
                 if (had == null) continue;
                 inputs[seat] = null;
                 // Its archer would stay joined with nobody to play it.
-                if (TFGame.Instance?.Scene is MainMenu && seat < TFGame.Players.Length) TFGame.Players[seat] = false;
+                if (TFGame.Instance?.Scene is MainMenu && seat < TFGame.Players.Length)
+                {
+                    TFGame.Players[seat] = false;
+                    // Nor does its own look stay on the empty seat, or on whoever sits there next.
+                    if (BotLooks.Undress(TFGame.Characters[seat], TFGame.CharacterTaken) is { } free)
+                        (TFGame.Characters[seat], TFGame.AltSelect[seat]) = (free, ArcherData.ArcherTypes.Normal);
+                }
                 continue;
             }
             var bot = had ?? new BotInput(id);

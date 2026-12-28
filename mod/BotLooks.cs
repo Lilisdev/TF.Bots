@@ -109,6 +109,12 @@ public static class BotLooks
     internal static int? Dress(string botId, bool on, int now, Func<int, bool> taken)
     {
         if (on && ArcherOf(botId) is { } own && !taken(own)) return own == now ? null : own;
+        return Undress(now, taken);
+    }
+
+    /// <summary>The free archer a seat takes instead of a bot's look, or null when it has none on.</summary>
+    internal static int? Undress(int now, Func<int, bool> taken)
+    {
         if (!IsLook(now)) return null;
         for (int k = 0; k < 4; k++) if (!taken(k)) return k;   // the four archers everyone has
         return null;
