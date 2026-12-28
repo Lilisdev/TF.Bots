@@ -199,7 +199,7 @@ internal sealed class BotStrategy
     }
 
     // The tour: BotMapInfo.Tour's stops in turn. A stop is passed when near, out of reach, or not reached in Patience thoughts.
-    const int Close = 25, Patience = 18;
+    internal const int Close = 25, Patience = 18;
     int stop = -1, tried;
     internal int Stop => stop;
     int NextStop(BotMapInfo map, Vector2 me)

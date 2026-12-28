@@ -66,7 +66,16 @@ static class TourChecks
             if (s.Now == BotStrategy.Plan.Tour && (seen.Count == 0 || seen[^1] != s.Goal)) { seen.Add(s.Goal); me.Pos = BotPaths.Centre(map.Cells[s.Goal]); }
         }
         int first = Array.IndexOf(tour, seen.Count > 0 ? seen[0] : -1);
-        check(first >= 0 && seen.Count > tour.Length && seen.Select((g, k) => g == tour[(first + k) % tour.Length]).All(x => x), $"it goes from stop to stop, all of them, then again ({seen.Count} in {2 * tour.Length} thoughts)");
+        // After each stop, the next one round that is not already at hand (BotStrategy.Close frames away).
+        int After(int goal)
+        {
+            int at = Array.IndexOf(tour, goal);
+            for (int k = 1; k <= tour.Length; k++) if (map.Time(BotPaths.Centre(map.Cells[goal]), tour[(at + k) % tour.Length]) is >= BotStrategy.Close and < BotMapInfo.Far) return tour[(at + k) % tour.Length];
+            return -1;
+        }
+        int wrong = 0; for (int k = 1; k < seen.Count; k++) if (seen[k] != After(seen[k - 1])) wrong++;
+        check(first >= 0 && seen.Count > tour.Length && wrong == 0 && seen.Distinct().Count() >= tour.Length / 2 && seen.Skip(1).Contains(seen[0]),
+            $"it goes from stop to stop, always the same way, then again ({seen.Count} goals, {seen.Distinct().Count()} of {tour.Length} stops, {wrong} out of order: {string.Join(' ', seen.Select(g => Array.IndexOf(tour, g)))})");
         // One that never gets there gives the stop up.
         s = new BotStrategy(); me = Stand(160); var tried = new System.Collections.Generic.HashSet<int>();
         for (int k = 0; k < 10 * 60; k++) { s.Think(paths, me, default, false, [], [], 0, p); tried.Add(s.Goal); }
