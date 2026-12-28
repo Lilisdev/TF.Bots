@@ -17,7 +17,8 @@ ORACLE is the bot under test: it ships with TF.Bots, so the test needs no extra 
 
 | Scenario | Given | Then |
 |---|---|---|
-| `standalone-load` | FortRise + TF.Bots, no other mod | the mod loads, every shipped bot is listed, no error |
+| `standalone-load` | FortRise + TF.Bots + TF.HyperfoldBots, no other mod | both load, every bot of TF.HyperfoldBots is listed, no error |
+| `loader-alone` | TF.Bots without any mod of bots, one file in `Bots/` | the game starts, that bot alone is listed |
 | `oracle-plays` | Options: "Player 2 bot" = ORACLE; scripted player 1 | a Local Play Versus match is played to a winner; player 2 moves, shoots and scores |
 | `player-file` | a copy of ORACLE in `Bots/` under the same id | the player's copy wins over the shipped one |
 | `refused-file` | a corrupted `.tfbot` in `Bots/` | refused with a reason, the game goes on, the other bots load |

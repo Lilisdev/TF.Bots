@@ -27,7 +27,7 @@ def improve(train, answer, pairs=30):
         for d in ('training', 'tools/duel', 'mod', 'dn', 'data/matches'):
             (t / d).mkdir(parents=True)
         (t / 'training/improve.py').write_bytes((REPO / 'training/improve.py').read_bytes())
-        (t / 'mod/bots').symlink_to(REPO / 'mod/bots')
+        (t / 'hyperfold-bots').symlink_to(REPO / 'hyperfold-bots')
         (t / 'dn/dotnet').write_text(f'''#!{sys.executable}
 import sys, pathlib
 a = sys.argv

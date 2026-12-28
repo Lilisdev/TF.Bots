@@ -13,8 +13,8 @@ using TowerFall;
 namespace TF.Bots;
 
 /// <summary>A bot's own look (<c>character</c> of its <c>.tfbot</c>, docs/tfbot.md) as an archer of the game, made while the mod loads: a look that
-/// arrives later is worn from the next start. It changes nothing in how the bot plays. What the file does not bring (corpse, aimer, statue,
-/// sounds, victory music) is the green archer's, named in the installed game, never copied.</summary>
+/// arrives later is worn from the next start. It changes nothing in how the bot plays. What the file does not bring (aimer, statue,
+/// sounds, victory music, and the corpse when it has none) is the green archer's, named in the installed game, never copied.</summary>
 public static class BotLooks
 {
     /// <summary>By bot, its archers: the plain one, then one for each other shade its file brings.</summary>
@@ -78,14 +78,17 @@ public static class BotLooks
         // Every picture is opened before anything is registered: FortRise asks for them later, where a failure would stop the game.
         var pixels = TfBotCharacter.Parts.Keys.ToDictionary(p => p, p => TfBotCharacter.Pixels(bot.FileBytes[look.Pictures[Shaded(p)].File], p));
 
-        ISubtextureEntry Pic(string part, SubtextureAtlasDestination to = SubtextureAtlasDestination.Atlas)
+        bool corpse = look.Pictures.ContainsKey("corpse");
+        if (corpse) pixels["corpse"] = TfBotCharacter.Pixels(bot.FileBytes[look.Pictures[Shaded("corpse")].File], "corpse");
+
+        ISubtextureEntry Pic(string part, SubtextureAtlasDestination to = SubtextureAtlasDestination.Atlas, bool white = false)
         {
             var (px, size) = (pixels[part], look.Pictures[Shaded(part)]);
-            return r.Subtextures.RegisterTexture($"{bot.Id}/{part}{shade}", () =>
+            return r.Subtextures.RegisterTexture($"{bot.Id}/{part}{(white ? "_flash" : "")}{shade}", () =>
             {
                 // The game draws premultiplied colours.
                 var colours = new Color[size.Width * size.Height];
-                for (int i = 0; i < colours.Length; i++) { int a = px[4 * i + 3]; colours[i] = new Color(px[4 * i] * a / 255, px[4 * i + 1] * a / 255, px[4 * i + 2] * a / 255, a); }
+                for (int i = 0; i < colours.Length; i++) { int a = px[4 * i + 3]; colours[i] = white ? new Color(a, a, a, a) : new Color(px[4 * i] * a / 255, px[4 * i + 1] * a / 255, px[4 * i + 2] * a / 255, a); }
                 var t = new Texture2D(Engine.Instance.GraphicsDevice, size.Width, size.Height); t.SetData(colours);
                 return new Subtexture(new Monocle.Texture(t));
             }, to);
@@ -109,7 +112,11 @@ public static class BotLooks
         {
             TopName = bot.Name, BottomName = "BOT", ColorA = colour, ColorB = Color.Lerp(colour, Color.White, .4f), LightbarColor = colour,
             Aimer = Games("aimers/green"), SFX = 0, VictoryMusic = "Green", Gender = TFGame.Genders.Female,
-            CorpseSprite = r.Sprites.GetCorpseSpriteEntry<string>("Green") ?? throw new InvalidOperationException("the game has no corpse Green"),
+            CorpseSprite = corpse ? r.Sprites.RegisterCorpseSprite($"{bot.Id}/corpse{shade}", new SpriteConfiguration<string>
+            {
+                Texture = Pic("corpse"), Flash = Pic("corpse", white: true), FrameWidth = 12, FrameHeight = 20,
+                Animations = [Move("ground", 0f, true, 0), Move("fall", 0f, true, 1), Move("pinned", 0f, true, 2), Move("slouched", 0f, true, 3), Move("flying", 0f, true, 4), Move("ledge", 0f, true, 5)],
+            }) : r.Sprites.GetCorpseSpriteEntry<string>("Green") ?? throw new InvalidOperationException("the game has no corpse Green"),
             Hat = new HatInfo { Material = ArcherData.HatMaterials.Default, Normal = hat, Blue = hat, Red = hat },
             Sprites = new SpriteInfo
             {
@@ -168,15 +175,16 @@ public static class BotLooks
     }
 }
 
-/// <summary>Versus only: Quest and Dark World are played by another bot, whatever the seat was given.</summary>
+/// <summary>In Quest and Dark World every bot seat is DOPPLE, whatever it was given: it wears that look.</summary>
 [HarmonyPatch(typeof(RollcallElement), nameof(RollcallElement.Update))]
 static class BotDresses
 {
     static void Prefix(int ___playerIndex, PlayerInput ___input, ArcherPortrait ___portrait, ref ArcherData.ArcherTypes ___archerType)
     {
         if (___input is not BotInput bot || BotHost.Managed || TFGame.Players[___playerIndex]) return;
-        bool on = MainMenu.RollcallMode == MainMenu.RollcallModes.Versus && TfBotsMod.Instance?.GetSettings<BotSettings>()?.Looks != false;
-        if (BotLooks.Dress(bot.Kind.Id, on, TFGame.Characters[___playerIndex], TFGame.CharacterTaken) is not { } archer) return;
+        bool coop = MainMenu.RollcallMode is MainMenu.RollcallModes.Quest or MainMenu.RollcallModes.DarkWorld;
+        bool on = (coop || MainMenu.RollcallMode == MainMenu.RollcallModes.Versus) && TfBotsMod.Instance?.GetSettings<BotSettings>()?.Looks != false;
+        if (BotLooks.Dress(coop ? CoopBrain.Id : bot.Kind.Id, on, TFGame.Characters[___playerIndex], TFGame.CharacterTaken) is not { } archer) return;
         TFGame.Characters[___playerIndex] = archer;
         TFGame.AltSelect[___playerIndex] = ___archerType = ArcherData.ArcherTypes.Normal;
         ___portrait.SetCharacter(archer, ___archerType, 1);

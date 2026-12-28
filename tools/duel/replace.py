@@ -3,7 +3,7 @@
 
 The new version must score more than half against the old one, and more than the old one did, on the same draws, against every other bot.
 
-Usage: replace.py --old OLD.tfbot --new NEW.tfbot --bots mod/bots --keep DIR --game DIR --launcher DLL --dotnet DIR --xvfb DIR [--pairs 50] [--minutes 10] [--out FILE.json]
+Usage: replace.py --old OLD.tfbot --new NEW.tfbot --bots hyperfold-bots/bots --keep DIR --game DIR --launcher DLL --dotnet DIR --xvfb DIR [--pairs 50] [--minutes 10] [--out FILE.json]
 Build first: mod, tools/duel/Duel. The same command goes on from what DIR keeps.
 Exit 0: it replaces the old one; 1: it does not; 3: an error; 4: matches are left for the next run.
 """

@@ -232,7 +232,7 @@ def main():
     survivors = 0
     with tempfile.TemporaryDirectory(prefix='botcore-mutants-') as tmp:
         copy = Path(tmp) / 'repo'
-        for part in ('mod/Core', 'mod/bots', 'src/TfBot', 'tests/BotCore.Tests'):
+        for part in ('mod/Core', 'hyperfold-bots/bots', 'src/TfBot', 'tests/BotCore.Tests'):
             shutil.copytree(REPO / part, copy / part, ignore=shutil.ignore_patterns('bin', 'obj'))
         project = copy / 'tests/BotCore.Tests'
         if any(m[3] not in KNOWN for m in MUTANTS):

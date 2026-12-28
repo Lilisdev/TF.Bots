@@ -3,7 +3,8 @@
 TowerFall bots as files, for local matches.
 
 - **The `.tfbot` format** ([docs/tfbot.md](docs/tfbot.md)): one file per bot: its name, version, brain, data (weights, networks) and where it can be picked (**Versus**, **Co-op**, or both). It holds only data, never code.
-- **TF.Bots, the FortRise mod:** it loads every `.tfbot` from `<TowerFall folder>/Bots/` and from its own `bots/` folder. It needs FortRise and nothing else.
+- **TF.Bots, the FortRise mod:** it loads every `.tfbot` from `<TowerFall folder>/Bots/`, and from the `bots/` folder of every mod that depends on it. It brings no bot to pick itself, and needs FortRise and nothing else.
+- **TF.HyperfoldBots:** our bots and their looks, a mod made only of files. Any mod can bring bots the same way ([ADR 0013](docs/adr/0013-bots-in-their-own-mod.md)).
 - **Bots that improve themselves** keep the placed file untouched and play from a live copy saved after each game. Every snapshot is kept.
 - **The TF.Bots server** (`server/`, not open to anyone yet): a separate program that receives the local matches players agree to send. Bots are trained on them (`training/`), and one that wins its duel against the published one is offered as an update. What is sent, and what never is: [ADR 0011](docs/adr/0011-tfbots-server.md).
 
@@ -19,7 +20,7 @@ Playing online is out of scope.
 | `docs/analyses.md`, `docs/decor.md` | What a bot can ask about an archer; what a level does to an archer and what each bot sees of it. |
 | `src/TfBot/` | The reference reader (.NET base library only): limits, validation, identity hash, live copies, learning, writer. |
 | `mod/` | The FortRise mod (`Mods/Lili.TF.Bots/`). Build: `dotnet build mod -c Release -p:TowerFallRefs=DIR`; the references come from your own game install, none is in this repository. |
-| `mod/bots/` | The bots it ships with: ORACLE, WARDEN (careful), ZEALOT (attacks), VANGUARD (never stops: goes fast, round the level), SLEDGE (never shoots, jumps on heads), SWIRL (long hyperdashes, shoots arrows down), SHIMMER (another evaluation network) and SYNAPSE (a policy network). |
+| `hyperfold-bots/` | The mod TF.HyperfoldBots (`Mods/Lili.TF.HyperfoldBots/`), nothing to build: ORACLE, WARDEN (careful), ZEALOT (attacks), VANGUARD (never stops: goes fast, round the level), SLEDGE (never shoots, jumps on heads), SWIRL (long hyperdashes, shoots arrows down), SHIMMER (another evaluation network), SYNAPSE (a policy network), ECHO (imitates a strong human player). |
 | `tests/` | `TfBot.Tests` (format, learning), `BotCore.Tests` (the search's world), `BotAhead.Tests` (plans in advance): `dotnet run --project tests/NAME`. `tests/e2e`: the real game. |
 
 ## For other mods

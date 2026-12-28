@@ -11,3 +11,4 @@ One file per decision: context, decision, consequences. A decision is changed by
 | [0010](0010-local-play-only.md) | TF.Bots is for local play; its server is a separate program | Accepted | 2026-12-25 |
 | [0011](0011-tfbots-server.md) | The TF.Bots server: local matches in, better bots out | Defaults proposed | 2026-12-25 |
 | [0012](0012-character-in-the-file.md) | A bot's character may come in its `.tfbot` | Proposed | 2026-12-25 |
+| [0013](0013-bots-in-their-own-mod.md) | The bots are in their own mod | Accepted | 2026-12-28 |

@@ -83,13 +83,13 @@ The look the bot brings with it. Without it, or when the reader finds anything w
 ```
 
 - `color`: `RRGGBB`, for the bot's arrows, shield, frame and light, and for its texts without the next field.
-- `name_colors`, optional: up to three `RRGGBB`, the colour of the bot's name (under its portrait, P2 to P4 above it and beside the scores) with the plain look, then with `_dark`, then with `_grey`. TF.Bots before 0.3.2 ignores it.
-- `pictures`: every part below, and its entry in this file. Another part's name is `[a-z0-9_-]`, 1 to 32 characters. Each entry ends with `.png` and is listed in `files`, as any other entry.
-- Other shades, optional: a part's name followed by `_dark` or `_grey` (`body_dark`), of the part's own size. The same bot in two or three seats wears the plain look, then the dark one, then the grey one; a part without its shade is the plain one. Several parts may name the same entry. TF.Bots before 0.3.2 ignores them: the second seat takes a free archer.
+- `name_colors`, optional: up to three `RRGGBB`, the colour of the bot's name (under its portrait, P2 to P4 above it and beside the scores) with the plain look, then with `_dark`, then with `_light`. TF.Bots before 0.3.2 ignores it.
+- `pictures`: every part below (`corpse` may be left out: the green archer's body then; TF.Bots before 0.3.6 ignores it), and its entry in this file. Another part's name is `[a-z0-9_-]`, 1 to 32 characters. Each entry ends with `.png` and is listed in `files`, as any other entry.
+- Other shades, optional: a part's name followed by `_dark` or `_light` (`body_dark`), of the part's own size. The same bot in two or three seats wears the plain look, then the dark one, then the light one; a part without its shade is the plain one. Several parts may name the same entry. TF.Bots before 0.3.2 ignores them: the second seat takes a free archer. From 0.3.2 to 0.3.6 the third shade was called `_grey`: that name is no longer read, and the third seat takes a free archer.
 - A picture is a PNG of 8 bits a channel, with opacity, not interlaced, of 1,024 x 1,024 pixels and 1 MiB at most. Its size is read from its header before it is opened.
 - Your own pictures only: nothing taken from TowerFall's files.
 - It changes nothing in how the bot plays.
-- In Versus, unless the option BOTS OWN LOOKS is off, or other seats wear all its shades already. In Quest and Dark World another bot plays: a free archer. A look added or changed while the game runs is worn from the next start.
+- In Versus, unless the option BOTS OWN LOOKS is off, or other seats wear all its shades already. In Quest and Dark World another bot plays, DOPPLE, in its own look. A look added or changed while the game runs is worn from the next start.
 - The look is one more archer in the game's list, so a player scrolling through the archers can pick it too, but not its other shades (read in FortRise's code, not tried in the game).
 - `tools/character.py` puts pictures in a `.tfbot`. Why it is so: [ADR 0012](adr/0012-character-in-the-file.md). A part or a field a reader does not know is ignored.
 
@@ -103,8 +103,9 @@ The look the bot brings with it. Without it, or when the reader finds anything w
 | `win`, `lose` | 50 x 50 | 1 | |
 | `gem_menu` | 180 x 20 | 9 of 20 x 20: off, on, then 7 of a gleam | 10, 10 |
 | `gem` | 70 x 10 | 7 of 10 x 10 | 5, 5 |
+| `corpse`, optional | 72 x 20 | 6 of 12 x 20: on the ground, falling, pinned by an arrow, sitting against a wall, thrown, over a ledge | 6, 20 |
 
-`body`'s frames, facing right: 0 standing, 1 to 3 running, 4 on a ledge, 5 and 6 jumping, 7 and 8 falling, 9 and 10 dodging, 11 ducking. The animations are the same for every bot. A pixel is fully opaque or fully clear. The corpse, the aimer, the statue, the sounds and the victory music stay the game's.
+`body`'s frames, facing right: 0 standing, 1 to 3 running, 4 on a ledge, 5 and 6 jumping, 7 and 8 falling, 9 and 10 dodging, 11 ducking. The animations are the same for every bot. A pixel is fully opaque or fully clear. The aimer, the statue, the sounds and the victory music stay the game's.
 - An entry whose hash is wrong, or that `files` does not list, still makes the whole file invalid.
 
 ### `brain`
@@ -141,7 +142,7 @@ A `sha256:` hash for every network entry. A reader refuses the file if a hash is
 
 ## Where the files go
 
-- **Local Play:** the mod TF.Bots reads `<TowerFall folder>/Bots/*.tfbot`, the folder the player uses, created by the mod at its first start. It also reads `<mod folder>/bots/*.tfbot`, the bots it ships with. The list is read again when the seat menu opens, so a new file shows up without restarting the game.
+- **Local Play:** the mod TF.Bots reads `<TowerFall folder>/Bots/*.tfbot`, the folder the player uses, created by the mod at its first start. It also reads the `bots/*.tfbot` of every mod that depends on TF.Bots, unpacked in `Mods/` (not from a zip). The list is read again when the seat menu opens, so a new file shows up without restarting the game.
 - **Browser Local Play:** the mod first reads `/Saves/TF.Bots/Updates/*.tfbot` (explicitly installed copies). For each `id`, the first valid file with a known brain there, in ordinal filename order, takes priority over both normal folders even if its `version` sorts lower. A refused or unsupported update does not hide a playable copy. No player or shipped file is overwritten.
 
 ## Bots that improve themselves

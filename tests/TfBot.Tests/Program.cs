@@ -298,7 +298,7 @@ static class Program
             string path = Path.Combine(updates, "oracle.tfbot");
             var warnings = new List<string>();
             void Warn(string message, params object?[] args) => warnings.Add(message);
-            TfBotFile Choose(string? folder) => BotFiles.Choose(BotFiles.List(folder, player, shipped, Warn), folder, Warn).Values.Single();
+            TfBotFile Choose(string? folder) => BotFiles.Choose(BotFiles.List(folder, player, [shipped], Warn), folder, Warn).Values.Single();
             var m = SearchManifest();
             File.WriteAllBytes(Path.Combine(player, "oracle.tfbot"), TfBotWriter.Pack(m, SearchFiles()));
             m["version"] = "zzzzzz";
@@ -314,6 +314,10 @@ static class Program
             Check(bot.Modes == TfBotModes.Versus && bot.Brain.Params["KeepAway"] == 0.72277015f && bot.Brain.ValueNet is { Weight: 0.5f, Scale: 5000f, TopK: 6, Incremental: true }
                 && bot.Brain.Models is { Walls: true, Blasts: true } && bot.FileBytes[bot.Brain.ValueNet.File].SequenceEqual(ValueNet),
                 "mod: the update keeps the engine settings and network");
+            string another = Directory.CreateDirectory(Path.Combine(root, "another", "bots")).FullName;
+            m["id"] = "someone.else"; File.WriteAllBytes(Path.Combine(another, "else.tfbot"), TfBotWriter.Pack(m, SearchFiles())); m["id"] = SearchManifest()["id"]!.GetValue<string>();
+            var both = BotFiles.Choose(BotFiles.List(null, player, [shipped, another], Warn), null, Warn);
+            Check(both.Count == 2 && both["someone.else"].Source == Path.Combine(another, "else.tfbot") && BotFiles.List(null, player, [], Warn).Count() == 1, "mod: the bots of every mod that brings some, and the player's alone without any");
             Check(Choose(null).Version == "zzzzzz", "mod: outside the browser the highest ordinal version wins");
             File.WriteAllBytes(path, With(m => m["downloadUrl"] = "http://bots.example/"));
             Check(Choose(updates).Version == "zzzzzz" && warnings.Count == 1, "mod: a refused browser update warns and falls back to the normal selection");
@@ -467,24 +471,25 @@ static class Program
             "a shared current.tfbot is a new placed file: a new line from its identity");
     }
 
-    /// <summary>The bots the mod ships (mod/bots, written by `Bot.Arena tfbot-export`) all read.</summary>
+    /// <summary>The bots of TF.HyperfoldBots (hyperfold-bots/bots, first written by `Bot.Arena tfbot-export`) all read.</summary>
     static void ShippedChecks()
     {
         string? dir = null;
         for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null && dir == null; d = d.Parent)
-            if (Directory.Exists(Path.Combine(d.FullName, "mod", "bots"))) dir = Path.Combine(d.FullName, "mod", "bots");
+            if (Directory.Exists(Path.Combine(d.FullName, "hyperfold-bots", "bots"))) dir = Path.Combine(d.FullName, "hyperfold-bots", "bots");
         var files = dir == null ? Array.Empty<string>() : Directory.GetFiles(dir, "*.tfbot").OrderBy(f => f, StringComparer.Ordinal).ToArray();
         var read = new List<TfBotFile>();
         foreach (var f in files)
         {
             try { read.Add(TfBotReader.Read(f)); }
-            catch (TfBotException e) { Check(false, $"mod/bots/{Path.GetFileName(f)}: {e.Message}"); }
+            catch (TfBotException e) { Check(false, $"hyperfold-bots/bots/{Path.GetFileName(f)}: {e.Message}"); }
         }
         var policies = read.Where(f => f.Brain.PolicyNet != null).ToArray();
         var incremental = read.Where(f => f.Brain.ValueNet?.Incremental == true).ToArray();
         // User, 22/12: only the best bot of each algorithm and style is published.
-        Check(read.Select(f => f.Name).OrderBy(n => n, StringComparer.Ordinal).SequenceEqual(new[] { "ORACLE", "SHIMMER", "SLEDGE", "SWIRL", "SYNAPSE", "VANGUARD", "WARDEN", "ZEALOT" }), "one bot per algorithm and style");
-        Check(policies.Select(f => f.Name).SequenceEqual(new[] { "SYNAPSE" }), "one direct policy");
+        Check(read.Select(f => f.Name).OrderBy(n => n, StringComparer.Ordinal).SequenceEqual(new[] { "ECHO", "ORACLE", "SHIMMER", "SLEDGE", "SWIRL", "SYNAPSE", "VANGUARD", "WARDEN", "ZEALOT" }), "one bot per algorithm and style");
+        Check(policies.Where(f => f.Brain.Kind == TfBotReader.NeuralKind).Select(f => f.Name).SequenceEqual(new[] { "SYNAPSE" }), "one direct policy");
+        Check(policies.Where(f => f.Brain.Kind == TfBotReader.EchoKind).Select(f => f.Name).SequenceEqual(new[] { "ECHO" }), "one bot that imitates a player");
         Check(incremental.Select(f => f.Name).SequenceEqual(new[] { "SHIMMER" }), "one incremental evaluator");
         Check(read.Where(f => f.Brain.Params.TryGetValue("NoShoot", out var n) && n >= 1f).Select(f => f.Name).OrderBy(n => n, StringComparer.Ordinal).SequenceEqual(new[] { "SLEDGE" }), "one bot never shoots");
         // User, 24/12: SWIRL makes long hyperdashes, shoots across them and shoots arrows down to defend itself.
@@ -495,8 +500,8 @@ static class Program
         var gone = SearchManifest(); gone["brain"] = new JsonObject { ["kind"] = "ebe1kenobi.nova", ["version"] = 1 };
         Check(TfBotReader.Read(TfBotWriter.Pack(gone, new Dictionary<string, byte[]>())).Brain is { Known: false } old && old.WhyUnknown.Contains("taken out")
             && new TfBotBrain { Kind = "someone.else" }.WhyUnknown.Contains("newer"), "a file of the former NOVA is read, never seated, and does not ask for a newer TF.Bots");
-        Check(files.Length == 8 && read.Count == 8 && read.All(f => f.Brain.Known && !f.Learns) && read.Select(f => f.Id).Distinct().Count() == 8,
-            $"mod/bots: {read.Count} shipped bots read ({string.Join(", ", read.Select(f => $"{f.Name} {f.Version} {f.ShortHash}"))})");
+        Check(files.Length == 9 && read.Count == 9 && read.All(f => f.Brain.Known && !f.Learns) && read.Select(f => f.Id).Distinct().Count() == 9,
+            $"hyperfold-bots: {read.Count} shipped bots read ({string.Join(", ", read.Select(f => $"{f.Name} {f.Version} {f.ShortHash}"))})");
     }
 
     static bool Throws<T>(Action a) where T : Exception

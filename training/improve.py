@@ -30,7 +30,7 @@ def published(data, wanted):
     releases = sorted((data / 'bots' / wanted).glob('*.tfbot'), key=lambda f: int(f.stem))
     if releases:
         return releases[-1]
-    return next(f for f in sorted((REPO / 'mod/bots').glob('*.tfbot')) if bot_id(f) == wanted)
+    return next(f for f in sorted((REPO / 'hyperfold-bots/bots').glob('*.tfbot')) if bot_id(f) == wanted)
 
 
 def better(result, old, new, pairs):
@@ -87,7 +87,7 @@ def improve(args, work):
         return 3
     seed = int(sha(candidate)[:6], 16) % 100000
     out.unlink(missing_ok=True)
-    duel = subprocess.run([sys.executable, str(REPO / 'tools/duel/replace.py'), '--new', str(candidate), '--old', str(now), '--bots', str(REPO / 'mod/bots'), '--pairs', str(args.pairs), '--seed', str(seed),
+    duel = subprocess.run([sys.executable, str(REPO / 'tools/duel/replace.py'), '--new', str(candidate), '--old', str(now), '--bots', str(REPO / 'hyperfold-bots/bots'), '--pairs', str(args.pairs), '--seed', str(seed),
                            '--jobs', str(args.jobs), '--out', str(out), '--game', args.game, '--launcher', args.launcher, '--dotnet', args.dotnet, '--xvfb', args.xvfb,
                            *(['--lock', args.lock] if args.lock else []),
                            '--keep', str(work / 'duel'), *(['--minutes', str(args.minutes)] if args.minutes else [])])

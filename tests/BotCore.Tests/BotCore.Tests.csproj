@@ -24,7 +24,7 @@
     <Compile Include="$(Core)/BotBoxes.cs;$(Core)/BotMotion.cs;$(Core)/BotHazards.cs;$(Core)/NeuralBrain.cs;$(Core)/NeuralGuard.cs;$(Core)/BotTriggers.cs;$(Core)/BotDanger.cs;$(Core)/BotRace.cs;$(Core)/BotRoutes.cs;$(Core)/BotPlan.cs" LinkBase="Core" Condition="'$(Before)' != 'true'" />
     <Compile Include="$(Core)/BotLoot.cs;$(Core)/BotFrames.cs;$(Core)/BotFuses.cs;$(Core)/BotLives.cs;$(Core)/BotGhost.cs;$(Core)/BotBeams.cs;$(Core)/EchoHands.cs;$(Core)/EchoMind.cs;$(Core)/BotCost.cs" LinkBase="Core" Condition="'$(Before)' != 'true' and '$(Alone)' != 'bench'" />
     <Compile Include="../../src/TfBot/*.cs" LinkBase="TfBot" Condition="'$(Before)' != 'true'" />
-    <EmbeddedResource Include="../../mod/bots/*.tfbot" LogicalName="%(Filename).tfbot" />
+    <EmbeddedResource Include="../../hyperfold-bots/bots/*.tfbot" LogicalName="%(Filename).tfbot" />
     <EmbeddedResource Include="$(Core)/BotValue.bin" LogicalName="TF.Bots.Core.BotValue.bin" />
   </ItemGroup>
 </Project>

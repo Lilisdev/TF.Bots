@@ -13,8 +13,8 @@ internal static class BotStyles
     {
         // WARDEN: careful: avoids danger, keeps away (Bot.Arena/archetypes/cautious.json, the league's preset)
         ("hyperfold.warden", "WARDEN", new BotParams { Death = -20000.0f, DeathFrame = 100.0f, WorstWeight = 0.9f, Cooldown = 100.0f, LineThreat = 300.0f, LineFar = 0.6f, KeepAway = 1.0f, KeepAwayCap = 320.0f }),
-        // ZEALOT (BERSERK until 28/12; the id stays): attacks: comes close and looks for a line to shoot along
-        ("hyperfold.berserker", "ZEALOT", new BotParams { Approach = 0.3f, LineChance = 60.0f }),
+        // ZEALOT (BERSERK until 28/12; the id stays): all attack: goes at its enemy, shoots a lot, cares little for its life (user, 28/12: "much more aggressive")
+        ("hyperfold.berserker", "ZEALOT", new BotParams { Approach = 0.8f, LineChance = 200.0f, LineThreat = 120.0f, KeepAway = 0.0f, Kill = 4000.0f, KillFrame = 60.0f, Death = -9000.0f, WorstWeight = 0.3f, WastedShot = 80.0f, StratPull = 2.0f, StratAttack = 1.0f, StratSurvive = 0.0f, StratCentre = 0.0f, StratTop = 0.0f, Still = 5.0f }),
         // VANGUARD: ORACLE that never stops: round the level by wall hyperdashes and cancelled slides (user, 28/12)
         ("hyperfold.vanguard", "VANGUARD", new BotParams { Skate = 1.0f, Speed = 1.0f, HyperFar = 1.0f, Still = 10.0f, StratPull = 1.5f, StratTour = 0.5f, StratCentre = 0.0f, StratTop = 0.0f, StratAttack = 0.0f }),
         // SLEDGE: kills by jumping on heads only, never shoots

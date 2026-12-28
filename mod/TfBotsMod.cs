@@ -10,7 +10,7 @@ using TowerFall;
 namespace TF.Bots;
 
 /// <summary>TF.Bots (lili.tf.bots), the FortRise mod: every <c>.tfbot</c> of <c>&lt;TowerFall&gt;/Bots/</c>
-/// (created at the first start) and of this mod's <c>bots/</c> folder becomes a bot a Local Play
+/// (created at the first start) and of the <c>bots/</c> folder of every mod that depends on this one becomes a bot a Local Play
 /// seat can pick, in the modes its file allows. The files are read on load and again each time a
 /// seat menu lists the bots (BotRegistry.Listing). The built-in engines handle <c>tfbots.search</c>
 /// through BotRegistry.RegisterSearch, <c>tfbots.neural</c> through RegisterNeural. A refused file
@@ -75,16 +75,41 @@ public sealed class TfBotsMod : Mod
         context.Harmony.PatchAll(typeof(TfBotsMod).Assembly);
         try { Directory.CreateDirectory(PlayerFolder); }
         catch (Exception e) { logger.LogWarning("cannot create {dir}: {e}", PlayerFolder, e.Message); }
-        looks = context.Registry;
-        Scan(true);
-        looks = null;
+        // The mods that bring bots are loaded after this one, and archers are made before the game is initialized: between the two.
+        context.Events.Mods.LoadStateFinished += (_, state) => { if (state == LoadState.Load) Start(context); };
         BotRegistry.Listing += () => Scan(false);
         // A match ends when its last level ends (REMATCH, ARCHER SELECT, QUIT ...) with a winner. The seats are
         // read when a level starts: QUIT and ARCHER SELECT clear TFGame.Players before the level ends (seen in game 17/12).
         context.Events.Level.LevelEntered += (_, level) => { SeatsPlaying(level); Record(MatchRecorder.Enter, level); };
         context.Events.Level.LevelExited += (_, level) => { MatchEnded(level); Record(MatchRecorder.Exit, level); };
-        logger.LogInformation("TF.Bots loaded ({count} bots from {player} and {shipped})",
-            registered.Count, PlayerFolder, ShippedFolder ?? "-");
+    }
+
+    void Start(IModuleContext context)
+    {
+        foreach (var mod in context.Interop.GetModDependents())
+        {
+            var meta = mod.Metadata;
+            if (string.IsNullOrEmpty(meta.PathDirectory))
+            {
+                if (mod.OwnedResources.Keys.Any(k => k.StartsWith("bots/", StringComparison.Ordinal) && k.EndsWith(".tfbot", StringComparison.Ordinal))) log.LogWarning("{mod}: its bots are not read from a zip, unpack it in Mods", meta.Name);
+                continue;
+            }
+            string bots = Path.Combine(meta.PathDirectory, "bots");
+            if (!Directory.Exists(bots)) continue;
+            modFolders.Add(bots);
+            if (meta.Name == OurBots) ourFolder = bots;
+        }
+        looks = context.Registry;
+        try
+        {
+            using var from = typeof(TfBotsMod).Assembly.GetManifestResourceStream("TF.Bots.Core.Dopple.tfbot")!; using var all = new MemoryStream(); from.CopyTo(all);
+            BotLooks.Make(looks, TfBotReader.Read(all.ToArray()));
+        }
+        catch (Exception e) { log.LogWarning("DOPPLE plays without its own look: {why}", e.Message); }
+        Scan(true);
+        looks = null;
+        log.LogInformation("TF.Bots loaded ({count} bots from {player} and {mods})",
+            registered.Count, PlayerFolder, modFolders.Count == 0 ? "-" : string.Join(", ", modFolders));
     }
 
     /// <summary>The player's folder: <c>&lt;TowerFall&gt;/Bots</c>. The game's folder is where TowerFall's assembly
@@ -94,8 +119,11 @@ public sealed class TfBotsMod : Mod
     /// <summary>The live copies of learning bots: <c>&lt;TowerFall&gt;/Bots/.live</c>. In a browser only the game's
     /// Saves folder outlives the session: what a bot learned anywhere else was gone at the next load.</summary>
     public static string LiveFolder => BotFiles.LiveFolder(PlayerFolder, OperatingSystem.IsBrowser());
-    /// <summary>The bots this mod ships with: <c>&lt;mod folder&gt;/bots</c> (null when the mod is a zip).</summary>
-    string? ShippedFolder => string.IsNullOrEmpty(Meta?.PathDirectory) ? null : Path.Combine(Meta.PathDirectory, "bots");
+    /// <summary>The mod that holds the bots TF.Bots' own server publishes: only those are updated from it, and named in a match sent to it.</summary>
+    const string OurBots = "TF.HyperfoldBots";
+    /// <summary>The <c>bots/</c> folder of each mod that depends on this one, and ours among them (null: that mod is not there).</summary>
+    readonly List<string> modFolders = new();
+    string? ourFolder;
 
     // The browser mirrors OPFS game/Saves at startup; downloads never replace shipped or player files.
     static string? BrowserUpdates => OperatingSystem.IsBrowser() ? "/Saves/TF.Bots/Updates" : null;
@@ -104,7 +132,7 @@ public sealed class TfBotsMod : Mod
     public void Scan(bool force)
     {
         List<string> files;
-        try { files = BotFiles.List(BrowserUpdates, PlayerFolder, ShippedFolder, log.LogWarning).ToList(); }
+        try { files = BotFiles.List(BrowserUpdates, PlayerFolder, modFolders, log.LogWarning).ToList(); }
         catch (Exception e) { log.LogWarning("scan: {e}", e.Message); return; }
         string stamp = string.Join("|", files.Select(f => { try { var i = new FileInfo(f); return f + ":" + i.Length + ":" + i.LastWriteTimeUtc.Ticks; } catch { return f; } }));
         if (!force && stamp == lastStamp) return;
@@ -115,7 +143,7 @@ public sealed class TfBotsMod : Mod
         foreach (var id in chosen.Keys.ToList())
         {
             // An update replaces the shipped bot only: a file the player placed is the player's choice.
-            if (ShippedFolder == null || Path.GetDirectoryName(chosen[id].Source) != ShippedFolder) continue;
+            if (ourFolder == null || Path.GetDirectoryName(chosen[id].Source) != ourFolder) continue;
             shipped[id] = chosen[id];
             if (updates.For(shipped[id]) is { } newer)
                 try { chosen[id] = TfBotReader.Read(newer); }
