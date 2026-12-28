@@ -5,6 +5,7 @@ From 0.3.1 on (made, never delivered), a number is never used again for another 
 ## 0.3.9
 
 - In the archer selection of Quest and Dark World a bot's card says DOPPLE, not BOT; `BotRegistry.For(Coop)` lists DOPPLE alone. TF.HyperfoldBots 0.1.0 does not change.
+- For other mods: a bot registered with the mode Coop is no longer in `BotRegistry.For(Coop)`. It never played there: DOPPLE does, whatever the seat was given. `BotHost.List()` still gives every bot.
 
 ## 0.3.8
 
