@@ -8,4 +8,4 @@
 - TF.Bots stays in 0.3.x: FortRise takes a dependency on `0.3.0` as "0.3.0 or later, below 0.4".
 - Both mods are in this repository for now, each with its own version and package.
 
-Not done: bots in a mod left zipped (a warning says so); DOPPLE, whose brain is code, stays in TF.Bots.
+Not done: bots in a mod left zipped (a warning says so); PEBBLE, whose brain is code, stays in TF.Bots.

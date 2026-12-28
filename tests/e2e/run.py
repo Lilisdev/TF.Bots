@@ -376,23 +376,23 @@ def same_bot(args, work):
 
 
 def quest_look(args, work):
-    """In Quest a bot seat is DOPPLE, whatever bot the options name: it wears that look from the seats to the level."""
+    """In Quest a bot seat is PEBBLE, whatever bot the options name: it wears that look from the seats to the level."""
     settings(work, {'Kind': ORACLE})
     text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 280, {'E2E_QUEST': '1', **({'E2E_SHOTS': str(args.shots)} if args.shots else {})}, end='[e2e] the archers were seen')
     in_menu(text)
     require('no failure from player 1', not lines(text, '[e2e] FAIL'))
     require('Quest was chosen', bool(lines(text, '[e2e] selection of Quest')))
     worn = [l.split(' archer: ', 1)[1] for l in lines(text, '[e2e] seat 2 archer: ')]
-    require(f'seat 2 wears the look of DOPPLE ({worn})', worn == ['DOPPLE BOT'])
+    require(f'seat 2 wears the look of PEBBLE ({worn})', worn == ['PEBBLE BOT'])
     named = [l.split(' controller: ', 1)[1] for l in lines(text, '[e2e] seat 2 controller: ')]
-    require(f'its card says DOPPLE ({named})', named == ['BotInput DOPPLE'])
+    require(f'its card says PEBBLE ({named})', named == ['BotInput PEBBLE'])
 
 
 def wrong_look(args, work):
     """A picture whose header is right and whose pixels are not."""
     text, worn = dressed(args, work, {'body': drawn((80, 60), 1)[:60] + bytes(20)})
     require('the log says why', any('plays without its own look: ' in m and 'body.png' in m for m in mod_messages(text)))
-    require(f'the bot takes a free archer ({worn})', len(worn) == 1 and 'ORACLE' not in worn[0])
+    require(f'the bot wears the look of PEBBLE ({worn})', worn == ['PEBBLE BOT'])
 
 
 def look_off(args, work):

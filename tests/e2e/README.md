@@ -25,14 +25,14 @@ ORACLE is the bot under test: it ships with TF.Bots, so the test needs no extra 
 | `own-look` | ORACLE's file with twelve pictures drawn by the test | seat 2 wears them and plays to a winner |
 | `shipped-looks` | the shipped bots that bring a look, three a match | every one wears its own; the match is not played to its end |
 | `same-bot` | ORACLE in seats 2, 3 and 4 | it wears its look in all three, each in another shade; the match is not played to its end |
-| `wrong-look` | the same, one picture spoilt | the log says why, a free archer plays |
+| `wrong-look` | the same, one picture spoilt | the log says why, the bot wears the look of PEBBLE |
 | `look-off` | the same good pictures, the option off | a free archer plays |
 | `options` | the page of TF.Bots walked with the pad: another bot, 50 ms, no learning | the page shows and saves the choices, the match obeys them |
 | `slow-device` | a device pretended 40 times slower (`TFBOTS_PREVIEW=slowdevice`): ORACLE chosen, then TRACE (timed only when it plays) | the orange warning for ORACLE alone, TRACE plays |
 | `server-yes` | the real server on this machine, a newer ORACLE published; player 1 says yes | the update is installed, the match played with it is on the server |
 | `server-no` | the same; player 1 says no | nothing leaves, nothing waits, nothing is installed |
 | `trained-bot` | only with `--trained DIR --trained-key FILE` (and `--trained-bot ID` for another bot than ORACLE): what `training/improve.py` published after a duel won | that bot is offered, installed and played; the training reads the match |
-| `quest-look` | ORACLE chosen for seat 2, the archer selection of Quest | seat 2 is DOPPLE, in its own look, from the seats to the level |
+| `quest-look` | ORACLE chosen for seat 2, the archer selection of Quest | seat 2 is PEBBLE, in its own look, from the seats to the level |
 | `removed-file` | the player's file removed between two starts | the bot falls back to the shipped copy at the next start |
 
 ## Requirements

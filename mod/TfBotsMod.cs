@@ -102,10 +102,10 @@ public sealed class TfBotsMod : Mod
         looks = context.Registry;
         try
         {
-            using var from = typeof(TfBotsMod).Assembly.GetManifestResourceStream("TF.Bots.Core.Dopple.tfbot")!; using var all = new MemoryStream(); from.CopyTo(all);
+            using var from = typeof(TfBotsMod).Assembly.GetManifestResourceStream("TF.Bots.Core.Pebble.tfbot")!; using var all = new MemoryStream(); from.CopyTo(all);
             BotLooks.Make(looks, TfBotReader.Read(all.ToArray()));
         }
-        catch (Exception e) { log.LogWarning("DOPPLE plays without its own look: {why}", e.Message); }
+        catch (Exception e) { log.LogWarning("PEBBLE plays without its own look: {why}", e.Message); }
         Scan(true);
         looks = null;
         log.LogInformation("TF.Bots loaded ({count} bots from {player} and {mods})",

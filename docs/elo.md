@@ -10,20 +10,20 @@ level's dangers changed afterwards (`d72a0fe`), so it played its three duels aga
 
 | Bot | 0 ms | 50 ms | 100 ms |
 |---|---|---|---|
-| SHIVER | 1606 (1465 to 1921) | 1465 (1365 to 1606) | 1365 (1278 to 1496) |
+| QUIVER | 1606 (1465 to 1921) | 1465 (1365 to 1606) | 1365 (1278 to 1496) |
 | ORACLE | 1513 (1404 to 1729) | 1384 (1284 to 1533) | 1496 (1393 to 1678) |
 | WARDEN | 1513 (1404 to 1678) | 1374 (1284 to 1513) | 1332 (1254 to 1438) |
 | ZEALOT (then BERSERK) | 1496 (1393 to 1678) | 1451 (1332 to 1678) | 1426 (1340 to 1554) |
 | SWIRL | 1496 (1384 to 1678) | 1356 (1278 to 1480) | 1332 (1248 to 1438) |
 | TRACE | 1243 (1162 to 1332) | 1243 (1171 to 1332) | 1212 (1150 to 1297) |
-| SLEDGE | 1189 (1122 to 1278) | 1130 (1063 to 1203) | 1088 (1014 to 1171) |
+| RUMBLE | 1189 (1122 to 1278) | 1130 (1063 to 1203) | 1088 (1014 to 1171) |
 | NOVA | 1000 (fixed) | not played | not played |
 
 In brackets, the 95 % interval.
 
 - **Every bot is stronger than NOVA**, at each of the three reaction times.
 - **The order of the first five is not known**: their intervals overlap widely. They win 87 to 98 % of the rounds against NOVA, too many for it to tell them apart.
-  TRACE and SLEDGE are below all five at 0 ms.
+  TRACE and RUMBLE are below all five at 0 ms.
 - TRACE's new guard shows no change in strength: 1260, 1180 and 1232 before it, well inside the new intervals. A small change would not be seen.
 - ORACLE has a new network since (version edca5a): its row is that of the former one, not measured again. Against that one the new network scored 52.6 % of 860 pairs ([training.md](training.md)).
 - So has WARDEN (version e618fe): its row is that of the former network. Against that one the new one scored 53.4 % of 860 pairs.

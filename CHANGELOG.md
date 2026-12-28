@@ -2,6 +2,12 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## 0.3.10 and TF.HyperfoldBots 0.1.2
+
+- New names, same ids and same play: VANGUARD is DRIFT, SLEDGE is RUMBLE, SHIVER is QUIVER, and DOPPLE, the bot of Quest and Dark World, is PEBBLE. Install both mods: the names of TF.Bots' built-in styles go with those of the files.
+- Colours: ORACLE violet, ZEALOT orange, QUIVER pink, RUMBLE red, PEBBLE white. The others keep theirs: DRIFT yellow, WARDEN green, SWIRL blue, ECHO cyan, TRACE lime. The greys do not change.
+- A bot without a look of its own wears PEBBLE's, no longer a free archer of the game. For other mods: `BotLooks.FreeArcherOf` gives it.
+
 ## TF.HyperfoldBots 0.1.1
 
 - SYNAPSE is renamed TRACE and SHIMMER is renamed SHIVER: same ids, same play, same looks. A seat that had one keeps it. TF.Bots stays 0.3.9.

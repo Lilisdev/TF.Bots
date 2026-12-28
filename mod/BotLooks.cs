@@ -26,10 +26,11 @@ public static class BotLooks
     /// <summary>The archer (index in ArcherData.Archers) that is this bot's own look, or null. For a host mod that dresses the seats itself.</summary>
     public static int? ArcherOf(string? botId) => botId != null && archers.TryGetValue(botId, out var a) ? a[0] : null;
 
-    /// <summary>The first of this bot's archers that nobody wears, or null: the same bot in several seats takes another shade in each.</summary>
+    /// <summary>The first of this bot's archers that nobody wears, or null: the same bot in several seats takes another shade in each.
+    /// A bot without a look of its own wears PEBBLE's (user, 28/12: "default bot art").</summary>
     public static int? FreeArcherOf(string? botId, Func<int, bool> taken)
     {
-        if (botId != null && archers.TryGetValue(botId, out var all)) foreach (int a in all) if (!taken(a)) return a;
+        if (botId != null && (archers.TryGetValue(botId, out var all) || archers.TryGetValue(CoopBrain.Id, out all))) foreach (int a in all) if (!taken(a)) return a;
         return null;
     }
 
@@ -38,7 +39,7 @@ public static class BotLooks
     /// <summary>One of the other shades: a player who scrolls through the archers does not meet them.</summary>
     internal static bool IsShade(int archer) => archers.Values.Any(a => Array.IndexOf(a, archer) > 0);
 
-    /// <summary>Makes the archers. Throws when the game or FortRise refuses: the caller says so, and the bot takes a free archer.</summary>
+    /// <summary>Makes the archers. Throws when the game or FortRise refuses: the caller says so, and the bot wears PEBBLE's.</summary>
     internal static void Make(IModRegistry r, TfBotFile bot)
     {
         if (bot.Character is not { } look || archers.ContainsKey(bot.Id)) return;
@@ -175,7 +176,7 @@ public static class BotLooks
     }
 }
 
-/// <summary>In Quest and Dark World every bot seat is DOPPLE, whatever it was given: it wears that look.</summary>
+/// <summary>In Quest and Dark World every bot seat is PEBBLE, whatever it was given: it wears that look.</summary>
 [HarmonyPatch(typeof(RollcallElement), nameof(RollcallElement.Update))]
 static class BotDresses
 {

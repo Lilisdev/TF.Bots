@@ -141,10 +141,10 @@ static class CharacterChecks
         Loses("a corpse of another size", "72 x 20 expected", Whole("corpse", "cape.png"), With(Real(72, 21)));
         Loses("a corpse's shade of another size", "72 x 20 expected", Whole("corpse_dark", "cape.png"), With(Real(60, 20)));
 
-        // DOPPLE's look, compiled in the mod: whole, in three shades, no brain of its own to play.
-        string at0 = AppContext.BaseDirectory; while (at0.Length > 3 && !File.Exists(Path.Combine(at0, "mod", "Core", "Dopple.tfbot"))) at0 = Path.GetDirectoryName(at0)!;
-        var dopple = TfBotReader.Read(File.ReadAllBytes(Path.Combine(at0, "mod", "Core", "Dopple.tfbot")));
-        check(dopple is { Id: "hyperfold.coop", Name: "DOPPLE", Brain.Known: false, CharacterWhy: null, Character: { } d } && d.Pictures.ContainsKey("corpse") && d.Pictures.ContainsKey("body_dark") && d.Pictures.ContainsKey("body_light") && d.NameColors.Count == 3, $"DOPPLE's own look is read ({dopple.CharacterWhy ?? "whole"})");
+        // PEBBLE's look, compiled in the mod: whole, in three shades, no brain of its own to play.
+        string at0 = AppContext.BaseDirectory; while (at0.Length > 3 && !File.Exists(Path.Combine(at0, "mod", "Core", "Pebble.tfbot"))) at0 = Path.GetDirectoryName(at0)!;
+        var pebble = TfBotReader.Read(File.ReadAllBytes(Path.Combine(at0, "mod", "Core", "Pebble.tfbot")));
+        check(pebble is { Id: "hyperfold.coop", Name: "PEBBLE", Brain.Known: false, CharacterWhy: null, Character: { } d } && d.Pictures.ContainsKey("corpse") && d.Pictures.ContainsKey("body_dark") && d.Pictures.ContainsKey("body_light") && d.NameColors.Count == 3, $"PEBBLE's own look is read ({pebble.CharacterWhy ?? "whole"})");
 
         // A learning bot keeps its look from one generation to the next.
         string dir = Path.Combine(Path.GetTempPath(), "tfbot-character-" + Guid.NewGuid().ToString("N"));

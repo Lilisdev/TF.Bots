@@ -148,7 +148,7 @@ public sealed class BotInput : PlayerInput
     public override Subtexture LeftIcon => Stick;
     public override Subtexture RightIcon => Stick;
     public override bool Attached => true;
-    /// <summary>Under its card in the archer selection. In Quest and Dark World every bot is DOPPLE (user, 28/12: "oui affiche Dopple").</summary>
+    /// <summary>Under its card in the archer selection. In Quest and Dark World every bot is PEBBLE (user, 28/12; DOPPLE until 0.3.9).</summary>
     public override string Name => MainMenu.RollcallMode is MainMenu.RollcallModes.Quest or MainMenu.RollcallModes.DarkWorld ? TF.Bots.BotRegistry.Coop.Name : "BOT";
     public override string ID => "TF.BOTS";
 

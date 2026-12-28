@@ -5,7 +5,7 @@ using TF.Bots.Core;
 
 namespace BotCore.Tests;
 
-/// <summary>VANGUARD (user, 28/12): the cancelled slide, the wall hyperdash and the way round the level.</summary>
+/// <summary>DRIFT (user, 28/12): the cancelled slide, the wall hyperdash and the way round the level.</summary>
 static class TourChecks
 {
     static BotWorld Room(out BotPaths paths, int apart = 0)
@@ -86,6 +86,6 @@ static class TourChecks
         check(low.Info.Tour.Length == 0 && s.Now != BotStrategy.Plan.Tour, $"ledges out of reach: no round rather than to and fro on the floor ({low.Info.Tour.Length} stops)");
         s = new BotStrategy(); s.Think(paths, me, default, false, [], [], 0, new BotParams { StratPull = 1f });
         check(s.Now == BotStrategy.Plan.Centre && s.Stop < 0, "no other bot goes round");
-        check(BotStyles.All.Where(b => BotStyles.VersusOnly(b.Id)).Select(b => b.Name).SequenceEqual(new[] { "VANGUARD" }), "VANGUARD alone, of the built-in styles, is left out of the Co-op menus");
+        check(BotStyles.All.Where(b => BotStyles.VersusOnly(b.Id)).Select(b => b.Name).SequenceEqual(new[] { "DRIFT" }), "DRIFT alone, of the built-in styles, is left out of the Co-op menus");
     }
 }

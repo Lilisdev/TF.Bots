@@ -47,7 +47,7 @@ matches all have NOVA in them, which a network may simply learn to recognise as 
 
 ## The third training (27/12/2026): proven better
 
-1,214 matches, 215 of them only to judge: ORACLE against WARDEN, BERSERK (now ZEALOT), SWIRL, SHIVER and itself, without NOVA, and the first 487. Three networks were trained,
+1,214 matches, 215 of them only to judge: ORACLE against WARDEN, BERSERK (now ZEALOT), SWIRL, QUIVER and itself, without NOVA, and the first 487. Three networks were trained,
 which differ only by how far ahead they foresee (60, 120 and 240 updates). Before any of them existed, the rules were changed and fixed: 200 pairs prove a true
 53 % only 27 times in 100, so one candidate alone plays 860 pairs (80 times in 100). It is chosen out of the game, by its order on the judging matches among good bots
 (120 updates: 0.69, the published network 0.57), and its scale is set so that its values spread as the published network's (5,000 to 5,189.4).
@@ -61,7 +61,7 @@ how it does against the other bots, people, or on a later version. ORACLE ships 
 ## The fourth training (28/12/2026): matches received by the server, no candidate
 
 The first one whose matches all came the way a player's would: the game sent each round won to the TF.Bots server, on the same machine, and only what the server had kept was
-used (`duel.py --send`). They were still played by bots, not by people: ORACLE (version edca5a) against WARDEN, BERSERK (now ZEALOT), SWIRL, SHIVER and itself, 100 pairs each,
+used (`duel.py --send`). They were still played by bots, not by people: ORACLE (version edca5a) against WARDEN, BERSERK (now ZEALOT), SWIRL, QUIVER and itself, 100 pairs each,
 seeds 171 to 175. 773 rounds were won and 727 matches received; the 46 others were not, most likely the last of each game, which closes without waiting. None is among those of
 the third training.
 
@@ -83,12 +83,12 @@ with other matches. It is the fifth training and the fourth candidate to play a 
 
 ## WARDEN's network in the other bots (28/12/2026): not proven, then stopped
 
-ZEALOT, SWIRL and SLEDGE still have the network WARDEN left behind. Trained on the same matches from the same network, they would get WARDEN's: it was given to them as it is, with its
+ZEALOT, SWIRL and RUMBLE still have the network WARDEN left behind. Trained on the same matches from the same network, they would get WARDEN's: it was given to them as it is, with its
 scale, and each was to play 860 pairs against its shipped version (seeds 211 to 213), by the rule of that time.
 
 - ZEALOT (version 3.0.3, before its change of style): 766 rounds won, 708 lost, 246 drawn, 51.7 % (95 % interval 49.4 to 53.9), 9 rounds cut by the clock. **Not proven better**, so it
   keeps its network.
-- SWIRL was stopped after 290 pairs and SLEDGE never began: the rule for replacing a bot changed that day. Nothing is concluded from them.
+- SWIRL was stopped after 290 pairs and RUMBLE never began: the rule for replacing a bot changed that day. Nothing is concluded from them.
 
 ## Learning at home, from one player's matches
 

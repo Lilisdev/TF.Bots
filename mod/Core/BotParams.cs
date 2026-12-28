@@ -115,7 +115,7 @@ internal sealed class BotParams
     [BotParamRange(0f, 1f)] public float StratTop = 0.2f;
     [BotParamRange(0f, 1f)] public float StratSurvive = 0.6f;
     [BotParamRange(0f, 1f)] public float StratAttack = 0.4f;
-    /// <summary>For going round the level, one stop after the other, always the same way (user, 28/12: VANGUARD).</summary>
+    /// <summary>For going round the level, one stop after the other, always the same way (user, 28/12: DRIFT).</summary>
     [BotParamRange(0f, 1f)] public float StratTour = 0f;
     /// <summary>At 1 the search also tries Acrobat's moves (fewer jump dodges), the cancelled slide along the floor and the wall hyperdash.</summary>
     [BotParamRange(0f, 1f)] public float Skate = 0f;
@@ -139,7 +139,7 @@ internal sealed class BotParams
     [BotParamRange(0f, 10f)] public float Taunt = 0f;
     [BotParamRange(10f, 100f)] public float TauntNear = 36f;
     [BotParamRange(40f, 200f)] public float TauntFar = 120f;
-    /// <summary>Styles of 24/12 (user: SLEDGE takes height or rushes through the bottom to jump on heads; SWIRL makes long
+    /// <summary>Styles of 24/12 (user: RUMBLE takes height or rushes through the bottom to jump on heads; SWIRL makes long
     /// hyperdashes, shoots across them and shoots arrows down), all off by default. Per pixel over the nearest enemy, up to BotEval.HighPx.</summary>
     [BotParamRange(0f, 3f)] public float High = 0f;
     /// <summary>Not above the enemy: per pixel to the nearest place where the arena's bottom is open (back in at the top), up to BotEval.HolePx.</summary>

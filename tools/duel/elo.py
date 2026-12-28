@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Elo of the bots from finished duels in the real game (duel.py --out), one of them held at 1000.
 
-Usage: elo.py --anchor BOT A:B:FILE.json ...     A and B name the two sides, e.g. ORACLE:SLEDGE:d.json or "ORACLE 50 ms:SLEDGE:d2.json"
+Usage: elo.py --anchor BOT A:B:FILE.json ...     A and B name the two sides, e.g. ORACLE:RUMBLE:d.json or "ORACLE 50 ms:RUMBLE:d2.json"
 A bot at two reaction times is two names. The 95 % intervals come from drawing the pairs again (a pair is one level, both seats).
 Refused: a duel not finished, a bot no chain of duels links to the anchor. A draw is half a win. Each duel also counts one
 drawn round that was not played: a bot that never lost has a finite Elo, a little too close to its opponent's.

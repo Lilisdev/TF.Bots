@@ -98,8 +98,8 @@ public static class BotRegistry
     // The picker lists the policies installed from .tfbot files, not a third default NN.
     static readonly BotKind legacyPolicy = new(Neural, "MOINEAU", () => new TF.Bots.Core.NeuralBot(), TF.Bots.Core.BotVersion.NeuralNetHash);
 
-    /// <summary>DOPPLE, the bot of Quest and Dark World (named by the user, 28/12): the only one there, so nothing else is offered.</summary>
-    internal static readonly BotKind Coop = new(TF.Bots.Core.CoopBrain.Id, "DOPPLE", () => new TF.Bots.Core.CoopBrain()) { Modes = BotModes.Coop };
+    /// <summary>PEBBLE, the bot of Quest and Dark World (named by the user, 28/12): the only one there, so nothing else is offered.</summary>
+    internal static readonly BotKind Coop = new(TF.Bots.Core.CoopBrain.Id, "PEBBLE", () => new TF.Bots.Core.CoopBrain()) { Modes = BotModes.Coop };
 
     /// <summary>User 13/12: bots with a play style the player can pick (TF.Bots/mod/Core/BotStyles.cs).</summary>
     internal static (string Id, string Name, TF.Bots.Core.BotParams Params)[] Styles => TF.Bots.Core.BotStyles.All;
@@ -199,7 +199,7 @@ public static class BotRegistry
         catch (Exception e) { Console.WriteLine("[TF.Bots] bot listing: " + e.Message); }
     }
 
-    /// <summary>The kinds a seat menu of <paramref name="mode"/> lists: in co-op DOPPLE alone, since it plays there whatever the seat was given.</summary>
+    /// <summary>The kinds a seat menu of <paramref name="mode"/> lists: in co-op PEBBLE alone, since it plays there whatever the seat was given.</summary>
     public static IReadOnlyList<BotKind> For(BotModes mode) => mode == BotModes.Coop ? [Coop] : kinds.FindAll(k => (k.Modes & mode) != 0);
 
     static string Checked(string id)
