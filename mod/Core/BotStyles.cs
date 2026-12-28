@@ -4,6 +4,9 @@ namespace TF.Bots.Core;
 /// .tfbot). Pure data, compiled in the mod and in Bot.Arena.</summary>
 internal static class BotStyles
 {
+    /// <summary>A style the Co-op seat menus do not list, as its .tfbot says (Quest and Dark World play one bot anyway).</summary>
+    internal static bool VersusOnly(string id) => id == "hyperfold.vanguard";
+
     /// <summary>User 13/12: bots with a play style the player can pick, each the search bot (Oracle) with
     /// other weights. User 22/12: one bot per style; the ids are those of the bots they replace (saved seats).</summary>
     internal static readonly (string Id, string Name, BotParams Params)[] All =
