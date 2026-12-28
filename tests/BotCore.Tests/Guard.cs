@@ -5,7 +5,7 @@ using TF.Bots.Core;
 
 namespace BotCore.Tests;
 
-/// <summary>SYNAPSE's file in a level with dangers, played frame by frame in the bots' own model: with and without the guard.</summary>
+/// <summary>TRACE's file in a level with dangers, played frame by frame in the bots' own model: with and without the guard.</summary>
 static class Guard
 {
     internal sealed record Result(int Games, int Deaths, int Guarded, long Frames, double WorstMs, string Buttons, int WorstSteps);

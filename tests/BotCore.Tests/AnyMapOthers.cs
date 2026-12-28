@@ -6,7 +6,7 @@ using TF.Bots.Core;
 
 namespace BotCore.Tests;
 
-/// <summary>The same drawn levels for the brains that are not the search: the policy network (SYNAPSE's file), ECHO past its reading of the
+/// <summary>The same drawn levels for the brains that are not the search: the policy network (TRACE's file), ECHO past its reading of the
 /// game. That reading, and the co-op brain, only the real game can check.</summary>
 static partial class AnyMap
 {

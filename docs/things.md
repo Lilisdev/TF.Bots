@@ -2,8 +2,8 @@
 
 Read in the game's code (decompiled), then in the mod. Dangers, blocks and floors: [decor.md](decor.md).
 
-**Search**: ORACLE, its styles, SHIMMER, every `tfbots.search` file.
-**SYNAPSE**, **ECHO**: networks, their inputs fixed when they were trained. **Co-op**: the Quest and Dark World brain.
+**Search**: ORACLE, its styles, SHIVER, every `tfbots.search` file.
+**TRACE**, **ECHO**: networks, their inputs fixed when they were trained. **Co-op**: the Quest and Dark World brain.
 "Seen": by its rule. "Approx.": seen, not by its rule. "No": ignored. **Bold**: changed on 25/12 (before: in brackets).
 
 ## Arrows
@@ -11,7 +11,7 @@ Read in the game's code (decompiled), then in the mod. Dangers, blocks and floor
 Every arrow homes before gravity takes it (25 frames): toward an archer in sight within 70 px and 40 degrees, 2 degrees a frame. A shot
 at an enemy within 36 px and 65 degrees of the aim goes straight at it.
 
-| Arrow | The game | Search | SYNAPSE | ECHO | Co-op |
+| Arrow | The game | Search | TRACE | ECHO | Co-op |
 |---|---|---|---|---|---|
 | Any: jump-throughs | stops an arrow that comes down on it, lets it up | seen since 26/12 (all went through); not tried in the game yet | its inputs (danger grid, chances to kill): through, as when it learnt; its guard: seen | not checked | seen since 26/12 |
 | Any: homing, aim lock | above | **seen** for arrows in flight; its own and the enemy's next shots get the aim lock, not the homing (straight) | straight | learnt from matches | straight |
@@ -27,11 +27,11 @@ at an enemy within 36 px and 65 degrees of the aim goes straight at it.
 | Toy (variant) | hurts nobody | **not feared**; shot like any other | feared | feared | feared |
 
 An arrow to pick up: a lit bomb, a spent bramble arrow and an armed trigger arrow cannot be taken; one in a body can. **Search,
-SYNAPSE, ECHO and co-op go by that** (they walked to the lit bomb). Bodies: search, SYNAPSE, co-op.
+TRACE, ECHO and co-op go by that** (they walked to the lit bomb). Bodies: search, TRACE, co-op.
 
 ## Chests
 
-| Chest | The game | Search | SYNAPSE, ECHO | Co-op |
+| Chest | The game | Search | TRACE, ECHO | Co-op |
 |---|---|---|---|---|
 | Normal, special | opened by touch or by an arrow | goes to a closed one, the nearest; an arrow is not thought to open it or to stop there | no | goes |
 | Big, bottomless | by touch only; three things, or one after another | the same; what comes out next, once it is out | no | goes |
@@ -42,12 +42,12 @@ What a closed chest holds is not read: a player does not know it either.
 
 ## What comes out
 
-| Thing | The game | Search | SYNAPSE, ECHO | Co-op |
+| Thing | The game | Search | TRACE, ECHO | Co-op |
 |---|---|---|---|---|
 | Arrows (+2 of a kind) | not taken by a full quiver, except special ones | goes, **unless the game would not give it** (stood on it) | no | goes |
 | Shield | one hit; a dodge then catches nothing | goes, **unless it has one** (stood on it). Its own is not counted on; the enemy's is not seen: the shot that breaks it is thought a kill | no | goes, unless it has one |
-| Wings | flaps, glides, no wall jump | goes, **unless it has some; seen** in its own moves and the enemy's | **SYNAPSE's guard** | goes, unless it has some |
-| Speed boots | runs 1.4 times as fast | goes, **unless it has some; seen** | **SYNAPSE's guard** | goes, unless it has some |
+| Wings | flaps, glides, no wall jump | goes, **unless it has some; seen** in its own moves and the enemy's | **TRACE's guard** | goes, unless it has some |
+| Speed boots | runs 1.4 times as fast | goes, **unless it has some; seen** | **TRACE's guard** | goes, unless it has some |
 | Mirror | hard to see | goes, **unless it has one**; a bot sees a hidden archer all the same | sees it | goes, unless it has one |
 | Dark orb | darkness | goes; sees in the dark | sees in the dark | goes |
 | Time orb, chaos orb | half speed for 300 to 360 frames of the game | goes; searches at full and at half speed, **in between too** (simpler rules for a second) | plays | goes |

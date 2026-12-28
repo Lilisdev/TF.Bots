@@ -4,7 +4,7 @@ Nothing here goes by the tower's name: what is in the level is read, on any map,
 game's code (decompiled, the constants of Spikeball, Icicle, Orb, Lava and Player's jumps checked again in the game's IL).
 Counts: the 192 Versus levels of the game (Dark World included), things / levels that have some.
 
-"Search": ORACLE, its styles and every `tfbots.search` file. SYNAPSE (a policy network) and ECHO look through
+"Search": ORACLE, its styles and every `tfbots.search` file. TRACE (a policy network) and ECHO look through
 inputs fixed when they were trained: they have no input for a danger, only the blocks below. Both are stopped short of one
 (`NeuralGuard`, below).
 
@@ -47,8 +47,8 @@ Reaction time: blocks and dangers are read as they are now, as blocks always wer
   next saves the archer, the choice it likes best among those that live is played instead. SHOOT is never touched; without a danger
   coming, the buttons are the network's. At most about 4,000 simulated frames a decision, one decision every 4 frames.
   In the model only, 300 drawn rooms of 10 s with three balls (`dotnet run --project tests/BotCore.Tests -- guard 300 500000`):
-  21 deaths instead of 221; with buttons 6 frames late, 42 instead of 226. In 1,000 other rooms (seed 1): 75 for 740, 131 for 708. Enemy arrows are not in that test. Those numbers are SYNAPSE's: for ECHO only its
-  aim, its held dodge and that it answers on any drawn level are checked. In the real game, SYNAPSE over 41 rounds with the guard and 41 without: 5.1 deaths a minute by the level instead of 14.4
+  21 deaths instead of 221; with buttons 6 frames late, 42 instead of 226. In 1,000 other rooms (seed 1): 75 for 740, 131 for 708. Enemy arrows are not in that test. Those numbers are TRACE's: for ECHO only its
+  aim, its held dodge and that it answers on any drawn level are checked. In the real game, TRACE over 41 rounds with the guard and 41 without: 5.1 deaths a minute by the level instead of 14.4
   (chance under 0.001). It still dies in almost every round, mostly on spike balls. ECHO's guard has not been measured in the game.
 - Much of what still dies in the model is the cap on simulated frames (300 rooms, before the change below): 50 deaths with a cap of 2,000, 31 with
   4,000, 23 with 8,000; buttons 6 frames late, 61, 33, 22, and 15 without a cap. The guard now simulates once the frames its tries share, and skips

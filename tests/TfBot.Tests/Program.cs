@@ -487,10 +487,10 @@ static class Program
         var policies = read.Where(f => f.Brain.PolicyNet != null).ToArray();
         var incremental = read.Where(f => f.Brain.ValueNet?.Incremental == true).ToArray();
         // User, 22/12: only the best bot of each algorithm and style is published.
-        Check(read.Select(f => f.Name).OrderBy(n => n, StringComparer.Ordinal).SequenceEqual(new[] { "ECHO", "ORACLE", "SHIMMER", "SLEDGE", "SWIRL", "SYNAPSE", "VANGUARD", "WARDEN", "ZEALOT" }), "one bot per algorithm and style");
-        Check(policies.Where(f => f.Brain.Kind == TfBotReader.NeuralKind).Select(f => f.Name).SequenceEqual(new[] { "SYNAPSE" }), "one direct policy");
+        Check(read.Select(f => f.Name).OrderBy(n => n, StringComparer.Ordinal).SequenceEqual(new[] { "ECHO", "ORACLE", "SHIVER", "SLEDGE", "SWIRL", "TRACE", "VANGUARD", "WARDEN", "ZEALOT" }), "one bot per algorithm and style");
+        Check(policies.Where(f => f.Brain.Kind == TfBotReader.NeuralKind).Select(f => f.Name).SequenceEqual(new[] { "TRACE" }), "one direct policy");
         Check(policies.Where(f => f.Brain.Kind == TfBotReader.EchoKind).Select(f => f.Name).SequenceEqual(new[] { "ECHO" }), "one bot that imitates a player");
-        Check(incremental.Select(f => f.Name).SequenceEqual(new[] { "SHIMMER" }), "one incremental evaluator");
+        Check(incremental.Select(f => f.Name).SequenceEqual(new[] { "SHIVER" }), "one incremental evaluator");
         Check(read.Where(f => f.Brain.Params.TryGetValue("NoShoot", out var n) && n >= 1f).Select(f => f.Name).OrderBy(n => n, StringComparer.Ordinal).SequenceEqual(new[] { "SLEDGE" }), "one bot never shoots");
         // User, 24/12: SWIRL makes long hyperdashes, shoots across them and shoots arrows down to defend itself.
         Check(read.Single(f => f.Name == "SWIRL").Brain.Params is var w && w.GetValueOrDefault("HyperFar") > 0 && w.GetValueOrDefault("Across") > 0 && w.GetValueOrDefault("Tink") > 0, "SWIRL's own ways");

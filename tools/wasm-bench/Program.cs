@@ -14,7 +14,7 @@ const int Bodies = 48, Steps = 60, Net = 65536, In = 1024, Out = 12288;
 int rounds = args.Length > 0 ? int.Parse(args[0]) : 200;
 var wat = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("kernels.wat")!).ReadToEnd();
 
-// Made-up data, fixed draw: a level of 32 x 24 tiles and a network of SYNAPSE's size (343-128-128-12).
+// Made-up data, fixed draw: a level of 32 x 24 tiles and a network of TRACE's size (343-128-128-12).
 var start = new byte[8 * 65536]; var rng = new Random(1);
 for (int y = 0; y < 24; y++) for (int x = 0; x < 32; x++) start[y * 32 + x] = (byte)(y == 23 || y % 5 == 4 && x % 9 < 5 || x is 0 or 31 && y < 20 ? 1 : 0);
 var f = MemoryMarshal.Cast<byte, float>(start.AsSpan());

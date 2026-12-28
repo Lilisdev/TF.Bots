@@ -74,7 +74,7 @@ static partial class Program
     static void Learnt()
     {
         ulong told = Bench.Sees(2000, 1);
-        Check(told == Told, $"SYNAPSE is told of 2000 positions as when it learnt, bit for bit ({told:x16})");
+        Check(told == Told, $"TRACE is told of 2000 positions as when it learnt, bit for bit ({told:x16})");
         Check(Bench.Sees(400, 2) == Bench.Sees(400, 2, s => { s.Me.Boots = s.Me.Wings = true; s.Me.Flap = 0.7f; s.Me.Held = 5; for (int f = 0; f < s.FoeCount; f++) s.Foes[f].Boots = s.Foes[f].Wings = true; }), "nor is it told otherwise of boots, wings or a caught arrow");
     }
     /// <summary>Bench.Sees(2000, 1) of the core before the arrows homed (1a59c24), from "sees 2000 1".</summary>
@@ -343,7 +343,7 @@ static partial class Program
         foreach (int ping in new[] { 0, 6 })
         {
             Guard.Result blind = Guard.Play(400, 1, false, false, ping), sees = Guard.Play(400, 1, true, false, ping);
-            Check(blind.Deaths >= 20 && sees.Deaths * 4 <= blind.Deaths && sees.WorstSteps <= NeuralGuard.MaxSteps + BotBoxes.Horizon, $"SYNAPSE among moving balls, buttons {ping} frames late: dies {sees.Deaths} times in 400, {blind.Deaths} without the guard ({sees.Guarded} decisions changed, {sees.Frames} frames, slowest {sees.WorstMs:0.0} ms)");
+            Check(blind.Deaths >= 20 && sees.Deaths * 4 <= blind.Deaths && sees.WorstSteps <= NeuralGuard.MaxSteps + BotBoxes.Horizon, $"TRACE among moving balls, buttons {ping} frames late: dies {sees.Deaths} times in 400, {blind.Deaths} without the guard ({sees.Guarded} decisions changed, {sees.Frames} frames, slowest {sees.WorstMs:0.0} ms)");
             // What the guard gave before its shared frames, without a cap (same rooms): sharing them saves work and changes nothing.
             var (deaths, guarded, asked) = ping == 0 ? (18, 1482, 58589) : (15, 1225, 58686);
             Check(sees.Deaths == deaths && sees.Guarded == guarded && sees.Frames / 4 == asked, $"the guard's shared frames change no decision, buttons {ping} late ({sees.Deaths} deaths for {deaths}, {sees.Guarded} changed for {guarded}, {sees.Frames / 4} asked for {asked})");
@@ -357,7 +357,7 @@ static partial class Program
         foreach (var l in wrong) Console.WriteLine("     " + l);
         Check(wrong.Count == 0, $"any map: a plan for every shipped search bot on drawn levels of {AnyMap.Shapes.Length} shapes ({wrong.Count} failures)");
         Guard.Result none = Guard.Play(5, 1, false, true), far = Guard.Play(5, 1, true, true);
-        Check(none.Buttons == far.Buttons && far.Guarded == 0, "SYNAPSE plays the same buttons when no danger is near");
+        Check(none.Buttons == far.Buttons && far.Guarded == 0, "TRACE plays the same buttons when no danger is near");
         foreach (var (who, bad) in new[] { ("the policy network", AnyMap.Neural(60, 1)), ("ECHO", AnyMap.Echo(60, 1)) })
         {
             foreach (var l in bad) Console.WriteLine("     " + l);

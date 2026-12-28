@@ -40,11 +40,11 @@ static partial class AnyMap
         check(cells.All(c => Line(alone, c) == Line(g, c)), $"nav: the same graph as made at once ({cells.Count} cells, {cells.Sum(c => alone.EdgesOf(c).Count)} moves)");
     }
 
-    /// <summary>"nav LEVELS SEED": drawn "ordinary" levels, one made before the clock counts. Beside it, a whole plan of ORACLE and of SHIMMER on
+    /// <summary>"nav LEVELS SEED": drawn "ordinary" levels, one made before the clock counts. Beside it, a whole plan of ORACLE and of SHIVER on
     /// the same levels, on the same machine: only the ratio means something elsewhere.</summary>
     internal static void NavCost(int levels, int seed)
     {
-        var bots = new[] { "ORACLE", "SHIMMER" }.Select(n => (Name: n, Bot: Shipped().Single(b => b.Name == n))).ToArray();
+        var bots = new[] { "ORACLE", "SHIVER" }.Select(n => (Name: n, Bot: Shipped().Single(b => b.Name == n))).ToArray();
         var calls = new List<double>(); var made = new List<int>(); var first = new List<double>(); var plans = bots.Select(_ => new List<double>()).ToArray();
         for (int k = -1; k < levels; k++)
         {

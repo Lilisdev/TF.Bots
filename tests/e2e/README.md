@@ -28,7 +28,7 @@ ORACLE is the bot under test: it ships with TF.Bots, so the test needs no extra 
 | `wrong-look` | the same, one picture spoilt | the log says why, a free archer plays |
 | `look-off` | the same good pictures, the option off | a free archer plays |
 | `options` | the page of TF.Bots walked with the pad: another bot, 50 ms, no learning | the page shows and saves the choices, the match obeys them |
-| `slow-device` | a device pretended 40 times slower (`TFBOTS_PREVIEW=slowdevice`): ORACLE chosen, then SYNAPSE (timed only when it plays) | the orange warning for ORACLE alone, SYNAPSE plays |
+| `slow-device` | a device pretended 40 times slower (`TFBOTS_PREVIEW=slowdevice`): ORACLE chosen, then TRACE (timed only when it plays) | the orange warning for ORACLE alone, TRACE plays |
 | `server-yes` | the real server on this machine, a newer ORACLE published; player 1 says yes | the update is installed, the match played with it is on the server |
 | `server-no` | the same; player 1 says no | nothing leaves, nothing waits, nothing is installed |
 | `trained-bot` | only with `--trained DIR --trained-key FILE` (and `--trained-bot ID` for another bot than ORACLE): what `training/improve.py` published after a duel won | that bot is offered, installed and played; the training reads the match |
@@ -62,7 +62,7 @@ orbs, icicles, coals, a jump pad), player 1 shut in a cell, with two builds of T
 `TFBOTS_BOT_CHECK=1` the mod also says how far from the truth its predictions were (`bot check: decor ...`). Build
 `tests/e2e/Decor` as `Player1`. A long trial is split: each run holds the game 10 minutes at most (`--seconds`, per build),
 `--out` keeps its counts, `--first` alternates the order, `--sum` adds them up with the probability. Without `--before` only
-this build plays, and SYNAPSE's frames before each death are logged (`trace ...`).
+this build plays, and TRACE's frames before each death are logged (`trace ...`).
 
 ## Two co-op bots
 

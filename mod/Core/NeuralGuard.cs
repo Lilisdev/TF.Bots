@@ -6,7 +6,7 @@ using Microsoft.Xna.Framework;
 
 namespace TF.Bots.Core;
 
-/// <summary>The level's dangers for a network that has no input for them (SYNAPSE, ECHO: docs/decor.md). It only speaks when the
+/// <summary>The level's dangers for a network that has no input for them (TRACE, ECHO: docs/decor.md). It only speaks when the
 /// network's own buttons leave no way out: held for the decision, then whatever simple move follows, the archer dies of the
 /// level. The decision then becomes the one the network likes best among those that live (else that live longest). SHOOT stays
 /// the network's, as is any choice after the dodge (ECHO's aim). Without a danger in the level nothing is read and nothing changes.</summary>

@@ -2,6 +2,10 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## TF.HyperfoldBots 0.1.1
+
+- SYNAPSE is renamed TRACE and SHIMMER is renamed SHIVER: same ids, same play, same looks. A seat that had one keeps it. TF.Bots stays 0.3.9.
+
 ## 0.3.9
 
 - In the archer selection of Quest and Dark World a bot's card says DOPPLE, not BOT; `BotRegistry.For(Coop)` lists DOPPLE alone. TF.HyperfoldBots 0.1.0 does not change.

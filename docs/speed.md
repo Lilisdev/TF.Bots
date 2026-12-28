@@ -47,7 +47,7 @@ MAY BE SLOW ON THIS DEVICE, in orange, on the line of a seat's bot in TF.Bots' o
 
 - A bot that searches is tried while its line is shown: plans on made-up moments, beside the menu. Slow: the median of its last 20 plans is above 3 ms,
   after 60 plans and 3 s at least (.NET's code is slow until compiled for good). Fast enough is said as soon as 20 plans show it.
-- SYNAPSE, ECHO and other mods' bots are timed when they play: the warning shows from the next visit on. Nothing is kept between two starts.
+- TRACE, ECHO and other mods' bots are timed when they play: the warning shows from the next visit on. Nothing is kept between two starts.
 - 3 ms lies between a PC (0.3 to 0.6 ms) and that phone (4 to 13 ms, measured before plans went to another core). The trial's own plans, on our
   loaded server (26/12/2026, three runs in turn, medians once warm): 0.4 to 0.9 ms in compiled .NET, 4.8 to 13.5 ms in the interpreted WebAssembly
   engine .NET has for browsers. The shipped search bots are on one side of 3 ms or the other, none between. The warning was not tried on a phone.
@@ -90,8 +90,8 @@ of 20 s each, in turn, load 3 to 8:
 |---|---|---|---|
 | WARDEN | 0.25 ms | 3.0 ms | 14.0 ms |
 | SLEDGE | 0.22 ms | 3.2 ms | 14.7 ms |
-| SYNAPSE | 0.20 ms | 3.1 ms | 15.3 ms |
-| SHIMMER | 0.26 ms | 2.6 ms | 17.7 ms |
+| TRACE | 0.20 ms | 3.1 ms | 15.3 ms |
+| SHIVER | 0.26 ms | 2.6 ms | 17.7 ms |
 | ZEALOT (then BERSERK) | 0.24 ms | 2.2 ms | 19.0 ms |
 | SWIRL | 0.26 ms | 3.6 ms | 20.0 ms |
 | ORACLE | 0.24 ms | 2.7 ms | 30.0 ms |
@@ -141,7 +141,7 @@ read then are dropped, and the platform planner tried is a throwaway one. Before
 ## The map of moves, made on the bot's thread
 
 A search bot's map of moves is made a share at each plan, over about 2,200 plans on a new level. That share was made on the game's thread; it is
-now made on the bot's. `tests/e2e/versus_time.py`, SHIMMER against itself in the real game, 40 s a match, 5 rounds of the two versions in turn, the
+now made on the bot's. `tests/e2e/versus_time.py`, SHIVER against itself in the real game, 40 s a match, 5 rounds of the two versions in turn, the
 rule fixed beforehand (faster if the 95 % interval of the ratio of the mean update, round by round, is under 1). 27/12/2026, desktop .NET on a busy
 shared server.
 

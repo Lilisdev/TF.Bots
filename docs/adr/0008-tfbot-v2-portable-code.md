@@ -32,7 +32,7 @@ The host enforces memory (64 MiB) and time, and allows no import beyond the ABI.
 
 ### Timed (`tools/wasm-bench`, .NET 10, the development server, 200 alternating rounds, medians)
 
-Two made-up pieces of work, not a real bot: a pass of a network of SYNAPSE's size, and 48 bodies moved 60 steps on tiles. Scalar code, no SIMD.
+Two made-up pieces of work, not a real bot: a pass of a network of TRACE's size, and 48 bodies moved 60 steps on tiles. Scalar code, no SIMD.
 All five gave the same results bit for bit.
 
 | | Network | Moves on tiles | Ready the first time |

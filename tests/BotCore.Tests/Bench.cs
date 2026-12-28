@@ -193,7 +193,7 @@ internal static class Bench
     }
 #endif
 #if !BEFORE
-    /// <summary>What SYNAPSE is told of drawn positions with arrows, every input bit for bit: a build of the core gives its inputs as another
+    /// <summary>What TRACE is told of drawn positions with arrows, every input bit for bit: a build of the core gives its inputs as another
     /// does, or not ("sees POSITIONS SEED"). <paramref name="change"/>: something done to each position first.</summary>
     internal static ulong Sees(int positions, int seed, Action<NeuralScene>? change = null)
     {
