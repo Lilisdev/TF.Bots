@@ -487,8 +487,9 @@ static class Program
         var policies = read.Where(f => f.Brain.PolicyNet != null).ToArray();
         var incremental = read.Where(f => f.Brain.ValueNet?.Incremental == true).ToArray();
         // User, 22/12: only the best bot of each algorithm and style is published.
-        Check(read.Select(f => f.Name).OrderBy(n => n, StringComparer.Ordinal).SequenceEqual(new[] { "ORACLE", "SHIMMER", "SLEDGE", "SWIRL", "SYNAPSE", "VANGUARD", "WARDEN", "ZEALOT" }), "one bot per algorithm and style");
-        Check(policies.Select(f => f.Name).SequenceEqual(new[] { "SYNAPSE" }), "one direct policy");
+        Check(read.Select(f => f.Name).OrderBy(n => n, StringComparer.Ordinal).SequenceEqual(new[] { "ECHO", "ORACLE", "SHIMMER", "SLEDGE", "SWIRL", "SYNAPSE", "VANGUARD", "WARDEN", "ZEALOT" }), "one bot per algorithm and style");
+        Check(policies.Where(f => f.Brain.Kind == TfBotReader.NeuralKind).Select(f => f.Name).SequenceEqual(new[] { "SYNAPSE" }), "one direct policy");
+        Check(policies.Where(f => f.Brain.Kind == TfBotReader.EchoKind).Select(f => f.Name).SequenceEqual(new[] { "ECHO" }), "one bot that imitates a player");
         Check(incremental.Select(f => f.Name).SequenceEqual(new[] { "SHIMMER" }), "one incremental evaluator");
         Check(read.Where(f => f.Brain.Params.TryGetValue("NoShoot", out var n) && n >= 1f).Select(f => f.Name).OrderBy(n => n, StringComparer.Ordinal).SequenceEqual(new[] { "SLEDGE" }), "one bot never shoots");
         // User, 24/12: SWIRL makes long hyperdashes, shoots across them and shoots arrows down to defend itself.
@@ -499,7 +500,7 @@ static class Program
         var gone = SearchManifest(); gone["brain"] = new JsonObject { ["kind"] = "ebe1kenobi.nova", ["version"] = 1 };
         Check(TfBotReader.Read(TfBotWriter.Pack(gone, new Dictionary<string, byte[]>())).Brain is { Known: false } old && old.WhyUnknown.Contains("taken out")
             && new TfBotBrain { Kind = "someone.else" }.WhyUnknown.Contains("newer"), "a file of the former NOVA is read, never seated, and does not ask for a newer TF.Bots");
-        Check(files.Length == 8 && read.Count == 8 && read.All(f => f.Brain.Known && !f.Learns) && read.Select(f => f.Id).Distinct().Count() == 8,
+        Check(files.Length == 9 && read.Count == 9 && read.All(f => f.Brain.Known && !f.Learns) && read.Select(f => f.Id).Distinct().Count() == 9,
             $"hyperfold-bots: {read.Count} shipped bots read ({string.Join(", ", read.Select(f => $"{f.Name} {f.Version} {f.ShortHash}"))})");
     }
 

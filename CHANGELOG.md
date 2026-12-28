@@ -36,7 +36,7 @@ From 0.3.1 on (made, never delivered), a number is never used again for another 
 
 - NOVA is taken out: its file, its code and its brain kind (`ebe1kenobi.nova`). A seat set to it is empty (OFF) until another bot is chosen. A `.tfbot` of that kind is listed as not known, never seated.
 - The portraits of these bots have a black background, like the game's archers have a full one: before, the bot's colour showed through.
-- ORACLE, WARDEN, ZEALOT, VANGUARD, SLEDGE, SWIRL, SYNAPSE and SHIMMER have new drawings, each in three shades of grey: a bot wears the light one, the same bot in a second seat the dark one, in a third seat the middle one. Before, the second one took a free archer. They play the same, under a new version.
+- ORACLE, WARDEN, ZEALOT, VANGUARD, SLEDGE, SWIRL, SYNAPSE, SHIMMER and ECHO have new drawings, each in three shades of grey: a bot wears the light one, the same bot in a second seat the dark one, in a third seat the middle one. Before, the second one took a free archer. They play the same, under a new version.
 - The name of these bots is written in the grey of the shade they wear. Their arrows, shield and frame keep each bot's colour.
 - `.tfbot`: `name_colors`, the colour of the bot's name for each shade.
 - `.tfbot`: a look may bring other shades of its pictures, `_dark` and `_grey` ([docs/tfbot.md](docs/tfbot.md)). An older TF.Bots reads the file and shows the plain look.
@@ -75,6 +75,7 @@ From 0.3.1 on (made, never delivered), a number is never used again for another 
 - BERSERK is now called ZEALOT (`zealot.tfbot`, version 3.0.3). Its id, `lili.berserker`, its play and its look are the same: a seat already set to it keeps it.
 - VANGUARD is a new bot (`vanguard.tfbot`, id `lili.vanguard`), for Versus only: ORACLE that goes fast and round the level, always the same way, by two moves of its own, a dodge into a wall kicked off it and a slide along the floor cut short to keep its speed. Where the level has no way round, it only goes fast. In the real game against ORACLE, 40 pairs of rounds: 154 px a second against 101 (53.6 more, 97.5 % interval from 48.4), 2.5 turns round the middle a minute against 0.9 (1.6 more, from 0.7); score 52.5 % (95 % interval 42.2 to 62.5), so neither stronger nor weaker is proven.
 - `.tfbot`: two new weights for `tfbots.search`, `StratTour` and `Skate`, 0 when not given. A TF.Bots without them refuses a file that names them.
+- ECHO is another new bot: a network that imitates a strong human player, learned from recorded matches, Versus only, with its own look. In the game it plays closer to that player than an earlier network did (100 pairs of rounds), but still far from the player's own matches. Its strength against the other bots is not measured.
 - `BotLooks.ArcherOf` tells a host mod which archer is a bot's own look.
 - The searching bots think at any screen rate. At 75, 90, 100, 144 or 165 Hz they played by an older, simpler steering. Tried in the game with ORACLE at 144 Hz only (9 rounds).
 - A round hardly ever lasts for ever any more when two searching bots both live through the miasma: once it is gone they come closer and shoot more. In the game, ORACLE against itself, 30 rounds played with and without it: 4 still going after two minutes instead of 16.
