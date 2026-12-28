@@ -6,6 +6,7 @@ From 0.3.1 on, a number is never used again for another content.
 
 - ORACLE, WARDEN, ZEALOT, VANGUARD, SLEDGE, SWIRL, SYNAPSE and SHIMMER have new drawings, each in three shades of grey. The same bot in two or three seats wears another shade in each: before, the second one took a free archer. They play the same, under a new version.
 - `.tfbot`: a look may bring other shades of its pictures, `_dark` and `_light` ([docs/tfbot.md](docs/tfbot.md)). An older TF.Bots reads the file and shows the plain look.
+- `tools/package.py` makes the mod's package, `TF.Bots-0.3.1.zip`, with its SHA-256, and refuses a version already used for another content.
 - For a host mod: `BotLooks.FreeArcherOf(id, taken)` gives a shade nobody wears. `BotLooks.ArcherOf` is unchanged.
 
 ## 0.3.0
