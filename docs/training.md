@@ -81,6 +81,15 @@ In the real game, against the shipped WARDEN, seed 191: 608 rounds won, 492 lost
 What this does not say: the matches were played by bots on our own machine, not by people, and that server is not open. ORACLE had already gained by leaving that same network,
 with other matches. It is the fifth training and the fourth candidate to play a duel. Not compared against the other bots or people.
 
+## WARDEN's network in the other bots (28/12/2026): not proven, then stopped
+
+ZEALOT, SWIRL and SLEDGE still have the network WARDEN left behind. Trained on the same matches from the same network, they would get WARDEN's: it was given to them as it is, with its
+scale, and each was to play 860 pairs against its shipped version (seeds 211 to 213), by the rule of that time.
+
+- ZEALOT (version 3.0.3, before its change of style): 766 rounds won, 708 lost, 246 drawn, 51.7 % (95 % interval 49.4 to 53.9), 9 rounds cut by the clock. **Not proven better**, so it
+  keeps its network.
+- SWIRL was stopped after 290 pairs and SLEDGE never began: the rule for replacing a bot changed that day. Nothing is concluded from them.
+
 ## Learning at home, from one player's matches
 
 A `.tfbot` may also learn its search weights by itself ([tfbot.md](tfbot.md), "Learning the search weights"). **No shipped bot does.** What to expect of it,
