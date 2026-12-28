@@ -57,6 +57,17 @@ the clock. **Proven better, by a little.** It is the third candidate tried, each
 the server and is read by the training was checked apart, with single matches; no bot has yet been trained on matches received that way. Not told: which of the changes helped (matches, horizon, scale), nor
 how it does against the other bots, people, or on a later version. ORACLE ships with it since (version edca5a), its look unchanged.
 
+## The fourth training (28/12/2026): matches received by the server, no candidate
+
+The first one whose matches all came the way a player's would: the game sent each round won to the TF.Bots server, on the same machine, and only what the server had kept was
+used (`duel.py --send`). They were still played by bots, not by people: ORACLE (version edca5a) against WARDEN, BERSERK (now ZEALOT), SWIRL, SHIMMER and itself, 100 pairs each,
+seeds 171 to 175. 773 rounds were won and 727 matches received; the 46 others were not, most likely the last of each game, which closes without waiting. None is among those of
+the third training.
+
+Rules fixed before the first match: one candidate, trained from edca5a, 120 updates ahead, then 860 pairs against edca5a. 590 matches to learn from, 137 to judge. The error on
+those went from 0.12744 to 0.12730 at best, 0.1 % less where 0.5 % is asked for: **no candidate, so no duel, and nothing was published**. Why is not known; that network had
+already learned from matches of the same kind. **No bot trained on matches received by the server has yet been proven better.**
+
 ## Learning at home, from one player's matches
 
 A `.tfbot` may also learn its search weights by itself ([tfbot.md](tfbot.md), "Learning the search weights"). **No shipped bot does.** What to expect of it,
