@@ -2,6 +2,10 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## 0.3.5
+
+- ZEALOT attacks much more (version 3.1.0). In the real game against ORACLE, 40 pairs of rounds on the same draws as the former one: while it holds an arrow it closes in at 19 px a second instead of 6, and a round lasts 12 s instead of 27. It scores 35.6 % there, the former one 41.9 %: a change of style, not of strength. On average it is not nearer its enemy. Its speed on a slow device was not measured.
+
 ## 0.3.4
 
 - The log says that NOVA was taken out, instead of asking for a newer TF.Bots, when one of its files is found.
