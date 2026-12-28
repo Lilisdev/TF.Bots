@@ -2,6 +2,13 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## 0.3.8
+
+- TF.Bots no longer brings bots to pick. Ours are in a mod of their own, TF.HyperfoldBots 0.1.0, the same files byte for byte: install both. Settings, updates and what a bot learnt stay.
+- Any mod can bring bots: it depends on TF.Bots and has a `bots/` folder. TF.Bots' server updates, and a match sent to it names, those of TF.HyperfoldBots only.
+- The options list only bots from files; a built-in one stays listed where a seat already plays it.
+- DOPPLE, the bot of Quest and Dark World, stays in TF.Bots: its brain is TF.Bots' own code.
+
 ## 0.3.7
 
 - A bot wears the middle grey; the same bot in a second seat the dark one, in a third seat the light one. Before: light, dark, middle.

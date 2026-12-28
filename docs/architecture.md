@@ -5,7 +5,7 @@ A bot is its `.tfbot` file ([ADR 0002](adr/0002-bot-logic-lives-in-tfbot.md)). T
 ```mermaid
 flowchart LR
     subgraph PC["The player's PC"]
-        FILES["Bots/*.tfbot and the shipped bots"] --> MOD["TF.Bots, FortRise mod"]
+        FILES["Bots/*.tfbot and the bots of other mods, TF.HyperfoldBots first"] --> MOD["TF.Bots, FortRise mod"]
         MOD --> SEAT["a seat's controller"] --> GAME["TowerFall, local match"]
         GAME --> LIVE["live copy of a learning bot"] --> MOD
     end

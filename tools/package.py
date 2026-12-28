@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Makes the package of a built mod: NAME-VERSION.zip and its SHA-256, the name and the version read from its meta.json.
 
-Usage: package.py BUILT OUT      BUILT: the mod's output folder (mod/bin/Release/net10.0). OUT: the folder of the packages.
+Usage: package.py BUILT OUT      BUILT: the mod's output folder (mod/bin/Release/net10.0), or a mod that is only files (hyperfold-bots). OUT: the folder of the packages.
 
-The zip holds meta.json, the mod's DLL and bots/*.tfbot, to unpack in Mods/<a folder>. Built twice from the same files, it is the same zip.
+The zip holds meta.json, the mod's DLL if it has one and bots/*.tfbot, to unpack in Mods/<a folder>. Built twice from the same files, it is the same zip.
 A version names one content for ever: when OUT already has that version with another content, nothing is written and the exit code is 1.
 """
 import hashlib
@@ -20,7 +20,7 @@ def package(built, out):
     name, version = meta['name'], meta['version']
     if not re.fullmatch(r'[A-Za-z0-9.]+', name) or not re.fullmatch(r'\d+\.\d+\.\d+', version):
         raise SystemExit(f'{name} {version}: a name of letters, digits and dots and a version X.Y.Z are expected')
-    files = [built / 'meta.json', built / meta['dll'], *sorted((built / 'bots').glob('*.tfbot'))]
+    files = [built / 'meta.json', *([built / meta['dll']] if meta.get('dll') else []), *sorted((built / 'bots').glob('*.tfbot'))]
     made = io.BytesIO()
     with zipfile.ZipFile(made, 'w') as z:
         for f in files:

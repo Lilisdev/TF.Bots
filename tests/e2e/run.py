@@ -2,7 +2,7 @@
 """TF.Bots end-to-end scenarios (tests/e2e/README.md).
 
 Each scenario builds a disposable copy of a licensed FortRise game OUTSIDE the repository, installs
-TF.Bots exactly as released (its folder from `mod/bin/Release/net10.0` plus `mod/bots`) and the test
+TF.Bots exactly as released (its folder from `mod/bin/Release/net10.0`), TF.HyperfoldBots (`hyperfold-bots`) and the test
 player 1, sets the scenario's inputs (files in Bots/, the mod's settings), runs the game under a
 virtual display and judges only observable output: the game log and files written for the player.
 
@@ -73,7 +73,7 @@ def copy_game(src, dst):
     tf.mkdir()
     for name in ('TF.Bots.dll', 'meta.json'):
         shutil.copy2(RELEASE / name, tf / name)
-    shutil.copytree(REPO / 'mod/bots', tf / 'bots')
+    shutil.copytree(REPO / 'hyperfold-bots', mods / 'Lili.TF.HyperfoldBots')
     p1 = mods / 'TfBotsE2E.Player1'
     p1.mkdir()
     for name in ('TfBotsE2E.Player1.dll', 'meta.json'):
@@ -195,7 +195,7 @@ def lines(text, prefix):
 
 def shipped_ids():
     ids = []
-    for f in sorted((REPO / 'mod/bots').glob('*.tfbot')):
+    for f in sorted((REPO / 'hyperfold-bots/bots').glob('*.tfbot')):
         with zipfile.ZipFile(f) as z:
             ids.append(json.loads(z.read('bot.json'))['id'])
     return ids
@@ -203,7 +203,7 @@ def shipped_ids():
 
 def shipped_names(mode):
     names = []
-    for f in sorted((REPO / 'mod/bots').glob('*.tfbot')):
+    for f in sorted((REPO / 'hyperfold-bots/bots').glob('*.tfbot')):
         with zipfile.ZipFile(f) as z:
             m = json.loads(z.read('bot.json'))
             names += [m['name']] if mode in m.get('modes', ['versus']) else []
@@ -240,12 +240,24 @@ def standalone_load(args, work):
     text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 150)
     in_menu(text)
     loaded = [l.strip() for l in text.splitlines() if l.strip().endswith('has been loaded.')]
-    require('FortRise loads TF.Bots', any(l.startswith('TF.Bots ') for l in loaded))
-    ours = ('FortRise', 'TF.Bots ', 'TF.Bots.dll ', 'E2E ', 'TfBotsE2E')
+    require('FortRise loads TF.Bots and its bots', all(any(l.startswith(m) for l in loaded) for m in ('TF.Bots ', 'TF.HyperfoldBots ')))
+    ours = ('FortRise', 'TF.Bots ', 'TF.Bots.dll ', 'TF.HyperfoldBots ', 'E2E ', 'TfBotsE2E')
     require(f'no other gameplay mod ({loaded})', all(l.startswith(ours) for l in loaded))
     got = registered(text)
     require(f'every shipped bot registered ({len(got)} of {len(shipped_ids())})', set(shipped_ids()) <= set(got))
     require('no refused file', not [m for m in mod_messages(text) if m.startswith('refused ')])
+
+
+def loader_alone(args, work):
+    """TF.Bots without any mod of bots: the game starts, and only the player's own file is there."""
+    shutil.rmtree(work / 'game/Mods/Lili.TF.HyperfoldBots')
+    (work / 'game/Bots').mkdir()
+    shutil.copy2(REPO / 'hyperfold-bots/bots/swirl.tfbot', work / 'game/Bots/mine.tfbot')
+    settings(work, {'Kind': None})
+    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 150)
+    in_menu(text)
+    got = registered(text)
+    require(f"the player's bot alone ({got})", list(got) == ['lili.ricochet'] and got['lili.ricochet'].endswith('/Bots/mine.tfbot'))
 
 
 def oracle_plays(args, work):
@@ -269,7 +281,7 @@ def player_file(args, work):
     bots = work / 'game/Bots'
     bots.mkdir()
     copy = bots / 'my-oracle.tfbot'
-    shutil.copy2(REPO / 'mod/bots/oracle.tfbot', copy)
+    shutil.copy2(REPO / 'hyperfold-bots/bots/oracle.tfbot', copy)
     settings(work, {'Kind': None})
     text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 150)
     in_menu(text)
@@ -279,7 +291,7 @@ def player_file(args, work):
 def refused_file(args, work):
     bots = work / 'game/Bots'
     bots.mkdir()
-    data = bytearray((REPO / 'mod/bots/oracle.tfbot').read_bytes())
+    data = bytearray((REPO / 'hyperfold-bots/bots/oracle.tfbot').read_bytes())
     data[len(data) // 2] ^= 0xFF   # corrupt one byte inside the archive
     (bots / 'broken.tfbot').write_bytes(bytes(data))
     settings(work, {'Kind': None})
@@ -314,7 +326,7 @@ def dressed(args, work, spoil=None, **options):
         bot = looked(args)['id']
     else:
         bot = ORACLE
-        character.pack(REPO / 'mod/bots/oracle.tfbot', {**pictures, **(spoil or {})}, 'B9A3F0', work / 'game/Bots/my-oracle.tfbot')
+        character.pack(REPO / 'hyperfold-bots/bots/oracle.tfbot', {**pictures, **(spoil or {})}, 'B9A3F0', work / 'game/Bots/my-oracle.tfbot')
     settings(work, {'Kind': bot, **options})
     text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900, {'E2E_SHOTS': str(args.shots)} if args.shots else {})
     in_menu(text)
@@ -332,7 +344,7 @@ def own_look(args, work):
 def shipped_looks(args, work):
     """Every shipped bot that brings a look, three a match: each wears its own from the seats to the level."""
     dressed_ones = []
-    for f in sorted((REPO / 'mod/bots').glob('*.tfbot')):
+    for f in sorted((REPO / 'hyperfold-bots/bots').glob('*.tfbot')):
         with zipfile.ZipFile(f) as z:
             m = json.loads(z.read('bot.json'))
         dressed_ones += [(m['id'], m['name'])] if 'character' in m else []
@@ -379,7 +391,7 @@ def look_off(args, work):
 def removed_file(args, work):
     bots = work / 'game/Bots'
     bots.mkdir()
-    shutil.copy2(REPO / 'mod/bots/oracle.tfbot', bots / 'my-oracle.tfbot')
+    shutil.copy2(REPO / 'hyperfold-bots/bots/oracle.tfbot', bots / 'my-oracle.tfbot')
     settings(work, {'Kind': None})
     first = run_game(args, work / 'game', work / 'launcher', work / 'first.log', 150)
     in_menu(first)
@@ -387,7 +399,7 @@ def removed_file(args, work):
     (bots / 'my-oracle.tfbot').unlink()
     second = run_game(args, work / 'game', work / 'launcher', work / 'second.log', 150)
     in_menu(second)
-    require('second start falls back to the shipped bot', '/Lili.TF.Bots/bots/' in registered(second).get(ORACLE, ''))
+    require('second start falls back to the shipped bot', '/Lili.TF.HyperfoldBots/bots/' in registered(second).get(ORACLE, ''))
 
 
 class Server:
@@ -419,7 +431,7 @@ class Server:
         """ORACLE under another version, published with a new key."""
         pem = work / 'private.pem'
         key = subprocess.run([*self.run, 'key', '--out', str(pem)], env=self.env, capture_output=True, text=True, check=True).stdout.strip()
-        with zipfile.ZipFile(REPO / 'mod/bots/oracle.tfbot') as z:
+        with zipfile.ZipFile(REPO / 'hyperfold-bots/bots/oracle.tfbot') as z:
             entries = {n: z.read(n) for n in z.namelist()}
         manifest = json.loads(entries['bot.json'])
         manifest['version'] = version
@@ -557,7 +569,7 @@ def slow_device(args, work):
     require('the match reached a winner', bool(lines(text, '[e2e] match over: ')))
 
 
-SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, oracle_plays, player_file, refused_file, removed_file, own_look, shipped_looks, same_bot, wrong_look, look_off, options, removed_bot, slow_device, server_yes, server_no, trained_bot)}
+SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, own_look, shipped_looks, same_bot, wrong_look, look_off, options, removed_bot, slow_device, server_yes, server_no, trained_bot)}
 
 
 def main():

@@ -142,7 +142,7 @@ A `sha256:` hash for every network entry. A reader refuses the file if a hash is
 
 ## Where the files go
 
-- **Local Play:** the mod TF.Bots reads `<TowerFall folder>/Bots/*.tfbot`, the folder the player uses, created by the mod at its first start. It also reads `<mod folder>/bots/*.tfbot`, the bots it ships with. The list is read again when the seat menu opens, so a new file shows up without restarting the game.
+- **Local Play:** the mod TF.Bots reads `<TowerFall folder>/Bots/*.tfbot`, the folder the player uses, created by the mod at its first start. It also reads the `bots/*.tfbot` of every mod that depends on TF.Bots, unpacked in `Mods/` (not from a zip). The list is read again when the seat menu opens, so a new file shows up without restarting the game.
 - **Browser Local Play:** the mod first reads `/Saves/TF.Bots/Updates/*.tfbot` (explicitly installed copies). For each `id`, the first valid file with a known brain there, in ordinal filename order, takes priority over both normal folders even if its `version` sorts lower. A refused or unsupported update does not hide a playable copy. No player or shipped file is overwritten.
 
 ## Bots that improve themselves

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using TfBot;
 
 namespace TF.Bots;
@@ -13,10 +14,10 @@ internal static class BotFiles
     /// <summary>Where learning bots' live copies go: a browser keeps only the game's Saves.</summary>
     internal static string LiveFolder(string playerFolder, bool browser) => browser ? "/Saves/TF.Bots/Live" : Path.Combine(playerFolder, ".live");
 
-    internal static IEnumerable<string> List(string? browserUpdates, string playerFolder, string? shippedFolder, Warning warn)
+    internal static IEnumerable<string> List(string? browserUpdates, string playerFolder, IEnumerable<string> modFolders, Warning warn)
     {
         // An explicitly installed browser update wins over version strings (which can be hashes).
-        foreach (var dir in new[] { browserUpdates, playerFolder, shippedFolder })
+        foreach (var dir in new[] { browserUpdates, playerFolder }.Concat(modFolders))
         {
             if (dir == null || !Directory.Exists(dir)) continue;
             string[] found;

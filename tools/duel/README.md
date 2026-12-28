@@ -24,7 +24,7 @@ Not the same as a match at home: no human, one round at a time (the first round'
 
 ## Replacing a bot
 
-A shipped bot is replaced by its new version only by this rule (28/12/2026), which `replace.py --old OLD.tfbot --new NEW.tfbot --bots mod/bots --keep DIR` plays:
+A shipped bot is replaced by its new version only by this rule (28/12/2026), which `replace.py --old OLD.tfbot --new NEW.tfbot --bots hyperfold-bots/bots --keep DIR` plays:
 
 - Whole matches as Quick Play's (`duel.py --matches 5`): Last Man Standing, a tower to the first to 5 rounds, the match to the first to 2 towers, each tower drawn, the tournament's rules.
 - 100 matches (50 pairs, seats exchanged) of the new version against each other bot of the folder, and against the old version. The old version plays the others too, on the same draws.
