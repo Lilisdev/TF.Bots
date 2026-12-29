@@ -2,6 +2,10 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## 0.3.11 and TF.HyperfoldBots 0.1.4
+
+- The bots' portraits are framed as the game's: the pictures had the right size (60 x 120, 50 x 50), but the bot was drawn smaller in them, with black around it. It is now 1.35 times as large on the selection cards and 1.25 times on the victory and defeat portraits. The bodies, the gems and the play do not change.
+
 ## TF.HyperfoldBots 0.1.3
 
 - PEBBLE can be picked in Versus (`lili.pebble`): ORACLE's search with ORACLE's weights and no neural network, its moves judged by the written rules alone. In Quest and Dark World PEBBLE stays the bot that plays there, another brain. Its strength is not measured. TF.Bots stays 0.3.10.
