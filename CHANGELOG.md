@@ -8,7 +8,7 @@ From 0.3.1 on (made, never delivered), a number is never used again for another 
 
 ## TF.HyperfoldBots 0.1.3
 
-- PEBBLE can be picked in Versus (`lili.pebble`): ORACLE's search with ORACLE's weights and no neural network, its moves judged by the written rules alone. In Quest and Dark World PEBBLE stays the bot that plays there, another brain. Its strength is not measured. TF.Bots stays 0.3.10.
+- PEBBLE can be picked in Versus (`lili.pebble`): ORACLE's search with ORACLE's weights and no neural network, its moves judged by the written rules alone. In Quest and Dark World PEBBLE stays the bot that plays there, another brain. Against ORACLE, 100 pairs of rounds in the game: 52.8 % (46.8 to 58.6), not proven stronger or weaker. TF.Bots stays 0.3.10.
 
 ## 0.3.10 and TF.HyperfoldBots 0.1.2
 
