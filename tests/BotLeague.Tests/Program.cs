@@ -14,6 +14,7 @@ string At(params string[] p) => Path.Combine([root!.FullName, .. p]);
 var ranks = Ladder.Read(File.ReadAllText(At("bot-league", "ranks.json")));
 var shipped = Directory.GetFiles(At("hyperfold-bots", "bots"), "*.tfbot").Select(f => TfBotReader.Read(File.ReadAllBytes(f))).Where(b => b.Modes.HasFlag(TfBotModes.Versus)).Select(b => b.Id).ToHashSet();
 Check(ranks.Count > 0 && ranks.All(r => shipped.Contains(r.Id)), "every rated bot is one of ours, and plays Versus: " + string.Join(", ", ranks.Select(r => r.Id).Except(shipped)));
+Check(shipped.All(id => ranks.Any(r => r.Id == id && r.ReactionMs == 0)), "every bot of ours that plays Versus has a rating: " + string.Join(", ", shipped.Where(id => !ranks.Any(r => r.Id == id && r.ReactionMs == 0))));
 Check(ranks.All(r => r.ReactionMs is >= 0 and <= 500 && r.Rating is >= 100 and <= 3000) && ranks.Select(r => (r.Id, r.ReactionMs)).Distinct().Count() == ranks.Count, "each rating is read once and makes sense");
 
 var three = new List<Rung> { new("a", 0, 1000), new("b", 0, 1050), new("c", 0, 1500) }; var all = new HashSet<string> { "a", "b", "c" };

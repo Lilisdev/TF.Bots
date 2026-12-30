@@ -2,6 +2,10 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## TF.Bots 0.4.6, TF.HyperfoldBotLeague 0.1.7
+
+- BOT LEAGUE: every bot has a rating now, so DRIFT, ECHO and PEBBLE are met too. All ratings come from matches of the real game, NOVA being 1000. Some rest on few matches or few opponents; ZEALOT has the one of its 3.0.6.
+
 ## TF.Bots 0.4.5, TF.HyperfoldBotLeague 0.1.6
 
 - BOT LEAGUE is between VERSUS and CO-OP in the main menu; CO-OP is at the right.
