@@ -111,6 +111,7 @@ internal static class Script
     internal static long Tick;
     static long sceneTicks, lastPress, doneAt;
     static object? lastScene;
+    static bool movesSaid;
     static bool leagueNext;   // seen once: each later frame would put the exit off
     static bool matchDone, exiting, endChosen, startPressed;
     static readonly HashSet<string> said = new();
@@ -363,7 +364,9 @@ internal static class Script
         if (++inLevel == 1300) Say("the archers were seen");
         int winner = s.GetWinner();
         if (winner >= 0 && level.Ending && !endChosen)
-            for (int i = 1; i < 4; i++) if (TFGame.Players[i]) Once($"moves of seat {i + 1}: jumps {s.MatchStats[i].Jumps}, dodges {counts[i, 0]}, hyperdashes {counts[i, 1]}, catches {counts[i, 2]}, plain {counts[i, 3]}, cut {counts[i, 4]}");
+            for (int i = 1; i < 4 && !movesSaid; i++) if (TFGame.Players[i]) Once($"moves of seat {i + 1}: jumps {s.MatchStats[i].Jumps - Bounces.Of[i]}, bounces {Bounces.Of[i]}, dodges {counts[i, 0]}, hyperdashes {counts[i, 1]}, catches {counts[i, 2]}, plain {counts[i, 3]}, cut {counts[i, 4]}");
+        if (winner >= 0 && level.Ending && !endChosen)
+            movesSaid = true;
         if (winner >= 0 && level.Ending && !endChosen)
             Once($"match over: winner seat {winner + 1}, scores {string.Join("/", s.Scores.Take(2))}, rounds {s.RoundIndex + 1}, seat 2 cells {p2Cells.Count}, seat 2 arrows {p2Arrows}");
         var pause = level.Layers.Values.SelectMany(l => l.Entities).OfType<PauseMenu>().FirstOrDefault();
@@ -409,6 +412,14 @@ internal static class Script
         var aim = to.LengthSquared() > 0 ? Vector2.Normalize(to) : new Vector2(dir, 0);
         return (moveX, jump, shoot, dodge, aim);
     }
+}
+
+/// <summary>The game counts a bounce on somebody's head as a jump, without any button: counted apart.</summary>
+[HarmonyPatch(typeof(Player), nameof(Player.Bounce))]
+static class Bounces
+{
+    internal static readonly uint[] Of = new uint[8];
+    static void Postfix(Player __instance) => Of[__instance.PlayerIndex]++;
 }
 
 [HarmonyPatch(typeof(TFGame), "Update")]

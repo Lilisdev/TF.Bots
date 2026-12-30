@@ -617,7 +617,7 @@ def style_rules(args, work):
     require('the match reached a winner', bool(lines(text, '[e2e] match over: ')))
     said = [l.split('[e2e] ', 1)[1] for l in lines(text, '[e2e] moves of seat ')]
     print('  ' + ' | '.join(said), flush=True)
-    seen = {int(m.group(1)): list(map(int, m.groups()[1:])) for m in (re.match(r'moves of seat (\d): jumps (\d+), dodges (\d+), hyperdashes (\d+), catches (\d+), plain (\d+), cut (\d+)', l) for l in said) if m}
+    seen = {int(m.group(1)): list(map(int, m.groups()[1:])) for m in (re.match(r'moves of seat (\d): jumps (\d+), bounces \d+, dodges (\d+), hyperdashes (\d+), catches (\d+), plain (\d+), cut (\d+)', l) for l in said) if m}
     require('both bots were counted', set(seen) == {2, 3})
     require(f'DRIFT never jumped ({said[0]})', seen[2][0] == 0 and seen[2][1] > 0)
     jumps, dodges, hypers, catches, plain, cut = seen[3]
