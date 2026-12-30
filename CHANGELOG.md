@@ -2,7 +2,7 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
-## TF.BotLoader 0.4.4
+## TF.Bots 0.4.3, TF.BotLoader 0.4.4, TF.HyperfoldBotLeague 0.1.5
 
 - Each bot has a core of its own, and one is left for the game: a device with 3 cores seats 2 bots, no more. One bot always sits, even with a single core. The options say so when it matters.
 - For other mods: `BotHost.MostBots()`, how many bots this device can compute.
