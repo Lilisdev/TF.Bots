@@ -84,7 +84,7 @@ static class Program
     static int Main()
     {
         Section(Setting, "setting"); Section(AsBefore, "as before"); Section(Predicted, "predicted state"); Section(NeverWaits, "never waits");
-        Section(Counts, "counts"); Section(Neutral, "neutral"); Section(LateStartsWhole, "late start"); Section(Voided, "voided"); Section(Failure, "failure"); Section(RealThread, "real thread"); Section(Spacing, "replan words");
+        Section(Counts, "counts"); Section(Neutral, "neutral"); Section(LateStartsWhole, "late start"); Section(Voided, "voided"); Section(Failure, "failure"); Section(RealThread, "real thread"); Section(Networks, "networks"); Section(Spacing, "replan words");
         Console.WriteLine($"{checks - failures}/{checks} checks passed");
         return failures == 0 ? 0 : 1;
     }
@@ -233,5 +233,46 @@ static class Program
         if (!on) return;
         SpinWait.SpinUntil(() => !s.Brain.Busy, 10000); s.Brain.Take();
         Check(s.Brain.PlansPlayed == 1 && s.Brain.PlansLate == 1 && madeBy != game.Result && madeBy != Environment.CurrentManagedThreadId, "then it is played, made on another thread");
+    }
+
+    // The networks' decisions (BotPrepared): 4 frames each, on a device that takes a number of updates.
+    static void Networks()
+    {
+        (List<int> Played, BotPrepared P, SlowDevice D) Run(int frames, Func<int> updates, bool ahead = true, int forgetAt = -1)
+        {
+            SlowDevice? d = null; int thought = 0; var played = new List<int>();
+            var p = new BotPrepared(() => thought++, 4) { Waits = false }; p.Worker = run => d = new SlowDevice(run, updates);
+            for (int f = 0; f < frames; f++)
+            {
+                if (f == forgetAt) p.Forget();
+                if (p.Due) p.Ask();
+                played.Add(p.Take());
+                if (d != null) d.Now++;
+                if (ahead && p.Due) p.Ask();
+            }
+            Check(thought == d!.Asked, "every decision asked for is made once");
+            return (played, p, d);
+        }
+        static string Text(IEnumerable<int> l) => string.Join(" ", l);
+        var fast = Run(12, () => 0);
+        Check(Text(fast.Played) == "0 1 2 3 0 1 2 3 0 1 2 3" && fast.P.Late == 0 && fast.P.Frames == 12, $"a fast device plays each decision's 4 frames, none late ({Text(fast.Played)})");
+        var three = Run(15, () => 3);
+        Check(Text(three.Played) == "-1 -1 -1 0 1 2 3 4 5 6 0 1 2 3 4", $"a late decision leaves the last one going on, and is played from its first frame ({Text(three.Played)})");
+        Check(three.P.Late == 7 && three.P.Frames == 15, $"its late frames are counted ({three.P.Late})");
+        var never = Run(20, new Queue<int>(new[] { 0, 1000 }).Dequeue);
+        Check(Text(never.Played) == "0 1 2 3 4 5 6 7 8 9 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1" && never.P.Late == 16, $"held {BotPrepared.HoldMax} frames, then no button ({Text(never.Played)})");
+        var round = Run(12, new Queue<int>(new[] { 0, 3, 0, 0, 0 }).Dequeue, true, 5);
+        Check(Text(round.Played) == "0 1 2 3 4 -1 -1 0 1 2 3 0", $"a new round plays nothing asked for before it, and does not wait for it ({Text(round.Played)})");
+
+        using var stuck = new ManualResetEventSlim(false); int madeBy = 0;
+        var real = new BotPrepared(() => { madeBy = Environment.CurrentManagedThreadId; stuck.Wait(); }, 4) { Waits = false };
+        real.Ask(); var game = Task.Run(() => { for (int f = 0; f < 40; f++) real.Take(); });
+        bool on = game.Wait(10000); stuck.Set();
+        Check(on && real.Late == 40, "40 frames go by while a network is stuck on its thread");
+        SpinWait.SpinUntil(() => !real.Busy, 10000);
+        Check(real.Take() == 0 && madeBy != Environment.CurrentManagedThreadId && real.FreshMs > 0, "then its decision is played, made on another thread");
+        var bad = new BotPrepared(() => throw new InvalidOperationException("made up"), 4) { Waits = false }; bad.Ask(); SpinWait.SpinUntil(() => !bad.Busy, 10000);
+        string said = ""; try { bad.Take(); } catch (InvalidOperationException e) { said = e.InnerException?.Message ?? ""; }
+        Check(said == "made up" && bad.Due, "a failure is told, and the next decision may be asked for");
     }
 }

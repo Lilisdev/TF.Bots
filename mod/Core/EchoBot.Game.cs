@@ -12,7 +12,7 @@ namespace TF.Bots.Core;
 /// dodge (2), aim (9: none, then every 45 degrees from the right, clockwise). One decision every <see cref="Repeat"/>
 /// frames at 60/s, drawn with the chances the network gives, as the player does not always do the same thing.
 /// It reads the level and writes nothing to it; its draws are its own.</summary>
-internal sealed class EchoBot : TF.Bots.IBotBrain
+internal sealed class EchoBot : TF.Bots.IBotBrain, IPreparesAhead
 {
     internal const int Repeat = EchoMind.Repeat;
 
@@ -21,7 +21,13 @@ internal sealed class EchoBot : TF.Bots.IBotBrain
     /// <summary>What NeuralGuard asks: the archer and the level's dangers, seen at once as the blocks are.</summary>
     readonly NeuralScene scene = new();
     readonly BotHazards dangers = new();
-    int lag, frame;
+    int lag;
+    /// <summary>The network and its guard run on another thread: from <see cref="BotPrepared.Ask"/> until the decision is over, neither the
+    /// mind nor the scene is touched here.</summary>
+    public BotPrepared Prepared { get; }
+    SimInput decided; bool again, aiming, forget;
+    // The level's own is read again meanwhile.
+    BotWorld? own;
     /// <summary>This update presses the dodge button anew, though held.</summary>
     internal bool DodgeAgain { get; private set; }
     float accum;
@@ -31,6 +37,7 @@ internal sealed class EchoBot : TF.Bots.IBotBrain
     public EchoBot(NeuralNet net, int reactionMs = 0)
     {
         mind = new EchoMind(net); lag = BotEyes.Frames(reactionMs);
+        Prepared = new BotPrepared(() => decided = mind.Decide(scene, aiming, out again), Repeat);
     }
 
     internal static bool Fits(NeuralNet net) => EchoMind.Fits(net);
@@ -38,18 +45,20 @@ internal sealed class EchoBot : TF.Bots.IBotBrain
     /// <summary>Set by the seat that plays it.</summary>
     internal int ReactionMs { set => lag = BotEyes.Frames(value); }
 
-    public void Reset() { frame = 0; accum = 0f; started = false; current = default; mind.Reset(); DodgeAgain = false; aimedWith = -1; }
+    public void Reset() { Prepared.Forget(); forget = true; accum = 0f; started = false; current = default; DodgeAgain = false; aimedWith = -1; }
 
     public TF.Bots.BotButtons Decide(in TF.Bots.BotView view)
     {
         DodgeAgain = false;
         accum += view.TimeMult > 0f ? view.TimeMult : 1f;
         if (started && accum < 1f - BotInput.FrameSlack) return current;
-        mind.Begin(view.Index * 7919 + (int)view.Level.FrameCounter);
         accum = 0f; started = true;
-        if (frame++ % Repeat == 0 && Look(view.Level, view.Me))
+        Ask(view.Level, view.Me, view.Index);
+        int t = Prepared.Take();
+        if (t < 0) current = default;
+        if (t == 0)
         {
-            var i = mind.Decide(scene, view.Me.Aiming, out bool again); DodgeAgain = again;
+            var i = decided; DodgeAgain = again;
             current = new TF.Bots.BotButtons { MoveX = i.MoveX, MoveY = i.MoveY, Jump = i.Jump, Shoot = i.Shoot, Dodge = i.DodgeCheck, Aim = i.Aim };
             if (Dumps && dumped++ % 15 == 0) Dump(view);
         }
@@ -57,12 +66,28 @@ internal sealed class EchoBot : TF.Bots.IBotBrain
         return current;
     }
 
+    public void Ahead(Level level, Player me, int seat)
+    {
+        // Before its first frame, or the next update plays no whole one: nothing to prepare.
+        if (started && accum + (Engine.TimeMult > 0f ? Engine.TimeMult : 1f) >= 1f - BotInput.FrameSlack) Ask(level, me, seat);
+    }
+
+    void Ask(Level level, Player me, int seat)
+    {
+        if (!Prepared.Due) return;
+        if (forget) { forget = false; mind.Reset(); }
+        mind.Begin(seat * 7919 + (int)level.FrameCounter);
+        if (!Look(level, me)) { Prepared.GoOn(); return; }
+        aiming = me.Aiming;
+        Prepared.Ask();
+    }
+
     /// <summary>The network's inputs from the level; false without an enemy (the buttons stay).</summary>
     bool Look(Level level, Player me)
     {
         var (arrows, bombs, brambles) = (mind.Arrows, mind.Bombs, mind.Brambles);
         arrows.Clear(); bombs.Clear(); brambles.Clear();
-        var world = BotWorld.For(level);
+        var world = own = BotWorld.For(level).CopyInto(own);
         var mine = Archer(me);
         dangers.Read(level, world, null, true);
         scene.Clear(); scene.World = world; scene.Me = mine; scene.Hazards = dangers; scene.Seat = me.PlayerIndex; scene.Body = BotSearch.SnapshotFull(me);

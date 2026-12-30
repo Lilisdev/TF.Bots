@@ -207,7 +207,12 @@ public sealed class BotInput : PlayerInput
                 try { coop.Ahead(level, me); } catch (Exception e) { Say(e); }
             return;
         }
-        if (!TF.Bots.BotRegistry.IsSearch(Kind)) return;
+        if (!TF.Bots.BotRegistry.IsSearch(Kind))
+        {
+            if (external is IPreparesAhead own && ReferenceEquals(externalKind, Kind) && externalMe is { Dead: false } it && ReferenceEquals(level.GetPlayer(Index), it))
+                try { own.Ahead(level, it, Index); } catch (Exception e) { Say(e); }
+            return;
+        }
         DropAhead();
         starting = true;
         try { DecideButtons(); } finally { starting = false; }
@@ -373,17 +378,24 @@ public sealed class BotInput : PlayerInput
         long began = System.Diagnostics.Stopwatch.GetTimestamp();
         var b = external.Decide(new TF.Bots.BotView(level, me, Index, Engine.TimeMult > 0f ? Engine.TimeMult : 1f));
         double took = System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds;
-        ownFrames++; ownLate += Math.Min((int)(took * 60 / 1000), 60);
+        var prepared = (external as IPreparesAhead)?.Prepared;
+        if (prepared != null) took = Math.Max(took, prepared.FreshMs);   // the device's time for a decision, wherever it was made
+        else { ownFrames++; ownLate += Math.Min((int)(took * 60 / 1000), 60); }
         if (kind.Id != CoopBrain.Id) BotCosts.Played(kind, external, took);
         moveX = Math.Sign(b.MoveX); moveY = Math.Sign(b.MoveY); aim = b.Aim;
         jump = b.Jump; shoot = b.Shoot; dodge = b.Dodge;
         dodgeAgain = external is EchoBot { DodgeAgain: true };
-        if (externalLog++ % 120 == 0) Console.WriteLine($"[TF.Bots] bot {kind.Id} P{Index + 1}: at {me.X:0},{me.Y:0} move {moveX},{moveY} jump {jump} shoot {shoot} dodge {dodge}");
+        if (externalLog++ % 120 == 0) Console.WriteLine($"[TF.Bots] bot {kind.Id} P{Index + 1}: at {me.X:0},{me.Y:0} move {moveX},{moveY} jump {jump} shoot {shoot} dodge {dodge}{(prepared == null ? "" : $", {prepared.Late} frames late of {prepared.Frames}")}");
         return true;
     }
     long ownFrames, ownLate;
     /// <summary>Of the frames played since this bot took its seat, those that came while it was still computing: 0 to 1 (docs/commands.md).</summary>
-    internal float LateShare { get { long all = brain.FramesPlayed + ownFrames; return all == 0 ? 0f : Math.Min(1f, (brain.FramesHeld + ownLate) / (float)all); } }
+    internal float LateShare { get
+    {
+        var p = (external as IPreparesAhead)?.Prepared;
+        long all = brain.FramesPlayed + ownFrames + (p?.Frames ?? 0);
+        return all == 0 ? 0f : Math.Min(1f, (brain.FramesHeld + ownLate + (p?.Late ?? 0)) / (float)all);
+    } }
 
     static readonly Vector2[] Directions =
     {

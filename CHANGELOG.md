@@ -2,6 +2,10 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## TF.Bots 0.4.2, TF.BotLoader 0.4.3, TF.HyperfoldBotLeague 0.1.4
+
+- TRACE, ECHO and the co-op PEBBLE think on another thread too: the game no longer waits for them. A late decision leaves the last one going on 6 frames, then no button. Other mods' brains and a device without a second thread are still waited for ([ADR 0015](docs/adr/0015-thirty-frames-of-commands.md)).
+
 ## TF.Bots 0.4.1, TF.BotLoader 0.4.2, TF.HyperfoldBotLeague 0.1.3
 
 - New protocol, [commands.md](docs/commands.md): a bot prepares at most 30 frames, the engine plays the next one and shifts, and never waits.

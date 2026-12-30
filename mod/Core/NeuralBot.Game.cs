@@ -11,7 +11,7 @@ namespace TF.Bots.Core;
 /// <see cref="NeuralScene"/> from the level (as Bot.Arena's Arena.FillScene from its arena) and
 /// asks <see cref="NeuralBrain"/> for a decision every <see cref="NeuralBrain.Repeat"/> frames of
 /// 60 Hz game time, the buttons held in between. Reads only the level and its own outputs.</summary>
-internal sealed class NeuralBot : TF.Bots.IBotBrain
+internal sealed class NeuralBot : TF.Bots.IBotBrain, IPreparesAhead
 {
     internal const string Id = "hyperfold.neural";
     /// <summary>Bot.Arena's duel rounds (40 s): the observation's round time runs over these frames.</summary>
@@ -23,11 +23,20 @@ internal sealed class NeuralBot : TF.Bots.IBotBrain
     public NeuralBot() : this(NeuralNet.Shipped) { }
 
     /// <summary>A neural bot playing <paramref name="net"/> (BotRegistry.RegisterNeural: a .tfbot's policy).</summary>
-    public NeuralBot(NeuralNet net, int reactionMs = 0) { brain = new NeuralBrain(net); lag = BotEyes.Frames(reactionMs); }
+    public NeuralBot(NeuralNet net, int reactionMs = 0) { brain = new NeuralBrain(net); lag = BotEyes.Frames(reactionMs); Prepared = new BotPrepared(() => brain.Decide(scene), brain.Repeat); }
     int lag; readonly BotSight sight = new();
     /// <summary>Set by the seat that plays it.</summary>
     internal int ReactionMs { set => lag = BotEyes.Frames(value); }
     readonly NeuralScene scene = new();
+    /// <summary>The network and its guard run on another thread, on the scene alone: from <see cref="BotPrepared.Ask"/> until the decision is
+    /// over, neither the brain nor the scene is touched here.</summary>
+    public BotPrepared Prepared { get; }
+    readonly int[] playing = new int[NeuralBrain.Heads];
+    // The level's own are read again meanwhile.
+    BotWorld? world; BotPaths? paths;
+    // Played while a decision was late, for the network's memory of its buttons.
+    readonly System.Collections.Generic.List<SimInput> unsaid = new();
+    bool forget;
     readonly BotHazards dangers = new();
     // The 60 Hz frames played since the archer appeared, the fraction of the next one (at 240
     // updates a second, TimeMult 0.25; locally 60/s, TimeMult 1), and the buttons of the frame running.
@@ -42,7 +51,7 @@ internal sealed class NeuralBot : TF.Bots.IBotBrain
 
     public void Reset()
     {
-        brain.Reset();
+        Prepared.Forget(); unsaid.Clear(); forget = true;
         frame = 0; frameAccum = 0f; started = false; sentCount = 0; current = default;
     }
 
@@ -55,11 +64,13 @@ internal sealed class NeuralBot : TF.Bots.IBotBrain
         {
             if (started) frameAccum = 0f;
             started = true;
-            int t = frame % brain.Repeat;
-            if (check && brain.Trace == null) brain.Trace = "";
-            current = t == 0 ? brain.Decide(Fill(view, tm)) : brain.Held(t);
+            Ask(view, tm);
+            int t = Prepared.Take();
+            if (t == 0) Array.Copy(brain.Last, playing, playing.Length);
+            current = t < 0 ? default : NeuralBrain.Input(playing, t);
             if (check) Record(view, tm, t);
-            brain.Played(current);
+            unsaid.Add(current);
+            Remember();
             if (t == 0 && dumped < DumpCount) Dump(view);
             sent[sentCount % sent.Length] = current; sentCount++;
             frame++;
@@ -69,6 +80,32 @@ internal sealed class NeuralBot : TF.Bots.IBotBrain
             MoveX = current.MoveX, MoveY = current.MoveY, Aim = current.Aim == Vector2.Zero ? Vector2.Zero : Vector2.Normalize(current.Aim),
             Jump = current.Jump, Shoot = current.Shoot, Dodge = current.DodgeCheck,
         };
+    }
+
+    public void Ahead(Level level, Player me, int seat)
+    {
+        float tm = Engine.TimeMult > 0f ? Engine.TimeMult : 1f;
+        // Before its first frame, or the next update plays no whole one: nothing to prepare.
+        if (!started || frameAccum + tm < 1f - BotInput.FrameSlack) return;
+        Ask(new TF.Bots.BotView(level, me, seat, tm), tm);
+    }
+
+    void Ask(in TF.Bots.BotView view, float tm)
+    {
+        if (!Prepared.Due) return;
+        Remember();
+        if (check && brain.Trace == null) brain.Trace = "";
+        Fill(view, tm);
+        Prepared.Ask();
+    }
+
+    /// <summary>What was played goes to the network's memory, once it is not in use.</summary>
+    void Remember()
+    {
+        if (Prepared.Busy) return;
+        if (forget) { forget = false; brain.Reset(); }
+        foreach (var b in unsaid) brain.Played(b);
+        unsaid.Clear();
     }
 
     /// <summary>The frames before each death in the console (with TFBOTS_BOT_CHECK=1; TFBOTS_BOT_TRACE=0: not, a game being measured).</summary>
@@ -100,8 +137,8 @@ internal sealed class NeuralBot : TF.Bots.IBotBrain
     {
         var level = view.Level; var me = view.Me;
         scene.Clear();
-        scene.World = BotWorld.For(level);
-        scene.Paths = BotPaths.For(level);
+        scene.World = world = BotWorld.For(level).CopyInto(world);
+        scene.Paths = paths = BotPaths.For(level).CopyInto(paths);
         scene.Me = Snapshot(me);
         // The level's dangers, seen at once as the blocks are (docs/decor.md).
         dangers.Read(level, scene.World, null, true);

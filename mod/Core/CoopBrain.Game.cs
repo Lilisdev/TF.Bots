@@ -70,15 +70,21 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
     internal void Ahead(Level level, Player me)
     {
         if (!started) return;
-        if (me.State == Player.PlayerStates.Frozen) { if (!thinking) Warm(level, me); return; }
+        if (me.State == Player.PlayerStates.Frozen) { if (!thinking && !Busy) Warm(level, me); return; }
         if (warming) Drop();
-        if (thinking) return;
+        if (thinking || Busy) return;
         if (accum + (Engine.TimeMult > 0f ? Engine.TimeMult : 1f) < 1f - BotInput.FrameSlack) return;   // the next update plays no whole frame
         if (!ticked) Tick();
         if (!Due) return;
         Read(level, me);
-        thinking = true; (work ??= new BotWork(Think)).Start();
+        Begin();
     }
+
+    // What the plan is about, as it was asked: the running move goes on while it is made.
+    (BotMacro Move, int Clock, SimInput Sent, Entity? ShotAt) asked; int late;
+    bool Busy => work is { Done: false };
+    void Begin() { Asked(); thinking = true; (work ??= new BotWork(Think)).Start(); }
+    void Asked() => asked = (current, clock, sent, shotWait > 0 ? shotAt : null);
 
     Level? warmFor; int warmed; bool warming;
 
@@ -101,7 +107,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
             case 7: BotPaths.For(level).FirstStep(BotPaths.CellOf(me.Position), BotPaths.CellOf(me.Position + new Vector2(80f, 0f))); ArrowPath.PredictShot(level, me.PlayerIndex, me.Position, 0f, ShotFrames, 1f); break;
             case 8:
                 // Left to run: its first time is slow, and nothing waits for it before the archer moves.
-                Read(level, me); thinking = warming = true; (work ??= new BotWork(Think)).Start();
+                Read(level, me); warming = true; Begin();
                 break;
         }
         // Nothing of it is kept for the real plans.
@@ -123,17 +129,19 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
         Settle();
     }
 
-    /// <summary>Leaves the plan started, if any.</summary>
-    void Drop() { warming = false; if (!thinking) return; thinking = false; try { work!.Wait(); } catch (InvalidOperationException) { } }
+    /// <summary>Leaves the plan started, if any: it ends by itself, unread, and nothing is read for another until then (<see cref="Busy"/>).</summary>
+    void Drop() => warming = thinking = false;
 
     SimInput Frame(Level level, Player me)
     {
         if (!ticked) Tick();
         ticked = false;
         if (warming) Drop();
-        if (thinking) Finish();
-        else if (Due) { Read(level, me); Think(); Settle(); }
-        var i = current.Input(clock); clock++; sincePlan++; sinceLog++;
+        if (!thinking && !Busy && Due) { Read(level, me); Begin(); }
+        // Not over: the running move goes on, then no button (docs/commands.md).
+        if (thinking && (BotWork.Waits || !Busy)) Finish();
+        else if (Busy && Due) late++;
+        var i = clock >= current.Length + BotPrepared.HoldMax ? default : current.Input(clock); clock++; sincePlan++; sinceLog++;
         return i;
     }
 
@@ -380,7 +388,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
 
     // ------------------------------------------------------------ the shot
     /// <summary>What a shot along (dx, dy) is worth now: 0 when it meets no monster, or a teammate first.</summary>
-    float ShotWorth(List<Vector2> shotPath, out Entity? target)
+    float ShotWorth(List<Vector2> shotPath, Entity? waits, out Entity? target)
     {
         target = null;
         for (int k = 0; k < shotPath.Count; k++)
@@ -390,7 +398,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
                 if (Math.Abs(BotWorld.Delta(ally.X - p.X, BotWorld.Width)) < 9f + 0.4f * Math.Min(k, 20) && Math.Abs(BotWorld.Delta(ally.Y + 1f - p.Y, BotWorld.Height)) < 12f + 0.4f * Math.Min(k, 20)) return 0f;
             foreach (var foe in foes)
             {
-                if (foe.Attack || foe.Shut || (foe.Who == shotAt && shotWait > 0) || foe.Flashing) continue;
+                if (foe.Attack || foe.Shut || (waits != null && foe.Who == waits) || foe.Flashing) continue;
                 float dt = Math.Min(k + 2, 30);
                 float x = BotWorld.Delta(foe.Pos.X + foe.Speed.X * dt - p.X, BotWorld.Width), y = BotWorld.Delta(foe.Pos.Y + foe.Speed.Y * dt - p.Y, BotWorld.Height);
                 if (x + foe.HL < 1f && x + foe.HR > -1f && y + foe.HT < 1f && y + foe.HB > -1f)
@@ -547,23 +555,23 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
     void Think()
     {
         watch.Restart(); var world = own!; world.T = 0;
-        float best = float.MinValue; var chosen = current; int at = clock; Entity? aimed = null;
+        float best = float.MinValue; var (running, ran, held, waits) = asked; var chosen = running; int at = ran; Entity? aimed = null;
         for (int c = -1; c < BotMacro.All.Length; c++)
         {
             // First the running move, kept when nothing is clearly better.
-            var m = c < 0 ? current : BotMacro.All[c]; int from = c < 0 ? clock : 0;
-            if (c < 0 && (m.What == BotMacro.Kind.Shoot || clock == 0 || clock >= m.Length)) continue;
+            var m = c < 0 ? running : BotMacro.All[c]; int from = c < 0 ? ran : 0;
+            if (c < 0 && (m.What == BotMacro.Kind.Shoot || ran == 0 || ran >= m.Length)) continue;
             if (m.What is BotMacro.Kind.Dodge or BotMacro.Kind.Hyper && from == 0 && (dodging || start.DodgeCooldown)) continue;
             float score = c < 0 ? 30f : 0f; Entity? target = null;
             if (m.What == BotMacro.Kind.Shoot)
             {
-                float worth = canShoot ? ShotWorth(shotPaths[c], out target) : 0f;
+                float worth = canShoot ? ShotWorth(shotPaths[c], waits, out target) : 0f;
                 if (worth <= 0f) continue;
                 score += worth;
             }
             else if (m.What is BotMacro.Kind.Dodge or BotMacro.Kind.Hyper) score -= 70f;
             if (nav is BotMacro n && n.What == m.What && n.Dx == m.Dx) score += 120f;
-            var a = start; var last = sent; ulong gone = 0; var met = dangers.Start(); int cut = Math.Min(Horizon, m.Length - from);
+            var a = start; var last = held; ulong gone = 0; var met = dangers.Start(); int cut = Math.Min(Horizon, m.Length - from);
             if (Run(world, ref a, m, from, 0, cut, ref last, ref score, ref gone, ref met, seat))
             {
                 float follow = float.MinValue;
@@ -593,7 +601,7 @@ internal sealed class CoopBrain : TF.Bots.IBotBrain
         if (sinceLog >= 60)
         {
             sinceLog = 0;
-            Console.WriteLine($"[TF.Bots] co-op bot P{seat + 1}: {current} = {best:0}, at {where.X:0},{where.Y:0} arrows {arrowsLeft}, monsters and blows {foes.Count}, goal {why} {goal?.X:0},{goal?.Y:0}, shots {shots}, goal changes {changes}, worst plan {worstMs:0.0} ms, the game waited {worstWaitMs:0.0} ms and read {worstReadMs:0.0} ms at most"); worstMs = worstWaitMs = worstReadMs = 0; changes = 0;
+            Console.WriteLine($"[TF.Bots] co-op bot P{seat + 1}: {current} = {best:0}, at {where.X:0},{where.Y:0} arrows {arrowsLeft}, monsters and blows {foes.Count}, goal {why} {goal?.X:0},{goal?.Y:0}, shots {shots}, goal changes {changes}, worst plan {worstMs:0.0} ms, the game waited {worstWaitMs:0.0} ms and read {worstReadMs:0.0} ms at most, {late} frames late"); late = 0; worstMs = worstWaitMs = worstReadMs = 0; changes = 0;
         }
     }
 }
