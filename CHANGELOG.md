@@ -2,6 +2,12 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## 0.3.13 and TF.HyperfoldBots 0.1.5
+
+- The ten bots have new drawings, in three greys each: cards, victory and defeat, body, heads, bow, corpse, gems.
+- New in a look: team colours, a statue, an aimer, the corpse's flash, and rolling with the hat, without it and crowned are the bot's own.
+- A `.tfbot` may bring its look as whole sheets laid out as an ArcherLoader archer's (`sheets`, docs/tfbot.md). The former `pictures` are still read.
+
 ## 0.3.12
 
 - A bot in its own look aims with an arrow in its own colours. All of them showed the game's green one.

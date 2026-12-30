@@ -141,10 +141,29 @@ static class CharacterChecks
         Loses("a corpse of another size", "72 x 20 expected", Whole("corpse", "cape.png"), With(Real(72, 21)));
         Loses("a corpse's shade of another size", "72 x 20 expected", Whole("corpse_dark", "cape.png"), With(Real(60, 20)));
 
+        // Whole sheets instead of pictures.
+        (string, byte[])[] pair = [("a.png", Real(320, 248)), ("m.png", Real(256, 162))];
+        JsonObject Sheets(JsonNode? sheets) => new() { ["color"] = "AC82FF", ["light_color"] = "C8ADFF", ["gender"] = "male", ["sheets"] = sheets };
+        JsonObject Two(string atlas = "a.png", string menu = "m.png") => new() { ["atlas"] = atlas, ["menu"] = menu };
+        var sheeted = TfBotReader.Read(Pack(Sheets(new JsonArray(Two(), Two())), pair));
+        check(sheeted.Character is { Color: 0xAC82FF, LightColor: 0xC8ADFF, Gender: "male", Pictures.Count: 0, Sheets.Count: 2 } sc && sc.Sheets[1] == new TfBotCharacter.Sheet("a.png", "m.png"), $"character: two shades of sheets, a lighter colour and a gender ({sheeted.CharacterWhy})");
+        check(f.Character is { LightColor: null, Gender: "female", Sheets.Count: 0 }, "character: no sheet, no lighter colour given, female when nothing is said");
+        Loses("no sheet", "1 to 3", Sheets(new JsonArray()), pair);
+        Loses("four shades of sheets", "1 to 3", Sheets(new JsonArray(Two(), Two(), Two(), Two())), pair);
+        Loses("a sheet without its menu", "required", Sheets(new JsonArray(new JsonObject { ["atlas"] = "a.png" })), pair);
+        Loses("the two sheets swapped", "320 x 248 expected", Sheets(new JsonArray(Two("m.png", "a.png"))), pair);
+        Loses("a menu's sheet of another size", "256 x 162 expected", Sheets(new JsonArray(Two(menu: "a.png"))), pair);
+        Loses("a sheet not in the file", "not listed", Sheets(new JsonArray(Two("other.png"))), pair);
+        Loses("a sheet that cannot be opened", "cannot be opened", Sheets(new JsonArray(Two())), ("a.png", Png(320, 248, 33)), pair[1]);
+        var odder = Sheets(new JsonArray(Two())); odder["gender"] = "none"; Loses("an unknown gender", "male, female or other", odder, pair);
+        odder = Sheets(new JsonArray(Two())); odder["light_color"] = "C8ADF"; Loses("a wrong lighter colour", "RRGGBB", odder, pair);
+        check(TfBotCharacter.SheetParts.Count == 27 && TfBotCharacter.SheetParts.Values.All(p => p.X >= 0 && p.Y >= 0 && p.X + p.Width <= (p.Menu ? 256 : 320) && p.Y + p.Height <= (p.Menu ? 162 : 248))
+            && !TfBotCharacter.SheetParts.Values.Any(p => TfBotCharacter.SheetParts.Values.Count(q => q.Menu == p.Menu && q.X < p.X + p.Width && p.X < q.X + q.Width && q.Y < p.Y + p.Height && p.Y < q.Y + q.Height) != 1), "character: the 27 pictures of the sheets are inside them, none over another");
+
         // PEBBLE's look, compiled in the mod: whole, in three shades, no brain of its own to play.
         string at0 = AppContext.BaseDirectory; while (at0.Length > 3 && !File.Exists(Path.Combine(at0, "mod", "Core", "Pebble.tfbot"))) at0 = Path.GetDirectoryName(at0)!;
         var pebble = TfBotReader.Read(File.ReadAllBytes(Path.Combine(at0, "mod", "Core", "Pebble.tfbot")));
-        check(pebble is { Id: "hyperfold.coop", Name: "PEBBLE", Brain.Known: false, CharacterWhy: null, Character: { } d } && d.Pictures.ContainsKey("corpse") && d.Pictures.ContainsKey("body_dark") && d.Pictures.ContainsKey("body_light") && d.NameColors.Count == 3, $"PEBBLE's own look is read ({pebble.CharacterWhy ?? "whole"})");
+        check(pebble is { Id: "hyperfold.coop", Name: "PEBBLE", Brain.Known: false, CharacterWhy: null, Character: { } d } && d.Sheets.Count == 3 && d.NameColors.Count == 3, $"PEBBLE's own look is read ({pebble.CharacterWhy ?? "whole"})");
 
         // A learning bot keeps its look from one generation to the next.
         string dir = Path.Combine(Path.GetTempPath(), "tfbot-character-" + Guid.NewGuid().ToString("N"));

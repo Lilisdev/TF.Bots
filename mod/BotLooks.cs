@@ -44,7 +44,15 @@ public static class BotLooks
     {
         if (bot.Character is not { } look || archers.ContainsKey(bot.Id)) return;
         var made = new List<int>();
-        try { foreach (string shade in TfBotCharacter.Shades.Where(s => TfBotCharacter.Parts.Keys.Any(p => look.Pictures.ContainsKey(p + s))).Prepend("")) 
+        try
+        {
+            for (int i = 0; i < look.Sheets.Count; i++)
+            {
+                int archer = MakeFromSheets(r, bot, look, i);
+                made.Add(archer);
+                if (i < look.NameColors.Count) names[archer] = Rgb(look.NameColors[i]);
+            }
+            if (look.Sheets.Count == 0) foreach (string shade in TfBotCharacter.Shades.Where(s => TfBotCharacter.Parts.Keys.Any(p => look.Pictures.ContainsKey(p + s))).Prepend(""))
             {
                 int archer = Make(r, bot, look, shade), at = shade.Length == 0 ? 0 : 1 + TfBotCharacter.Shades.ToList().IndexOf(shade);
                 made.Add(archer);
@@ -54,6 +62,89 @@ public static class BotLooks
         // What was made is kept, a shade that fails is only one less: without the plain one, the bot has no look.
         finally { if (made.Count > 0) archers[bot.Id] = made.ToArray(); }
     }
+
+    /// <summary>An archer whose pictures are all on two sheets, laid out as an ArcherLoader archer's (docs/tfbot.md): team colours, statue, aimer
+    /// and rolling with, without a hat and crowned are its own too. The animations are the same for every one.</summary>
+    static int MakeFromSheets(IModRegistry r, TfBotFile bot, TfBotCharacter look, int which)
+    {
+        string shade = which == 0 ? "" : TfBotCharacter.Shades[which - 1];
+        Lazy<Monocle.Texture> Open(string file, int width, int height)
+        {
+            var px = TfBotCharacter.Pixels(bot.FileBytes[file], file);
+            return new(() =>
+            {
+                var colours = new Color[width * height];   // the game draws premultiplied colours
+                for (int i = 0; i < colours.Length; i++) { int a = px[4 * i + 3]; colours[i] = new Color(px[4 * i] * a / 255, px[4 * i + 1] * a / 255, px[4 * i + 2] * a / 255, a); }
+                var t = new Texture2D(Engine.Instance.GraphicsDevice, width, height); t.SetData(colours);
+                return new Monocle.Texture(t);
+            });
+        }
+        var atlas = Open(look.Sheets[which].Atlas, TfBotCharacter.SheetWidth, TfBotCharacter.SheetHeight);
+        var menu = Open(look.Sheets[which].Menu, TfBotCharacter.MenuWidth, TfBotCharacter.MenuHeight);
+        ISubtextureEntry Pic(string part)
+        {
+            var p = TfBotCharacter.SheetParts[part]; var sheet = p.Menu ? menu : atlas;
+            return r.Subtextures.RegisterTexture($"{bot.Id}/{part}{shade}", () => new Subtexture(sheet.Value, p.X, p.Y, p.Width, p.Height), p.Menu ? SubtextureAtlasDestination.MenuAtlas : SubtextureAtlasDestination.Atlas);
+        }
+        ISpriteContainerEntry Part(string part, bool teams, int w, int h, int ox, int oy, int y, Animation<string>[] moves, int[]? heads = null, Dictionary<string, object>? more = null)
+        {
+            var pic = Pic(part);
+            return r.Sprites.RegisterSprite($"{bot.Id}/{part}{shade}", new SpriteConfiguration<string>
+            {
+                Texture = pic, RedTexture = teams ? Pic(part + "_red") : pic, BlueTexture = teams ? Pic(part + "_blue") : pic, FrameWidth = w, FrameHeight = h, OriginX = ox, OriginY = oy, Y = y,
+                Animations = moves, HeadYOrigins = heads, AdditionalData = more,
+            });
+        }
+        ISpriteContainerEntry Head(string part, bool teams) => Part(part, teams, 10, 10, 7, 0, 6, SheetHeadMoves);
+        var colour = Rgb(look.Color);
+        return r.Archers.RegisterArcher(bot.Id + shade, new ArcherConfiguration
+        {
+            TopName = bot.Name, BottomName = "BOT", ColorA = colour, ColorB = look.LightColor is { } light ? Rgb(light) : Color.Lerp(colour, Color.White, .4f), LightbarColor = colour,
+            Aimer = Pic("aimer"), SFX = 0, VictoryMusic = "Green", Gender = look.Gender switch { "male" => TFGame.Genders.Male, "other" => TFGame.Genders.Other, _ => TFGame.Genders.Female },
+            Breathing = new ArcherData.BreathingInfo { Interval = 120, Offset = new Vector2(10, -6), DuckingOffset = new Vector2(10, 0) },
+            CorpseSprite = r.Sprites.RegisterCorpseSprite($"{bot.Id}/corpse{shade}", new SpriteConfiguration<string>
+            {
+                Texture = Pic("corpse"), RedTeam = Pic("corpse_red"), BlueTeam = Pic("corpse_blue"), Flash = Pic("corpse_flash"), FrameWidth = 12, FrameHeight = 20, Animations = CorpseMoves,
+            }),
+            Hat = new HatInfo { Material = ArcherData.HatMaterials.Default, Normal = Pic("hat"), Blue = Pic("hat_blue"), Red = Pic("hat_red") },
+            Sprites = new SpriteInfo
+            {
+                Body = Part("body", true, 12, 20, 8, 20, 8, SheetBodyMoves, [19, 20, 18, 19, 19, 19, 18, 18, 18, 18, 15, 15, .. new int[36]], new() { ["SlideHead"] = "False" }),
+                HeadNormal = Head("head", true), HeadNoHat = Head("head_nohat", false), HeadCrown = Head("head_crown", false),
+                Bow = Part("bow", true, 12, 10, 2, 5, -2, [Move("idle", 0f, true, 2), Move("drawn", .04f, false, 1, 0), Move("drawnEmpty", 0f, true, 4)], more: new() { ["DownY"] = 1 }),
+            },
+            Portraits = new PortraitInfo { NotJoined = Pic("card_free"), Joined = Pic("card"), Win = Pic("win"), Lose = Pic("lose") },
+            Statue = new StatueInfo { Image = Pic("statue"), Glow = Pic("statue_glow") },
+            Gems = new GemInfo
+            {
+                Menu = r.Sprites.RegisterMenuSprite($"{bot.Id}/gem_menu{shade}", new SpriteConfiguration<string>
+                {
+                    Texture = Pic("gem_menu"), FrameWidth = 20, FrameHeight = 20, OriginX = 10, OriginY = 10, Y = 60,
+                    Animations = [Move("off", 0f, true, 0), Move("on", .06f, true, [1, 2, 3, 4, 5, 6, 7, 8, 9, .. Enumerable.Repeat(1, 23)])],
+                }),
+                Gameplay = r.Sprites.RegisterSprite($"{bot.Id}/gem{shade}", new SpriteConfiguration<int>
+                {
+                    Texture = Pic("gem"), FrameWidth = 10, FrameHeight = 10, OriginX = 5, OriginY = 5,
+                    Animations = [new() { ID = 0, Frames = [0, 0, 0, 1, 2, 3, 4, 5, 6, .. Enumerable.Repeat(0, 9)], Delay = .1f, Loop = true }],
+                }),
+            },
+        }).Index;
+    }
+
+    static Animation<string>[] CorpseMoves => [Move("ground", 0f, true, 0), Move("fall", 0f, true, 1), Move("pinned", 0f, true, 2), Move("slouched", 0f, true, 3), Move("flying", 0f, true, 4), Move("ledge", 0f, true, 5)];
+
+    static Animation<string>[] SheetBodyMoves =>
+    [
+        Move("stand", 0f, true, 0), Move("run", .06f, true, 2, 1, 1, 1, 2), Move("jump", .06f, false, 4, 5, 6), Move("fall", .06f, true, 7, 8), Move("glide", .06f, true, 7, 8),
+        Move("ledge", 0f, true, 3), Move("dodge", 0f, true, 9), Move("duck", 0f, true, 10), Move("slide_nohat", .05f, true, 24, 25, 26, 27, 28, 29, 30, 31),
+        Move("slide_normal", .05f, true, 12, 13, 14, 15, 16, 17, 18, 19), Move("slide_crown", .05f, true, 36, 37, 38, 39, 40, 41, 42, 43),
+    ];
+
+    static Animation<string>[] SheetHeadMoves =>
+    [
+        .. new[] { "idle", "lookUp", "lookDown", "lookBack" }.SelectMany((name, k) => new[] { Move(name, 0f, true, k), Move(name + "Fall", .08f, true, 6 + k, 12 + k), Move(name + "Jump", 0f, true, 18 + k) }),
+        Move("duck", 0f, true, 4),
+    ];
 
     static Color Rgb(int c) => new(c >> 16 & 255, c >> 8 & 255, c & 255);
 
@@ -116,15 +207,15 @@ public static class BotLooks
         ISpriteContainerEntry Head(string part) => Part(part, 10, 10, 6, 0, 8, HeadMoves);
 
         var hat = Pic("hat");
-        var colour = Rgb(look.Color); var light = Color.Lerp(colour, Color.White, .4f);
+        var colour = Rgb(look.Color); var light = look.LightColor is { } given ? Rgb(given) : Color.Lerp(colour, Color.White, .4f);
         return r.Archers.RegisterArcher(bot.Id + shade, new ArcherConfiguration
         {
             TopName = bot.Name, BottomName = "BOT", ColorA = colour, ColorB = light, LightbarColor = colour,
-            Aimer = Aimer(colour, light), SFX = 0, VictoryMusic = "Green", Gender = TFGame.Genders.Female,
+            Aimer = Aimer(colour, light), SFX = 0, VictoryMusic = "Green", Gender = look.Gender switch { "male" => TFGame.Genders.Male, "other" => TFGame.Genders.Other, _ => TFGame.Genders.Female },
             CorpseSprite = corpse ? r.Sprites.RegisterCorpseSprite($"{bot.Id}/corpse{shade}", new SpriteConfiguration<string>
             {
                 Texture = Pic("corpse"), Flash = Pic("corpse", white: true), FrameWidth = 12, FrameHeight = 20,
-                Animations = [Move("ground", 0f, true, 0), Move("fall", 0f, true, 1), Move("pinned", 0f, true, 2), Move("slouched", 0f, true, 3), Move("flying", 0f, true, 4), Move("ledge", 0f, true, 5)],
+                Animations = CorpseMoves,
             }) : r.Sprites.GetCorpseSpriteEntry<string>("Green") ?? throw new InvalidOperationException("the game has no corpse Green"),
             Hat = new HatInfo { Material = ArcherData.HatMaterials.Default, Normal = hat, Blue = hat, Red = hat },
             Sprites = new SpriteInfo

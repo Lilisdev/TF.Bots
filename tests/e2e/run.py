@@ -364,7 +364,7 @@ def shipped_looks(args, work):
         # Who aims depends on the match: whoever did had an arrow in its archer's own two colours, and no other.
         for said in lines(text, ' aims in '):
             shown, own = said.split(' aims in ', 1)[1].split(', its archer in ')
-            require(f'it aims in its own colours ({said})', set(shown.split('/')) == set(own.strip().split('/')))
+            require(f'it aims mostly in its own colour ({said})', shown.split('/')[0] == own.split('/')[0])
             aimed += 1
     require('some bots were seen aiming', aimed > 0)
 

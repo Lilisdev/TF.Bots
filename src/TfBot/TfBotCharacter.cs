@@ -33,6 +33,35 @@ public sealed class TfBotCharacter
     /// <summary>The part of <see cref="Parts"/> or <see cref="Optional"/> a picture is drawn for, whatever its shade, or null.</summary>
     static string? PartOf(string name) => Of(name, out _) ? name : Shades.Where(s => name.EndsWith(s, StringComparison.Ordinal)).Select(s => name[..^s.Length]).FirstOrDefault(p => Of(p, out _));
 
+    /// <summary>The other way to bring a look: whole sheets laid out as an ArcherLoader archer's atlas.png and menuAtlas.png, a pair for the plain look,
+    /// then one for each of <see cref="Shades"/>. Their pictures are always at the same places, <see cref="SheetParts"/>.</summary>
+    public const int SheetWidth = 320, SheetHeight = 248, MenuWidth = 256, MenuHeight = 162;
+
+    /// <summary>One shade's two sheets: their PNG entries in the file.</summary>
+    public readonly record struct Sheet(string Atlas, string Menu);
+
+    /// <summary>Where each picture is in its sheet; the ones of the menu's sheet have Menu.</summary>
+    public static readonly IReadOnlyDictionary<string, (bool Menu, int X, int Y, int Width, int Height)> SheetParts = new Dictionary<string, (bool, int, int, int, int)>(StringComparer.Ordinal)
+    {
+        ["body"] = (false, 0, 0, 144, 80), ["body_red"] = (false, 146, 0, 144, 80), ["body_blue"] = (false, 0, 82, 144, 80),
+        ["head"] = (false, 146, 82, 60, 40), ["head_red"] = (false, 208, 82, 60, 40), ["head_blue"] = (false, 0, 164, 60, 40),
+        ["head_nohat"] = (false, 62, 164, 60, 40), ["head_crown"] = (false, 124, 164, 60, 40),
+        ["bow"] = (false, 186, 164, 24, 30), ["bow_red"] = (false, 212, 164, 24, 30), ["bow_blue"] = (false, 238, 164, 24, 30),
+        ["corpse"] = (false, 0, 206, 72, 20), ["corpse_red"] = (false, 74, 206, 72, 20), ["corpse_blue"] = (false, 148, 206, 72, 20), ["corpse_flash"] = (false, 222, 206, 72, 20),
+        ["statue"] = (false, 296, 206, 20, 20), ["statue_glow"] = (false, 0, 228, 20, 20), ["gem"] = (false, 22, 228, 40, 20), ["aimer"] = (false, 64, 228, 30, 10),
+        ["hat"] = (false, 96, 228, 8, 4), ["hat_red"] = (false, 106, 228, 8, 4), ["hat_blue"] = (false, 116, 228, 8, 4),
+        ["card_free"] = (true, 0, 0, 60, 120), ["card"] = (true, 62, 0, 60, 120), ["win"] = (true, 124, 0, 50, 50), ["lose"] = (true, 176, 0, 50, 50), ["gem_menu"] = (true, 0, 122, 160, 40),
+    };
+
+    /// <summary>The sheets, or empty when the look is made of <see cref="Pictures"/>.</summary>
+    public IReadOnlyList<Sheet> Sheets { get; init; } = Array.Empty<Sheet>();
+
+    /// <summary>The lighter colour that goes with <see cref="Color"/>, 0xRRGGBB, or null: made from it.</summary>
+    public int? LightColor { get; init; }
+
+    /// <summary>male, female or other: how the game's awards speak of the bot.</summary>
+    public string Gender { get; init; } = "female";
+
     /// <summary>The bot's colour, 0xRRGGBB: its texts and its light.</summary>
     public int Color { get; init; }
 
@@ -59,6 +88,25 @@ public sealed class TfBotCharacter
                 if (given.ValueKind != JsonValueKind.Array || given.GetArrayLength() > 1 + Shades.Count) throw new TfBotException($"character.name_colors: a list of {1 + Shades.Count} colours at most expected");
                 names = given.EnumerateArray().Select(v => Rgb(v, "name_colors")).ToArray();
             }
+            int? light = all.TryGetValue("light_color", out var lighter) ? Rgb(lighter, "light_color") : null;
+            string gender = "female";
+            if (all.TryGetValue("gender", out var g)) gender = g.ValueKind == JsonValueKind.String && g.GetString() is "male" or "female" or "other" ? g.GetString()! : throw new TfBotException("character.gender: male, female or other expected");
+            if (all.TryGetValue("sheets", out var sheets))
+            {
+                if (sheets.ValueKind != JsonValueKind.Array || sheets.GetArrayLength() is 0 or > 3) throw new TfBotException("character.sheets: a list of 1 to 3 pairs of sheets expected");
+                string One(Dictionary<string, JsonElement> pair, string which, int width, int height)
+                {
+                    var v = TfBotReader.Need(pair, which); string? file = v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+                    if (file == null || !file.EndsWith(".png", StringComparison.Ordinal)) throw new TfBotException($"character.sheets.{which}: the name of a .png entry expected");
+                    if (!files.ContainsKey(file)) throw new TfBotException($"character.sheets.{which}: {file} is not listed in files");
+                    if (Size(data[file], file) is var size && size != (width, height)) throw new TfBotException($"character.sheets.{which}: {size.Width} x {size.Height}, {width} x {height} expected");
+                    Pixels(data[file], file);
+                    return file;
+                }
+                var read = new List<Sheet>();
+                foreach (var one in sheets.EnumerateArray()) { var pair = TfBotReader.Obj(one, "character.sheets"); read.Add(new Sheet(One(pair, "atlas", SheetWidth, SheetHeight), One(pair, "menu", MenuWidth, MenuHeight))); }
+                return new TfBotCharacter { Sheets = read, Color = color, LightColor = light, Gender = gender, NameColors = names };
+            }
             var pictures = new Dictionary<string, Picture>(StringComparer.Ordinal);
             foreach (var (part, v) in TfBotReader.Obj(TfBotReader.Need(all, "pictures"), "character.pictures"))
             {
@@ -75,7 +123,7 @@ public sealed class TfBotCharacter
                 pictures[part] = new Picture(file, width, height);
             }
             if (Parts.Keys.FirstOrDefault(p => !pictures.ContainsKey(p)) is { } missing) throw new TfBotException($"character.pictures.{missing}: missing");
-            return new TfBotCharacter { Pictures = pictures, Color = color, NameColors = names };
+            return new TfBotCharacter { Pictures = pictures, Color = color, LightColor = light, Gender = gender, NameColors = names };
         }
         // An escaped half of a surrogate pair fails only when the string is read.
         catch (Exception x) when (x is TfBotException or InvalidOperationException) { why = x.Message; return null; }

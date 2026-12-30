@@ -5,10 +5,14 @@ Usage: character.py BOT.tfbot PICTURES RRGGBB OUT.tfbot [NAME [NAME_DARK [NAME_L
 The last three, RRGGBB: the colour of the bot's name with each shade.
 PICTURES holds body.png, head.png, head_nohat.png, head_crown.png, bow.png, hat.png, card.png, card_free.png, win.png, lose.png,
 gem_menu.png and gem.png, and if you like corpse.png and other shades of some of them (body_dark.png, body_light.png...), for the same bot in several seats: your own drawings, nothing taken from TowerFall. The game's log says what is wrong with a picture.
+
+Usage: character.py --archers BOT.tfbot OUT.tfbot GRAY [DARK [LIGHT]]
+Each of the last ones is an ArcherLoader folder (archerData.xml, atlas.xml, atlas.png, menuAtlas.xml, menuAtlas.png) laid out as docs/tfbot.md says.
 """
 import hashlib
 import json
 import sys
+import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
@@ -18,6 +22,11 @@ PARTS = {'body': (80, 60), 'head': (50, 10), 'head_nohat': (50, 10), 'head_crown
 
 OPTIONAL = {'corpse': (72, 20)}
 SHADES = ('_dark', '_light')
+# The places of the pictures of atlas.xml, then of menuAtlas.xml: x, y, width, height, in this order.
+SHEET = [(0, 0, 144, 80), (146, 0, 144, 80), (0, 82, 144, 80), (146, 82, 60, 40), (208, 82, 60, 40), (0, 164, 60, 40), (62, 164, 60, 40), (124, 164, 60, 40),
+         (186, 164, 24, 30), (212, 164, 24, 30), (238, 164, 24, 30), (0, 206, 72, 20), (74, 206, 72, 20), (148, 206, 72, 20), (222, 206, 72, 20),
+         (296, 206, 20, 20), (0, 228, 20, 20), (22, 228, 40, 20), (64, 228, 30, 10), (96, 228, 8, 4), (106, 228, 8, 4), (116, 228, 8, 4)]
+MENU = [(0, 0, 60, 120), (62, 0, 60, 120), (124, 0, 50, 50), (176, 0, 50, 50), (0, 122, 160, 40)]
 
 
 def pack(bot, pictures, colour, out, names=()):
@@ -27,14 +36,35 @@ def pack(bot, pictures, colour, out, names=()):
         files[part] = f'{part}.png' if part in PARTS else seen.get(data, f'{part}.png')
         seen.setdefault(data, files[part])
     written = {files[part]: data for part, data in pictures.items()}
+    write(bot, {'color': colour, **({'name_colors': list(names)} if names else {}), 'pictures': {part: files[part] for part in pictures}}, written, out)
+
+
+def pack_archers(bot, folders, out, names=()):
+    """folders: one ArcherLoader folder for the plain look, then the dark one, then the light one. Their sheets go in as they are."""
+    written, sheets, first = {}, [], None
+    for folder, shade in zip(map(Path, folders), ('', *SHADES), strict=False):
+        data = ET.parse(folder / 'archerData.xml').getroot()
+        first = data if first is None else first
+        for name, want in (('atlas', SHEET), ('menuAtlas', MENU)):
+            got = [tuple(int(s.get(k)) for k in ('x', 'y', 'width', 'height')) for s in ET.parse(folder / f'{name}.xml').getroot()]
+            if got != want:
+                raise SystemExit(f'{folder}/{name}.xml: its pictures are not laid out as docs/tfbot.md says')
+            written[f'{name.lower()}{shade}.png'] = (folder / f'{name}.png').read_bytes()
+        sheets.append({'atlas': f'atlas{shade}.png', 'menu': f'menuatlas{shade}.png'})
+    write(bot, {'color': first.findtext('ColorA'), 'light_color': first.findtext('ColorB'), 'gender': first.findtext('Gender').lower(),
+                **({'name_colors': list(names)} if names else {}), 'sheets': sheets}, written, out)
+
+
+def write(bot, look, written, out):
     with zipfile.ZipFile(bot) as z:
         entries = {n: z.read(n) for n in z.namelist()}
     manifest = json.loads(entries.pop('bot.json'))
     # The former look goes whole: a shade left from it would not match.
-    old = set(manifest.get('character', {}).get('pictures', {}).values())
+    before = manifest.get('character', {})
+    old = set(before.get('pictures', {}).values()) | {f for pair in before.get('sheets', []) for f in pair.values()}
     entries = {n: b for n, b in entries.items() if n not in old}
     entries.update(written)
-    manifest['character'] = {'color': colour, **({'name_colors': list(names)} if names else {}), 'pictures': {part: files[part] for part in pictures}}
+    manifest['character'] = look
     listed = {n: h for n, h in manifest.get('files', {}).items() if n not in old}
     listed.update({name: 'sha256:' + hashlib.sha256(data).hexdigest() for name, data in written.items()})
     manifest['files'] = listed
@@ -44,6 +74,11 @@ def pack(bot, pictures, colour, out, names=()):
 
 
 if __name__ == '__main__':
+    if sys.argv[1:2] == ['--archers']:
+        if not 5 <= len(sys.argv) <= 7:
+            raise SystemExit(__doc__)
+        pack_archers(sys.argv[2], sys.argv[4:], sys.argv[3])
+        raise SystemExit(0)
     if not 5 <= len(sys.argv) <= 8:
         raise SystemExit(__doc__)
     folder = Path(sys.argv[2])

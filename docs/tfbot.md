@@ -84,6 +84,8 @@ The look the bot brings with it. Without it, or when the reader finds anything w
 
 - `color`: `RRGGBB`, for the bot's arrows, shield, frame and light, and for its texts without the next field.
 - `name_colors`, optional: up to three `RRGGBB`, the colour of the bot's name (under its portrait, P2 to P4 above it and beside the scores) with the plain look, then with `_dark`, then with `_light`. TF.Bots before 0.3.2 ignores it.
+- `light_color`, optional: `RRGGBB`, the lighter colour that goes with `color`; made from it otherwise. `gender`, optional: `male`, `female` (the default) or `other`, for the game's awards. TF.Bots before 0.3.13 ignores both.
+- `sheets`, instead of `pictures`: see below. TF.Bots before 0.3.13 does not read it, and the bot wears PEBBLE's look.
 - `pictures`: every part below (`corpse` may be left out: the green archer's body then; TF.Bots before 0.3.6 ignores it), and its entry in this file. Another part's name is `[a-z0-9_-]`, 1 to 32 characters. Each entry ends with `.png` and is listed in `files`, as any other entry.
 - Other shades, optional: a part's name followed by `_dark` or `_light` (`body_dark`), of the part's own size. The same bot in two or three seats wears the plain look, then the dark one, then the light one; a part without its shade is the plain one. Several parts may name the same entry. TF.Bots before 0.3.2 ignores them: the second seat takes a free archer. From 0.3.2 to 0.3.6 the third shade was called `_grey`: that name is no longer read, and the third seat takes a free archer.
 - A picture is a PNG of 8 bits a channel, with opacity, not interlaced, of 1,024 x 1,024 pixels and 1 MiB at most. Its size is read from its header before it is opened.
@@ -106,6 +108,22 @@ The look the bot brings with it. Without it, or when the reader finds anything w
 | `corpse`, optional | 72 x 20 | 6 of 12 x 20: on the ground, falling, pinned by an arrow, sitting against a wall, thrown, over a ledge | 6, 20 |
 
 `body`'s frames, facing right: 0 standing, 1 to 3 running, 4 on a ledge, 5 and 6 jumping, 7 and 8 falling, 9 and 10 dodging, 11 ducking. The animations are the same for every bot. A pixel is fully opaque or fully clear. The arrow shown while aiming is drawn by the mod in the bot's `color` and its lighter shade. The statue, the sounds and the victory music stay the game's.
+
+**Whole sheets.** A look made for ArcherLoader goes in as it is, with more of its own: team colours, statue, aimer, flash of the corpse, and rolling with the hat, without it and crowned.
+
+```json
+"character": { "color": "AC82FF", "light_color": "C8ADFF", "gender": "male",
+  "sheets": [ { "atlas": "atlas.png", "menu": "menuatlas.png" }, { "atlas": "atlas_dark.png", "menu": "menuatlas_dark.png" } ] }
+```
+
+- One to three pairs: the plain look, the dark one, the light one. `atlas` is 320 x 248 and `menu` 256 x 162, PNG as above.
+- Each picture has a fixed place, `x, y, width x height`:
+  - `atlas`: body 0, 0, 144 x 80 (red team 146, 0; blue team 0, 82); head 146, 82, 60 x 40 (red 208, 82; blue 0, 164); head without a hat 62, 164; crowned head 124, 164; bow 186, 164, 24 x 30 (red 212, 164; blue 238, 164); corpse 0, 206, 72 x 20 (red 74, 206; blue 148, 206; flash 222, 206); statue 296, 206, 20 x 20; its glow 0, 228; gem 22, 228, 40 x 20; aimer 64, 228, 30 x 10; hat 96, 228, 8 x 4 (red 106, 228; blue 116, 228).
+  - `menu`: card not chosen yet 0, 0, 60 x 120; card chosen 62, 0; victory 124, 0, 50 x 50; defeat 176, 0; gem 0, 122, 160 x 40.
+- `body`: frames of 12 x 20, 12 a row, origin 8, 20. 0 standing, 1 and 2 running, 3 on a ledge, 4 to 6 jumping, 7 and 8 falling, 9 dodging, 10 ducking; then a row of 8 for rolling with the hat, one without it, one crowned.
+- Heads: frames of 10 x 10, 6 a row, origin 7, 0. The first row ahead, up, down, back, ducking; the second and third falling; the fourth jumping. Bow: frames of 12 x 10, 2 a row, origin 2, 5: drawn, half drawn, at rest, then 4 drawn without an arrow. The gems: 20 x 20 and 10 x 10, in the order of the table above, the menu's with one more of the gleam.
+- `python3 tools/character.py --archers BOT.tfbot OUT.tfbot GRAY [DARK [LIGHT]]` puts ArcherLoader folders laid out this way in a `.tfbot`. Their `spriteData.xml` is not read: the frames above are the mod's.
+
 - An entry whose hash is wrong, or that `files` does not list, still makes the whole file invalid.
 
 ### `brain`
