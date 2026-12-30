@@ -2,6 +2,10 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## TF.Bots 0.4.5, TF.HyperfoldBotLeague 0.1.6
+
+- BOT LEAGUE is between VERSUS and CO-OP in the main menu; CO-OP is at the right.
+
 ## TF.Bots 0.4.4, TF.BotLoader 0.4.5, TF.HyperfoldBots 0.1.7
 
 - New drawings of DRIFT (1.1.1: it rolls on a wheel, new cards), QUIVER (7ff7a2) and ZEALOT (3.1.6: another weapon). They play as before.

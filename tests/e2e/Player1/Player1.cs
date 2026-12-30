@@ -229,6 +229,7 @@ internal static class Script
         if (menu.State != MainMenu.MenuState.Main || !menu.CanAct || menu.Transitioning) return;
         var at = menu.Layers.Values.SelectMany(l => l.Entities).OfType<MenuItem>().FirstOrDefault(i => i.Selected);
         if (at == null) return;
+        if (at.GetType().Name == "BotLeagueButton") Once($"league: between {at.LeftItem?.GetType().Name} and {at.RightItem?.GetType().Name}, back by {at.LeftItem?.RightItem?.GetType().Name} and {at.RightItem?.LeftItem?.GetType().Name}");
         if (at.GetType().Name != "BotLeagueButton") { leagueSeen = 0; if (++idle == 30) Shot("league-before"); Press(Pad.Button.Right, 60); return; }
         if (++leagueSeen == 60) Shot("league-menu");
         if (leagueSeen > 90) Press(Pad.Button.Confirm, 60);

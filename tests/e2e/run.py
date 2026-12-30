@@ -652,6 +652,7 @@ def league(args, work, end):
 def bot_league(args, work):
     text, starts, end = league(args, work, 'quit')
     require('one match', len(starts) == 1)
+    require('BOT LEAGUE is between VERSUS and CO-OP, both ways', bool(lines(text, '[e2e] league: between FightButton and CoOpButton, back by BotLeagueButton and BotLeagueButton')))
     require('back in the main menu, on BOT LEAGUE', bool(lines(text, '[e2e] league: back, selected BotLeagueButton, bots left 0')))
     saved = json.loads((work / 'launcher/Saves/TF.HyperfoldBotLeague/TF.HyperfoldBotLeague.saveData.json').read_text())
     require(f'the level is saved ({saved})', saved['Matches'] == 1 and f"{saved['Rating'] / 100:.1f}" == end.group(3))

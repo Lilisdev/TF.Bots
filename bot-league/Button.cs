@@ -9,11 +9,13 @@ using TowerFall;
 
 namespace TF.HyperfoldBotLeague;
 
-/// <summary>BOT LEAGUE, at the right of CO-OP: one press and the match starts, without the archers' screen nor the map.</summary>
+/// <summary>BOT LEAGUE, between VERSUS and CO-OP (user, 30/12): one press and the match starts, without the archers' screen nor the map.</summary>
 public sealed class BotLeagueButton : MainModeButton
 {
     readonly Image bot;
-    readonly MenuItem coop;
+    readonly MenuItem versus, coop;
+    /// <summary>The CO-OP this button stands beside, whatever its links are on NETPLAY.</summary>
+    internal static MenuItem? Beside { get; private set; }
     // Not "title": the game's button has a field of that name, which would be hidden here.
     OutlineText? league, word, level;
 
@@ -26,9 +28,10 @@ public sealed class BotLeagueButton : MainModeButton
     public override float BaseTextScale => 1f;
     public override float AddYMult => .65f;
 
-    internal BotLeagueButton(MenuItem coop) : base(new Vector2(278f, 132f), new Vector2(480f, 120f), "LEAGUE", "RATING " + Ladder.Text(LeagueMod.Level.Rating))
+    internal BotLeagueButton(MenuItem versus, MenuItem coop) : base(new Vector2(185f, 132f), new Vector2(480f, 120f), "LEAGUE", "RATING " + Ladder.Text(LeagueMod.Level.Rating))
     {
-        this.coop = coop;
+        this.versus = versus; this.coop = Beside = coop;
+        LeftItem = versus; RightItem = coop;
         bot = new Image(Bots.Create(null, -1).Icon);
         bot.CenterOrigin();
         Add(bot);
@@ -48,6 +51,13 @@ public sealed class BotLeagueButton : MainModeButton
         Place();
         bool hidden = Netplay.Selected;
         Visible = !hidden;
+        // Only the links that are this button's: on NETPLAY, TF.Matchmaking may put its own there.
+        if (hidden)
+        {
+            if (versus.RightItem == this) versus.RightItem = coop;
+            if (coop.LeftItem == this) coop.LeftItem = versus;
+        }
+        else if (versus.RightItem == coop && coop.LeftItem == versus) { versus.RightItem = this; coop.LeftItem = this; }
         if (hidden && Selected) { Selected = false; coop.Selected = true; }
     }
 
@@ -106,11 +116,11 @@ static class MainButtons
         {
             Bots.Bind();
             var waiting = __instance.Layers.Values.SelectMany(l => Traverse.Create(l).Field<List<Entity>>("toAdd").Value).ToList();
-            if (waiting.OfType<CoOpButton>().LastOrDefault() is not { } coop) { LeagueMod.Say("no CO-OP in this menu: no BOT LEAGUE"); return; }
-            var place = new Vector2(200f, 140f);
+            if (waiting.OfType<CoOpButton>().LastOrDefault() is not { } coop || waiting.OfType<FightButton>().LastOrDefault() is not { } versus) { LeagueMod.Say("no VERSUS or no CO-OP in this menu: no BOT LEAGUE"); return; }
+            var place = new Vector2(265f, 140f);
             Traverse.Create(coop).Field("tweenTo").SetValue(place); coop.Position = place;
-            var league = new BotLeagueButton(coop) { LeftItem = coop, DownItem = waiting.OfType<WorkshopButton>().LastOrDefault() ?? coop.DownItem };
-            coop.RightItem = league;
+            var league = new BotLeagueButton(versus, coop) { DownItem = coop.DownItem };
+            versus.RightItem = league; coop.LeftItem = league;
             if (Match.Left) Traverse.Create(__instance).Property("ToStartSelected").SetValue(league);
             Match.Left = false;
             __instance.Add(league);
@@ -127,7 +137,7 @@ static class SmallerCoop
 
     static void Postfix(CoOpButton __instance, Sprite<int> ___portal, Image[] ___skulls, ref float ___lastSkullDistance, bool ___confirmed)
     {
-        if (___confirmed || __instance.RightItem is not BotLeagueButton) return;
+        if (___confirmed || __instance != BotLeagueButton.Beside) return;
         float size = Netplay.Selected ? 1f : Size;
         ___portal.Scale = Vector2.One * size;
         ___lastSkullDistance *= size;
