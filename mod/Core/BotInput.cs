@@ -321,6 +321,8 @@ public sealed class BotInput : PlayerInput
         {
             // A cursed dodge that catches nothing kills, and so does a cursed bow with no arrow.
             if (dodge && BotSearch.NoDodge(rules, Index)) dodge = false;
+            // A bot that never jumps: whatever decided, JUMP goes through only where it drops through a jump-through.
+            if (jump && NeverJumps && !(archer.State == Player.PlayerStates.Ducking && archer.CollideCheck(GameTags.JumpThru, archer.Position + Vector2.UnitY) && !archer.CollideCheck(GameTags.Solid, archer.Position + Vector2.UnitY * 3f))) jump = false;
             if (shoot && !archer.Aiming && !archer.Arrows.HasArrows && rules.CursedBows[Index]) shoot = false;
         }
         if (shoot && !prevShoot) Console.WriteLine($"[TF.Bots] bot P{Index + 1} presses SHOOT");
@@ -335,6 +337,9 @@ public sealed class BotInput : PlayerInput
         if (!BotHost.InMatch() && BotHost.Delay() <= 0 && TFGame.Instance?.Scene is Level l && l.GetPlayer(Index) is { Dead: false, AmountOfTriggerArrowsActive: > 0 }) detonator.Press(ref buttons, Index, DetonatorSight());
         return buttons;
     }
+
+    /// <summary>BotParams.NoJump, for the search bot in this seat.</summary>
+    bool NeverJumps => BotRegistry.IsSearch(Kind) && brain.P.NoJump >= 1f;
 
     readonly BotDetonator detonator = new();
     /// <summary>What this bot knows of the others for its detonator: null, all of it.</summary>
@@ -699,7 +704,7 @@ public sealed class BotInput : PlayerInput
         // Hanging on a ledge: climb up (a jump), or let go (down) when the goal is below.
         if (me.State == Player.PlayerStates.LedgeGrab)
         {
-            if (Wrap(goal.Y - me.Y, 240f) > 16f) moveY = 1;
+            if (NeverJumps || Wrap(goal.Y - me.Y, 240f) > 16f) moveY = 1;
             else { jump = true; jumpHold = 8f; }
             return;
         }
@@ -718,7 +723,7 @@ public sealed class BotInput : PlayerInput
         else if (hyperPhase == 2) { hyperPhase = 0; }
         float hx = Wrap(goal.X - me.X, 320f);
         if (hyperPhase == 0 && hyperCooldown <= 0f && me.OnGround && me.State == Player.PlayerStates.Normal && !me.Aiming
-            && Math.Abs(hx) > 70f && Math.Abs(Wrap(goal.Y - me.Y, 240f)) < 8f && ClearRun(level, me, Math.Sign(hx)))
+            && !NeverJumps && Math.Abs(hx) > 70f && Math.Abs(Wrap(goal.Y - me.Y, 240f)) < 8f && ClearRun(level, me, Math.Sign(hx)))
         {
             hyperDir = Math.Sign(hx);
             dodge = true; aim = Vector2.Normalize(new Vector2(hyperDir, 1f)); moveX = hyperDir; moveY = 1;

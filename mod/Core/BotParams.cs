@@ -122,6 +122,11 @@ internal sealed class BotParams
     /// <summary>Rules of a constrained bot (user, 22/12), all off by default. NoShoot at 1: it never shoots,
     /// neither from the search nor as a reflex, and comes close whatever its quiver.</summary>
     [BotParamRange(0f, 1f)] public float NoShoot = 0f;
+    /// <summary>At 1 it never jumps (user, 30/12: DRIFT): no jump, wall jump, climb or hyperdash. It goes up by dodges only, and still
+    /// drops through a jump-through.</summary>
+    [BotParamRange(0f, 1f)] public float NoJump = 0f;
+    /// <summary>At 1 it dodges only into a hyperdash, or to catch an arrow (user, 30/12: SWIRL).</summary>
+    [BotParamRange(0f, 1f)] public float NoPlainDodge = 0f;
     /// <summary>At 1 the search also tries the long hyperdashes, dodge chains and jump dodges.</summary>
     [BotParamRange(0f, 1f)] public float Acrobat = 0f;
     /// <summary>Per pixel travelled over the horizon.</summary>

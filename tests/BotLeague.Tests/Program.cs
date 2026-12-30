@@ -24,8 +24,8 @@ Check(Ladder.Pick(1000, three, new HashSet<string> { "c" }, null)?.Id == "c", "o
 Check(Ladder.Pick(1000, three, new HashSet<string>(), null) == null, "none: no match");
 Check(Ladder.Pick(5, three, all, null)?.Id == "a" && Ladder.Pick(2999, three, all, null)?.Id == "c", "below and above them all: the weakest, the strongest");
 
-Check(Math.Abs(Ladder.After(1000, 0, 1000, true) - 1032) < 1e-9 && Math.Abs(Ladder.After(1000, 0, 1000, false) - 968) < 1e-9, "a first match against an equal: 32 points");
-Check(Math.Abs(Ladder.After(1000, 10, 1000, true) - 1012) < 1e-9, "12 after ten matches");
+Check(Math.Abs(Ladder.After(1000, 0, 1000, true) - 1060) < 1e-9 && Math.Abs(Ladder.After(1000, 0, 1000, false) - 940) < 1e-9, "a first match against an equal: 60 points");
+Check(Math.Abs(Ladder.After(1000, 20, 1000, true) - 1016) < 1e-9, "16 after twenty matches");
 Check(Ladder.After(1000, 20, 1400, true) - 1000 > Ladder.After(1000, 20, 600, true) - 1000, "beating a stronger bot is worth more");
 Check(Ladder.After(double.NaN, 0, 1000, true) is >= 1000 and < 1100 || Ladder.After(double.NaN, 0, 1000, true) == Ladder.Start, "a broken save gives a level again");
 Check(Ladder.Clean(1e9) == Ladder.Most && Ladder.Clean(-5) == Ladder.Least && Ladder.Clean(double.NaN) == Ladder.Start, "a level out of bounds is brought back");

@@ -55,6 +55,8 @@ internal sealed class BotRun
     /// <summary>Enemy arrows its own shot met (BotParams.Tink), and whether that shot left across its hyperdash (BotParams.Across).</summary>
     public int Tinks;
     public bool Across;
+    /// <summary>A dodge of this run leads to no hyperdash and catches nothing (BotParams.NoPlainDodge; false for the other bots).</summary>
+    public bool PlainDodge;
     public bool Frozen(int t) => t >= FrozenFrom && t < FrozenTo;
     /// <summary>What another shot from the same start needs of this run (BotSearch.AimedAgain): the frame it dies of anything
     /// but blasts, the arrows it caught, the nodes and pair frames of its body alone, where it faced at the release.</summary>
@@ -570,6 +572,7 @@ internal sealed partial class BotSearch
             // The running macro and the navigation's step are always scored (with many flying
             // arrows the runs alone can pass the budget: the bot would keep its old macro blind).
             if ((c >= MinScored || Legacy) && Nodes > budget) continue;
+            if (mine[c].PlainDodge) continue;   // against this bot's rules
             float score = ScoreCandidate(c, goTo, shortCount, best, valueEverywhere);
             Score[c] = score; Searched[c] = true;
             if (score > best) best = score;
@@ -920,9 +923,21 @@ internal sealed partial class BotSearch
 
     static bool Same(BotMacro a, BotMacro b) => a.What == b.What && a.Dx == b.Dx && a.Dy == b.Dy && a.K == b.K;
 
+    /// <summary>BotParams.NoJump: this move presses JUMP for a jump. The drop does too, but where a jump-through lets the archer fall.</summary>
+    bool Jumps(BotMacro m) => m.What switch
+    {
+        BotMacro.Kind.JumpHeld or BotMacro.Kind.Hop or BotMacro.Kind.Hyper or BotMacro.Kind.HyperLong or BotMacro.Kind.JumpDodge or BotMacro.Kind.WallJump or BotMacro.Kind.WallHyper => true,
+        BotMacro.Kind.Drop => !(meStart.OnGround && world.OnThru(meStart.Pos.X - 4f, meStart.Pos.X + 4f, meStart.Pos.Y + 8f) && !world.SolidBox(meStart.Pos.X - 4f, meStart.Pos.Y - 3f, meStart.Pos.X + 4f, meStart.Pos.Y + 11f)),
+        _ => false,
+    };
+
+    /// <summary>A dodge becomes a hyperdash within this many frames, or it is none (BotParams.NoPlainDodge).</summary>
+    internal const int HyperWithin = 12;
+
     /// <summary>BotParams.HyperOnly: the moves a bot that only hyperdashes may start from where it stands.</summary>
     bool Allowed(BotMacro m)
     {
+        if (P.NoJump >= 1f && Jumps(m)) return false;
         if (P.HyperOnly < 1f) return true;
         // Any other dodge is kept for a miracle grab: only while an arrow that can hurt it flies.
         if (arrowHurtsMe == 0 && (m.What is BotMacro.Kind.Dodge or BotMacro.Kind.DodgeChain or BotMacro.Kind.JumpDodge)) return false;
@@ -1325,6 +1340,8 @@ internal sealed partial class BotSearch
         }
         bool movers = world.HasMovers, dangers = Hazards.Any || Hazards.GhostTarget >= 0;
         int seat = isMe ? Seat : foeSeat[foe];
+        // BotParams.NoPlainDodge: each dodge this move starts must lead to a hyperdash or catch an arrow.
+        bool rule = isMe && P.NoPlainDodge >= 1f, was = a.Dodging, plain = false; int since = -1; run.PlainDodge = false;
         var met = Hazards.Start();
         // The run's arrays in locals (field loads are interpreted in the browser).
         Vector2[] runPos = run.Pos, runShot = run.Shot;
@@ -1397,6 +1414,12 @@ internal sealed partial class BotSearch
                 }
             }
             if (dangers) { pairFrames++; if (Hazards.Meet(ref a, t, seat, input.MoveX, ref met) && run.DeathAt == H) run.DeathAt = t; }
+            if (rule)
+            {
+                if (a.Dodging && !was && t >= pendingCount) { plain |= since >= 0; since = t; }
+                else if (since >= 0 && input.Jump && a.Speed.Y < 0f && t - since <= HyperWithin && InHyper(a)) since = -1;
+                was = a.Dodging;
+            }
             runShot[t] = shotPos; runShotAlive[t] = shotAlive;
             runPos[t] = a.Pos; runVy[t] = a.Speed.Y; runDodging[t] = a.Dodging; runDucking[t] = a.Ducking;
 
@@ -1427,6 +1450,7 @@ internal sealed partial class BotSearch
                             caught |= 1u << k;
                             if (PrismKills && (prismArrows & (1u << k)) != 0) BotSim.Cage(ref a); else { a.Arrows++; run.Gain++; }
                             if (!world.AsLearnt) a.Held = BotSim.CatchHold;
+                            since = -1;
                         }
                     }
                     else
@@ -1457,7 +1481,7 @@ internal sealed partial class BotSearch
                 }
             }
         }
-        run.Arrows = a.Arrows; run.Cooldown = a.DodgeCooldown; run.End = a;
+        run.Arrows = a.Arrows; run.Cooldown = a.DodgeCooldown; run.End = a; run.PlainDodge = plain || since >= 0;
         // The exploding orb it dropped.
         if (met.BlastAt > 0 && run.DeathAt == H && BlastCatches(met.Blast, met.BlastAt, false, run)) run.DeathAt = Math.Min(met.BlastAt, H - 1);
         run.BodyDeathAt = run.DeathAt; run.Caught = caught; run.BodyNodes = Nodes - nodes0 - shotNodes; run.BodyPairFrames = pairFrames - pairFrames0 - shotPairFrames;
@@ -1497,7 +1521,7 @@ internal sealed partial class BotSearch
     {
         Array.Copy(first.Pos, run.Pos, H); Array.Copy(first.Vy, run.Vy, H); Array.Copy(first.Dodging, run.Dodging, H); Array.Copy(first.Ducking, run.Ducking, H);
         run.ShotAt = first.ShotAt; run.DeathAt = first.BodyDeathAt; run.Gain = first.Gain; run.OpenedChest = first.OpenedChest; run.WallShot = false; run.BrambleAt = H; run.ShotCaughtAt = H;
-        run.ShotKind = ArrowKind.Normal; run.AllyHitAt = H; run.Tinks = 0; run.Across = false; run.FrozenFrom = first.FrozenFrom; run.FrozenTo = first.FrozenTo;
+        run.ShotKind = ArrowKind.Normal; run.AllyHitAt = H; run.Tinks = 0; run.Across = false; run.PlainDodge = first.PlainDodge; run.FrozenFrom = first.FrozenFrom; run.FrozenTo = first.FrozenTo;
         run.ShotBlast = first.ShotBlast; run.ValueKind = first.ValueKind; run.ShotFrom = first.ShotFrom;
         run.Arrows = first.Arrows; run.Cooldown = first.Cooldown; run.End = first.End; run.MinX = first.MinX; run.MaxX = first.MaxX;
         Nodes += first.BodyNodes; pairFrames += first.BodyPairFrames;

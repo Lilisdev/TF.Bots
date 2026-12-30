@@ -609,6 +609,22 @@ def former_options(args, work):
     require('the former file is untouched', old.read_bytes() == was)
 
 
+def style_rules(args, work):
+    """DRIFT never jumps; SWIRL dodges only into a hyperdash, or to catch an arrow. Counted by the game itself, over a match."""
+    settings(work, {'Kind': 'lili.vanguard', 'Seat3': 'lili.ricochet'})
+    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900, {'E2E_SHOTS': str(args.shots)} if args.shots else {})
+    in_menu(text)
+    require('the match reached a winner', bool(lines(text, '[e2e] match over: ')))
+    said = [l.split('[e2e] ', 1)[1] for l in lines(text, '[e2e] moves of seat ')]
+    print('  ' + ' | '.join(said), flush=True)
+    seen = {int(m.group(1)): list(map(int, m.groups()[1:])) for m in (re.match(r'moves of seat (\d): jumps (\d+), dodges (\d+), hyperdashes (\d+), catches (\d+), plain (\d+), cut (\d+)', l) for l in said) if m}
+    require('both bots were counted', set(seen) == {2, 3})
+    require(f'DRIFT never jumped ({said[0]})', seen[2][0] == 0 and seen[2][1] > 0)
+    jumps, dodges, hypers, catches, plain, cut = seen[3]
+    # A catch the bot expected may be missed: the arrow met something else on its way.
+    require(f'SWIRL dodges for a hyperdash or a catch ({said[1]})', hypers > 0 and plain <= max(2, dodges // 10))
+
+
 LEAGUE = REPO / 'bot-league/bin/Release/net10.0'
 
 
@@ -642,7 +658,7 @@ def bot_league_next(args, work):
     require('NEXT BOT starts another match at once, at the new level', len(starts) == 2 and starts[1].group(1) == end.group(3) and bool(lines(text, '[e2e] league: next match')))
 
 
-SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, own_look, shipped_looks, same_bot, quest_look, wrong_look, look_off, options, removed_bot, slow_device, server_yes, server_no, trained_bot, former_options, bot_league, bot_league_next)}
+SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, own_look, shipped_looks, same_bot, quest_look, wrong_look, look_off, options, removed_bot, slow_device, server_yes, server_no, trained_bot, former_options, style_rules, bot_league, bot_league_next)}
 
 
 def main():

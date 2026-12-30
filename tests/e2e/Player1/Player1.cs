@@ -282,6 +282,25 @@ internal static class Script
     static void Fail(string why) { Say("FAIL " + why); matchDone = true; exiting = true; doneAt = Tick; }
 
     static readonly int[] aims = new int[4];
+
+    /// <summary>What the game counts for each seat: a dodge followed by a jump within 16 updates is a hyperdash, one that catches an arrow is a catch;
+    /// cut: the archer died, or the round ended, before it was known.</summary>
+    static readonly int[,] counts = new int[4, 5]; static readonly int[] dodgeAge = [-1, -1, -1, -1]; static readonly uint[] jumped = new uint[4], caught = new uint[4]; static readonly bool[] dodging = new bool[4];
+    static void Moves(Level level, Session s)
+    {
+        for (int i = 1; i < 4; i++)
+        {
+            if (!TFGame.Players[i]) continue;
+            var p = level.GetPlayer(i); var stats = s.MatchStats[i]; bool now = p is { Dead: false } && p.State == Player.PlayerStates.Dodging;
+            if (dodgeAge[i] >= 0)
+            {
+                int kind = stats.ArrowsCaught > caught[i] ? 2 : stats.Jumps > jumped[i] ? 1 : p is not { Dead: false } ? 4 : ++dodgeAge[i] > 16 && !now || now && !dodging[i] ? 3 : 0;
+                if (kind > 0) { counts[i, kind]++; dodgeAge[i] = -1; }
+            }
+            if (now && !dodging[i]) { counts[i, 0]++; dodgeAge[i] = 0; }
+            dodging[i] = now; jumped[i] = stats.Jumps; caught[i] = stats.ArrowsCaught;
+        }
+    }
     static string Hex(Color c) => $"{c.R:X2}{c.G:X2}{c.B:X2}";
     /// <summary>The colours of the arrow of aim, the most used first.</summary>
     static string AimerColours(Image aimer)
@@ -327,6 +346,7 @@ internal static class Script
             if (lastP2ArrowCount >= 0 && count > lastP2ArrowCount) p2Arrows += count - lastP2ArrowCount;
             lastP2ArrowCount = count;
         }
+        Moves(level, s);
         // A bot aiming: the arrow it shows, by its colours, and the first picture of each seat.
         for (int i = 1; i < 4; i++)
             if (level.GetPlayer(i) is { Dead: false } p && Traverse.Create(p).Field<Image>("aimer").Value is { Visible: true } aimer)
@@ -340,6 +360,8 @@ internal static class Script
         if (inLevel == 60) Say("archers: " + string.Join('/', TFGame.Characters.Select((c, i) => TFGame.Players[i] ? c.ToString() : "-")));
         if (++inLevel == 1300) Say("the archers were seen");
         int winner = s.GetWinner();
+        if (winner >= 0 && level.Ending && !endChosen)
+            for (int i = 1; i < 4; i++) if (TFGame.Players[i]) Once($"moves of seat {i + 1}: jumps {s.MatchStats[i].Jumps}, dodges {counts[i, 0]}, hyperdashes {counts[i, 1]}, catches {counts[i, 2]}, plain {counts[i, 3]}, cut {counts[i, 4]}");
         if (winner >= 0 && level.Ending && !endChosen)
             Once($"match over: winner seat {winner + 1}, scores {string.Join("/", s.Scores.Take(2))}, rounds {s.RoundIndex + 1}, seat 2 cells {p2Cells.Count}, seat 2 arrows {p2Arrows}");
         var pause = level.Layers.Values.SelectMany(l => l.Entities).OfType<PauseMenu>().FirstOrDefault();

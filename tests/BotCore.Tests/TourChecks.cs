@@ -87,5 +87,48 @@ static class TourChecks
         s = new BotStrategy(); s.Think(paths, me, default, false, [], [], 0, new BotParams { StratPull = 1f });
         check(s.Now == BotStrategy.Plan.Centre && s.Stop < 0, "no other bot goes round");
         check(BotStyles.All.Where(b => BotStyles.VersusOnly(b.Id)).Select(b => b.Name).SequenceEqual(new[] { "DRIFT" }), "DRIFT alone, of the built-in styles, is left out of the Co-op menus");
+        Rules(check);
+    }
+
+    /// <summary>User, 30/12: DRIFT never jumps; SWIRL dodges only into a hyperdash, or to catch an arrow. Every move a plan may pick, from drawn places.</summary>
+    static void Rules(Action<bool, string> check)
+    {
+        var w = Room(out var paths, 3); var rng = new Random(30); var arrow = new System.Collections.Generic.List<Vector2>();
+        int jumps = 0, drops = 0, moves = 0, plain = 0, hypers = 0, grabs = 0, air = 0, picks = 0;
+        for (int n = 0; n < 600; n++)
+        {
+            bool ground = n % 3 != 0; float x = 20f + rng.Next(280);
+            var me = Stand(x); me.Facing = rng.Next(2) * 2 - 1;
+            if (!ground) { me.Pos.Y = 60f + rng.Next(140); me.OnGround = false; me.Grace = 0; me.Speed = new Vector2(rng.Next(-15, 16) / 10f, rng.Next(-20, 21) / 10f); }
+            else if (n % 2 == 0) me.Pos = new Vector2(20f + rng.Next(40), (BotWorld.H - 4) * 10f - 8f);   // on a jump-through
+            var foe = Stand(20f + rng.Next(280)); bool flying = n % 4 == 1; arrow.Clear();
+            if (flying) for (int t = 0; t < BotSearch.H + 1; t++) arrow.Add(new Vector2(BotWorld.WrapX(me.Pos.X - 40f + 4f * t), me.Pos.Y));
+            foreach (bool drift in new[] { true, false })
+            {
+                var p = BotStyles.All.Single(b => b.Name == (drift ? "DRIFT" : "SWIRL")).Params; var s = new BotSearch(); BotSearchSetup.Style(p).Apply(s);
+                w.T = 0; s.Begin(w, me); s.Paths = paths; s.AddFoe(foe); if (flying) s.AddArrow(arrow, 3u);
+                s.Run(false, false, null, 0, new BotMacro(BotMacro.Kind.JumpHeld, 1));
+                for (int c = 0; c < s.CandCount; c++)
+                {
+                    if (!s.Searched[c]) continue;
+                    picks++; var m = s.Cands[c]; var a = me; a.Walls = true; bool jump = false, dodge = false, was = false; int since = -1;
+                    for (int t = 0; t < BotSearch.H; t++)
+                    {
+                        var i = m.Input(t); i.JumpPressed = i.Jump && !jump; i.DodgePressed = i.DodgeCheck && !dodge; jump = i.Jump; dodge = i.DodgeCheck;
+                        float vy = a.Speed.Y; w.T = t; BotSim.Step(w, ref a, i, out _);
+                        if (drift) { if (i.Jump && a.Speed.Y < vy - 1f) jumps++; if (m.What == BotMacro.Kind.Drop && t == 1) { if (a.Pos.Y > me.Pos.Y) drops++; else jumps++; } moves++; continue; }
+                        if (a.Dodging && !was) { if (since >= 0) plain++; since = t; }
+                        else if (since >= 0 && i.Jump && a.Speed.Y < 0f && !a.Dodging && Math.Abs(a.Speed.X) > BotEval.HyperPx) { hypers++; since = -1; }
+                        if (a.Dodging && flying && Math.Abs(arrow[t].X - a.Pos.X) <= 7f && Math.Abs(arrow[t].Y - a.Pos.Y) <= 9f && since >= 0) { grabs++; since = -1; }
+                        was = a.Dodging;
+                    }
+                    if (since >= 0) { plain++; if (!ground) air++; }
+                }
+            }
+        }
+        check(jumps == 0 && drops > 0 && moves > 0, $"DRIFT never jumps, and still drops through ledges ({jumps} jumps, {drops} drops in {picks} moves)");
+        check(plain == 0 && hypers > 0 && grabs > 0, $"SWIRL: no dodge but a hyperdash or a catch ({plain} plain, {air} of them in the air, {hypers} hyperdashes, {grabs} catches)");
+        var free = new BotSearch(); BotSearchSetup.Style(new BotParams { Acrobat = 1f }).Apply(free); w.T = 0; free.Begin(w, Stand(160)); free.AddFoe(Stand(250)); free.Run(false, false, null, 0, null);
+        check(Enumerable.Range(0, free.CandCount).Any(c => free.Searched[c] && free.Cands[c].What == BotMacro.Kind.Dodge) && Enumerable.Range(0, free.CandCount).Any(c => free.Searched[c] && free.Cands[c].What == BotMacro.Kind.JumpHeld), "the other bots dodge and jump as before");
     }
 }

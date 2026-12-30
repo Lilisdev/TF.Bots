@@ -497,6 +497,9 @@ static class Program
         Check(read.Where(f => f.Brain.Params.TryGetValue("NoShoot", out var n) && n >= 1f).Select(f => f.Name).OrderBy(n => n, StringComparer.Ordinal).SequenceEqual(new[] { "RUMBLE" }), "one bot never shoots");
         // User, 24/12: SWIRL makes long hyperdashes, shoots across them and shoots arrows down to defend itself.
         Check(read.Single(f => f.Name == "SWIRL").Brain.Params is var w && w.GetValueOrDefault("HyperFar") > 0 && w.GetValueOrDefault("Across") > 0 && w.GetValueOrDefault("Tink") > 0, "SWIRL's own ways");
+        // User, 30/12: DRIFT never jumps; SWIRL dodges only into a hyperdash, or to catch an arrow.
+        foreach (var (rule, name) in new[] { ("NoJump", "DRIFT"), ("NoPlainDodge", "SWIRL") })
+            Check(read.Where(f => f.Brain.Params.TryGetValue(rule, out var n) && n >= 1f).Select(f => f.Name).SequenceEqual(new[] { name }), $"{rule}: {name} alone");
         // User, 28/12: DRIFT goes fast and round the level, by wall hyperdashes and cancelled slides.
         Check(read.Single(f => f.Name == "DRIFT").Brain.Params is var l && l.GetValueOrDefault("Skate") >= 1 && l.GetValueOrDefault("StratTour") > 0 && l.GetValueOrDefault("StratPull") > 0 && l.GetValueOrDefault("Speed") > 0, "DRIFT's own ways");
         // User, 28/12: NOVA is taken out. A file of its kind is one this reader does not know: listed, never seated.

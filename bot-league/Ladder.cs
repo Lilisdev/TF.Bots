@@ -13,8 +13,8 @@ public static class Ladder
     public sealed record Rung(string Id, int ReactionMs, int Rating);
 
     public const double Start = 1000, Least = 100, Most = 3000;
-    /// <summary>A first match moves the level fast, to reach the player's in a few of them; then slower.</summary>
-    public const int FastMatches = 10;
+    /// <summary>The first matches move the level fast, to reach the player's; then slower.</summary>
+    static double Step(int played) => played < 10 ? 120 : played < 20 ? 64 : 32;
     /// <summary>Bots this much further than the closest one still are of the same level: the same bot does not come twice in a row then.</summary>
     public const double Near = 75;
 
@@ -37,7 +37,7 @@ public static class Ladder
     public static double After(double rating, int played, double foe, bool won)
     {
         double expected = 1 / (1 + Math.Pow(10, (foe - rating) / 400));
-        return Clean(rating + (played < FastMatches ? 64 : 24) * ((won ? 1 : 0) - expected));
+        return Clean(rating + Step(played) * ((won ? 1 : 0) - expected));
     }
 
     /// <summary>A rating from a save file somebody changed by hand must not break the choice.</summary>

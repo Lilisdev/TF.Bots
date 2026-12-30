@@ -32,7 +32,7 @@ public static class TfBotReader
 
     /// <summary>Weights that are switches: the brain only asks whether they reach 1. Never learned, or a bot that
     /// must not shoot would shoot in the games that try 0.9.</summary>
-    public static readonly IReadOnlyList<string> SwitchParams = new[] { "NoShoot", "Acrobat", "Skate", "HyperOnly", "AdaptiveReplies" };
+    public static readonly IReadOnlyList<string> SwitchParams = new[] { "NoShoot", "NoJump", "NoPlainDodge", "Acrobat", "Skate", "HyperOnly", "AdaptiveReplies" };
 
     /// <summary><c>tfbots.search</c> version 1's weights: TF.Bots' BotParams fields and their
     /// BotParamRange (TF.Bots' Bot.Arena `test --only tfbot` checks this table against BotParams).</summary>
@@ -49,7 +49,7 @@ public static class TfBotReader
         ("StompDx", 0f, 100f), ("Approach", 0f, 1f), ("KeepAway", 0f, 1f), ("KeepAwayCap", 0f, 320f),
         ("MiasmaRoom", 0f, 30f),
         ("StratPull", 0f, 6f), ("StratChest", 0f, 1f), ("StratArrow", 0f, 1f), ("StratCentre", 0f, 1f), ("StratTop", 0f, 1f), ("StratSurvive", 0f, 1f), ("StratAttack", 0f, 1f), ("StratTour", 0f, 1f), ("Skate", 0f, 1f),
-        ("NoShoot", 0f, 1f), ("Acrobat", 0f, 1f), ("Speed", 0f, 10f), ("HyperOnly", 0f, 1f), ("Hyper", 0f, 2000f), ("Still", 0f, 100f), ("WrapDown", 0f, 2000f),
+        ("NoShoot", 0f, 1f), ("NoJump", 0f, 1f), ("NoPlainDodge", 0f, 1f), ("Acrobat", 0f, 1f), ("Speed", 0f, 10f), ("HyperOnly", 0f, 1f), ("Hyper", 0f, 2000f), ("Still", 0f, 100f), ("WrapDown", 0f, 2000f),
         ("Taunt", 0f, 10f), ("TauntNear", 10f, 100f), ("TauntFar", 40f, 200f),
         ("High", 0f, 3f), ("Hole", 0f, 3f), ("Hunt", 0f, 3f), ("HyperFar", 0f, 10f), ("Across", 0f, 600f), ("Tink", 0f, 600f),
     };
