@@ -71,7 +71,7 @@ static class Match
         TFGame.PlayerInputs[botSeat] = Bots.Create(rung.Id, rung.ReactionMs);
         TFGame.Characters[botSeat] = Bots.Look(rung.Id, own) ?? (own == 0 ? 1 : 0);
         TFGame.AltSelect[botSeat] = ArcherData.ArcherTypes.Normal;
-        LeagueMod.Say($"player {seat + 1}, level {Ladder.Text(LeagueMod.Level.Rating)}, against {foeName} at {rung.ReactionMs} ms, level {Ladder.Text(rung.Rating)}, on seat {botSeat + 1}");
+        LeagueMod.Say($"player {seat + 1}, rating {Ladder.Text(LeagueMod.Level.Rating)}, against {foeName} at {rung.ReactionMs} ms, rating {Ladder.Text(rung.Rating)}, on seat {botSeat + 1}");
     }
 
     static MatchSettings Settings()
@@ -93,10 +93,10 @@ static class Match
         level.Rating = Ladder.After(was, level.Matches, foe.Rating, won);
         level.Matches++; if (won) level.Wins++;
         result = (was, level.Rating);
-        LeagueMod.Say($"{(won ? "won" : "lost")} against {foeName}: level {Ladder.Text(was)} to {Ladder.Text(level.Rating)}, {level.Wins} won of {level.Matches}");
+        LeagueMod.Say($"{(won ? "won" : "lost")} against {foeName}: rating {Ladder.Text(was)} to {Ladder.Text(level.Rating)}, {level.Wins} won of {level.Matches}");
     }
 
-    internal static string? ResultLine => result is { } r ? $"YOUR LEVEL {Ladder.Text(r.After)} ({Ladder.Change(r.Before, r.After)})" : null;
+    internal static string? ResultLine => result is { } r ? $"YOUR RATING {Ladder.Text(r.After)} ({Ladder.Change(r.Before, r.After)})" : null;
 
     /// <summary>Another match at once, against the bot of the new level.</summary>
     internal static void Next()

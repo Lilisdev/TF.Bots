@@ -5,7 +5,7 @@ TowerFall bots as files, for local matches.
 - **The `.tfbot` format** ([docs/tfbot.md](docs/tfbot.md)): one file per bot: its name, version, brain, data (weights, networks) and where it can be picked (**Versus**, **Co-op**, or both). It holds only data, never code.
 - **TF.Bots, the FortRise mod:** no code. It asks for the other mods about bots, and holds the formats, their schema and an SDK ([ADR 0014](docs/adr/0014-tf-bots-is-a-package.md)).
 - **TF.BotLoader:** it loads and plays every `.tfbot` from `<TowerFall folder>/Bots/`, and from the `bots/` folder of every mod that depends on it. It brings no bot to pick itself, and needs FortRise and nothing else.
-- **TF.HyperfoldBotLeague:** BOT LEAGUE in the main menu, beside CO-OP: one press starts a local match against a bot of your level.
+- **TF.HyperfoldBotLeague:** BOT LEAGUE in the main menu, beside CO-OP: one press starts a local match against a bot of your rating.
 - **TF.HyperfoldBots:** our bots and their looks, a mod made only of files. Any mod can bring bots the same way ([ADR 0013](docs/adr/0013-bots-in-their-own-mod.md)).
 - **Bots that improve themselves** keep the placed file untouched and play from a live copy saved after each game. Every snapshot is kept.
 - **The TF.Bots server** (`server/`, not open to anyone yet): a separate program that receives the local matches players agree to send. Bots are trained on them (`training/`), and one that wins its duel against the published one is offered as an update. What is sent, and what never is: [ADR 0011](docs/adr/0011-tfbots-server.md).

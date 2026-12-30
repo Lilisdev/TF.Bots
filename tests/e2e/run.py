@@ -638,11 +638,11 @@ def league(args, work, end):
     in_menu(text)
     require('no failure from player 1', not lines(text, '[e2e] FAIL'))
     said = mod_messages(text, 'TF.HyperfoldBotLeague')
-    starts = [re.match(r'player 1, level (\S+), against (\S+) at (\d+) ms, level (\S+), on seat (\d)', m) for m in said]
+    starts = [re.match(r'player 1, rating (\S+), against (\S+) at (\d+) ms, rating (\S+), on seat (\d)', m) for m in said]
     starts = [m for m in starts if m]
     require(f'the first bot is of the level of a new player ({said})', bool(starts) and starts[0].group(1) == '10.0' and abs(float(starts[0].group(4)) - 10) < 1.5)
     require('no screen between the menu and the match', not lines(text, '[e2e] scene MapScene') and 'page Rollcall' not in text)
-    ends = [m for m in (re.match(r'(won|lost) against \S+: level (\S+) to (\S+), (\d) won of 1$', s) for s in said) if m]
+    ends = [m for m in (re.match(r'(won|lost) against \S+: rating (\S+) to (\S+), (\d) won of 1$', s) for s in said) if m]
     require(f'the level changed once ({said})', len(ends) == 1 and (float(ends[0].group(3)) > float(ends[0].group(2))) == (ends[0].group(1) == 'won'))
     return text, starts, ends[0]
 

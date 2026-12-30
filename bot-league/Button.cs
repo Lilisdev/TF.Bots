@@ -26,7 +26,7 @@ public sealed class BotLeagueButton : MainModeButton
     public override float BaseTextScale => 1f;
     public override float AddYMult => .65f;
 
-    internal BotLeagueButton(MenuItem coop) : base(new Vector2(278f, 132f), new Vector2(480f, 120f), "LEAGUE", "LEVEL " + Ladder.Text(LeagueMod.Level.Rating))
+    internal BotLeagueButton(MenuItem coop) : base(new Vector2(278f, 132f), new Vector2(480f, 120f), "LEAGUE", "RATING " + Ladder.Text(LeagueMod.Level.Rating))
     {
         this.coop = coop;
         bot = new Image(Bots.Create(null, -1).Icon);

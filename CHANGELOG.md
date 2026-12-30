@@ -2,6 +2,10 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## TF.HyperfoldBotLeague 0.1.1
+
+- BOT LEAGUE says RATING where it said LEVEL. The number is the same one.
+
 ## TF.Bots 0.4.0, TF.BotLoader 0.4.0, TF.HyperfoldBots 0.1.6, TF.HyperfoldBotLeague 0.1.0
 
 - TF.Bots is a package now: no code, the other mods about bots as dependencies, the formats, a JSON Schema and an SDK. Its code is the mod TF.BotLoader. The player's options are kept.
