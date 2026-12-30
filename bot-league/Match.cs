@@ -168,6 +168,6 @@ static class MatchLevel
     static void Postfix(PauseMenu __instance)
     {
         if (Match.Active && __instance.Scene is Level level && Match.Is(level.Session) && Match.ResultLine is { } line)
-            Draw.OutlineTextCentered(TFGame.Font, line, new Vector2(160f, 30f), Color.White, Color.Black);
+            Draw.OutlineTextCentered(TFGame.Font, line, new Vector2(160f, 7f), Color.White, Color.Black);
     }
 }

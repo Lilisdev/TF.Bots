@@ -14,7 +14,8 @@ public sealed class BotLeagueButton : MainModeButton
 {
     readonly Image bot;
     readonly MenuItem coop;
-    OutlineText? title, word, level;
+    // Not "title": the game's button has a field of that name, which would be hidden here.
+    OutlineText? league, word, level;
 
     public override float BaseScale => 2f;
     public override float ImageScale { get => bot.Scale.X; set => bot.Scale = Vector2.One * value; }
@@ -25,7 +26,7 @@ public sealed class BotLeagueButton : MainModeButton
     public override float BaseTextScale => 1f;
     public override float AddYMult => .65f;
 
-    internal BotLeagueButton(MenuItem coop) : base(new Vector2(278f, 136f), new Vector2(480f, 120f), "LEAGUE", "LEVEL " + Ladder.Text(LeagueMod.Level.Rating))
+    internal BotLeagueButton(MenuItem coop) : base(new Vector2(278f, 132f), new Vector2(480f, 120f), "LEAGUE", "LEVEL " + Ladder.Text(LeagueMod.Level.Rating))
     {
         this.coop = coop;
         bot = new Image(Bots.Create(null, -1).Icon);
@@ -36,7 +37,7 @@ public sealed class BotLeagueButton : MainModeButton
     public override void Added()
     {
         base.Added();
-        title = Traverse.Create(this).Field<OutlineText>("title").Value; level = Traverse.Create(this).Field<OutlineText>("players").Value;
+        league = Traverse.Create(this).Field<OutlineText>("title").Value; level = Traverse.Create(this).Field<OutlineText>("players").Value;
         Add(word = new OutlineText(TFGame.Font, "BOT", Vector2.Zero, Color.White));
         Place();
     }
@@ -53,9 +54,9 @@ public sealed class BotLeagueButton : MainModeButton
     // Two lines: the whole name, selected, would go out of the screen.
     void Place()
     {
-        if (title == null || word == null) return;
-        word.Scale = title.Scale;
-        word.Y = MathHelper.Lerp(22f, 19f, SelectionLerp); title.Y = MathHelper.Lerp(31f, 33f, SelectionLerp);
+        if (league == null || word == null) return;
+        word.Scale = league.Scale;
+        word.Y = MathHelper.Lerp(22f, 19f, SelectionLerp); league.Y = MathHelper.Lerp(31f, 33f, SelectionLerp);
         if (level != null) level.Y = 46f;
     }
 
