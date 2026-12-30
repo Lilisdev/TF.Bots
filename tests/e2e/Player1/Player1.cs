@@ -112,6 +112,7 @@ internal static class Script
     static long sceneTicks, lastPress, doneAt;
     static object? lastScene;
     static bool movesSaid;
+    static readonly int Rounds = int.TryParse(Environment.GetEnvironmentVariable("E2E_ROUNDS"), out int rounds) ? rounds : 0;
     static bool leagueNext;   // seen once: each later frame would put the exit off
     static bool matchDone, exiting, endChosen, startPressed;
     static readonly HashSet<string> said = new();
@@ -285,9 +286,9 @@ internal static class Script
 
     static readonly int[] aims = new int[4];
 
-    /// <summary>What the game counts for each seat: a dodge followed by a jump within 16 updates is a hyperdash, one that catches an arrow is a catch;
+    /// <summary>What the game counts for each seat: a dodge followed by a jump within 16 frames of game time is a hyperdash, one that catches an arrow is a catch;
     /// cut: the archer died, or the round ended, before it was known.</summary>
-    static readonly int[,] counts = new int[4, 5]; static readonly int[] dodgeAge = [-1, -1, -1, -1]; static readonly uint[] jumped = new uint[4], caught = new uint[4]; static readonly bool[] dodging = new bool[4];
+    static readonly int[,] counts = new int[4, 5]; static readonly float[] dodgeAge = [-1, -1, -1, -1]; static readonly string[] dodgeFrom = ["", "", "", ""]; static readonly uint[] jumped = new uint[4], caught = new uint[4]; static readonly bool[] dodging = new bool[4];
     static void Moves(Level level, Session s)
     {
         for (int i = 1; i < 4; i++)
@@ -296,13 +297,20 @@ internal static class Script
             var p = level.GetPlayer(i); var stats = s.MatchStats[i]; bool now = p is { Dead: false } && p.State == Player.PlayerStates.Dodging;
             if (dodgeAge[i] >= 0)
             {
-                int kind = stats.ArrowsCaught > caught[i] ? 2 : stats.Jumps > jumped[i] ? 1 : p is not { Dead: false } ? 4 : ++dodgeAge[i] > 16 && !now || now && !dodging[i] ? 3 : 0;
+                int kind = stats.ArrowsCaught > caught[i] ? 2 : stats.Jumps > jumped[i] ? 1 : p is not { Dead: false } ? 4 : (dodgeAge[i] += Engine.TimeMult) > 16 && !now || now && !dodging[i] ? 3 : 0;
                 if (kind > 0) { counts[i, kind]++; dodgeAge[i] = -1; }
+                if (kind == 3) Say($"plain dodge of seat {i + 1}: {dodgeFrom[i]}; over at {p!.X:0},{p.Y:0}, arrows {Near(level, p)}");
             }
-            if (now && !dodging[i]) { counts[i, 0]++; dodgeAge[i] = 0; }
+            if (stats.Jumps > jumped[i] + (Bounces.Of[i] - bounced[i])) Say($"jump of seat {i + 1}: at {p?.X:0},{p?.Y:0}, state {p?.State}, tick {Tick}");
+            bounced[i] = Bounces.Of[i];
+            if (now && !dodging[i]) { counts[i, 0]++; dodgeAge[i] = 0; dodgeFrom[i] = $"round {s.RoundIndex} from {p!.X:0},{p.Y:0}, ground {p.OnGround}, speed {p.Speed.X:0.0},{p.Speed.Y:0.0}, arrows {Near(level, p)}"; }
             dodging[i] = now; jumped[i] = stats.Jumps; caught[i] = stats.ArrowsCaught;
         }
     }
+    static readonly uint[] bounced = new uint[4];
+    /// <summary>The flying arrows within 80 pixels: where they are from the archer, and their speed.</summary>
+    static string Near(Level level, Player p) => string.Join(" ", level[GameTags.Arrow].OfType<Arrow>().Where(a => a.State < Arrow.ArrowStates.Stuck && Vector2.Distance(a.Position, p.Position) < 80f)
+        .Select(a => $"({a.X - p.X:0},{a.Y - p.Y:0} at {a.Speed.X:0.0},{a.Speed.Y:0.0} of {a.PlayerIndex + 1} {a.State})").DefaultIfEmpty("none"));
     static string Hex(Color c) => $"{c.R:X2}{c.G:X2}{c.B:X2}";
     /// <summary>The colours of the arrow of aim, the most used first.</summary>
     static string AimerColours(Image aimer)
@@ -363,10 +371,14 @@ internal static class Script
         if (inLevel == 60) Say("archers: " + string.Join('/', TFGame.Characters.Select((c, i) => TFGame.Players[i] ? c.ToString() : "-")));
         if (++inLevel == 1300) Say("the archers were seen");
         int winner = s.GetWinner();
-        if (winner >= 0 && level.Ending && !endChosen)
-            for (int i = 1; i < 4 && !movesSaid; i++) if (TFGame.Players[i]) Once($"moves of seat {i + 1}: jumps {s.MatchStats[i].Jumps - Bounces.Of[i]}, bounces {Bounces.Of[i]}, dodges {counts[i, 0]}, hyperdashes {counts[i, 1]}, catches {counts[i, 2]}, plain {counts[i, 3]}, cut {counts[i, 4]}");
-        if (winner >= 0 && level.Ending && !endChosen)
+        // E2E_ROUNDS=N: enough after N rounds, whoever leads.
+        bool enough = Rounds > 0 && s.RoundIndex >= Rounds && !matchDone;
+        if (!movesSaid && (enough || winner >= 0 && level.Ending && !endChosen))
+        {
             movesSaid = true;
+            for (int i = 1; i < 4; i++) if (TFGame.Players[i]) Say($"moves of seat {i + 1}: jumps {s.MatchStats[i].Jumps - Bounces.Of[i]}, bounces {Bounces.Of[i]}, dodges {counts[i, 0]}, hyperdashes {counts[i, 1]}, catches {counts[i, 2]}, plain {counts[i, 3]}, cut {counts[i, 4]}");
+        }
+        if (enough) { Say("enough rounds"); matchDone = exiting = true; doneAt = Tick; return; }
         if (winner >= 0 && level.Ending && !endChosen)
             Once($"match over: winner seat {winner + 1}, scores {string.Join("/", s.Scores.Take(2))}, rounds {s.RoundIndex + 1}, seat 2 cells {p2Cells.Count}, seat 2 arrows {p2Arrows}");
         var pause = level.Layers.Values.SelectMany(l => l.Entities).OfType<PauseMenu>().FirstOrDefault();

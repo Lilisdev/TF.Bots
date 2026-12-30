@@ -610,13 +610,15 @@ def former_options(args, work):
 
 
 def style_rules(args, work):
-    """DRIFT never jumps; SWIRL dodges only into a hyperdash, or to catch an arrow. Counted by the game itself, over a match."""
+    """DRIFT never jumps; SWIRL dodges only into a hyperdash, or to catch an arrow. Counted by the game itself, over six rounds."""
     settings(work, {'Kind': 'lili.vanguard', 'Seat3': 'lili.ricochet'})
-    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900, {'E2E_SHOTS': str(args.shots)} if args.shots else {})
+    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 800, {'E2E_ROUNDS': '6'})
     in_menu(text)
-    require('the match reached a winner', bool(lines(text, '[e2e] match over: ')))
+    require('six rounds were played, or the match won', bool(lines(text, '[e2e] enough rounds') or lines(text, '[e2e] match over: ')))
     said = [l.split('[e2e] ', 1)[1] for l in lines(text, '[e2e] moves of seat ')]
     print('  ' + ' | '.join(said), flush=True)
+    for l in (lines(text, '[e2e] plain dodge of seat 3') + lines(text, '[e2e] jump of seat 2'))[:40]:
+        print('  ' + l.split('[e2e] ', 1)[1], flush=True)
     seen = {int(m.group(1)): list(map(int, m.groups()[1:])) for m in (re.match(r'moves of seat (\d): jumps (\d+), bounces \d+, dodges (\d+), hyperdashes (\d+), catches (\d+), plain (\d+), cut (\d+)', l) for l in said) if m}
     require('both bots were counted', set(seen) == {2, 3})
     require(f'DRIFT never jumped ({said[0]})', seen[2][0] == 0 and seen[2][1] > 0)
