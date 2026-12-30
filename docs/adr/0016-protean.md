@@ -15,7 +15,7 @@
 2. It tries 3 mutations, each alone on top of the rest. One in five is a forgotten one that had done well.
 3. The three and the parent play the same 40 starts. The best is kept if it does at least as well as the parent.
 4. **Great**: +8 points of win rate, seen again on 80 other starts with less than 5 % of luck. The best of three is lucky by nature: the first +8 is no proof.
-5. Every tenth generation, 200 new starts against the best version so far. Better, with less than 5 % of luck: it is the new best version, **the one QUIVER ships**, after the usual rule for replacing a bot.
+5. Every tenth generation, 200 new starts against the best version so far. Better, with less than 5 % of luck: it is the new best version, **the one QUIVER ships** (user, 30/12: "the best protean version is Quiver, Trace is now the NNUE"). The first one takes QUIVER's place, and QUIVER's NNUE goes to TRACE, whatever their strength: that is a choice of who is who. The later ones follow the usual rule for replacing a bot.
 
 A lesson's own rewards never decide anything: only the win rate does.
 

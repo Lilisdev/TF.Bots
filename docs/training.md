@@ -90,6 +90,16 @@ scale, and each was to play 860 pairs against its shipped version (seeds 211 to 
   keeps its network.
 - SWIRL was stopped after 290 pairs and RUMBLE never began: the rule for replacing a bot changed that day. Nothing is concluded from them.
 
+## ECHO: a player's matches first
+
+Rule (user, 30/12/2026): **ECHO learns from people's matches before anything else.** Its shipped network did, and from nothing else: 383,276 moments of one strong player's
+recorded matches to learn from, 73,306 to choose when to stop, 75,382 never shown, to judge. Whatever is done to it later starts from a network trained that way, and is
+kept only if it still plays as that player does: the resemblance counts more than the wins.
+
+## PROTEAN: a network that evolves
+
+`training/protean.py`, [ADR 0016](adr/0016-protean.md).
+
 ## Learning at home, from one player's matches
 
 A `.tfbot` may also learn its search weights by itself ([tfbot.md](tfbot.md), "Learning the search weights"). **No shipped bot does.** What to expect of it,
