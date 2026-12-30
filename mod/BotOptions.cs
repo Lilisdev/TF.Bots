@@ -22,6 +22,13 @@ internal static class BotOptions
     internal static (string Id, string Name)[] Offered(IReadOnlyList<(string Id, string Name, bool BuiltIn)> kinds, IReadOnlyList<string?> seated) =>
         kinds.Where(k => !k.BuiltIn || seated.Contains(k.Id)).Select(k => (k.Id, k.Name)).ToArray();
 
+    /// <summary>How many bots this device can play: each computes on a core of its own, and the game keeps one (user, 30/12: "if no more core, you
+    /// cannot add a bot", "Each local bot should have its CPU"). One bot always: with a single core there would be none to play against.</summary>
+    internal static int Most(int cores) => Math.Max(1, cores - 1);
+    /// <summary>What a seat's option says of it.</summary>
+    internal static string SeatHint(int cores) => Most(cores) >= 3 ? "A CONTROLLER PLUGGED IN THIS SEAT PLAYS INSTEAD"
+        : $"THIS DEVICE HAS CORES FOR {Most(cores)} BOT{(Most(cores) == 1 ? "" : "S")}: NO MORE SIT";
+
     /// <summary>The names listed for a seat, OFF first, each once: the list gives back a name, two bots of one name could not both be picked.</summary>
     internal static string[] Names(IReadOnlyList<(string Id, string Tag)> bots)
     {

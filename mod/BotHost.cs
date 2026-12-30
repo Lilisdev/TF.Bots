@@ -40,6 +40,9 @@ public static class BotHost
     public static bool IsBot(PlayerInput? input) => input is BotInput;
     /// <summary>How much this bot struggled to compute since it took its seat, 0 to 1 (docs/commands.md).</summary>
     public static float LateShare(PlayerInput? input) => (input as BotInput)?.LateShare ?? 0f;
+    /// <summary>How many bots this device can compute, each on its own core, one left for the game. A mod that seats bots itself asks it before adding one;
+    /// a bot computed elsewhere (a server, another player's device) does not count.</summary>
+    public static int MostBots() => BotOptions.Most(Environment.ProcessorCount);
     public static string Selected() => BotRegistry.Selected.Id;
     public static string[][] List()
     {

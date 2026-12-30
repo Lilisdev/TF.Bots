@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using FortRise;
 using TF.Bots.Core;
@@ -41,9 +42,9 @@ public sealed class BotSettings : ModuleSettings
             BotRegistry.RaiseListing();
             var bots = BotOptions.Offered(BotRegistry.For(BotModes.Versus).Select(k => (k.Id, k.Name, BotRegistry.IsBuiltIn(k.Id))).ToArray(), [Kind, Seat3, Seat4]);
             var names = BotOptions.Names(bots);
-            settings.CreateOptions(SeatTitle(1), BotOptions.NameOf(Kind, bots), names, pick => { Kind = BotOptions.IdAt(pick.Item2, bots); BotSeats.Apply(); }, "A CONTROLLER PLUGGED IN THIS SEAT PLAYS INSTEAD");
-            settings.CreateOptions(SeatTitle(2), BotOptions.NameOf(Seat3, bots), names, pick => { Seat3 = BotOptions.IdAt(pick.Item2, bots); BotSeats.Apply(); }, "A CONTROLLER PLUGGED IN THIS SEAT PLAYS INSTEAD");
-            settings.CreateOptions(SeatTitle(3), BotOptions.NameOf(Seat4, bots), names, pick => { Seat4 = BotOptions.IdAt(pick.Item2, bots); BotSeats.Apply(); }, "A CONTROLLER PLUGGED IN THIS SEAT PLAYS INSTEAD");
+            settings.CreateOptions(SeatTitle(1), BotOptions.NameOf(Kind, bots), names, pick => { Kind = BotOptions.IdAt(pick.Item2, bots); BotSeats.Apply(); }, BotOptions.SeatHint(Environment.ProcessorCount));
+            settings.CreateOptions(SeatTitle(2), BotOptions.NameOf(Seat3, bots), names, pick => { Seat3 = BotOptions.IdAt(pick.Item2, bots); BotSeats.Apply(); }, BotOptions.SeatHint(Environment.ProcessorCount));
+            settings.CreateOptions(SeatTitle(3), BotOptions.NameOf(Seat4, bots), names, pick => { Seat4 = BotOptions.IdAt(pick.Item2, bots); BotSeats.Apply(); }, BotOptions.SeatHint(Environment.ProcessorCount));
             settings.CreateOptions("Reaction time", BotOptions.ReactionName(BotOptions.Reaction(ReactionMs)), BotOptions.ReactionNames,
                 pick => { ReactionMs = BotOptions.Reactions[pick.Item2]; BotSeats.Apply(); }, "HOW LATE BOTS SEE WHAT YOU DO");
         }
@@ -68,12 +69,13 @@ internal static class BotSeats
     internal static void Apply()
     {
         if (BotHost.Managed || AssignBotInput.On || TFGame.PlayerInputs is not { } inputs || TfBotsMod.Instance?.GetSettings<BotSettings>() is not { } options) return;
+        int seated = 0;
         for (int seat = 1; seat < inputs.Length; seat++)
         {
             var had = inputs[seat] as BotInput;
             if (inputs[seat] != null && had == null) continue;
             string? id = options.Seat(seat);
-            if (id == null || BotRegistry.Find(id) is not { } kind || !kind.Modes.HasFlag(BotModes.Versus))
+            if (id == null || BotRegistry.Find(id) is not { } kind || !kind.Modes.HasFlag(BotModes.Versus) || seated >= BotHost.MostBots())
             {
                 if (had == null) continue;
                 inputs[seat] = null;
@@ -89,7 +91,7 @@ internal static class BotSeats
             }
             var bot = had ?? new BotInput(id);
             bot.KindId = id; bot.ReactionChoice = options.ReactionMs < 0 ? null : options.ReactionMs;
-            inputs[seat] = bot;
+            inputs[seat] = bot; seated++;
         }
     }
 }

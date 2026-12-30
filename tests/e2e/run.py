@@ -538,10 +538,10 @@ def server_no(args, work):
     settings(work, {'Kind': ORACLE})
     with Server(args, work, 'e2e2') as server:
         text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900,
-                        {**server.client, 'E2E_ANSWERS': 'NO,LATER,OK', 'E2E_WAIT': '900'})
+                        {**server.client, 'E2E_ANSWERS': 'DO NOT SEND,LATER,OK', 'E2E_WAIT': '900'})
         in_menu(text)
         got = server.matches()
-    require('the player said no', len(lines(text, '[e2e] answered NO')) == 1)
+    require('the player said no', len(lines(text, '[e2e] answered DO NOT SEND')) == 1)
     require('the match reached a winner', bool(lines(text, '[e2e] match over: ')))
     require('the server has nothing', not got)
     require('nothing waits', not list((work / 'game/Bots').glob('.waiting/*')))
@@ -558,7 +558,7 @@ def options(args, work):
     require('an ordinary computer sees no warning', bool(lines(text, '[TF.Bots] ORACLE is fast enough')) and 'may be slow' not in text and '[TF.Bots] shown: MAY BE' not in text)
     shown = lines(text, '[e2e] options shown: ')
     require('the page opens', bool(shown))
-    for title in ('PLAYER 2 BOT = ORACLE |', 'PLAYER 3 BOT = OFF', 'PLAYER 4 BOT = OFF', 'REACTION TIME = ITS OWN', 'BOTS OWN LOOKS = ON', 'BOTS LEARN = ON', 'SEND MY MATCHES = OFF', 'LOOK FOR BOT UPDATES = ON'):
+    for title in ('PLAYER 2 BOT = ORACLE |', 'PLAYER 3 BOT = OFF', 'PLAYER 4 BOT = OFF', 'REACTION TIME = ITS OWN', 'BOTS OWN LOOKS = ON', 'BOTS LEARN = ON', 'SEND MY MATCHES = ON', 'LOOK FOR BOT UPDATES = ON'):
         require(f'it shows {title}', title in shown[0])
     require('no failure from player 1', not lines(text, '[e2e] FAIL'))
     offered = [m for m in re.findall(r'PLAYER 3 BOT = ([^|]*) \|', '\n'.join(shown))]

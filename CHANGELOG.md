@@ -2,6 +2,11 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## TF.BotLoader 0.4.4
+
+- Each bot has a core of its own, and one is left for the game: a device with 3 cores seats 2 bots, no more. One bot always sits, even with a single core. The options say so when it matters.
+- For other mods: `BotHost.MostBots()`, how many bots this device can compute.
+
 ## TF.Bots 0.4.2, TF.BotLoader 0.4.3, TF.HyperfoldBotLeague 0.1.4
 
 - TRACE, ECHO and the co-op PEBBLE think on another thread too: the game no longer waits for them. A late decision leaves the last one going on 6 frames, then no button. Other mods' brains and a device without a second thread are still waited for ([ADR 0015](docs/adr/0015-thirty-frames-of-commands.md)).
