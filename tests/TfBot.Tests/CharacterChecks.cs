@@ -156,6 +156,9 @@ static class CharacterChecks
         Loses("a sheet not in the file", "not listed", Sheets(new JsonArray(Two("other.png"))), pair);
         Loses("a sheet that cannot be opened", "cannot be opened", Sheets(new JsonArray(Two())), ("a.png", Png(320, 248, 33)), pair[1]);
         var odder = Sheets(new JsonArray(Two())); odder["gender"] = "none"; Loses("an unknown gender", "male, female or other", odder, pair);
+        check(sheeted.Character!.BowOrigin == 2, "character: a bow is held at 2 when nothing is said");
+        odder = Sheets(new JsonArray(Two())); odder["bow_origin"] = 13; Loses("a bow held outside its frame", "0 to 12", odder, pair);
+        odder = Sheets(new JsonArray(Two())); odder["bow_origin"] = "6"; Loses("a bow's place in letters", "0 to 12", odder, pair);
         odder = Sheets(new JsonArray(Two())); odder["light_color"] = "C8ADF"; Loses("a wrong lighter colour", "RRGGBB", odder, pair);
         check(TfBotCharacter.SheetParts.Count == 27 && TfBotCharacter.SheetParts.Values.All(p => p.X >= 0 && p.Y >= 0 && p.X + p.Width <= (p.Menu ? 256 : 320) && p.Y + p.Height <= (p.Menu ? 162 : 248))
             && !TfBotCharacter.SheetParts.Values.Any(p => TfBotCharacter.SheetParts.Values.Count(q => q.Menu == p.Menu && q.X < p.X + p.Width && p.X < q.X + q.Width && q.Y < p.Y + p.Height && p.Y < q.Y + q.Height) != 1), "character: the 27 pictures of the sheets are inside them, none over another");

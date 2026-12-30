@@ -111,7 +111,7 @@ public static class BotLooks
             {
                 Body = Part("body", true, 12, 20, 8, 20, 8, SheetBodyMoves, [19, 20, 18, 19, 19, 19, 18, 18, 18, 18, 15, 15, .. new int[36]], new() { ["SlideHead"] = "False" }),
                 HeadNormal = Head("head", true), HeadNoHat = Head("head_nohat", false), HeadCrown = Head("head_crown", false),
-                Bow = Part("bow", true, 12, 10, 2, 5, -2, [Move("idle", 0f, true, 2), Move("drawn", .04f, false, 1, 0), Move("drawnEmpty", 0f, true, 4)], more: new() { ["DownY"] = 1 }),
+                Bow = Part("bow", true, 12, 10, look.BowOrigin, 5, -2, [Move("idle", 0f, true, 2), Move("drawn", .04f, false, 1, 0), Move("drawnEmpty", 0f, true, 4)], more: new() { ["DownY"] = 1 }),
             },
             Portraits = new PortraitInfo { NotJoined = Pic("card_free"), Joined = Pic("card"), Win = Pic("win"), Lose = Pic("lose") },
             Statue = new StatueInfo { Image = Pic("statue"), Glow = Pic("statue_glow") },

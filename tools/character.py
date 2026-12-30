@@ -41,7 +41,7 @@ def pack(bot, pictures, colour, out, names=()):
 
 def pack_archers(bot, folders, out, names=()):
     """folders: one ArcherLoader folder for the plain look, then the dark one, then the light one. Their sheets go in as they are."""
-    written, sheets, first = {}, [], None
+    written, sheets, bows, first = {}, [], [], None
     for folder, shade in zip(map(Path, folders), ('', *SHADES), strict=False):
         data = ET.parse(folder / 'archerData.xml').getroot()
         first = data if first is None else first
@@ -50,8 +50,12 @@ def pack_archers(bot, folders, out, names=()):
             if got != want:
                 raise SystemExit(f'{folder}/{name}.xml: its pictures are not laid out as docs/tfbot.md says')
             written[f'{name.lower()}{shade}.png'] = (folder / f'{name}.png').read_bytes()
+        bows.append(next(int(s.findtext('OriginX')) for s in ET.parse(folder / 'spriteData.xml').getroot() if s.get('id').endswith('Bow')))
         sheets.append({'atlas': f'atlas{shade}.png', 'menu': f'menuatlas{shade}.png'})
+    if len(set(bows)) > 1:
+        raise SystemExit('the shades do not hold the bow at the same place (OriginX in spriteData.xml)')
     write(bot, {'color': first.findtext('ColorA'), 'light_color': first.findtext('ColorB'), 'gender': first.findtext('Gender').lower(),
+                **({'bow_origin': bows[0]} if bows[0] != 2 else {}),
                 **({'name_colors': list(names)} if names else {}), 'sheets': sheets}, written, out)
 
 

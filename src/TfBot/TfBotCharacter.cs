@@ -62,6 +62,9 @@ public sealed class TfBotCharacter
     /// <summary>male, female or other: how the game's awards speak of the bot.</summary>
     public string Gender { get; init; } = "female";
 
+    /// <summary>Where the bow is held, from the left of its 12 x 10 frame, with <see cref="Sheets"/>: 2 for a bow, more for what is held by its middle.</summary>
+    public int BowOrigin { get; init; } = 2;
+
     /// <summary>The bot's colour, 0xRRGGBB: its texts and its light.</summary>
     public int Color { get; init; }
 
@@ -89,6 +92,8 @@ public sealed class TfBotCharacter
                 names = given.EnumerateArray().Select(v => Rgb(v, "name_colors")).ToArray();
             }
             int? light = all.TryGetValue("light_color", out var lighter) ? Rgb(lighter, "light_color") : null;
+            int bow = 2;
+            if (all.TryGetValue("bow_origin", out var held) && (held.ValueKind != JsonValueKind.Number || !held.TryGetInt32(out bow) || bow is < 0 or > 12)) throw new TfBotException("character.bow_origin: 0 to 12 expected");
             string gender = "female";
             if (all.TryGetValue("gender", out var g)) gender = g.ValueKind == JsonValueKind.String && g.GetString() is "male" or "female" or "other" ? g.GetString()! : throw new TfBotException("character.gender: male, female or other expected");
             if (all.TryGetValue("sheets", out var sheets))
@@ -105,7 +110,7 @@ public sealed class TfBotCharacter
                 }
                 var read = new List<Sheet>();
                 foreach (var one in sheets.EnumerateArray()) { var pair = TfBotReader.Obj(one, "character.sheets"); read.Add(new Sheet(One(pair, "atlas", SheetWidth, SheetHeight), One(pair, "menu", MenuWidth, MenuHeight))); }
-                return new TfBotCharacter { Sheets = read, Color = color, LightColor = light, Gender = gender, NameColors = names };
+                return new TfBotCharacter { Sheets = read, BowOrigin = bow, Color = color, LightColor = light, Gender = gender, NameColors = names };
             }
             var pictures = new Dictionary<string, Picture>(StringComparer.Ordinal);
             foreach (var (part, v) in TfBotReader.Obj(TfBotReader.Need(all, "pictures"), "character.pictures"))

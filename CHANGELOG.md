@@ -2,6 +2,11 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## TF.Bots 0.4.4, TF.BotLoader 0.4.5, TF.HyperfoldBots 0.1.7
+
+- New drawings of DRIFT (1.1.1: it rolls on a wheel, new cards), QUIVER (7ff7a2) and ZEALOT (3.1.6: another weapon). They play as before.
+- `character.bow_origin`: where the bow is held in its frame, for what is held by its middle, as ZEALOT's weapon. An older TF.BotLoader draws it 4 pixels off.
+
 ## TF.Bots 0.4.3, TF.BotLoader 0.4.4, TF.HyperfoldBotLeague 0.1.5
 
 - Each bot has a core of its own, and one is left for the game: a device with 3 cores seats 2 bots, no more. One bot always sits, even with a single core. The options say so when it matters.
