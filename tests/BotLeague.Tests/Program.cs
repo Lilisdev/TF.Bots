@@ -15,9 +15,9 @@ var ranks = Ladder.Read(File.ReadAllText(At("bot-league", "ranks.json")));
 var shipped = Directory.GetFiles(At("hyperfold-bots", "bots"), "*.tfbot").Select(f => TfBotReader.Read(File.ReadAllBytes(f))).Where(b => b.Modes.HasFlag(TfBotModes.Versus)).Select(b => b.Id).ToHashSet();
 Check(ranks.Count > 0 && ranks.All(r => shipped.Contains(r.Id)), "every rated bot is one of ours, and plays Versus: " + string.Join(", ", ranks.Select(r => r.Id).Except(shipped)));
 Check(shipped.All(id => ranks.Any(r => r.Id == id && r.ReactionMs == 50)), "every bot of ours that plays Versus has a rating: " + string.Join(", ", shipped.Where(id => !ranks.Any(r => r.Id == id && r.ReactionMs == 50))));
-Check(ranks.All(r => r.ReactionMs is >= 0 and <= 500 && r.Rating is >= 100 and <= 3000) && ranks.Select(r => (r.Id, r.ReactionMs)).Distinct().Count() == ranks.Count, "each rating is read once and makes sense");
+Check(ranks.All(r => r.ReactionMs is >= 0 and <= 500 && r.Rating is >= 0 and <= 3000) && ranks.Select(r => (r.Id, r.ReactionMs)).Distinct().Count() == ranks.Count, "each rating is read once and makes sense");
 
-var three = new List<Rung> { new("a", 0, 1000), new("b", 0, 1050), new("c", 0, 1500) }; var all = new HashSet<string> { "a", "b", "c" };
+var three = new List<Rung> { new("a", 50, 1000), new("b", 50, 1050), new("c", 100, 1500) }; var all = new HashSet<string> { "a", "b", "c" };
 Check(Ladder.Pick(1000, three, all, null)?.Id == "a", "the closest bot");
 Check(Ladder.Pick(1000, three, all, "a")?.Id == "b", "another one, as close, after it");
 Check(Ladder.Pick(1500, three, all, "c")?.Id == "c", "the same again when no other is of the level");
@@ -25,10 +25,14 @@ Check(Ladder.Pick(1000, three, new HashSet<string> { "c" }, null)?.Id == "c", "o
 Check(Ladder.Pick(1000, three, new HashSet<string>(), null) == null, "none: no match");
 Check(Ladder.Pick(5, three, all, null)?.Id == "a" && Ladder.Pick(2999, three, all, null)?.Id == "c", "below and above them all: the weakest, the strongest");
 
+Check(Ladder.Pick(1200, [new("a", 0, 1200), new("a", 25, 1190), new("b", 50, 500)], all, null) is { Id: "b", ReactionMs: 50 } && Ladder.Pick(1200, [new("a", 0, 1200)], all, null) == null, "a person never meets a bot faster than 50 ms, however close its rating");
+Check(Enumerable.Range(0, 31).All(k => Ladder.Pick(100 * k, ranks, shipped, null)!.ReactionMs >= 50), "nor with the ratings shipped, at any level");
+
 var paper = new Glicko(1000, 200, .06).After((900, 30, 1), (1050, 100, 0), (1200, 300, 0));
 Check(Math.Abs(paper.Rating - 964.06) < .01 && Math.Abs(paper.Deviation - 151.52) < .01 && Math.Abs(paper.Volatility - .05999) < .00001, $"Glickman's own example ({paper})");
 var fresh = Glicko.New; var old = new Glicko(1000, 60, .06);
-Check(fresh.After() == fresh && Ladder.Text(fresh.Rating) == "10.0", "a player starts at 10.0, and no match changes nothing");
+Check(fresh.After() == fresh && Ladder.Text(fresh.Rating) == "0.0", "a player starts at 0.0, and no match changes nothing");
+fresh = new Glicko(1000, 350, .06);
 double first = Ladder.After(fresh, 1000, true).Rating - 1000, later = Ladder.After(old, 1000, true).Rating - 1000;
 Check(first > 5 * later && later > 0 && Math.Abs(first + Ladder.After(fresh, 1000, false).Rating - 1000) < 1e-6, $"the first match moves the rating most ({first:0}, then {later:0}), as much down as up");
 Check(Ladder.After(fresh, 1000, true).Deviation < 350, "each match makes it surer");
@@ -38,6 +42,8 @@ Check(Ladder.After(old, 1400, true).Rating > Ladder.After(old, 600, true).Rating
 foreach (var broken in new[] { new Glicko(double.NaN, double.NaN, double.NaN), new Glicko(1e9, 0, -1), new Glicko(-5, 1e9, 1e9), default })
     foreach (bool won in new[] { true, false }) { var g = Ladder.After(broken, 1500, won); Check(g.Rating is >= Ladder.Least and <= Ladder.Most && g.Deviation is >= 30 and <= 350 && double.IsFinite(g.Volatility), $"a broken save gives a rating again ({broken} to {g})"); }
 Check(Ladder.Clean(1e9) == Ladder.Most && Ladder.Clean(-5) == Ladder.Least && Ladder.Clean(double.NaN) == Ladder.Start, "a level out of bounds is brought back");
+Check(Ladder.After(Glicko.New, 863, false).Rating == 0, "a player at 0 who loses stays at 0");
+var won1 = Ladder.After(Glicko.New, 863, true).Rating; Check(won1 is > 300 and < 863, $"a first win moves a player up at once, not past the bot beaten ({won1:0})");
 Check(Ladder.Text(1035) is "10.4" or "10.3" && Ladder.Change(1000, 1032) == "+0.3" && Ladder.Change(1000, 968) == "-0.3" && Ladder.Change(1000, 1000) == "+0.0", "as it is written");
 
 // A player of a fixed strength meets bots close to it after some twenty matches, whatever the start.

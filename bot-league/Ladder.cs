@@ -9,10 +9,12 @@ namespace TF.HyperfoldBotLeague;
 /// <summary>Which bot is of the player's level, and what a match changes to that level. Nothing of the game here.</summary>
 public static class Ladder
 {
-    /// <summary>A bot at one reaction time, and its measured rating (ranks.json).</summary>
+    /// <summary>A bot at one reaction time, and its measured rating (ranks.json). Bots at 0 ms are rated too, but no person meets them (user, 30/12).</summary>
     public sealed record Rung(string Id, int ReactionMs, int Rating);
 
-    public const double Start = Glicko.StartRating, Least = 100, Most = 3000;
+    public const double Start = Glicko.StartRating, Least = 0, Most = 3000;
+    /// <summary>The shortest reaction time of a bot put against a person, in milliseconds.</summary>
+    public const int LeastReaction = 50;
     /// <summary>Bots this much further than the closest one still are of the same level: the same bot does not come twice in a row then.</summary>
     public const double Near = 75;
 
@@ -26,7 +28,7 @@ public static class Ladder
     public static Rung? Pick(double rating, IEnumerable<Rung> rungs, IReadOnlySet<string> here, string? last)
     {
         double Far(Rung r) => Math.Abs(r.Rating - rating);
-        var near = rungs.Where(r => here.Contains(r.Id)).OrderBy(Far).ThenBy(r => r.ReactionMs).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
+        var near = rungs.Where(r => r.ReactionMs >= LeastReaction && here.Contains(r.Id)).OrderBy(Far).ThenBy(r => r.ReactionMs).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
         if (near.Count == 0) return null;
         return near.FirstOrDefault(r => r.Id != last && Far(r) <= Far(near[0]) + Near) ?? near[0];
     }

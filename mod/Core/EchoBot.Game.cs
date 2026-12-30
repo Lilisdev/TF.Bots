@@ -21,7 +21,7 @@ internal sealed class EchoBot : TF.Bots.IBotBrain, IPreparesAhead
     /// <summary>What NeuralGuard asks: the archer and the level's dangers, seen at once as the blocks are.</summary>
     readonly NeuralScene scene = new();
     readonly BotHazards dangers = new();
-    int lag;
+    int late;
     /// <summary>The network and its guard run on another thread: from <see cref="BotPrepared.Ask"/> until the decision is over, neither the
     /// mind nor the scene is touched here.</summary>
     public BotPrepared Prepared { get; }
@@ -36,14 +36,14 @@ internal sealed class EchoBot : TF.Bots.IBotBrain, IPreparesAhead
 
     public EchoBot(NeuralNet net, int reactionMs = 0)
     {
-        mind = new EchoMind(net); lag = BotEyes.Frames(reactionMs);
+        mind = new EchoMind(net); late = reactionMs;
         Prepared = new BotPrepared(() => decided = mind.Decide(scene, aiming, out again), Repeat);
     }
 
     internal static bool Fits(NeuralNet net) => EchoMind.Fits(net);
 
     /// <summary>Set by the seat that plays it.</summary>
-    internal int ReactionMs { set => lag = BotEyes.Frames(value); }
+    internal int ReactionMs { set => late = value; }
 
     public void Reset() { Prepared.Forget(); forget = true; accum = 0f; started = false; current = default; DodgeAgain = false; aimedWith = -1; }
 
@@ -104,9 +104,9 @@ internal sealed class EchoBot : TF.Bots.IBotBrain, IPreparesAhead
         void Flying(ArrowKind kind, Vector2 p, Vector2 speed, int fuse, int cannotHit) =>
             arrows.Add(new ValueArrow { Pos = p, Vel = speed, HurtsMe = cannotHit != me.PlayerIndex, HurtsFoe = cannotHit != who!.PlayerIndex, Kind = kind, Fuse = fuse });
 
-        if (lag > 0)
+        if (late > 0)
         {
-            sight.Look(level, me, lag);
+            sight.Look(level, me, late, BotEyes.Guess);
             foreach (var o in sight.Others)
                 if (me.IsEnemy(o.Who) && ArrowPath.Distance(mine.Pos, o.A.Pos) is var d && d < near) { near = d; who = o.Who; foe = o.A; foeNext = o.Shot; }
             if (who == null) return false;

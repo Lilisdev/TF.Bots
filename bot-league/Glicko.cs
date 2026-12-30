@@ -3,13 +3,13 @@ using System;
 namespace TF.HyperfoldBotLeague;
 
 /// <summary>A player's rating in Glicko-2 (Mark Glickman, "Example of the Glicko-2 system", 2013), one rating period a match, with the same constants
-/// as the online Quick Play: 1000 to start, shown 10.0 (user, 30/12). The deviation says how unsure the rating is: large at first, so the first matches move it most.</summary>
+/// as the online Quick Play. A person starts at 0 (user, 30/12), on the scale where NOVA is 1000. The deviation says how unsure the rating is: large at first, so the first matches move it most.</summary>
 public readonly record struct Glicko(double Rating, double Deviation, double Volatility)
 {
-    public const double StartRating = 1000, StartDeviation = 350, StartVolatility = 0.06, Tau = 0.5;
+    public const double StartRating = 0, StartDeviation = 350, StartVolatility = 0.06, Tau = 0.5;
     /// <summary>A bot's rating is measured and does not move.</summary>
     public const double BotDeviation = 50;
-    const double Scale = 173.7178, Close = 0.000001;
+    const double Middle = 1000, Scale = 173.7178, Close = 0.000001;
     public static Glicko New => new(StartRating, StartDeviation, StartVolatility);
 
     static double G(double phi) => 1 / Math.Sqrt(1 + 3 * phi * phi / (Math.PI * Math.PI));
@@ -18,10 +18,10 @@ public readonly record struct Glicko(double Rating, double Deviation, double Vol
     public Glicko After(params (double Rating, double Deviation, double Score)[] games)
     {
         if (games.Length == 0) return this;
-        double mu = (Rating - StartRating) / Scale, phi = Deviation / Scale, known = 0, better = 0;
+        double mu = (Rating - Middle) / Scale, phi = Deviation / Scale, known = 0, better = 0;
         foreach (var (rating, deviation, score) in games)
         {
-            double g = G(deviation / Scale), expected = 1 / (1 + Math.Exp(-g * (mu - (rating - StartRating) / Scale)));
+            double g = G(deviation / Scale), expected = 1 / (1 + Math.Exp(-g * (mu - (rating - Middle) / Scale)));
             known += g * g * expected * (1 - expected); better += g * (score - expected);
         }
         double v = 1 / known, delta = v * better, a = Math.Log(Volatility * Volatility);
@@ -42,6 +42,6 @@ public readonly record struct Glicko(double Rating, double Deviation, double Vol
             high = c; fHigh = fc;
         }
         double sigma = Math.Exp(low / 2), star = Math.Sqrt(phi * phi + sigma * sigma), then = 1 / Math.Sqrt(1 / (star * star) + 1 / v);
-        return new((mu + then * then * better) * Scale + StartRating, then * Scale, sigma);
+        return new((mu + then * then * better) * Scale + Middle, then * Scale, sigma);
     }
 }

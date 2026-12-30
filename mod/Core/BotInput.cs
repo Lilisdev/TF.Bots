@@ -42,7 +42,7 @@ public sealed class BotInput : PlayerInput
     /// <summary>The reaction time chosen for this seat, in milliseconds; null: the bot's own (its file).</summary>
     public int? ReactionChoice { get; set; }
 
-    /// <summary>The reaction time this seat plays with.</summary>
+    /// <summary>The reaction time this seat plays with: an average (BotEyes.Range).</summary>
     public int ReactionMs => Math.Clamp(ReactionChoice ?? Kind.ReactionMs, 0, BotEyes.MaxMs);
 
     /// <summary>The kind this seat plays.</summary>
@@ -284,7 +284,7 @@ public sealed class BotInput : PlayerInput
         var kind = TFGame.Instance?.Scene is Level l && CoopBrain.Plays(l) ? TF.Bots.BotRegistry.Coop : Kind;
         // Seated for co-op, then the match is a Versus one: that brain knows no archer.
         if (ReferenceEquals(kind, TF.Bots.BotRegistry.Coop) && TFGame.Instance?.Scene is Level v && !CoopBrain.Plays(v)) kind = TF.Bots.BotRegistry.Selected;
-        if (TFGame.Instance?.Scene is Level && ReactionMs != saidReaction) { saidReaction = ReactionMs; Console.WriteLine($"[TF.Bots] bot P{Index + 1} {kind.Name} plays with a reaction time of {ReactionMs} ms"); }
+        if (TFGame.Instance?.Scene is Level && ReactionMs != saidReaction) { saidReaction = ReactionMs; Console.WriteLine($"[TF.Bots] bot P{Index + 1} {kind.Name} plays with a reaction time of {ReactionMs} ms, drawn from {BotEyes.Range(ReactionMs).Least} to {BotEyes.Range(ReactionMs).Most}"); }
         if (TFGame.Instance?.Scene is Level haunted && haunted[GameTags.PlayerGhost].Count > 0 && Haunts(haunted)) return;
         // A search style or a registered search bot: the same search with its weights, value network and models.
         if (!brain.SearchBusy) { (kind.Search ?? BotSearchSetup.Mod).Apply(brain.Search); brain.Search.Strategy.Contest = BotStrategy.ContestFor(kind.Id); brain.Search.Homing = brain.Search.PrismKills = !BotStrategy.OldArrows(kind.Id); }
@@ -350,11 +350,13 @@ public sealed class BotInput : PlayerInput
     /// <summary>What this bot knows of the others for its detonator: null, all of it.</summary>
     BotSight? DetonatorSight()
     {
-        int lag = BotEyes.Frames(ReactionMs);
-        if (lag <= 0 || TFGame.Instance?.Scene is not Level level || level.GetPlayer(Index) is not { Dead: false } me) return null;
-        (ownSight ??= new BotSight()).Look(level, me, lag);
+        if (ReactionMs <= 0 || TFGame.Instance?.Scene is not Level level || level.GetPlayer(Index) is not { Dead: false } me) return null;
+        (ownSight ??= new BotSight()).Look(level, me, ReactionMs, Guess);
         return ownSight;
     }
+
+    /// <summary>Told only that it sees late, the bot in this seat anticipates by that many frames.</summary>
+    int Guess => BotRegistry.IsSearch(Kind) ? (int)MathF.Round(brain.P.Anticipate) : BotEyes.Guess;
 
     /// <summary>DODGE held is pressed again this update (EchoHands).</summary>
     bool dodgeAgain;
@@ -376,7 +378,7 @@ public sealed class BotInput : PlayerInput
         if (external is EchoBot echo) echo.ReactionMs = ReactionMs;
         if (!ReferenceEquals(me, externalMe)) { externalMe = me; external.Reset(); }
         long began = System.Diagnostics.Stopwatch.GetTimestamp();
-        var b = external.Decide(new TF.Bots.BotView(level, me, Index, Engine.TimeMult > 0f ? Engine.TimeMult : 1f));
+        var b = external.Decide(new TF.Bots.BotView(level, me, Index, Engine.TimeMult > 0f ? Engine.TimeMult : 1f, ReactionMs > 0));
         double took = System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds;
         var prepared = (external as IPreparesAhead)?.Prepared;
         if (prepared != null) took = Math.Max(took, prepared.FreshMs);   // the device's time for a decision, wherever it was made
@@ -413,9 +415,8 @@ public sealed class BotInput : PlayerInput
         lastState = me.State;
         float tm = Engine.TimeMult > 0f ? Engine.TimeMult : 1f;
         // A reaction time: everything about the others is read from what this bot knows of them (BotSight).
-        int lag = BotEyes.Frames(ReactionMs);
-        sight = lag > 0 ? ownSight ??= new BotSight() : null;
-        sight?.Look(level, me, lag); brain.Search.Sight = sight;
+        sight = ReactionMs > 0 ? ownSight ??= new BotSight() : null;
+        sight?.Look(level, me, ReactionMs, Guess); brain.Search.Sight = sight;
 
         // Finish a planned shot: SHOOT released with the aim held (the game shoots on release).
         if (release is Vector2 r) { aim = r; release = null; return; }

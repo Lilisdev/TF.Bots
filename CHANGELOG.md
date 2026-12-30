@@ -2,6 +2,13 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## TF.Bots 0.4.7, TF.BotLoader 0.4.7, TF.HyperfoldBotLeague 0.1.8
+
+- A reaction time is now an average: how late a bot sees is drawn again four times a second, within 25 ms of it (50 ms: 25 to 75). 0 stays 0.
+- A bot is told that it sees late, never how late. Until now what it saw was carried forward by the exact delay. Now it anticipates by its own guess: `Anticipate`, 0 to 12 frames, 3 by default, a weight of the search bots; 3 for the networks. What it changes to their strength is not measured. For other mods: `BotView.SeesLate`; in `.tfbot` v2, a flag of the view.
+- BOT LEAGUE: a person starts at 0.0. Who has already finished a match keeps their rating.
+- BOT LEAGUE: a person never meets a bot faster than 50 ms. Bots at 0 ms may have a rating.
+
 ## TF.Bots 0.4.6, TF.BotLoader 0.4.6, TF.HyperfoldBotLeague 0.1.7
 
 - Bots react in 50 ms by default. The options go from 0 to 200 ms by steps of 25; "its own" is gone. A file that gives no `reaction_ms` means 50.

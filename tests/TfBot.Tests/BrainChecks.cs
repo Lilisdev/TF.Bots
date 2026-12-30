@@ -30,9 +30,9 @@ static class BrainChecks
         var archers = new[] { new BrainArcher(0, -1, 10f, 20f, 1.5f, -3f, BrainState.Dodging, -1, BrainFlags.OnGround | BrainFlags.Shield, 7, new byte[] { 3, 0 }), new BrainArcher(3, 1, float.NaN, 5f, 0f, 0f, BrainState.Dead, 1, 0, 0, null) };
         var arrows = new[] { new BrainArrow(1, 3, 50f, 60f, 5f, 0f, true, 12) };
         var boxes = new[] { new BrainBox(BrainFamily.Danger, 0, 1f, 2f, 3f, 4f, 0.5f, float.PositiveInfinity) };
-        int n = BrainRecords.View(to, new BrainMoment(600, 2, BrainRound.Playing, 15f, 0f, true, 3), archers, arrows, boxes, tiles);
+        int n = BrainRecords.View(to, new BrainMoment(600, 2, BrainRound.Playing, 15f, 0f, true, 3, true), archers, arrows, boxes, tiles);
         check(n == 48 + 2 * 64 + 32 + 32 + 768, $"v2: the view's length ({n})");
-        check(I(to, 0) == 1 && I(to, 4) == 600 && I(to, 8) == 2 && I(to, 12) == 1 && F(to, 16) == 15f && F(to, 20) == 0f && I(to, 24) == 1 && I(to, 28) == 2 && I(to, 32) == 1 && I(to, 36) == 1 && I(to, 40) == 768 && I(to, 44) == 3, "v2: the view's header");
+        check(I(to, 0) == 1 && I(to, 4) == 600 && I(to, 8) == 2 && I(to, 12) == 1 && F(to, 16) == 15f && F(to, 20) == 0f && I(to, 24) == 3 && I(to, 28) == 2 && I(to, 32) == 1 && I(to, 36) == 1 && I(to, 40) == 768 && I(to, 44) == 3, "v2: the view's header");
         check(I(to, 48) == 0 && I(to, 52) == -1 && F(to, 56) == 10f && F(to, 60) == 20f && F(to, 64) == 1.5f && F(to, 68) == -3f && I(to, 72) == 3 && I(to, 76) == -1 && I(to, 80) == 5 && I(to, 84) == 2 && I(to, 88) == 7
             && to[92] == 3 && to[93] == 0 && to[94] == 255 && to[111] == 255, "v2: an archer, the next arrow first");
         check(I(to, 112) == 3 && F(to, 120) == 0f && to[156] == 255, "v2: a number that is not finite is written as 0");

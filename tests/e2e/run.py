@@ -640,7 +640,7 @@ def league(args, work, end):
     said = mod_messages(text, 'TF.HyperfoldBotLeague')
     starts = [re.match(r'player 1, rating (\S+), against (\S+) at (\d+) ms, rating (\S+), on seat (\d)', m) for m in said]
     starts = [m for m in starts if m]
-    require(f'the first bot is of the level of a new player ({said})', bool(starts) and starts[0].group(1) == '10.0' and abs(float(starts[0].group(4)) - 10) < 1.5)
+    require(f'the first bot is of the level of a new player ({said})', bool(starts) and starts[0].group(1) == '0.0' and all(int(m.group(3)) >= 50 for m in starts) and float(starts[0].group(4)) * 100 <= min(r['rating'] for r in json.loads((REPO / 'bot-league/ranks.json').read_text()) if r['reactionMs'] >= 50) + 80)
     towers = [m for m in said if m.startswith('towers ')]
     require(f'the match goes to the first to two towers ({towers})', 2 <= len(towers) <= 3 and '2' in towers[-1].split(' against ')[0] and '2' not in towers[-2].split(' against ')[0])
     require('no screen between the menu and the match', not lines(text, '[e2e] scene MapScene') and 'page Rollcall' not in text)

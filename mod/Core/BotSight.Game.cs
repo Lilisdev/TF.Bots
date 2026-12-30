@@ -7,12 +7,12 @@ using TowerFall;
 namespace TF.Bots.Core;
 
 /// <summary>What a bot with a reaction time (BotEyes) knows of a running level. After every update the level is
-/// written down while such a bot is seated; the bot reads the record that is its reaction time old, carried forward
-/// to now. Records go by the level's own frame counter.</summary>
+/// written down while such a bot is seated; the bot reads the record as old as the delay drawn for it, carried forward
+/// by as much as it chooses to anticipate. Records go by the level's own frame counter.</summary>
 internal sealed class BotSight
 {
     internal struct Archer { public Player Who; public int Index; public SimArcher A; public BlastKind Blast; public ArrowKind Shot; }
-    internal struct Flight { public BotEyes.Arrow E; public int CannotHit; public bool Dangerous, Pickup, AntiGravity, Homes; public Vector2 Heading; }
+    internal struct Flight { public Arrow Of; public BotEyes.Arrow E; public int CannotHit; public bool Dangerous, Pickup, AntiGravity, Homes; public Vector2 Heading; }
     internal struct Patch { public Vector2 At, Half; public int From; public float Radius; }
 
     sealed class Record
@@ -66,6 +66,7 @@ internal sealed class BotSight
         var kind = BotSearch.KindOf(a); bool drilling = kind == ArrowKind.Drill && a.State == Arrow.ArrowStates.Drilling;
         return new Flight
         {
+            Of = a,
             E = new BotEyes.Arrow
             {
                 Pos = a.Position, Speed = a.Speed, Counter = ArrowPath.ShootingCounter(a), Kind = kind, Flying = ArrowPath.Flying(a) || drilling, Owner = a.PlayerIndex,
@@ -81,13 +82,24 @@ internal sealed class BotSight
     internal readonly List<Archer> Others = new(); internal readonly List<Flight> Arrows = new(); internal readonly List<Patch> Brambles = new();
     internal readonly List<Vector2> Chests = new(), Pickups = new();
     readonly Vector2[] targets = new Vector2[8];
-    Level? madeFor; float madeAt = float.NaN;
+    /// <summary>The arrows that flew in the record read.</summary>
+    readonly HashSet<Arrow> flew = new();
+    Level? madeFor; float madeAt = float.NaN, seen; int match;
 
-    /// <summary>The level as this bot knows it now, <paramref name="lag"/> frames of reaction time behind the others' buttons.</summary>
-    internal void Look(Level level, Player me, int lag)
+    /// <summary>The level as this bot knows it now, with a reaction time of <paramref name="ms"/> on average, and as it expects it to be when it
+    /// anticipates by <paramref name="guess"/> frames.</summary>
+    internal void Look(Level level, Player me, int ms, int guess)
     {
         if (ReferenceEquals(madeFor, level) && madeAt == level.FrameCounter) return;
+        if (!ReferenceEquals(madeFor, level) || level.FrameCounter < madeAt) seen = float.MinValue;
+        // Each round draws its own delays: from its number and from where the archers stand when the bot first looks.
+        if (!ReferenceEquals(madeFor, level))
+        {
+            match = (level.Session?.MatchSettings?.RandomLevelSeed ?? 0) * 31 + (level.Session?.RoundIndex ?? 0);
+            foreach (var e in level[GameTags.Player]) match = unchecked((match * 31 + (int)e.X) * 31 + (int)e.Y);
+        }
         madeFor = level; madeAt = level.FrameCounter;
+        int lag = BotEyes.Draw(ms, match, me.PlayerIndex, (int)level.FrameCounter);
         Others.Clear(); Arrows.Clear(); Brambles.Clear(); Chests.Clear(); Pickups.Clear();
         if (!ReferenceEquals(of, level) || newest < 0) return; // the level has not run yet: nothing seen
         // The newest record at least that old, or the oldest there is (the round just began).
@@ -97,12 +109,16 @@ internal sealed class BotSight
         for (int k = 1; k < records.Length && r.Frame > now + into - lag + 0.01f; k++)
         {
             var older = records[(newest + records.Length - k) % records.Length];
-            if (!older.Used || older.Frame >= r.Frame) break;
+            // What it has seen it does not forget: a longer delay drawn, it waits.
+            if (!older.Used || older.Frame >= r.Frame || older.Frame < seen - 0.01f) break;
             r = older;
         }
-        int frames = (int)Math.Round(now - r.Frame), flight = (int)Math.Round(now + into - r.Frame);
+        seen = r.Frame;
+        // The bot's guess, whatever was drawn: the true delay is used nowhere past this line.
+        int flight = guess, frames = Math.Max(0, guess - (int)Math.Round(into));
         foreach (var a in r.Archers) if (a.Index != me.PlayerIndex) Others.Add(a);
-        Arrows.AddRange(r.Arrows); Brambles.AddRange(r.Brambles); Chests.AddRange(r.Chests); Pickups.AddRange(r.Pickups);
+        Arrows.AddRange(r.Arrows); flew.Clear(); foreach (var a in r.Arrows) if (a.E.Flying) flew.Add(a.Of);
+        Brambles.AddRange(r.Brambles); Chests.AddRange(r.Chests); Pickups.AddRange(r.Pickups);
         var world = BotWorld.For(level); world.T = 0;
         for (int b = 0; b < Brambles.Count; b++) { var p = Brambles[b]; p.From = Math.Max(0, p.From - frames); Brambles[b] = p; }
         for (int f = 0; f < flight; f++)
@@ -134,17 +150,13 @@ internal sealed class BotSight
         for (int k = 0; k < Arrows.Count; k++)
         {
             if (!BotEyes.Mine(at, Arrows[k].E.Pos)) continue;
-            bool there = false;
-            foreach (var e in live) if (e is Arrow a && BotSearch.KindOf(a) == Arrows[k].E.Kind && ArrowPath.Distance(a.Position, Arrows[k].E.Pos) < 8f) { there = true; break; }
-            if (!there) Arrows.RemoveAt(k--);
+            if (!live.Contains(Arrows[k].Of)) Arrows.RemoveAt(k--);
         }
-        int seen = Arrows.Count;
         foreach (var e in live)
         {
-            if (e is not Arrow a || a.PlayerIndex != me.PlayerIndex || !ArrowPath.Flying(a)) continue;
-            var x = Read(level, a); bool had = false;
-            for (int k = 0; k < seen && !had; k++) had = Arrows[k].E.Flying && Math.Abs(Arrows[k].E.Counter - x.E.Counter) < 0.6f && BotEyes.Same(Arrows[k].E, x.E);
-            if (!had) Arrows.Add(x);
+            if (e is not Arrow a || a.PlayerIndex != me.PlayerIndex) continue;
+            int k = Arrows.FindIndex(x => ReferenceEquals(x.Of, a));
+            if (k < 0) Arrows.Add(Read(level, a)); else if (flew.Contains(a)) Arrows[k] = Read(level, a);
         }
         Chests.RemoveAll(c => BotEyes.Mine(at, c) && !Any(level[GameTags.TreasureChest], c, e => e is TreasureChest t && t.State == TreasureChest.States.Closed));
         Pickups.RemoveAll(c => BotEyes.Mine(at, c) && !Any(level[GameTags.PlayerCollectible], c, e => e is Pickup && e.Collidable));

@@ -60,7 +60,7 @@ static partial class Program
             ("Blocks", Blocks), ("Motions", Motions), ("Dangers", Dangers), ("Floors", Floors), ("Rafts", Rafts), ("Choices", Choices), ("Things", Things), ("BlastPoint", BlastPoint), ("Unknown", Unknown), ("Balls", Balls), ("GuardRules", GuardRules), ("Triggers", Triggers),
             ("DangerChecks", () => DangerChecks.Run(Check)), ("RouteChecks", () => RouteChecks.Run(Check)), ("TourChecks", () => TourChecks.Run(Check)), ("EchoChecks", () => EchoChecks.Run(Check)),
             ("Flights", () => CheapChecks.Flights(Check)), ("Fours", () => CheapChecks.Fours(Check)), ("Scores", () => CheapChecks.Scores(Check)), ("Boxes", () => CheapChecks.Boxes(Check)),
-            ("Sight", () => CheapChecks.Sight(Check)), ("Allocations", () => CheapChecks.Allocations(Check)), ("CostChecks", () => CostChecks.Run(Check)), ("Learnt", Learnt), ("NavChecks", () => AnyMap.NavChecks(Check)), ("Dragging", () => TriggerDuel.Dragging(Check)),
+            ("Sight", () => CheapChecks.Sight(Check)), ("Allocations", () => CheapChecks.Allocations(Check)), ("CostChecks", () => CostChecks.Run(Check)), ("Eyes", () => EyesChecks.Run(Check)), ("Learnt", Learnt), ("NavChecks", () => AnyMap.NavChecks(Check)), ("Dragging", () => TriggerDuel.Dragging(Check)),
         };
         if (args.Length > 0 && args[0] == "groups") { Console.WriteLine("groups " + string.Join(' ', groups.Select(g => g.Name))); return 0; }
         var only = args.Length > 1 && args[0] == "only" ? args[1..] : null;

@@ -23,10 +23,10 @@ internal sealed class NeuralBot : TF.Bots.IBotBrain, IPreparesAhead
     public NeuralBot() : this(NeuralNet.Shipped) { }
 
     /// <summary>A neural bot playing <paramref name="net"/> (BotRegistry.RegisterNeural: a .tfbot's policy).</summary>
-    public NeuralBot(NeuralNet net, int reactionMs = 0) { brain = new NeuralBrain(net); lag = BotEyes.Frames(reactionMs); Prepared = new BotPrepared(() => brain.Decide(scene), brain.Repeat); }
-    int lag; readonly BotSight sight = new();
+    public NeuralBot(NeuralNet net, int reactionMs = 0) { brain = new NeuralBrain(net); late = reactionMs; Prepared = new BotPrepared(() => brain.Decide(scene), brain.Repeat); }
+    int late; readonly BotSight sight = new();
     /// <summary>Set by the seat that plays it.</summary>
-    internal int ReactionMs { set => lag = BotEyes.Frames(value); }
+    internal int ReactionMs { set => late = value; }
     readonly NeuralScene scene = new();
     /// <summary>The network and its guard run on another thread, on the scene alone: from <see cref="BotPrepared.Ask"/> until the decision is
     /// over, neither the brain nor the scene is touched here.</summary>
@@ -145,7 +145,7 @@ internal sealed class NeuralBot : TF.Bots.IBotBrain, IPreparesAhead
         scene.Hazards = dangers; scene.Seat = me.PlayerIndex; if (!flat) scene.Body = BotSearch.SnapshotFull(me);
         scene.RoundTime = Math.Min(1f, frame / (float)RoundFrames);
         Span<int> foeIndex = stackalloc int[NeuralScene.MaxFoes];
-        if (lag > 0) { FillSeen(level, me, foeIndex); return Pending(tm); }
+        if (late > 0) { FillSeen(level, me, foeIndex); return Pending(tm); }
         foreach (var e in level[GameTags.Player])
         {
             if (e is not Player p || p == me || p.Dead || !me.IsEnemy(p) || scene.FoeCount >= NeuralScene.MaxFoes) continue;
@@ -174,7 +174,7 @@ internal sealed class NeuralBot : TF.Bots.IBotBrain, IPreparesAhead
     /// <summary>The others and the arrows as a bot with a reaction time knows them (BotSight).</summary>
     void FillSeen(Level level, Player me, Span<int> foeIndex)
     {
-        sight.Look(level, me, lag);
+        sight.Look(level, me, late, BotEyes.Guess);
         foreach (var o in sight.Others)
         {
             if (!me.IsEnemy(o.Who) || scene.FoeCount >= NeuralScene.MaxFoes) continue;

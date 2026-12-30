@@ -35,7 +35,7 @@ public static class BrainRecords
         archers = Most(archers, MaxArchers); arrows = Most(arrows, MaxArrows); boxes = Most(boxes, MaxBoxes);
         var w = new Out(to);
         w.I(ViewVersion); w.I(now.Frame); w.I(now.Round); w.I((int)now.State);
-        w.F(now.MiasmaLeft); w.F(now.MiasmaRight); w.I(now.MiasmaKills ? 1 : 0); w.I(archers.Length); w.I(arrows.Length); w.I(boxes.Length); w.I(tiles.Length); w.I(now.Lead);
+        w.F(now.MiasmaLeft); w.F(now.MiasmaRight); w.I((now.MiasmaKills ? 1 : 0) | (now.SeesLate ? 2 : 0)); w.I(archers.Length); w.I(arrows.Length); w.I(boxes.Length); w.I(tiles.Length); w.I(now.Lead);
         foreach (ref readonly var a in archers)
         {
             w.I(a.Seat); w.I(a.Team); w.F(a.X); w.F(a.Y); w.F(a.SpeedX); w.F(a.SpeedY); w.I((int)a.State); w.I(a.Facing); w.I((int)a.Flags); w.I(a.Arrows?.Count ?? 0); w.I(a.DodgeIn);
@@ -102,8 +102,9 @@ public enum BrainFamily { Block = 1, Platform = 2, JumpPad = 3, Coals = 4, Ice =
 public enum BrainPickup { Unknown = 0, Shield = 1, Wings = 2, Boots = 3, Mirror = 4, TimeOrb = 5, DarkOrb = 6, LavaOrb = 7, SpaceOrb = 8, ChaosOrb = 9, Gem = 10 }
 [Flags] public enum BrainButtons : byte { None = 0, Jump = 1, Shoot = 2, Dodge = 4, JumpAgain = 8, DodgeAgain = 16 }
 
-/// <summary><paramref name="Lead"/>: frames from this view's to the first one a plan can still change (reaction time and button delay together); 0: this very one.</summary>
-public readonly record struct BrainMoment(int Frame, int Round, BrainRound State, float MiasmaLeft = 0f, float MiasmaRight = 0f, bool MiasmaKills = false, int Lead = 0);
+/// <summary><paramref name="Lead"/>: frames from this view's to the first one a plan can still change (button delay); 0: this very one.
+/// <paramref name="SeesLate"/>: the bot has a reaction time; it is not told how long.</summary>
+public readonly record struct BrainMoment(int Frame, int Round, BrainRound State, float MiasmaLeft = 0f, float MiasmaRight = 0f, bool MiasmaKills = false, int Lead = 0, bool SeesLate = false);
 /// <summary><paramref name="Arrows"/>: the kinds held, the next one to be shot first.</summary>
 public readonly record struct BrainArcher(int Seat, int Team, float X, float Y, float SpeedX, float SpeedY, BrainState State, int Facing, BrainFlags Flags, int DodgeIn, IReadOnlyList<byte>? Arrows);
 public readonly record struct BrainArrow(int Kind, int Owner, float X, float Y, float SpeedX, float SpeedY, bool Stuck, int BlastIn);

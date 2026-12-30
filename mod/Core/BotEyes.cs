@@ -6,16 +6,33 @@ using Microsoft.Xna.Framework;
 namespace TF.Bots.Core;
 
 /// <summary>A bot's reaction time (user, 22/12): what another player does is known to the bot only that long after
-/// it was applied in the game (not after it came over the network). The bot then sees the others as they were, and
-/// carries that view forward to now by itself: an arrow already seen flies on, a dodge already seen goes on, a
-/// runner keeps running. What a player did since stays hidden. Its own archer and its own shots are known at once.
-/// 0 ms: nothing here is used.</summary>
+/// it was applied in the game (not after it came over the network). The time chosen is an average: how late the bot sees is
+/// drawn within 25 ms of it, again and again (user, 30/12). The bot knows that it sees late, never how late; it may
+/// anticipate, carrying what it sees some frames forward, by its own guess: an arrow flies on, a dodge goes on, a
+/// runner keeps running. Its own archer and its own shots are known at once. 0 ms: nothing here is used.</summary>
 internal static class BotEyes
 {
-    internal const int MaxMs = 500, MaxFrames = 30;
+    internal const int MaxMs = 500, Spread = 25, MaxFrames = 32;
+    /// <summary>Frames before the delay is drawn again.</summary>
+    internal const int Lasts = 15;
+    /// <summary>The frames a bot anticipates when nothing says otherwise (BotParams.Anticipate; the networks have no say).</summary>
+    internal const int Guess = 3;
+
+    /// <summary>The delays an average stands for, in milliseconds: 50 is 25 to 75, 25 is 0 to 50, 0 is 0.</summary>
+    internal static (int Least, int Most) Range(int ms) { int half = Math.Clamp(ms, 0, Spread); return (Math.Max(0, ms - half), Math.Max(0, ms) + half); }
+
+    /// <summary>How late, in frames, a bot of that average sees at this frame. From the match and the seat, no Random: the same match gives the same.</summary>
+    internal static int Draw(int ms, int match, int seat, int frame)
+    {
+        if (ms <= 0) return 0;
+        uint h = 2166136261u;
+        foreach (int v in stackalloc[] { match, seat, frame / Lasts }) { h = (h ^ (uint)v) * 16777619u; h ^= h >> 15; h *= 0x2c1b3c6du; h ^= h >> 13; }
+        var (least, most) = Range(ms);
+        return Frames(least + (most - least) * (h / 4294967296.0));
+    }
 
     /// <summary>Game frames (60 a second) of a reaction time: 50 ms are 3, 100 ms are 6.</summary>
-    internal static int Frames(int ms) => Math.Clamp((int)Math.Round(ms * 60 / 1000.0, MidpointRounding.AwayFromZero), 0, MaxFrames);
+    internal static int Frames(double ms) => Math.Clamp((int)Math.Round(ms * 60 / 1000.0, MidpointRounding.AwayFromZero), 0, MaxFrames);
 
     internal struct Arrow
     {
@@ -45,9 +62,6 @@ internal static class BotEyes
         }
         return a.Fuse < 0 || --a.Fuse >= 0;
     }
-
-    /// <summary>The same arrow, carried forward and as it is now (a seeking one may differ a little).</summary>
-    internal static bool Same(in Arrow a, in Arrow b) => a.Kind == b.Kind && a.Owner == b.Owner && ArrowPath.Distance(a.Pos, b.Pos) < 8f;
 
     /// <summary>Something that vanished this near to the bot's own archer: the bot took it, it knows.</summary>
     internal static bool Mine(Vector2 me, Vector2 at) => ArrowPath.Distance(me, at) < 30f;

@@ -106,7 +106,7 @@ wrap). The first field of each record is its version, 1.
 
 | Part | Fields |
 |---|---|
-| Header, 48 bytes | `i` version, frame, round, state (0 waiting, 1 playing, 2 over); `f` the miasma's width from the left and from the right; `i` whether it kills; `i` how many archers, arrows, boxes and bytes of tiles follow; `i` lead: frames from this view's to the first one a plan can still change, 0 for this very one |
+| Header, 48 bytes | `i` version, frame, round, state (0 waiting, 1 playing, 2 over); `f` the miasma's width from the left and from the right; `i` flags: 1 the miasma kills, 2 the bot sees late (it has a reaction time); `i` how many archers, arrows, boxes and bytes of tiles follow; `i` lead: frames from this view's to the first one a plan can still change, 0 for this very one |
 | Archer, 64 bytes, 8 at most | `i` seat, team; `f` x, y, speed x, speed y; `i` state (0 normal, 1 on a ledge, 2 ducking, 3 dodging, 4 dead, 5 other), facing (-1 or 1), flags (1 on the ground, 2 aiming, 4 shield, 8 wings, 16 sliding on a wall), arrows held, frames before the next dodge; then the kinds of the first 20 arrows held, a byte each, the next one to be shot first, 255 for none |
 | Arrow, 32 bytes, 128 at most | `i` kind, owner's seat (-1: none); `f` x, y, speed x, speed y; `i` stuck, frames before it blasts (-1: never) |
 | Box, 32 bytes, 256 at most | `i` family (1 block, 2 jump-through that moves, 3 jump pad, 4 hot coals, 5 ice, 6 mud, 7 danger, 8 closed chest, 9 arrow to pick up, 10 other pickup), `i` detail (below); `f` left, top, right, bottom, speed x, speed y |
@@ -122,7 +122,8 @@ What the host shows, so that every host shows the same:
 
 - **Frames are sixtieths of a second of the game's own time**, whatever the screen's rate, and speeds are pixels a frame. One view and one input a frame; between
   two frames the buttons are held. `frame` grows through the whole match: a new round does not start it again.
-- **Lead** is the reaction time and the button delay together. The state is that of the view's `frame`; the first input that still counts is the one for `frame` + lead.
+- **Sees late**: what the others do is shown some time after they did it, by a delay that changes. The brain is told that it has one, never how long: it may anticipate, or not. Its own archer is always shown as it is.
+- **Lead** is the button delay alone. The state is that of the view's `frame`; the first input that still counts is the one for `frame` + lead.
 - **Round over**: when the round is given to somebody, or to nobody, not at the last death.
 - **Archers**: every seat of the match, always. Dead (4) as soon as the game counts it dead; its place then means nothing. Frozen, or anything else: 5.
 - **Arrows on the ground or in a wall**: a box 9 when it can be picked up, of the game's 2 x 2 px, and no arrow; an arrow, stuck, when it is going to blast or cannot be

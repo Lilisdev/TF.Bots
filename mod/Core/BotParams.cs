@@ -127,6 +127,8 @@ internal sealed class BotParams
     [BotParamRange(0f, 1f)] public float NoJump = 0f;
     /// <summary>At 1 it dodges only into a hyperdash, or to catch an arrow (user, 30/12: SWIRL).</summary>
     [BotParamRange(0f, 1f)] public float NoPlainDodge = 0f;
+    /// <summary>With a reaction time, never told how long: the frames by which the bot carries what it sees forward before it plans. 0: it plans on what it sees.</summary>
+    [BotParamRange(0f, 12f)] public float Anticipate = 3f;
     /// <summary>At 1 the search also tries the long hyperdashes, dodge chains and jump dodges.</summary>
     [BotParamRange(0f, 1f)] public float Acrobat = 0f;
     /// <summary>Per pixel travelled over the horizon.</summary>
