@@ -13,7 +13,7 @@ using TowerFall;
 namespace TF.Bots;
 
 /// <summary>A bot's own look (<c>character</c> of its <c>.tfbot</c>, docs/tfbot.md) as an archer of the game, made while the mod loads: a look that
-/// arrives later is worn from the next start. It changes nothing in how the bot plays. What the file does not bring (aimer, statue,
+/// arrives later is worn from the next start. It changes nothing in how the bot plays. What the file does not bring (statue,
 /// sounds, victory music, and the corpse when it has none) is the green archer's, named in the installed game, never copied.</summary>
 public static class BotLooks
 {
@@ -95,6 +95,14 @@ public static class BotLooks
             }, to);
         }
         ISubtextureEntry Card(string part) => Pic(part, SubtextureAtlasDestination.MenuAtlas);
+        // The arrow shown while aiming, in the bot's two colours: the game's own ones come in nine colours only.
+        ISubtextureEntry Aimer(Color dark, Color light) => r.Subtextures.RegisterTexture($"{bot.Id}/aimer{shade}", () =>
+        {
+            int w = AimerRows[0].Length, h = AimerRows.Length;
+            var t = new Texture2D(Engine.Instance.GraphicsDevice, w, h);
+            t.SetData(AimerRows.SelectMany(row => row).Select(c => c switch { '#' => dark, 'o' => light, _ => Color.Transparent }).ToArray());
+            return new Subtexture(new Monocle.Texture(t));
+        }, SubtextureAtlasDestination.Atlas);
         ISubtextureEntry Games(string id) => r.Subtextures.GetTexture(id, SubtextureAtlasDestination.Atlas) ?? throw new InvalidOperationException("the game has no " + id);
         ISpriteContainerEntry Part(string part, int w, int h, int ox, int oy, int y, Animation<string>[] moves, int[]? heads = null, Dictionary<string, object>? more = null)
         {
@@ -108,11 +116,11 @@ public static class BotLooks
         ISpriteContainerEntry Head(string part) => Part(part, 10, 10, 6, 0, 8, HeadMoves);
 
         var hat = Pic("hat");
-        var colour = Rgb(look.Color);
+        var colour = Rgb(look.Color); var light = Color.Lerp(colour, Color.White, .4f);
         return r.Archers.RegisterArcher(bot.Id + shade, new ArcherConfiguration
         {
-            TopName = bot.Name, BottomName = "BOT", ColorA = colour, ColorB = Color.Lerp(colour, Color.White, .4f), LightbarColor = colour,
-            Aimer = Games("aimers/green"), SFX = 0, VictoryMusic = "Green", Gender = TFGame.Genders.Female,
+            TopName = bot.Name, BottomName = "BOT", ColorA = colour, ColorB = light, LightbarColor = colour,
+            Aimer = Aimer(colour, light), SFX = 0, VictoryMusic = "Green", Gender = TFGame.Genders.Female,
             CorpseSprite = corpse ? r.Sprites.RegisterCorpseSprite($"{bot.Id}/corpse{shade}", new SpriteConfiguration<string>
             {
                 Texture = Pic("corpse"), Flash = Pic("corpse", white: true), FrameWidth = 12, FrameHeight = 20,
@@ -143,6 +151,21 @@ public static class BotLooks
         }).Index;
     }
 
+    /// <summary>30 x 10, pointing right, as the game's aimers: # the bot's colour, o its lighter one.</summary>
+    static readonly string[] AimerRows =
+    [
+        "..............................",
+        "......................##......",
+        "......................#o##....",
+        ".........oo....oo...oo#ooo##..",
+        "##..##..#oo####oo###oo#ooooo##",
+        "##..##..#oo####oo###oo#ooooo##",
+        ".........oo....oo...oo#ooo##..",
+        "......................#o##....",
+        "......................##......",
+        "..............................",
+    ];
+
     static Animation<string> Move(string name, float delay, bool loop, params int[] frames) => new() { ID = name, Frames = frames, Delay = delay, Loop = loop };
 
     // The frames are those of docs/tfbot.md, the same for every bot.
@@ -161,17 +184,20 @@ public static class BotLooks
 
     /// <summary>The archer a bot's seat takes before it joins, or null to leave the one it has: its own look when the option is on, in a
     /// shade nobody wears; without that, never another bot's look, left there by the bot before it.</summary>
-    internal static int? Dress(string botId, bool on, int now, Func<int, bool> taken)
+    internal static int? Dress(string botId, bool on, int now, Func<int, bool> taken, Func<int, bool> shown)
     {
         if (on && FreeArcherOf(botId, taken) is { } own) return own == now ? null : own;
-        return Undress(now, taken);
+        return Undress(now, shown);
     }
 
-    /// <summary>The free archer a seat takes instead of a bot's look, or null when it has none on.</summary>
-    internal static int? Undress(int now, Func<int, bool> taken)
+    /// <summary>The archer on another seat's card, chosen or only shown there: an empty seat does not show it a second time.</summary>
+    internal static Func<int, bool> ShownBeside(int seat) => archer => Enumerable.Range(0, TFGame.Characters.Length).Any(i => i != seat && TFGame.Characters[i] == archer);
+
+    /// <summary>The game's archer a seat takes instead of a bot's look, one no other seat shows, or null when it has no look on.</summary>
+    internal static int? Undress(int now, Func<int, bool> shown)
     {
         if (!IsLook(now)) return null;
-        for (int k = 0; k < 4; k++) if (!taken(k)) return k;   // the four archers everyone has
+        for (int k = 0; k < 4; k++) if (!shown(k)) return k;   // the four archers everyone has: three other seats leave one
         return null;
     }
 }
@@ -185,7 +211,7 @@ static class BotDresses
         if (___input is not BotInput bot || BotHost.Managed || TFGame.Players[___playerIndex]) return;
         bool coop = MainMenu.RollcallMode is MainMenu.RollcallModes.Quest or MainMenu.RollcallModes.DarkWorld;
         bool on = (coop || MainMenu.RollcallMode == MainMenu.RollcallModes.Versus) && TfBotsMod.Instance?.GetSettings<BotSettings>()?.Looks != false;
-        if (BotLooks.Dress(coop ? CoopBrain.Id : bot.Kind.Id, on, TFGame.Characters[___playerIndex], TFGame.CharacterTaken) is not { } archer) return;
+        if (BotLooks.Dress(coop ? CoopBrain.Id : bot.Kind.Id, on, TFGame.Characters[___playerIndex], TFGame.CharacterTaken, BotLooks.ShownBeside(___playerIndex)) is not { } archer) return;
         TFGame.Characters[___playerIndex] = archer;
         TFGame.AltSelect[___playerIndex] = ___archerType = ArcherData.ArcherTypes.Normal;
         ___portrait.SetCharacter(archer, ___archerType, 1);

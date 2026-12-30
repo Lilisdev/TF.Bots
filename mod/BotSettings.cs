@@ -82,7 +82,7 @@ internal static class BotSeats
                 {
                     TFGame.Players[seat] = false;
                     // Nor does its own look stay on the empty seat, or on whoever sits there next.
-                    if (BotLooks.Undress(TFGame.Characters[seat], TFGame.CharacterTaken) is { } free)
+                    if (BotLooks.Undress(TFGame.Characters[seat], BotLooks.ShownBeside(seat)) is { } free)
                         (TFGame.Characters[seat], TFGame.AltSelect[seat]) = (free, ArcherData.ArcherTypes.Normal);
                 }
                 continue;

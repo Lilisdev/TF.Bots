@@ -223,7 +223,7 @@ internal static class Script
         if (page != lastPage) { lastPage = page; Say(page); }
         if (leaving && menu.State == MainMenu.MenuState.Main) wasSeated = true;
         if (Answered(menu) || Options(menu)) return;
-        if (wasSeated && wish >= wishes.Length && !matchDone && menu.State == MainMenu.MenuState.Main) { Say("seat 2 left with: " + Seat2); matchDone = true; return; }
+        if (wasSeated && wish >= wishes.Length && !matchDone && menu.State == MainMenu.MenuState.Main) { Say("seat 2 left with: " + Seat2); Say("other seats show: " + string.Join("/", TFGame.Characters.Where((_, i) => i != 1))); Say("seat 2 shows: " + TFGame.Characters[1]); matchDone = true; return; }
         if (!matchDone && menu.State == MainMenu.MenuState.Main && patient++ < Patience) return;
         if (matchDone)
         {
@@ -258,6 +258,16 @@ internal static class Script
 
     static void Fail(string why) { Say("FAIL " + why); matchDone = true; exiting = true; doneAt = Tick; }
 
+    static readonly int[] aims = new int[4];
+    static string Hex(Color c) => $"{c.R:X2}{c.G:X2}{c.B:X2}";
+    /// <summary>The colours of the arrow of aim, the most used first.</summary>
+    static string AimerColours(Image aimer)
+    {
+        var r = aimer.ClipRect; var px = new Color[r.Width * r.Height];
+        aimer.Texture.Texture2D.GetData(0, r, px, 0, px.Length);
+        return string.Join('/', px.Where(c => c.A > 0).GroupBy(Hex).OrderByDescending(g => g.Count()).Select(g => g.Key));
+    }
+
     static bool questStarted;
     internal static void Map(MapScene map)
     {
@@ -289,6 +299,13 @@ internal static class Script
             if (lastP2ArrowCount >= 0 && count > lastP2ArrowCount) p2Arrows += count - lastP2ArrowCount;
             lastP2ArrowCount = count;
         }
+        // A bot aiming: the arrow it shows, by its colours, and the first picture of each seat.
+        for (int i = 1; i < 4; i++)
+            if (level.GetPlayer(i) is { Dead: false } p && Traverse.Create(p).Field<Image>("aimer").Value is { Visible: true } aimer)
+            {
+                if (++aims[i] == 2) Shot("aims-" + (i + 1));
+                if (aims[i] == 1) Say($"seat {i + 1} aims in {AimerColours(aimer)}, its archer in {Hex(p.ArcherData.ColorA)}/{Hex(p.ArcherData.ColorB)}");
+            }
         for (int i = 2; i < 4; i++) if (level.GetPlayer(i) is { } p) Once($"seat {i + 1} archer: {p.ArcherData.Name0} {p.ArcherData.Name1}");
         if (inLevel is 5 or 25) Shot("names-" + inLevel);
         if (!scoresShot && level.Layers.Values.SelectMany(l => l.Entities).OfType<VersusRoundResults>().Any() && ++scoresSeen == 40) { scoresShot = true; Shot("scores"); }

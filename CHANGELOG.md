@@ -2,6 +2,11 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## 0.3.12
+
+- A bot in its own look aims with an arrow in its own colours. All of them showed the game's green one.
+- A bot removed: its seat takes one of the game's archers that no other seat shows. It could take the one player 1 was still choosing.
+
 ## 0.3.11 and TF.HyperfoldBots 0.1.4
 
 - The bots' portraits are framed as the game's: the pictures had the right size (60 x 120, 50 x 50), but the bot was drawn smaller in them, with black around it. It is now 1.35 times as large on the selection cards and 1.25 times on the victory and defeat portraits. The bodies, the gems and the play do not change.

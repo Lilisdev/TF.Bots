@@ -343,7 +343,7 @@ def own_look(args, work):
 
 def shipped_looks(args, work):
     """Every shipped bot that brings a look, three a match: each wears its own from the seats to the level."""
-    dressed_ones = []
+    dressed_ones, aimed = [], 0
     for f in sorted((REPO / 'hyperfold-bots/bots').glob('*.tfbot')):
         with zipfile.ZipFile(f) as z:
             m = json.loads(z.read('bot.json'))
@@ -361,6 +361,12 @@ def shipped_looks(args, work):
         for seat, (_, name) in enumerate(table, 2):
             worn = [l.split(' archer: ', 1)[1] for l in lines(text, f'[e2e] seat {seat} archer: ')]
             require(f'seat {seat} wears the look of {name} ({worn})', worn == [name + ' BOT'])
+        # Who aims depends on the match: whoever did had an arrow in its archer's own two colours, and no other.
+        for said in lines(text, ' aims in '):
+            shown, own = said.split(' aims in ', 1)[1].split(', its archer in ')
+            require(f'it aims in its own colours ({said})', set(shown.split('/')) == set(own.strip().split('/')))
+            aimed += 1
+    require('some bots were seen aiming', aimed > 0)
 
 
 def same_bot(args, work):
@@ -566,6 +572,8 @@ def removed_bot(args, work):
     require(f'the bot was seated in its look ({before})', before == ['ORACLE BOT'])
     require('it was removed', bool(lines(text, '[e2e] option PLAYER 2 BOT is OFF')))
     require(f'its seat takes a free archer ({after})', len(after) == 1 and not after[0].endswith(' BOT'))
+    shown, others = (lines(text, said)[0].split(said, 1)[1] for said in ('seat 2 shows: ', 'other seats show: '))
+    require(f'an archer no other seat shows ({shown}, beside {others})', shown not in others.split('/'))
 
 
 def slow_device(args, work):

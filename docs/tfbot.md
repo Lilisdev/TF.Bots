@@ -105,7 +105,7 @@ The look the bot brings with it. Without it, or when the reader finds anything w
 | `gem` | 70 x 10 | 7 of 10 x 10 | 5, 5 |
 | `corpse`, optional | 72 x 20 | 6 of 12 x 20: on the ground, falling, pinned by an arrow, sitting against a wall, thrown, over a ledge | 6, 20 |
 
-`body`'s frames, facing right: 0 standing, 1 to 3 running, 4 on a ledge, 5 and 6 jumping, 7 and 8 falling, 9 and 10 dodging, 11 ducking. The animations are the same for every bot. A pixel is fully opaque or fully clear. The aimer, the statue, the sounds and the victory music stay the game's.
+`body`'s frames, facing right: 0 standing, 1 to 3 running, 4 on a ledge, 5 and 6 jumping, 7 and 8 falling, 9 and 10 dodging, 11 ducking. The animations are the same for every bot. A pixel is fully opaque or fully clear. The arrow shown while aiming is drawn by the mod in the bot's `color` and its lighter shade. The statue, the sounds and the victory music stay the game's.
 - An entry whose hash is wrong, or that `files` does not list, still makes the whole file invalid.
 
 ### `brain`
