@@ -391,7 +391,7 @@ internal static class Script
             int index = t.Field<int>("optionIndex").Value;
             if (type == PauseMenu.MenuType.VersusMatchEnd)
             {
-                if (League != "" && ++leagueEnd == 30) Shot("league-end");
+                if (League != "" && ++leagueEnd == 30) Shot(names.Count > 0 && names[0] == "NEXT TOWER" ? "league-tower" : "league-end");
                 if (League != "" && leagueEnd < 40) return;
                 if (names.Count > 0 && names[0] == "NEXT TOWER")
                 {
