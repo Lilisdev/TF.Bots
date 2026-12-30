@@ -47,7 +47,7 @@ def go(*more):
 
 with tempfile.TemporaryDirectory() as tmp:
     t = Path(tmp)
-    for name in ('a', 'b', 'TF.Bots.dll', 'TfBotsDuel.dll'):
+    for name in ('a', 'b', 'TF.BotLoader.dll', 'TfBotsDuel.dll'):
         (t / name).write_text(name)
     duel.play, duel.DUEL, duel.run.RELEASE = play, t, t
     duel.time.time, duel.time.sleep = (lambda: clock[0]), (lambda s: None)
@@ -64,7 +64,7 @@ with tempfile.TemporaryDirectory() as tmp:
     for what, change in (('weights', ['--params-a', 'Kill=1']), ('draws', ['--seed', '2']), ('trial', ['--preview', 'x'])):
         got = go(*base, *change)
         check(not got[0] and 'another duel' in str(got[1]), f'parts of other {what} are refused')
-    (t / 'TF.Bots.dll').write_text('another build')
+    (t / 'TF.BotLoader.dll').write_text('another build')
     check('another duel' in str(go(*base)[1]), 'parts of another build are refused')
     fails.append(None)
     lost = go('--pairs', '10', '--keep', str(t / 'k2'))
@@ -75,7 +75,7 @@ with tempfile.TemporaryDirectory() as tmp:
 with tempfile.TemporaryDirectory() as tmp:
     t = Path(tmp)
     (t / 'launcher').mkdir()
-    for name in ('b.txt', 'TF.Bots.dll', 'TfBotsDuel.dll', 'meta.json', 'launcher/l.dll'):
+    for name in ('b.txt', 'TF.BotLoader.dll', 'TfBotsDuel.dll', 'meta.json', 'launcher/l.dll'):
         (t / name).write_text(name)
     for name in ('a', 'b'):
         with zipfile.ZipFile(t / name, 'w') as z:

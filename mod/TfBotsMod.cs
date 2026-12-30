@@ -9,7 +9,7 @@ using TowerFall;
 
 namespace TF.Bots;
 
-/// <summary>TF.Bots (lili.tf.bots), the FortRise mod: every <c>.tfbot</c> of <c>&lt;TowerFall&gt;/Bots/</c>
+/// <summary>TF.BotLoader, the FortRise mod (TF.Bots until 0.3.13, and still this code's namespace): every <c>.tfbot</c> of <c>&lt;TowerFall&gt;/Bots/</c>
 /// (created at the first start) and of the <c>bots/</c> folder of every mod that depends on this one becomes a bot a Local Play
 /// seat can pick, in the modes its file allows. The files are read on load and again each time a
 /// seat menu lists the bots (BotRegistry.Listing). The built-in engines handle <c>tfbots.search</c>
@@ -72,6 +72,7 @@ public sealed class TfBotsMod : Mod
     public TfBotsMod(IModContent content, IModuleContext context, ILogger logger) : base(content, context, logger)
     {
         Instance = this; log = logger;
+        KeepSettings(context);
         context.Harmony.PatchAll(typeof(TfBotsMod).Assembly);
         try { Directory.CreateDirectory(PlayerFolder); }
         catch (Exception e) { logger.LogWarning("cannot create {dir}: {e}", PlayerFolder, e.Message); }
@@ -84,11 +85,28 @@ public sealed class TfBotsMod : Mod
         context.Events.Level.LevelExited += (_, level) => { MatchEnded(level); Record(MatchRecorder.Exit, level); };
     }
 
+    /// <summary>The choices the player made when this mod was called TF.Bots: copied once, the former file stays.</summary>
+    void KeepSettings(IModuleContext context)
+    {
+        try
+        {
+            string here = context.Storage.StoragePath, now = Path.Combine(here, "TF.BotLoader.settings.json");
+            string before = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(here))!, "TF.Bots", "TF.Bots.settings.json");
+            if (File.Exists(now) || !File.Exists(before)) return;
+            Directory.CreateDirectory(here);
+            File.Copy(before, now);
+            log.LogInformation("the options of TF.Bots are kept");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { log.LogWarning("the options of TF.Bots are not kept: {why}", e.Message); }
+    }
+
     void Start(IModuleContext context)
     {
-        foreach (var mod in context.Interop.GetModDependents())
+        foreach (var mod in context.Interop.LoadedMods)
         {
             var meta = mod.Metadata;
+            // Bots made before 0.4.0 name TF.Bots, which held this code.
+            if (meta.Name == "TF.Bots" || meta.Dependencies?.Any(d => d.Name is "TF.BotLoader" or "TF.Bots") != true) continue;
             if (string.IsNullOrEmpty(meta.PathDirectory))
             {
                 if (mod.OwnedResources.Keys.Any(k => k.StartsWith("bots/", StringComparison.Ordinal) && k.EndsWith(".tfbot", StringComparison.Ordinal))) log.LogWarning("{mod}: its bots are not read from a zip, unpack it in Mods", meta.Name);
@@ -108,7 +126,7 @@ public sealed class TfBotsMod : Mod
         catch (Exception e) { log.LogWarning("PEBBLE plays without its own look: {why}", e.Message); }
         Scan(true);
         looks = null;
-        log.LogInformation("TF.Bots loaded ({count} bots from {player} and {mods})",
+        log.LogInformation("TF.BotLoader loaded ({count} bots from {player} and {mods})",
             registered.Count, PlayerFolder, modFolders.Count == 0 ? "-" : string.Join(", ", modFolders));
     }
 

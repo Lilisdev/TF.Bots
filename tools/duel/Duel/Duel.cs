@@ -160,7 +160,7 @@ internal static class Duel
     /// <summary>What the game asks for as "new Random()", set on the clock: the same in both rounds of a pair.</summary>
     internal static Random Fixed() => running ? new Random(unchecked(drawOf * 31 + ++drawn)) : new Random();
 
-    static readonly Type host = AppDomain.CurrentDomain.GetAssemblies().First(x => x.GetName().Name == "TF.Bots").GetType("TF.Bots.BotHost")!;
+    static readonly Type host = AppDomain.CurrentDomain.GetAssemblies().First(x => x.GetName().Name is "TF.BotLoader" or "TF.Bots").GetType("TF.Bots.BotHost")!;
     static PlayerInput Bot(string id, int reaction)
     {
         var bot = (PlayerInput)host.GetMethod("Create")!.Invoke(null, [id])!;

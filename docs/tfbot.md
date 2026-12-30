@@ -1,9 +1,9 @@
 # The `.tfbot` format, version 1
 
-Home of the format: this repository, TF.Bots. It holds the specification, the reference reader and the FortRise mod that loads `.tfbot` files for Local Play.
+Home of the format: this repository, TF.Bots. It holds the specification, the JSON Schema of the manifest ([tfbot.schema.json](tfbot.schema.json)), the reference reader and the FortRise mod that loads `.tfbot` files for Local Play.
 
-A `.tfbot` file is one TowerFall bot: what it is called, which brain plays it, and the data that brain needs (weights, networks). It is read by the FortRise mod TF.Bots:
-- **Local Play:** the FortRise mod TF.Bots (`lili.tf.bots`) loads every `.tfbot` it finds and offers each one as a bot for a seat.
+A `.tfbot` file is one TowerFall bot: what it is called, which brain plays it, and the data that brain needs (weights, networks). It is read by the FortRise mod TF.BotLoader (TF.Bots before 0.4.0):
+- **Local Play:** it loads every `.tfbot` it finds and offers each one as a bot for a seat.
 
 A player adds a bot by dropping its `.tfbot` into the bots folder (see "Where the files go"). Nothing else is needed.
 

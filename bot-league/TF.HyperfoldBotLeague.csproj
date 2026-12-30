@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- dotnet build bot-league -c Release -p:TowerFallRefs=DIR   (DIR as for ../mod). TF.Bots is found while the game runs, not referenced. -->
+  <!-- dotnet build bot-league -c Release -p:TowerFallRefs=DIR   (DIR as for ../mod). TF.BotLoader is found while the game runs, not referenced. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>

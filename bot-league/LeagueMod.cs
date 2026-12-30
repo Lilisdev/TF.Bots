@@ -31,6 +31,7 @@ public sealed class LeagueMod : Mod
         mod = this;
         using var ranks = new StreamReader(typeof(LeagueMod).Assembly.GetManifestResourceStream("ranks.json")!);
         Ranks = Ladder.Read(ranks.ReadToEnd());
+        NetplayDeclaration.Declare(this, m => logger.LogInformation("{m}", m));
         context.Harmony.PatchAll(typeof(LeagueMod).Assembly);
     }
 }

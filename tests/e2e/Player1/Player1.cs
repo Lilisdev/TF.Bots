@@ -33,7 +33,7 @@ public sealed class Player1Mod : Mod
 internal sealed class Pad : PlayerInput
 {
     internal static readonly Pad Instance = new();
-    internal enum Button { Confirm, Back, Start, Up, Down }
+    internal enum Button { Confirm, Back, Start, Up, Down, Right }
     readonly Dictionary<Button, long> pulses = new();
     internal void Press(Button b) => pulses[b] = Script.Tick + 1;
     bool P(Button b) => pulses.TryGetValue(b, out var t) && t == Script.Tick;
@@ -58,7 +58,7 @@ internal sealed class Pad : PlayerInput
     public override bool MenuUp => P(Button.Up);
     public override bool MenuDown => P(Button.Down);
     public override bool MenuLeft => false;
-    public override bool MenuRight => false;
+    public override bool MenuRight => P(Button.Right);
     public override bool MenuUpCheck => P(Button.Up);
     public override bool MenuDownCheck => P(Button.Down);
     public override bool MenuLeftCheck => false;
@@ -217,6 +217,21 @@ internal static class Script
     static readonly int Patience = int.TryParse(Environment.GetEnvironmentVariable("E2E_WAIT"), out int n) ? n : 0;
     static int patient; static string lastPage = "";
 
+    /// <summary>E2E_LEAGUE=quit or next: BOT LEAGUE instead of VERSUS, and what is chosen at the end of its match.</summary>
+    static readonly string League = Environment.GetEnvironmentVariable("E2E_LEAGUE") ?? "";
+    static Session? leagueFirst; static int leagueSeen, leagueEnd;
+
+    static void LeagueMenu(MainMenu menu)
+    {
+        if (menu.State != MainMenu.MenuState.Main || !menu.CanAct || menu.Transitioning) return;
+        var at = menu.Layers.Values.SelectMany(l => l.Entities).OfType<MenuItem>().FirstOrDefault(i => i.Selected);
+        if (at == null) return;
+        if (at.GetType().Name != "BotLeagueButton") { leagueSeen = 0; if (++idle == 30) Shot("league-before"); Press(Pad.Button.Right, 60); return; }
+        if (++leagueSeen == 60) Shot("league-menu");
+        if (leagueSeen > 90) Press(Pad.Button.Confirm, 60);
+    }
+
+
     internal static void Menu(MainMenu menu)
     {
         string page = $"page {menu.State}, back to {menu.BackState}, can act {menu.CanAct}, moving {menu.Transitioning}";
@@ -225,12 +240,20 @@ internal static class Script
         if (Answered(menu) || Options(menu)) return;
         if (wasSeated && wish >= wishes.Length && !matchDone && menu.State == MainMenu.MenuState.Main) { Say("seat 2 left with: " + Seat2); Say("other seats show: " + string.Join("/", TFGame.Characters.Where((_, i) => i != 1))); Say("seat 2 shows: " + TFGame.Characters[1]); matchDone = true; return; }
         if (!matchDone && menu.State == MainMenu.MenuState.Main && patient++ < Patience) return;
+        if (matchDone && League == "quit" && !exiting && menu.State == MainMenu.MenuState.Main)
+        {
+            if (++leagueEnd < 150) return;
+            var on = menu.Layers.Values.SelectMany(l => l.Entities).OfType<MenuItem>().FirstOrDefault(i => i.Selected);
+            Shot("league-back");
+            Say($"league: back, selected {on?.GetType().Name}, bots left {TFGame.PlayerInputs.Count(p => p != null && p.GetType().Name == "BotInput")}");
+        }
         if (matchDone)
         {
             if (!exiting && menu.State == MainMenu.MenuState.Main) { exiting = true; doneAt = Tick; }
             return;
         }
         if (sceneTicks < 30 || menu.Transitioning) return;
+        if (League != "" && menu.State == MainMenu.MenuState.Main) { LeagueMenu(menu); return; }
         switch (menu.State)
         {
             case MainMenu.MenuState.PressStart: Press(Pad.Button.Confirm, 60); break;
@@ -286,6 +309,11 @@ internal static class Script
     internal static void Level(Level level)
     {
         var s = level.Session;
+        if (League != "")
+        {
+            leagueFirst ??= s;
+            if (!ReferenceEquals(s, leagueFirst) && level.GetPlayer(1) != null) { Say("league: next match"); matchDone = exiting = true; doneAt = Tick; return; }
+        }
         // Who plays seat 2, as the game sees it once the match runs (any mod may have assigned it).
         var seat2 = TFGame.PlayerInputs.Length > 1 ? TFGame.PlayerInputs[1] : null;
         Once("seat 2 controller: " + (seat2 == null ? "none" : seat2.GetType().Name + " " + seat2.Name));
@@ -323,6 +351,10 @@ internal static class Script
             int index = t.Field<int>("optionIndex").Value;
             if (type == PauseMenu.MenuType.VersusMatchEnd)
             {
+                if (League != "" && ++leagueEnd == 30) Shot("league-end");
+                if (League != "" && leagueEnd < 40) return;
+                if (League == "next") { Once("end menu: " + string.Join(", ", names)); if (index == 0) Press(Pad.Button.Confirm, 60); else Press(Pad.Button.Up, 20); return; }
+                leagueEnd = 0;
                 int quit = names.FindIndex(n => n.StartsWith("QUIT", StringComparison.Ordinal));
                 if (quit < 0) quit = names.Count - 1;
                 if (index < quit) Press(Pad.Button.Down, 20);

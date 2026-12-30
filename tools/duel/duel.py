@@ -175,7 +175,7 @@ def order(args):
     def sha(path):
         return hashlib.sha256(Path(path).read_bytes()).hexdigest()
     return {'a': sha(args.a), 'b': sha(args.b), 'params': [args.params_a, args.params_b], 'reaction': [args.reaction_a, args.reaction_b], 'preview': args.preview, 'learn': args.learn, **({'matches': args.matches} if args.matches else {}),
-            'pairs': args.pairs, 'part': args.part, 'seed': args.seed, 'mod': sha(run.RELEASE / 'TF.Bots.dll'), 'tool': sha(DUEL / 'TfBotsDuel.dll')}
+            'pairs': args.pairs, 'part': args.part, 'seed': args.seed, 'mod': sha(run.RELEASE / 'TF.BotLoader.dll'), 'tool': sha(DUEL / 'TfBotsDuel.dll')}
 
 
 def kept(args, first, pairs, number):

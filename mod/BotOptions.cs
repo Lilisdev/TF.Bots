@@ -5,7 +5,7 @@ using System.Linq;
 namespace TF.Bots;
 
 /// <summary>What the player chose in TF.Bots' options, without the game: which bot plays which seat, how fast it reacts,
-/// whether learning bots learn. Kept by FortRise in Saves/TF.Bots/TF.Bots.settings.json (<see cref="BotSettings"/>).</summary>
+/// whether learning bots learn. Kept by FortRise in Saves/TF.BotLoader/TF.BotLoader.settings.json (<see cref="BotSettings"/>).</summary>
 internal static class BotOptions
 {
     internal const string Off = "OFF", OwnReaction = "ITS OWN";

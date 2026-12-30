@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- TF.Bots, the FortRise mod (installed as Mods/Lili.TF.Bots/, shown as TF.Bots): loads .tfbot files
+  <!-- TF.BotLoader, the FortRise mod (installed as Mods/Lili.TF.BotLoader/): loads .tfbot files
        for Local Play. The reader (../src/TfBot) is compiled in, so the mod is one DLL. Game and FortRise are
        references only, never shipped (no TowerFall file in this repository):
          dotnet build mod -c Release -p:TowerFallRefs=DIR
@@ -9,10 +9,10 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
-    <AssemblyName>TF.Bots</AssemblyName>
+    <AssemblyName>TF.BotLoader</AssemblyName>
     <RootNamespace>TF.Bots</RootNamespace>
     <!-- The same as meta.json's (tests/TfBot.Tests checks it). -->
-    <Version>0.3.13</Version>
+    <Version>0.4.0</Version>
     <TowerFallRefs Condition="'$(TowerFallRefs)' == ''">$(MSBuildThisFileDirectory)../.refs/towerfall</TowerFallRefs>
   </PropertyGroup>
   <ItemGroup>

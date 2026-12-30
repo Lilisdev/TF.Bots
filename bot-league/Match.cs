@@ -76,7 +76,7 @@ static class Match
 
     static MatchSettings Settings()
     {
-        var open = Enumerable.Range(0, GameData.VersusTowers.Count).Where(i => SaveData.Instance.Unlocks.GetTowerUnlocked(i) && (i < 12 || GameData.DarkWorldDLC)).ToList();
+        var open = Enumerable.Range(0, Math.Min(GameData.VersusTowers.Count, 16)).Where(i => SaveData.Instance.Unlocks.GetTowerUnlocked(i) && (i < 12 || GameData.DarkWorldDLC)).ToList();
         if (open.Count > 1) open.Remove(tower);
         tower = open[random.Next(open.Count)];
         // Its own settings: the player's for VERSUS stay as they were.

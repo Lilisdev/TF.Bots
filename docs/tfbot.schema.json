@@ -1,0 +1,242 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "bot.json of a .tfbot, format tfbot/1",
+ "description": "The shape only. protocols/tfbot.md has the rules a schema cannot say (hashes, sizes of the pictures, ranges of the weights); a field not listed here is ignored by a reader.",
+ "type": "object",
+ "required": [
+  "format",
+  "brain"
+ ],
+ "properties": {
+  "format": {
+   "const": "tfbot/1"
+  },
+  "id": {
+   "type": "string",
+   "maxLength": 48,
+   "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$"
+  },
+  "name": {
+   "type": "string",
+   "pattern": "^[A-Z0-9 ]{1,12}$"
+  },
+  "version": {
+   "type": "string",
+   "pattern": "^[!-~]{0,6}$"
+  },
+  "author": {
+   "type": "string"
+  },
+  "license": {
+   "type": "string"
+  },
+  "description": {
+   "type": "string",
+   "maxLength": 200
+  },
+  "updateCheckUrl": {
+   "type": "string",
+   "pattern": "^https://",
+   "maxLength": 2048
+  },
+  "downloadUrl": {
+   "type": "string",
+   "pattern": "^https://",
+   "maxLength": 2048
+  },
+  "modes": {
+   "type": "array",
+   "minItems": 1,
+   "uniqueItems": true,
+   "items": {
+    "enum": [
+     "versus",
+     "coop"
+    ]
+   }
+  },
+  "reaction_ms": {
+   "type": "integer",
+   "minimum": 0,
+   "maximum": 500
+  },
+  "character": {
+   "type": "object",
+   "required": [
+    "color"
+   ],
+   "properties": {
+    "color": {
+     "type": "string",
+     "pattern": "^[0-9A-Fa-f]{6}$"
+    },
+    "light_color": {
+     "type": "string",
+     "pattern": "^[0-9A-Fa-f]{6}$"
+    },
+    "gender": {
+     "enum": [
+      "male",
+      "female",
+      "other"
+     ]
+    },
+    "name_colors": {
+     "type": "array",
+     "maxItems": 3,
+     "items": {
+      "type": "string",
+      "pattern": "^[0-9A-Fa-f]{6}$"
+     }
+    },
+    "pictures": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string",
+      "pattern": "^[a-z0-9._-]+\\.png$"
+     }
+    },
+    "sheets": {
+     "type": "array",
+     "minItems": 1,
+     "maxItems": 3,
+     "items": {
+      "type": "object",
+      "required": [
+       "atlas",
+       "menu"
+      ],
+      "properties": {
+       "atlas": {
+        "type": "string",
+        "pattern": "^[a-z0-9._-]+\\.png$"
+       },
+       "menu": {
+        "type": "string",
+        "pattern": "^[a-z0-9._-]+\\.png$"
+       }
+      }
+     }
+    }
+   }
+  },
+  "brain": {
+   "type": "object",
+   "required": [
+    "kind",
+    "version"
+   ],
+   "properties": {
+    "kind": {
+     "type": "string"
+    },
+    "version": {
+     "type": "integer"
+    },
+    "params": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "number"
+     }
+    },
+    "value_net": {
+     "type": "object",
+     "required": [
+      "file",
+      "weight",
+      "scale",
+      "top_k",
+      "incremental"
+     ],
+     "properties": {
+      "file": {
+       "type": "string",
+       "pattern": "^[a-z0-9._-]+\\.hfnn$"
+      },
+      "weight": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "scale": {
+       "type": "number"
+      },
+      "top_k": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 48
+      },
+      "incremental": {
+       "type": "boolean"
+      }
+     }
+    },
+    "policy_net": {
+     "type": "object",
+     "required": [
+      "file"
+     ],
+     "properties": {
+      "file": {
+       "type": "string",
+       "pattern": "^[a-z0-9._-]+\\.hfnn$"
+      }
+     }
+    },
+    "models": {
+     "type": "object",
+     "properties": {
+      "walls": {
+       "type": "boolean"
+      },
+      "blasts": {
+       "type": "boolean"
+      },
+      "specials": {
+       "type": "array",
+       "items": {
+        "enum": [
+         "laser",
+         "bramble",
+         "drill",
+         "bolt",
+         "toy",
+         "feather",
+         "trigger",
+         "prism"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "rules": {
+   "type": "object",
+   "properties": {
+    "tick_hz": {
+     "type": "integer"
+    },
+    "decide_hz": {
+     "type": "integer"
+    },
+    "tfex": {
+     "type": "boolean"
+    }
+   }
+  },
+  "learning": {
+   "type": "object"
+  },
+  "lineage": {
+   "type": "object"
+  },
+  "files": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "string",
+    "pattern": "^sha256:[0-9a-f]{64}$"
+   }
+  }
+ }
+}

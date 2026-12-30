@@ -5,7 +5,7 @@ using TowerFall;
 
 namespace TF.HyperfoldBotLeague;
 
-/// <summary>TF.Bots, by its public methods for other mods (BotHost, BotLooks).</summary>
+/// <summary>TF.BotLoader, by its public methods for other mods (BotHost, BotLooks).</summary>
 static class Bots
 {
     static Func<string?, PlayerInput> create = null!;
@@ -17,7 +17,7 @@ static class Bots
     internal static void Bind()
     {
         if (create != null) return;
-        var mod = AppDomain.CurrentDomain.GetAssemblies().First(a => a.GetName().Name == "TF.Bots");
+        var mod = AppDomain.CurrentDomain.GetAssemblies().First(a => a.GetName().Name == "TF.BotLoader");
         T Method<T>(string type, string name) where T : Delegate => (mod.GetType("TF.Bots." + type)?.GetMethod(name) ?? throw new MissingMethodException(type, name)).CreateDelegate<T>();
         IsBot = Method<Func<PlayerInput?, bool>>("BotHost", "IsBot");
         setReaction = Method<Action<PlayerInput?, int>>("BotHost", "SetReaction");

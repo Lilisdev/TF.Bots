@@ -2,6 +2,12 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## TF.Bots 0.4.0, TF.BotLoader 0.4.0, TF.HyperfoldBots 0.1.6, TF.HyperfoldBotLeague 0.1.0
+
+- TF.Bots is a package now: no code, the other mods about bots as dependencies, the formats, a JSON Schema and an SDK. Its code is the mod TF.BotLoader. The player's options are kept.
+- For other mods: the assembly is `TF.BotLoader`, the types keep their names (`TF.Bots.BotHost`). A mod that brings bots depends on TF.BotLoader.
+- New, TF.HyperfoldBotLeague: BOT LEAGUE in the main menu, beside CO-OP, which is smaller. One press starts a local match against a rated bot of the player's level: Last Man Standing, tournament rules, a random tower. The level starts at 10.0, changes with each match and is kept. DRIFT, ECHO and PEBBLE have no rating yet and are not met there.
+
 ## 0.3.13 and TF.HyperfoldBots 0.1.5
 
 - The ten bots have new drawings, in three greys each: cards, victory and defeat, body, heads, bow, corpse, gems.

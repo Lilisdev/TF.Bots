@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 
@@ -42,7 +43,7 @@ public static class Ladder
     /// <summary>A rating from a save file somebody changed by hand must not break the choice.</summary>
     public static double Clean(double rating) => double.IsFinite(rating) ? Math.Clamp(rating, Least, Most) : Start;
 
-    /// <summary>As the site writes ratings: divided by 100, one decimal.</summary>
-    public static string Text(double rating) => (rating / 100).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
-    public static string Change(double before, double after) => (after - before) is var d && Math.Round(d / 100, 1) is var r && r >= 0 ? "+" + r.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) : (Math.Round((after - before) / 100, 1)).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+    /// <summary>Divided by 100, one decimal, as in the league's tables.</summary>
+    public static string Text(double rating) => (rating / 100).ToString("0.0", CultureInfo.InvariantCulture);
+    public static string Change(double before, double after) => ((after - before) / 100).ToString("+0.0;-0.0;+0.0", CultureInfo.InvariantCulture);
 }

@@ -4,7 +4,7 @@ These tests run the real game with FortRise and TF.Bots, and nothing else. They 
 from the outside:
 
 - **Inputs**: files a player would place (`Bots/*.tfbot`), the mod's settings file
-  (`Saves/TF.Bots/TF.Bots.settings.json`, written by FortRise from Options), and the game's own
+  (`Saves/TF.BotLoader/TF.BotLoader.settings.json`, written by FortRise from Options), and the game's own
   controller input for player 1.
 - **Outputs**: what anyone can observe: the game's log (FortRise mod lines, TF.Bots' public log
   lines), the scoreboard read from the running game, and files TF.Bots writes for the player

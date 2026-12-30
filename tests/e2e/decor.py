@@ -8,7 +8,7 @@ Player 1 is shut in a cell, so a death of player 2 is the level's doing, its own
 Usage: decor.py --game DIR --launcher DLL --dotnet DIR --xvfb DIR [--before DIR] [--before-preview WORD] [--rounds 40] [--seconds 280]
                 [--bot lili.oracle] [--file BOT.tfbot] [--out FILE] [--first before]
        decor.py --sum FILE...
-  --before  the TF.Bots build to compare with: a folder with its TF.Bots.dll and meta.json (none: only this build)
+  --before  the TF.Bots build to compare with: a folder with its TF.BotLoader.dll and meta.json (none: only this build)
   --before-preview  TFBOTS_PREVIEW for the "before" half (echoblind: ECHO without its guard; guardflat: the guard without walls)
   --seconds at most for each game: two of them, the lock of the real game is held ten minutes at most
   --out     one line added per game; a long trial is played in several runs, --first before and after in turn

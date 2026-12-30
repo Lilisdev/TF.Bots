@@ -69,10 +69,8 @@ def copy_game(src, dst):
     for item in (src / 'Mods').iterdir() if (src / 'Mods').is_dir() else []:
         if item.name.startswith('FortRise.'):
             shutil.copytree(item, mods / item.name)
-    tf = mods / 'Lili.TF.Bots'
-    tf.mkdir()
-    for name in ('TF.Bots.dll', 'meta.json'):
-        shutil.copy2(RELEASE / name, tf / name)
+    install(RELEASE, mods)
+    shutil.copytree(REPO / 'tf-bots', mods / 'Lili.TF.Bots')
     shutil.copytree(REPO / 'hyperfold-bots', mods / 'Lili.TF.HyperfoldBots')
     p1 = mods / 'TfBotsE2E.Player1'
     p1.mkdir()
@@ -80,8 +78,17 @@ def copy_game(src, dst):
         shutil.copy2(PLAYER1 / name, p1 / name)
 
 
-def settings(work, data):
-    path = work / 'launcher/Saves/TF.Bots/TF.Bots.settings.json'
+def install(built, mods):
+    """A built mod, as its package holds it."""
+    meta = json.loads((built / 'meta.json').read_text())
+    to = mods / ('Lili.' + meta['name'])
+    to.mkdir()
+    for name in (meta['dll'], 'meta.json'):
+        shutil.copy2(built / name, to / name)
+
+
+def settings(work, data, mod='TF.BotLoader'):
+    path = work / f'launcher/Saves/{mod}/{mod}.settings.json'
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data))
 
@@ -210,7 +217,7 @@ def shipped_names(mode):
     return names
 
 
-def mod_messages(text, mod='TF.Bots'):
+def mod_messages(text, mod='TF.BotLoader'):
     """A mod's log messages. Browser logs: '[TF.Bots] Information: message'. Desktop console logs put
     the category on its own line ('info: TF.Bots[0]') and the message, indented, on the next."""
     out, lines_ = [], text.splitlines()
@@ -240,8 +247,8 @@ def standalone_load(args, work):
     text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 150)
     in_menu(text)
     loaded = [l.strip() for l in text.splitlines() if l.strip().endswith('has been loaded.')]
-    require('FortRise loads TF.Bots and its bots', all(any(l.startswith(m) for l in loaded) for m in ('TF.Bots ', 'TF.HyperfoldBots ')))
-    ours = ('FortRise', 'TF.Bots ', 'TF.Bots.dll ', 'TF.HyperfoldBots ', 'E2E ', 'TfBotsE2E')
+    require('FortRise loads the loader, its bots and the package', all(any(l.startswith(m) for l in loaded) for m in ('TF.BotLoader ', 'TF.HyperfoldBots ', 'TF.Bots ')))
+    ours = ('FortRise', 'TF.Bots ', 'TF.BotLoader ', 'TF.BotLoader.dll ', 'TF.HyperfoldBots ', 'E2E ', 'TfBotsE2E')
     require(f'no other gameplay mod ({loaded})', all(l.startswith(ours) for l in loaded))
     got = registered(text)
     require(f'every shipped bot registered ({len(got)} of {len(shipped_ids())})', set(shipped_ids()) <= set(got))
@@ -249,8 +256,9 @@ def standalone_load(args, work):
 
 
 def loader_alone(args, work):
-    """TF.Bots without any mod of bots: the game starts, and only the player's own file is there."""
-    shutil.rmtree(work / 'game/Mods/Lili.TF.HyperfoldBots')
+    """TF.BotLoader without any mod of bots: the game starts, and only the player's own file is there."""
+    for mod in ('Lili.TF.HyperfoldBots', 'Lili.TF.Bots'):
+        shutil.rmtree(work / 'game/Mods' / mod)
     (work / 'game/Bots').mkdir()
     shutil.copy2(REPO / 'hyperfold-bots/bots/swirl.tfbot', work / 'game/Bots/mine.tfbot')
     settings(work, {'Kind': None})
@@ -519,7 +527,7 @@ def accepted(args, work, version):
     new = [m for m in got if m not in had]
     require(f'the server has the match ({len(new)})', len(new) == 1)
     require('it was played by the new bot', bytes.fromhex(server.identity) in new[0])
-    saved = json.loads((work / 'launcher/Saves/TF.Bots/TF.Bots.settings.json').read_text())
+    saved = json.loads((work / 'launcher/Saves/TF.BotLoader/TF.BotLoader.settings.json').read_text())
     require('the answer is kept', saved.get('SendMatches') is True)
     require('nothing waits any more', not list((work / 'game/Bots').glob('.waiting/*.tfmatch')))
     return server
@@ -545,7 +553,7 @@ def options(args, work):
     settings(work, {'Kind': ORACLE})
     swirl = 'SWIRL'
     text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900,
-                    {'E2E_OPTIONS': f'TF.Bots|WAIT=4|PLAYER 2 BOT={swirl}|REACTION TIME=50 MS|BOTS LEARN=OFF|PLAYER 3 BOT={swirl}|PLAYER 3 BOT=OFF'})
+                    {'E2E_OPTIONS': f'TF.BotLoader|WAIT=4|PLAYER 2 BOT={swirl}|REACTION TIME=50 MS|BOTS LEARN=OFF|PLAYER 3 BOT={swirl}|PLAYER 3 BOT=OFF'})
     in_menu(text)
     require('an ordinary computer sees no warning', bool(lines(text, '[TF.Bots] ORACLE is fast enough')) and 'may be slow' not in text and '[TF.Bots] shown: MAY BE' not in text)
     shown = lines(text, '[e2e] options shown: ')
@@ -555,7 +563,7 @@ def options(args, work):
     require('no failure from player 1', not lines(text, '[e2e] FAIL'))
     offered = [m for m in re.findall(r'PLAYER 3 BOT = ([^|]*) \|', '\n'.join(shown))]
     require(f'every bot is offered once, by its name ({offered})', sorted(set(offered)) == sorted(['OFF', *shipped_names('versus')]) and not re.search(r'\(2\)', ' '.join(offered)))
-    saved = json.loads((work / 'launcher/Saves/TF.Bots/TF.Bots.settings.json').read_text())
+    saved = json.loads((work / 'launcher/Saves/TF.BotLoader/TF.BotLoader.settings.json').read_text())
     require(f'the choices are saved ({saved})', (saved['Kind'], saved['ReactionMs'], saved['Learn'], saved['Seat3'], saved['SendMatches']) == ('lili.ricochet', 50, False, None, None))
     require('SWIRL plays, 50 ms late, without a restart', bool(lines(text, 'bot P2 SWIRL plays with a reaction time of 50 ms')))
     require('two seats only', bool(lines(text, '[e2e] seats joined: 1100')))
@@ -565,7 +573,7 @@ def options(args, work):
 def removed_bot(args, work):
     """A bot seated in its own look, then removed in the options: its seat gives the look back and takes a free archer."""
     settings(work, {'Kind': ORACLE})
-    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 280, {'E2E_SEATED_FIRST': '1', 'E2E_OPTIONS': 'TF.Bots|PLAYER 2 BOT=OFF'})
+    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 280, {'E2E_SEATED_FIRST': '1', 'E2E_OPTIONS': 'TF.BotLoader|PLAYER 2 BOT=OFF'})
     in_menu(text)
     require('no failure from player 1', not lines(text, '[e2e] FAIL'))
     before, after = ([l.split(said, 1)[1] for l in lines(text, said)] for said in ('seat 2 seated as: ', 'seat 2 left with: '))
@@ -581,7 +589,7 @@ def slow_device(args, work):
     settings(work, {'Kind': ORACLE})
     # "Slow" is said after 60 plans and 3 s at least: a busy computer took more than 5 s, and ORACLE was no longer the bot chosen.
     text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900,
-                    {'TFBOTS_PREVIEW': 'slowdevice', 'E2E_OPTIONS': 'TF.Bots|WAIT=20|PLAYER 2 BOT=TRACE|WAIT=5', **({'E2E_SHOTS': str(args.shots)} if args.shots else {})})
+                    {'TFBOTS_PREVIEW': 'slowdevice', 'E2E_OPTIONS': 'TF.BotLoader|WAIT=20|PLAYER 2 BOT=TRACE|WAIT=5', **({'E2E_SHOTS': str(args.shots)} if args.shots else {})})
     in_menu(text)
     require('no failure from player 1', not lines(text, '[e2e] FAIL'))
     require('ORACLE is timed, and said slow', bool(lines(text, '[TF.Bots] ORACLE may be slow on this device: ')))
@@ -590,7 +598,51 @@ def slow_device(args, work):
     require('the match reached a winner', bool(lines(text, '[e2e] match over: ')))
 
 
-SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, own_look, shipped_looks, same_bot, quest_look, wrong_look, look_off, options, removed_bot, slow_device, server_yes, server_no, trained_bot)}
+def former_options(args, work):
+    """What the player chose when the loader was TF.Bots: still there, and the former file untouched."""
+    settings(work, {'Kind': 'lili.ricochet', 'ReactionMs': 50}, mod='TF.Bots')
+    old = work / 'launcher/Saves/TF.Bots/TF.Bots.settings.json'
+    was = old.read_bytes()
+    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 280, end='[e2e] the archers were seen')
+    in_menu(text)
+    require('SWIRL plays, 50 ms late', bool(lines(text, 'bot P2 SWIRL plays with a reaction time of 50 ms')))
+    require('the former file is untouched', old.read_bytes() == was)
+
+
+LEAGUE = REPO / 'bot-league/bin/Release/net10.0'
+
+
+def league(args, work, end):
+    """BOT LEAGUE: chosen in the main menu, a match at once; the level of the player changes at its end."""
+    install(LEAGUE, work / 'game/Mods')
+    settings(work, {'Kind': None})
+    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900, {'E2E_LEAGUE': end, **({'E2E_SHOTS': str(args.shots)} if args.shots else {})})
+    in_menu(text)
+    require('no failure from player 1', not lines(text, '[e2e] FAIL'))
+    said = mod_messages(text, 'TF.HyperfoldBotLeague')
+    starts = [re.match(r'player 1, level (\S+), against (\S+) at (\d+) ms, level (\S+), on seat (\d)', m) for m in said]
+    starts = [m for m in starts if m]
+    require(f'the first bot is of the level of a new player ({said})', bool(starts) and starts[0].group(1) == '10.0' and abs(float(starts[0].group(4)) - 10) < 1.5)
+    require('no screen between the menu and the match', not lines(text, '[e2e] scene MapScene') and 'page Rollcall' not in text)
+    ends = [m for m in (re.match(r'(won|lost) against \S+: level (\S+) to (\S+), (\d) won of 1$', s) for s in said) if m]
+    require(f'the level changed once ({said})', len(ends) == 1 and (float(ends[0].group(3)) > float(ends[0].group(2))) == (ends[0].group(1) == 'won'))
+    return text, starts, ends[0]
+
+
+def bot_league(args, work):
+    text, starts, end = league(args, work, 'quit')
+    require('one match', len(starts) == 1)
+    require('back in the main menu, on BOT LEAGUE', bool(lines(text, '[e2e] league: back, selected BotLeagueButton, bots left 0')))
+    saved = json.loads((work / 'launcher/Saves/TF.HyperfoldBotLeague/TF.HyperfoldBotLeague.saveData.json').read_text())
+    require(f'the level is saved ({saved})', saved['Matches'] == 1 and f"{saved['Rating'] / 100:.1f}" == end.group(3))
+
+
+def bot_league_next(args, work):
+    text, starts, end = league(args, work, 'next')
+    require('NEXT BOT starts another match at once, at the new level', len(starts) == 2 and starts[1].group(1) == end.group(3) and bool(lines(text, '[e2e] league: next match')))
+
+
+SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, own_look, shipped_looks, same_bot, quest_look, wrong_look, look_off, options, removed_bot, slow_device, server_yes, server_no, trained_bot, former_options, bot_league, bot_league_next)}
 
 
 def main():
@@ -610,12 +662,12 @@ def main():
     game = args.game.resolve()
     if game.is_relative_to(REPO):
         p.error('the game folder must be outside the repository: game files are never stored in it')
-    for need in (RELEASE / 'TF.Bots.dll', PLAYER1 / 'TfBotsE2E.Player1.dll'):
+    for need in (RELEASE / 'TF.BotLoader.dll', PLAYER1 / 'TfBotsE2E.Player1.dll'):
         if not need.is_file():
             p.error(f'build first: {need.relative_to(REPO)} is missing')
     failures = 0
     for name, scenario in SCENARIOS.items():
-        if name != args.only and (args.only or name == 'trained-bot' and not args.trained):
+        if name != args.only and (args.only or name == 'trained-bot' and not args.trained or name.startswith('bot-league') and not LEAGUE.is_dir()):
             continue
         work = Path(tempfile.mkdtemp(prefix=f'tfbots-e2e-{name}-'))
         try:
