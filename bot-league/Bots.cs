@@ -1,0 +1,37 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using TowerFall;
+
+namespace TF.HyperfoldBotLeague;
+
+/// <summary>TF.Bots, by its public methods for other mods (BotHost, BotLooks).</summary>
+static class Bots
+{
+    static Func<string?, PlayerInput> create = null!;
+    static Action<PlayerInput?, int> setReaction = null!;
+    static Func<string[][]> list = null!;
+    static Func<string?, Func<int, bool>, int?> freeArcher = null!;
+    internal static Func<PlayerInput?, bool> IsBot { get; private set; } = null!;
+
+    internal static void Bind()
+    {
+        if (create != null) return;
+        var mod = AppDomain.CurrentDomain.GetAssemblies().First(a => a.GetName().Name == "TF.Bots");
+        T Method<T>(string type, string name) where T : Delegate => (mod.GetType("TF.Bots." + type)?.GetMethod(name) ?? throw new MissingMethodException(type, name)).CreateDelegate<T>();
+        IsBot = Method<Func<PlayerInput?, bool>>("BotHost", "IsBot");
+        setReaction = Method<Action<PlayerInput?, int>>("BotHost", "SetReaction");
+        list = Method<Func<string[][]>>("BotHost", "List");
+        freeArcher = Method<Func<string?, Func<int, bool>, int?>>("BotLooks", "FreeArcherOf");
+        create = Method<Func<string?, PlayerInput>>("BotHost", "Create");
+    }
+
+    /// <summary>The names of the bots of this device that play Versus, by id.</summary>
+    internal static Dictionary<string, string> Names() => list().Where(b => (int.Parse(b[4]) & 1) != 0).GroupBy(b => b[0]).ToDictionary(g => g.Key, g => g.First()[1]);
+
+    internal static PlayerInput Create(string? id, int reactionMs) { var bot = create(id); setReaction(bot, reactionMs); return bot; }
+    internal static int? Look(string id, int butNot) => freeArcher(id, a => a == butNot);
+
+    /// <summary>An archer made for a bot: the player is not given it.</summary>
+    internal static bool IsLook(int archer) => list().Any(b => { var seen = new HashSet<int>(); while (freeArcher(b[0], seen.Contains) is { } a && seen.Add(a)) if (a == archer) return true; return false; });
+}

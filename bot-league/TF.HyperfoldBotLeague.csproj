@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- dotnet build bot-league -c Release -p:TowerFallRefs=DIR   (DIR as for ../mod). TF.Bots is found while the game runs, not referenced. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>TF.HyperfoldBotLeague</AssemblyName>
+    <RootNamespace>TF.HyperfoldBotLeague</RootNamespace>
+    <!-- The same as meta.json's (tests/BotLeague.Tests checks it). -->
+    <Version>0.1.0</Version>
+    <TowerFallRefs Condition="'$(TowerFallRefs)' == ''">$(MSBuildThisFileDirectory)../.refs/towerfall</TowerFallRefs>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="ranks.json" LogicalName="ranks.json" />
+    <Reference Include="TowerFall"><HintPath>$(TowerFallRefs)/TowerFall.Patch.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="FNA"><HintPath>$(TowerFallRefs)/FNA.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(TowerFallRefs)/0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Microsoft.Extensions.Logging.Abstractions"><HintPath>$(TowerFallRefs)/Microsoft.Extensions.Logging.Abstractions.dll</HintPath><Private>false</Private></Reference>
+    <None Include="meta.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,21 @@
+[
+  {"id": "lili.nn-shaper", "reactionMs": 0, "rating": 882},
+  {"id": "lili.ricochet", "reactionMs": 100, "rating": 1035},
+  {"id": "lili.ricochet", "reactionMs": 0, "rating": 1188},
+  {"id": "lili.ricochet", "reactionMs": 50, "rating": 1204},
+  {"id": "lili.hammer", "reactionMs": 100, "rating": 1248},
+  {"id": "lili.nnue-prophet", "reactionMs": 100, "rating": 1354},
+  {"id": "lili.oracle", "reactionMs": 100, "rating": 1355},
+  {"id": "lili.hammer", "reactionMs": 50, "rating": 1393},
+  {"id": "lili.berserker", "reactionMs": 100, "rating": 1440},
+  {"id": "lili.oracle", "reactionMs": 50, "rating": 1490},
+  {"id": "lili.nnue-prophet", "reactionMs": 50, "rating": 1500},
+  {"id": "lili.berserker", "reactionMs": 50, "rating": 1519},
+  {"id": "lili.warden", "reactionMs": 100, "rating": 1532},
+  {"id": "lili.hammer", "reactionMs": 0, "rating": 1546},
+  {"id": "lili.oracle", "reactionMs": 0, "rating": 1590},
+  {"id": "lili.berserker", "reactionMs": 0, "rating": 1592},
+  {"id": "lili.nnue-prophet", "reactionMs": 0, "rating": 1600},
+  {"id": "lili.warden", "reactionMs": 50, "rating": 1659},
+  {"id": "lili.warden", "reactionMs": 0, "rating": 1753}
+]

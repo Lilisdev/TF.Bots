@@ -1,0 +1,36 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using FortRise;
+using Microsoft.Extensions.Logging;
+
+namespace TF.HyperfoldBotLeague;
+
+/// <summary>The player's level, kept in FortRise's save of this mod.</summary>
+public sealed class LeagueSave : ModuleSaveData
+{
+    public double Rating { get; set; } = Ladder.Start;
+    public int Matches { get; set; }
+    public int Wins { get; set; }
+    public override void OnVerify() { Rating = Ladder.Clean(Rating); Matches = Math.Max(0, Matches); Wins = Math.Clamp(Wins, 0, Matches); }
+}
+
+/// <summary>TF.HyperfoldBotLeague: BOT LEAGUE in the main menu, a local match at once against a bot of the player's level.</summary>
+public sealed class LeagueMod : Mod
+{
+    static LeagueMod mod = null!;
+    static readonly LeagueSave none = new();
+    internal static LeagueSave Level => mod.GetSaveData<LeagueSave>() ?? none;
+    internal static IReadOnlyList<Ladder.Rung> Ranks { get; private set; } = [];
+    internal static void Say(string line) => mod.Logger.LogInformation("{line}", line);
+
+    public override ModuleSaveData CreateSaveData() => new LeagueSave();
+
+    public LeagueMod(IModContent content, IModuleContext context, ILogger logger) : base(content, context, logger)
+    {
+        mod = this;
+        using var ranks = new StreamReader(typeof(LeagueMod).Assembly.GetManifestResourceStream("ranks.json")!);
+        Ranks = Ladder.Read(ranks.ReadToEnd());
+        context.Harmony.PatchAll(typeof(LeagueMod).Assembly);
+    }
+}
