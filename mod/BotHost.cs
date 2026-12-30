@@ -38,6 +38,8 @@ public static class BotHost
     public static int Reaction(PlayerInput? input) => (input as BotInput)?.ReactionMs ?? 0;
     public static string? KindId(PlayerInput? input) => (input as BotInput)?.Kind.Id;
     public static bool IsBot(PlayerInput? input) => input is BotInput;
+    /// <summary>How much this bot struggled to compute since it took its seat, 0 to 1 (docs/commands.md).</summary>
+    public static float LateShare(PlayerInput? input) => (input as BotInput)?.LateShare ?? 0f;
     public static string Selected() => BotRegistry.Selected.Id;
     public static string[][] List()
     {

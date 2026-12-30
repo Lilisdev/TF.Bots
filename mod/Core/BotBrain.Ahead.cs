@@ -11,7 +11,7 @@ internal interface IBotWork
     double Wait();
 }
 
-/// <summary>Plans asked for in advance (docs/adr/0009), off by default. The next <see cref="Lead"/> frames' buttons are
+/// <summary>Plans asked for in advance (docs/commands.md, ADR 0015): what the mod does since 0.4.2, with no frame promised. The next <see cref="Lead"/> frames' buttons are
 /// promised: no later plan changes them (only a reflex does, and it voids the plan too). A plan is asked for the frame after them, from the state they lead to
 /// (BotSearch.SetPending). The game only ever looks whether it is over: when it is not, the running move goes on for
 /// <see cref="HoldMax"/> frames after its script, then no button, and those frames are counted.
@@ -78,7 +78,7 @@ internal sealed partial class BotBrain
     internal bool Busy => work is { Done: false };
     /// <summary>Plans played, those of them that came after their first frame, frames played without the plan due, and
     /// those among them with no button left to hold.</summary>
-    internal long PlansPlayed, PlansLate, FramesHeld, FramesNeutral;
+    internal long PlansPlayed, PlansLate, FramesHeld, FramesNeutral, FramesPlayed;
 
     void Forget() { promisedCount = takenCount = overdue = 0; awaited = false; }
 
@@ -112,6 +112,7 @@ internal sealed partial class BotBrain
     internal SimInput Take()
     {
         Ready();
+        FramesPlayed++;
         SimInput b;
         if (promisedCount > 0)
         {

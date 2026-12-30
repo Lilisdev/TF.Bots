@@ -9,6 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../bot-league/Ladder.cs" Link="Ladder.cs" />
+    <Compile Include="../../bot-league/Glicko.cs" Link="Glicko.cs" />
     <Compile Include="../../src/TfBot/*.cs" Link="TfBot/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

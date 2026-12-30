@@ -12,3 +12,5 @@ One file per decision: context, decision, consequences. A decision is changed by
 | [0011](0011-tfbots-server.md) | The TF.Bots server: local matches in, better bots out | Defaults proposed | 2026-12-25 |
 | [0012](0012-character-in-the-file.md) | A bot's character may come in its `.tfbot` | Proposed | 2026-12-25 |
 | [0013](0013-bots-in-their-own-mod.md) | The bots are in their own mod | Accepted | 2026-12-28 |
+| [0014](0014-tf-bots-is-a-package.md) | TF.Bots is a package, TF.BotLoader is the code | Accepted | 2026-12-30 |
+| [0015](0015-thirty-frames-of-commands.md) | Thirty frames of commands, and the game never waits | Accepted, partly done | 2026-12-30 |

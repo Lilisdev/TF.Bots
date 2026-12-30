@@ -98,7 +98,9 @@ static class Match
         LeagueMod.Say($"towers {mine} - {its} against {foeName}");
         if (mine < Towers && its < Towers) return;
         var level = LeagueMod.Level; bool won = mine > its; double was = level.Rating;
-        level.Rating = Ladder.After(was, level.Matches, foe.Rating, won);
+        float late = Bots.LateShare(TFGame.PlayerInputs[botSeat]); double counts = Ladder.Counted(foe.Rating, late);
+        LeagueMod.Say(FormattableString.Invariant($"{foeName} late in {100 * late:0.0} % of its frames, counts as {Ladder.Text(counts)}"));
+        level.Skill = Ladder.After(level.Skill, counts, won);
         level.Matches++; if (won) level.Wins++;
         result = (was, level.Rating);
         LeagueMod.Say($"{(won ? "won" : "lost")} against {foeName}: rating {Ladder.Text(was)} to {Ladder.Text(level.Rating)}, {level.Wins} won of {level.Matches}");

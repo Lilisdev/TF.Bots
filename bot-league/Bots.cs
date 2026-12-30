@@ -13,6 +13,7 @@ static class Bots
     static Func<string[][]> list = null!;
     static Func<string?, Func<int, bool>, int?> freeArcher = null!;
     internal static Func<PlayerInput?, bool> IsBot { get; private set; } = null!;
+    internal static Func<PlayerInput?, float> LateShare { get; private set; } = null!;
 
     internal static void Bind()
     {
@@ -20,6 +21,7 @@ static class Bots
         var mod = AppDomain.CurrentDomain.GetAssemblies().First(a => a.GetName().Name == "TF.BotLoader");
         T Method<T>(string type, string name) where T : Delegate => (mod.GetType("TF.Bots." + type)?.GetMethod(name) ?? throw new MissingMethodException(type, name)).CreateDelegate<T>();
         IsBot = Method<Func<PlayerInput?, bool>>("BotHost", "IsBot");
+        LateShare = Method<Func<PlayerInput?, float>>("BotHost", "LateShare");
         setReaction = Method<Action<PlayerInput?, int>>("BotHost", "SetReaction");
         list = Method<Func<string[][]>>("BotHost", "List");
         freeArcher = Method<Func<string?, Func<int, bool>, int?>>("BotLooks", "FreeArcherOf");

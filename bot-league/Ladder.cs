@@ -12,9 +12,7 @@ public static class Ladder
     /// <summary>A bot at one reaction time, and its measured rating (ranks.json).</summary>
     public sealed record Rung(string Id, int ReactionMs, int Rating);
 
-    public const double Start = 1000, Least = 100, Most = 3000;
-    /// <summary>The first matches move the level fast, to reach the player's; then slower.</summary>
-    static double Step(int played) => played < 10 ? 120 : played < 20 ? 64 : 32;
+    public const double Start = Glicko.StartRating, Least = 100, Most = 3000;
     /// <summary>Bots this much further than the closest one still are of the same level: the same bot does not come twice in a row then.</summary>
     public const double Near = 75;
 
@@ -33,12 +31,14 @@ public static class Ladder
         return near.FirstOrDefault(r => r.Id != last && Far(r) <= Far(near[0]) + Near) ?? near[0];
     }
 
-    /// <summary>The player's rating after a match (Elo).</summary>
-    public static double After(double rating, int played, double foe, bool won)
-    {
-        double expected = 1 / (1 + Math.Pow(10, (foe - rating) / 400));
-        return Clean(rating + Step(played) * ((won ? 1 : 0) - expected));
-    }
+    /// <summary>The player's rating after a match against a bot of that rating.</summary>
+    public static Glicko After(Glicko player, double foe, bool won) => Clean(Clean(player).After((foe, Glicko.BotDeviation, won ? 1 : 0)));
+
+    public static Glicko Clean(Glicko g) => new(Clean(g.Rating), Within(g.Deviation, 30, Glicko.StartDeviation, Glicko.StartDeviation), Within(g.Volatility, 0.01, 0.2, Glicko.StartVolatility));
+    static double Within(double x, double least, double most, double otherwise) => double.IsFinite(x) && x > 0 ? Math.Clamp(x, least, most) : otherwise;
+
+    /// <summary>What a bot that struggled to compute counts for: less, in proportion to its late frames (TF.Bots, protocols/commands.md).</summary>
+    public static double Counted(double foe, double lateShare) => foe - 300 * (double.IsFinite(lateShare) ? Math.Clamp(lateShare, 0, 1) : 0);
 
     /// <summary>A rating from a save file somebody changed by hand must not break the choice.</summary>
     public static double Clean(double rating) => double.IsFinite(rating) ? Math.Clamp(rating, Least, Most) : Start;

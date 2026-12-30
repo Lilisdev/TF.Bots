@@ -18,7 +18,7 @@ from pathlib import Path
 def shared(built):
     """TF.Bots has no code: the formats, their schema and the SDK, taken where they live in this repository."""
     root = built.resolve().parent
-    out = {'README.md': built / 'README.md', 'protocols/tfbot.md': root / 'docs/tfbot.md', 'protocols/tfmatch.md': root / 'docs/tfmatch.md',
+    out = {'README.md': built / 'README.md', 'protocols/tfbot.md': root / 'docs/tfbot.md', 'protocols/tfmatch.md': root / 'docs/tfmatch.md', 'protocols/commands.md': root / 'docs/commands.md',
            'schema/tfbot.schema.json': root / 'docs/tfbot.schema.json', 'sdk/character.py': root / 'tools/character.py', 'sdk/LICENSE': root / 'LICENSE'}
     for part in ('TfBot', 'TfMatch'):
         out.update({f'sdk/{part}/{f.name}': f for f in sorted((root / 'src' / part).iterdir()) if f.suffix in ('.cs', '.csproj')})

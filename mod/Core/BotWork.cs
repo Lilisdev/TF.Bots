@@ -18,7 +18,8 @@ internal sealed class BotWork : IBotWork
     /// <summary>TFBOTS_PREVIEW=botbudget, off by default: a slow device plans less often (BotBrain.Spare). It changes what the bot does.</summary>
     internal static readonly bool Budget = preview.Contains("botbudget");
     static readonly string[] words = preview.Split(',');
-    internal static int LeadFor(string kindId) => BotBrain.LeadIn(words, kindId);
+    /// <summary>Frames promised: 0 unless a trial says otherwise, the game never waits (docs/commands.md). "botwait": it waits, as before 30/12.</summary>
+    internal static int LeadFor(string kindId) => Array.IndexOf(words, "botwait") >= 0 ? -1 : Math.Max(0, BotBrain.LeadIn(words, kindId));
     internal static readonly bool Cold = preview.Contains("botcold");
     static readonly bool slow = preview.Contains("botslow");
     int made;

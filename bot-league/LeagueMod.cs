@@ -10,9 +10,13 @@ namespace TF.HyperfoldBotLeague;
 public sealed class LeagueSave : ModuleSaveData
 {
     public double Rating { get; set; } = Ladder.Start;
+    /// <summary>Not in a save from before 0.1.3: that rating is kept, as unsure as a new one.</summary>
+    public double Deviation { get; set; } = Glicko.StartDeviation;
+    public double Volatility { get; set; } = Glicko.StartVolatility;
+    internal Glicko Skill { get => new(Rating, Deviation, Volatility); set => (Rating, Deviation, Volatility) = value; }
     public int Matches { get; set; }
     public int Wins { get; set; }
-    public override void OnVerify() { Rating = Ladder.Clean(Rating); Matches = Math.Max(0, Matches); Wins = Math.Clamp(Wins, 0, Matches); }
+    public override void OnVerify() { Skill = Ladder.Clean(Skill); Matches = Math.Max(0, Matches); Wins = Math.Clamp(Wins, 0, Matches); }
 }
 
 /// <summary>TF.HyperfoldBotLeague: BOT LEAGUE in the main menu, a local match at once against a bot of the player's level.</summary>

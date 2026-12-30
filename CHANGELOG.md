@@ -2,6 +2,13 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## TF.Bots 0.4.1, TF.BotLoader 0.4.2, TF.HyperfoldBotLeague 0.1.3
+
+- New protocol, [commands.md](docs/commands.md): a bot prepares at most 30 frames, the engine plays the next one and shifts, and never waits.
+- The game no longer waits for the plans of the bots that search: a plan that is late leaves the running move going on. Networks, the co-op bot and a device without a second thread are not there yet ([ADR 0015](docs/adr/0015-thirty-frames-of-commands.md)).
+- BOT LEAGUE: the player's rating is a Glicko-2 one, as Quick Play's, 10.0 to start. It was a plain Elo. A rating already there is kept.
+- BOT LEAGUE: a bot that struggled to compute counts for less in the player's rating, in proportion. `BotHost.LateShare` tells how much.
+
 ## TF.BotLoader 0.4.1, TF.HyperfoldBotLeague 0.1.2
 
 - SEND MY MATCHES is on by default. The first start says so and what is sent, and turns it off at once if asked. Who had said no keeps no. There is still no server address: nothing is sent yet.

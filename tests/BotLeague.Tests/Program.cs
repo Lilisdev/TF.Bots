@@ -24,21 +24,29 @@ Check(Ladder.Pick(1000, three, new HashSet<string> { "c" }, null)?.Id == "c", "o
 Check(Ladder.Pick(1000, three, new HashSet<string>(), null) == null, "none: no match");
 Check(Ladder.Pick(5, three, all, null)?.Id == "a" && Ladder.Pick(2999, three, all, null)?.Id == "c", "below and above them all: the weakest, the strongest");
 
-Check(Math.Abs(Ladder.After(1000, 0, 1000, true) - 1060) < 1e-9 && Math.Abs(Ladder.After(1000, 0, 1000, false) - 940) < 1e-9, "a first match against an equal: 60 points");
-Check(Math.Abs(Ladder.After(1000, 20, 1000, true) - 1016) < 1e-9, "16 after twenty matches");
-Check(Ladder.After(1000, 20, 1400, true) - 1000 > Ladder.After(1000, 20, 600, true) - 1000, "beating a stronger bot is worth more");
-Check(Ladder.After(double.NaN, 0, 1000, true) is >= 1000 and < 1100 || Ladder.After(double.NaN, 0, 1000, true) == Ladder.Start, "a broken save gives a level again");
+var paper = new Glicko(1000, 200, .06).After((900, 30, 1), (1050, 100, 0), (1200, 300, 0));
+Check(Math.Abs(paper.Rating - 964.06) < .01 && Math.Abs(paper.Deviation - 151.52) < .01 && Math.Abs(paper.Volatility - .05999) < .00001, $"Glickman's own example ({paper})");
+var fresh = Glicko.New; var old = new Glicko(1000, 60, .06);
+Check(fresh.After() == fresh && Ladder.Text(fresh.Rating) == "10.0", "a player starts at 10.0, and no match changes nothing");
+double first = Ladder.After(fresh, 1000, true).Rating - 1000, later = Ladder.After(old, 1000, true).Rating - 1000;
+Check(first > 5 * later && later > 0 && Math.Abs(first + Ladder.After(fresh, 1000, false).Rating - 1000) < 1e-6, $"the first match moves the rating most ({first:0}, then {later:0}), as much down as up");
+Check(Ladder.After(fresh, 1000, true).Deviation < 350, "each match makes it surer");
+Check(Ladder.Counted(1600, 0) == 1600 && Math.Abs(Ladder.Counted(1600, .1) - 1570) < 1e-6 && Ladder.Counted(1600, 1) == 1300 && Ladder.Counted(1600, 7) == 1300 && Ladder.Counted(1600, double.NaN) == 1600, "a bot that struggled counts for less, in proportion");
+foreach (bool won in new[] { true, false }) Check(Ladder.After(old, Ladder.Counted(1100, .5), won).Rating < Ladder.After(old, 1100, won).Rating, $"against a bot that struggled, {(won ? "a win brings less" : "a loss costs more")}");
+Check(Ladder.After(old, 1400, true).Rating > Ladder.After(old, 600, true).Rating, "beating a stronger bot is worth more");
+foreach (var broken in new[] { new Glicko(double.NaN, double.NaN, double.NaN), new Glicko(1e9, 0, -1), new Glicko(-5, 1e9, 1e9), default })
+    foreach (bool won in new[] { true, false }) { var g = Ladder.After(broken, 1500, won); Check(g.Rating is >= Ladder.Least and <= Ladder.Most && g.Deviation is >= 30 and <= 350 && double.IsFinite(g.Volatility), $"a broken save gives a rating again ({broken} to {g})"); }
 Check(Ladder.Clean(1e9) == Ladder.Most && Ladder.Clean(-5) == Ladder.Least && Ladder.Clean(double.NaN) == Ladder.Start, "a level out of bounds is brought back");
 Check(Ladder.Text(1035) is "10.4" or "10.3" && Ladder.Change(1000, 1032) == "+0.3" && Ladder.Change(1000, 968) == "-0.3" && Ladder.Change(1000, 1000) == "+0.0", "as it is written");
 
 // A player of a fixed strength meets bots close to it after some twenty matches, whatever the start.
 foreach (int strength in new[] { 900, 1300, 1700 })
 {
-    var luck = new Random(7); double level = Ladder.Start; string? last = null; var met = new List<int>();
+    var luck = new Random(7); var level = Glicko.New; string? last = null; var met = new List<int>();
     for (int n = 0; n < 60; n++)
     {
-        var foe = Ladder.Pick(level, ranks, shipped, last)!; last = foe.Id; if (n >= 20) met.Add(foe.Rating);
-        level = Ladder.After(level, n, foe.Rating, luck.NextDouble() < 1 / (1 + Math.Pow(10, (foe.Rating - strength) / 400.0)));
+        var foe = Ladder.Pick(level.Rating, ranks, shipped, last)!; last = foe.Id; if (n >= 20) met.Add(foe.Rating);
+        level = Ladder.After(level, foe.Rating, luck.NextDouble() < 1 / (1 + Math.Pow(10, (foe.Rating - strength) / 400.0)));
     }
     Check(Math.Abs(met.Average() - strength) < 150, $"a player worth {strength} meets bots worth {met.Average():0} on average");
 }
