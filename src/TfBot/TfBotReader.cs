@@ -91,7 +91,7 @@ public static class TfBotReader
         return Parse(manifest, data, source);
     }
 
-    public const int MaxReactionMs = 500;
+    public const int MaxReactionMs = 500, DefaultReactionMs = 50;
 
     static byte[] ReadEntry(ZipArchiveEntry e, long size)
     {
@@ -149,7 +149,7 @@ public static class TfBotReader
                 Id = id, Name = name, Version = version,
                 Author = Str(root, "author", false), License = Str(root, "license", false), Description = description,
                 UpdateCheckUrl = HttpsUrl(root, "updateCheckUrl"), DownloadUrl = HttpsUrl(root, "downloadUrl"),
-                Modes = modes, ReactionMs = Int(root, "reaction_ms", false, 0, MaxReactionMs) ?? 0, Brain = brain, Rules = rules, Learning = learning, Lineage = lineage,
+                Modes = modes, ReactionMs = Int(root, "reaction_ms", false, 0, MaxReactionMs) ?? DefaultReactionMs, Brain = brain, Rules = rules, Learning = learning, Lineage = lineage,
                 Files = files, FileBytes = fileBytes, Manifest = manifest, IdentityHash = Identity(manifest, fileBytes), Source = source,
             };
         }

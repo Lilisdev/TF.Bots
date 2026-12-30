@@ -9,30 +9,41 @@ using TowerFall;
 
 namespace TF.HyperfoldBotLeague;
 
-/// <summary>BOT LEAGUE, between VERSUS and CO-OP (user, 30/12): one press and the match starts, without the archers' screen nor the map.</summary>
+/// <summary>BOT LEAGUE, between VERSUS and CO-OP (user, 30/12): the match starts without the archers' screen nor the map. It comes, goes and is
+/// confirmed as the game's two other modes.</summary>
 public sealed class BotLeagueButton : MainModeButton
 {
     readonly Image bot;
     readonly MenuItem versus, coop;
     /// <summary>The CO-OP this button stands beside, whatever its links are on NETPLAY.</summary>
     internal static MenuItem? Beside { get; private set; }
+    /// <summary>This button is away: TF.Matchmaking's NETPLAY is shown, or comes.</summary>
+    internal static bool Away { get; private set; }
     // Not "title": the game's button has a field of that name, which would be hidden here.
     OutlineText? league, word, level;
+    float moving;
 
-    public override float BaseScale => 2f;
+    // Above the two lines of its name.
+    const float Up = 6f;
+    // TF.Matchmaking slides the buttons out in 12 updates, then the others in (MainTitleTransition).
+    const float Slide = 12f;
+
+    public override float BaseScale => 1f;
     public override float ImageScale { get => bot.Scale.X; set => bot.Scale = Vector2.One * value; }
     public override float ImageRotation { get => bot.Rotation; set => bot.Rotation = value; }
-    public override float ImageY { get => bot.Y; set => bot.Y = value; }
+    public override float ImageY { get => bot.Y + Up; set => bot.Y = value - Up; }
     public override bool Rotate => false;
     public override bool PlaySound => false;
     public override float BaseTextScale => 1f;
     public override float AddYMult => .65f;
 
-    internal BotLeagueButton(MenuItem versus, MenuItem coop) : base(new Vector2(185f, 132f), new Vector2(480f, 120f), "LEAGUE", "RATING " + Ladder.Text(LeagueMod.Level.Rating))
+    // It comes from the right with CO-OP, by as much.
+    internal BotLeagueButton(MenuItem versus, MenuItem coop) : base(new Vector2(185f, 132f), new Vector2(400f, 112f), "LEAGUE", "RATING " + Ladder.Text(LeagueMod.Level.Rating))
     {
         this.versus = versus; this.coop = Beside = coop;
         LeftItem = versus; RightItem = coop;
-        bot = new Image(Bots.Create(null, -1).Icon);
+        Away = Netplay.Selected; Visible = !Away;
+        bot = new Image(Icon.Get());
         bot.CenterOrigin();
         Add(bot);
     }
@@ -49,39 +60,52 @@ public sealed class BotLeagueButton : MainModeButton
     {
         base.Update();
         Place();
-        bool hidden = Netplay.Selected;
-        Visible = !hidden;
+        bool netplay = Netplay.Selected;
         // Only the links that are this button's: on NETPLAY, TF.Matchmaking may put its own there.
-        if (hidden)
+        if (netplay)
         {
             if (versus.RightItem == this) versus.RightItem = coop;
             if (coop.LeftItem == this) coop.LeftItem = versus;
         }
         else if (versus.RightItem == coop && coop.LeftItem == versus) { versus.RightItem = this; coop.LeftItem = this; }
-        if (hidden && Selected) { Selected = false; coop.Selected = true; }
+        if (netplay && Selected) { Selected = false; coop.Selected = true; }
+        // It is seen until it has slid out with the others, and slides in with them: that mod moves only what is seen.
+        if (netplay == Away) { moving = 0f; return; }
+        moving += Engine.TimeMult;
+        if (moving < Slide) return;
+        Away = netplay; moving = 0f; Visible = !netplay;
+        if (Visible) TweenIn();
     }
 
-    // Two lines: the whole name, selected, would go out of the screen.
+    // Two lines: the whole name, selected, would go out of the screen. Confirmed, they go up over the picture as the game's titles do.
     void Place()
     {
         if (league == null || word == null) return;
+        float up = Confirmed ? Math.Clamp((ImageScale / BaseScale - 1f) / .35f, 0f, 1f) : 0f;
         word.Scale = league.Scale;
-        word.Y = MathHelper.Lerp(22f, 19f, SelectionLerp); league.Y = MathHelper.Lerp(31f, 33f, SelectionLerp);
+        word.Y = MathHelper.Lerp(MathHelper.Lerp(22f, 19f, SelectionLerp), -8f, up); league.Y = MathHelper.Lerp(MathHelper.Lerp(31f, 33f, SelectionLerp), 6f, up);
         if (level != null) level.Y = 46f;
     }
 
     public override void Render() { bot.DrawOutline(); base.Render(); }
 
-    /// <summary>At once: none of the second of flashes the other modes have.</summary>
     protected override void OnConfirm()
     {
-        if (Netplay.Selected || MainMenu.Transitioning || !MainMenu.CanAct) return;
-        try { if (Match.Start(MainMenu)) { Sounds.ui_selectVersus.Play(); Selected = false; return; } }
-        catch (Exception e) { LeagueMod.Say("the match does not start: " + e); }
-        Sounds.ui_invalid.Play();
+        if (Netplay.Selected || Away || MainMenu.Transitioning || !MainMenu.CanAct) return;
+        bool ready = false;
+        // Who pressed is known now only: the match starts after the game's own flashes.
+        try { ready = Match.Ready(); }
+        catch (Exception e) { LeagueMod.Say("the match cannot start: " + e); }
+        if (ready) base.OnConfirm(); else Sounds.ui_invalid.Play();
     }
 
-    protected override void MenuAction() { }
+    protected override void MenuAction()
+    {
+        try { if (Match.Start(MainMenu)) return; }
+        catch (Exception e) { LeagueMod.Say("the match does not start: " + e); }
+        Sounds.ui_invalid.Play();
+        Deconfirm(); Selected = true;
+    }
 }
 
 /// <summary>TF.Matchmaking's switch in the main menu: on NETPLAY the buttons lead online, and this one is local play.</summary>
@@ -138,7 +162,7 @@ static class SmallerCoop
     static void Postfix(CoOpButton __instance, Sprite<int> ___portal, Image[] ___skulls, ref float ___lastSkullDistance, bool ___confirmed)
     {
         if (___confirmed || __instance != BotLeagueButton.Beside) return;
-        float size = Netplay.Selected ? 1f : Size;
+        float size = BotLeagueButton.Away ? 1f : Size;
         ___portal.Scale = Vector2.One * size;
         ___lastSkullDistance *= size;
         foreach (var skull in ___skulls) { skull.Position = ___portal.Position + (skull.Position - ___portal.Position) * size; skull.Scale = Vector2.One * size; }

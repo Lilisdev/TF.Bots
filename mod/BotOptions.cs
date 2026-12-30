@@ -8,14 +8,19 @@ namespace TF.Bots;
 /// whether learning bots learn. Kept by FortRise in Saves/TF.BotLoader/TF.BotLoader.settings.json (<see cref="BotSettings"/>).</summary>
 internal static class BotOptions
 {
-    internal const string Off = "OFF", OwnReaction = "ITS OWN";
-    /// <summary>The reaction times offered, in milliseconds; below 0: each bot's own, from its file.</summary>
-    internal static readonly int[] Reactions = { -1, 0, 50, 100 };
+    internal const string Off = "OFF";
+    /// <summary>The reaction times offered, in milliseconds (user, 30/12: "de 0 à 200 de 25 en 25"), and the one to start with ("50ms reaction time par défaut").</summary>
+    internal static readonly int[] Reactions = { 0, 25, 50, 75, 100, 125, 150, 175, 200 };
+    internal const int DefaultReaction = 50;
 
-    internal static string ReactionName(int ms) => ms < 0 ? OwnReaction : ms + " MS";
+    internal static string ReactionName(int ms) => ms + " MS";
     internal static string[] ReactionNames => Reactions.Select(ReactionName).ToArray();
-    /// <summary>A value from the file: one of those offered, else each bot's own.</summary>
-    internal static int Reaction(int saved) => Array.IndexOf(Reactions, saved) >= 0 ? saved : -1;
+    /// <summary>A value from the file: one of those offered, else the default one (-1, "its own", was saved before 0.4.6).</summary>
+    internal static int Reaction(int saved) => Array.IndexOf(Reactions, saved) >= 0 ? saved : DefaultReaction;
+
+    /// <summary>A bot's name in a list (user, 30/12): NAME** when the version installed changes by itself (it learns), NAME* when it is replaced by newer ones
+    /// (ours), else a fixed version, told by its number.</summary>
+    internal static string Label(string name, string version, bool learns, bool updated) => learns ? name + "**" : updated ? name + "*" : version.Length > 0 ? name + " " + version.ToUpperInvariant() : name;
 
     /// <summary>The bots to list. The built-in kinds are there for seats saved long ago and for other mods; the bots to
     /// pick are files: a built-in one is listed only when a seat still plays it.</summary>

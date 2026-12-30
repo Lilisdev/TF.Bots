@@ -219,7 +219,7 @@ public sealed class TfBotsMod : Mod
     {
         var weights = Learning && learners.TryGetValue(placed.Id, out var learn) ? learn.ParamsForNextGame() : plays.Brain.Params;
         string signature = plays.IdentityHash + " " + string.Join(",", weights.OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => k.Key + "=" + BitConverter.SingleToInt32Bits(k.Value)));
-        if (registered.TryGetValue(placed.Id, out var had) && had == signature) return;
+        if (registered.TryGetValue(placed.Id, out var had) && had == signature) { List(placed, plays); return; }
 
         var modes = (plays.Modes.HasFlag(TfBotModes.Versus) ? BotModes.Versus : 0) | (plays.Modes.HasFlag(TfBotModes.Coop) ? BotModes.Coop : 0);
         string modeNames = modes.ToString();
@@ -239,9 +239,14 @@ public sealed class TfBotsMod : Mod
         else if (plays.Brain.Kind == TfBotReader.EchoKind)
             BotRegistry.RegisterEcho(plays.Id, plays.Name, plays.Version, plays.FileBytes[plays.Brain.PolicyNet!], modes, plays.ReactionMs);
         else return;
-        registered[placed.Id] = signature;
+        registered[placed.Id] = signature; List(placed, plays);
         log.LogInformation("{id}: {name} {version} ({kind}, {modes}, identity {hash}) from {file}{how}",
             plays.Id, plays.Name, plays.Version, plays.Brain.Kind, modeNames, plays.ShortHash, placed.Source, how);
+    }
+
+    void List(TfBotFile placed, TfBotFile plays)
+    {
+        if (BotRegistry.Find(placed.Id) is { } kind) kind.Listed = BotOptions.Label(plays.Name, plays.Version, placed.Learns && Learning, shipped.ContainsKey(placed.Id));
     }
 
     /// <summary>A level ended: if it ended a Local Play Versus match (a winner), each learning bot that played

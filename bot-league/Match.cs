@@ -33,12 +33,23 @@ static class Match
     /// <summary>A match has just been left: BOT LEAGUE is selected in the main menu.</summary>
     internal static bool Left;
 
+    static int asked = -1;
+    static bool Person(PlayerInput? p) => p != null && !Bots.IsBot(p);
+
+    /// <summary>At the press: keeps who pressed, and whether there is somebody to play and a bot to meet.</summary>
+    internal static bool Ready()
+    {
+        var inputs = TFGame.PlayerInputs;
+        asked = Array.FindIndex(inputs, p => Person(p) && p!.MenuConfirm);
+        if (asked < 0) asked = Array.FindIndex(inputs, Person);
+        return asked >= 0 && Pick() != null;
+    }
+
     internal static bool Start(MainMenu menu)
     {
         var inputs = TFGame.PlayerInputs;
-        bool Person(PlayerInput? p) => p != null && !Bots.IsBot(p);
-        int who = Array.FindIndex(inputs, p => Person(p) && p!.MenuConfirm);
-        if (who < 0) who = Array.FindIndex(inputs, Person);
+        // Its controller may have gone since.
+        int who = asked >= 0 && asked < inputs.Length && Person(inputs[asked]) ? asked : Array.FindIndex(inputs, Person);
         if (who < 0 || Pick() is not { } rung) return false;
         seat = who;
         // A free seat, else the last one whose controller does not play: it comes back afterwards.

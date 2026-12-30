@@ -7,7 +7,7 @@
   "dll": "TF.HyperfoldBotLeague.dll",
   "dependencies": [
     { "name": "FortRise", "version": "5.5.0-beta.4" },
-    { "name": "TF.BotLoader", "version": "0.4.5" },
+    { "name": "TF.BotLoader", "version": "0.4.6" },
     { "name": "TF.HyperfoldBots", "version": "0.1.7" }
   ],
   "optionalDependencies": [ { "name": "TF.State", "version": "0.31.0" } ]

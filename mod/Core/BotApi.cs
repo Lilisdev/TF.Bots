@@ -55,6 +55,9 @@ public sealed class BotKind
     /// ("ORACLE BOT", "WARDEN BOT"), then its version when it has one (user 13/12: the bot used in game has
     /// the same name as in the leaderboard, with "Bot" written after it).</summary>
     public string Tag => Name + " BOT" + (Version.Length == 0 ? "" : " " + Version);
+    /// <summary>Its name in a list of bots, with * or ** when its version changes, with its number when it does not.</summary>
+    public string Label => Listed ?? Name;
+    internal string? Listed { get; set; }
     readonly Func<string>? versionOf;
     string? version;
     internal BotKind(string id, string name, Func<IBotBrain> create, Func<string>? versionOf = null) { Id = id; Name = name; Create = create; this.versionOf = versionOf; }

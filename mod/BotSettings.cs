@@ -13,8 +13,8 @@ public sealed class BotSettings : ModuleSettings
     public string? Kind { get; set; }
     public string? Seat3 { get; set; }
     public string? Seat4 { get; set; }
-    /// <summary>The reaction time of the bots seated here, in milliseconds; below 0: each bot's own.</summary>
-    public int ReactionMs { get; set; } = -1;
+    /// <summary>The reaction time of the bots seated here, in milliseconds.</summary>
+    public int ReactionMs { get; set; } = BotOptions.DefaultReaction;
     /// <summary>Learning bots learn from the matches played here. Off: they play what they know.</summary>
     public bool Learn { get; set; } = true;
 
@@ -40,7 +40,7 @@ public sealed class BotSettings : ModuleSettings
         if (!BotHost.Managed)
         {
             BotRegistry.RaiseListing();
-            var bots = BotOptions.Offered(BotRegistry.For(BotModes.Versus).Select(k => (k.Id, k.Name, BotRegistry.IsBuiltIn(k.Id))).ToArray(), [Kind, Seat3, Seat4]);
+            var bots = BotOptions.Offered(BotRegistry.For(BotModes.Versus).Select(k => (k.Id, k.Label, BotRegistry.IsBuiltIn(k.Id))).ToArray(), [Kind, Seat3, Seat4]);
             var names = BotOptions.Names(bots);
             settings.CreateOptions(SeatTitle(1), BotOptions.NameOf(Kind, bots), names, pick => { Kind = BotOptions.IdAt(pick.Item2, bots); BotSeats.Apply(); }, BotOptions.SeatHint(Environment.ProcessorCount));
             settings.CreateOptions(SeatTitle(2), BotOptions.NameOf(Seat3, bots), names, pick => { Seat3 = BotOptions.IdAt(pick.Item2, bots); BotSeats.Apply(); }, BotOptions.SeatHint(Environment.ProcessorCount));
@@ -90,7 +90,7 @@ internal static class BotSeats
                 continue;
             }
             var bot = had ?? new BotInput(id);
-            bot.KindId = id; bot.ReactionChoice = options.ReactionMs < 0 ? null : options.ReactionMs;
+            bot.KindId = id; bot.ReactionChoice = BotOptions.Reaction(options.ReactionMs);
             inputs[seat] = bot; seated++;
         }
     }

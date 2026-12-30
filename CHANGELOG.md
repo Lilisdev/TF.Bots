@@ -2,9 +2,12 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
-## TF.Bots 0.4.6, TF.HyperfoldBotLeague 0.1.7
+## TF.Bots 0.4.6, TF.BotLoader 0.4.6, TF.HyperfoldBotLeague 0.1.7
 
-- BOT LEAGUE: every bot has a rating now, so DRIFT, ECHO and PEBBLE are met too. All ratings come from matches of the real game, NOVA being 1000. Some rest on few matches or few opponents; ZEALOT has the one of its 3.0.6.
+- Bots react in 50 ms by default. The options go from 0 to 200 ms by steps of 25; "its own" is gone. A file that gives no `reaction_ms` means 50.
+- In the options a bot that is updated is written with a star, one that changes by itself with two, a fixed version with its number. For other mods: `BotKind.Label`, and a 7th column in `BotHost.List()`.
+- BOT LEAGUE: every bot has a rating, so DRIFT, ECHO and PEBBLE are met too, all at 50 ms. The ratings come from the real game, NOVA being 1000. Those of DRIFT, ECHO and PEBBLE were measured at 0 ms, and several are of an earlier version of the bot or rest on few matches: provisional.
+- BOT LEAGUE slides in and out and flashes when chosen as VERSUS and CO-OP do, and its picture is as fine as theirs.
 
 ## TF.Bots 0.4.5, TF.HyperfoldBotLeague 0.1.6
 

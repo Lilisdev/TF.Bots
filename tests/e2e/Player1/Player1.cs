@@ -222,12 +222,18 @@ internal static class Script
 
     /// <summary>E2E_LEAGUE=quit or next: BOT LEAGUE instead of VERSUS, and what is chosen at the end of its match.</summary>
     static readonly string League = Environment.GetEnvironmentVariable("E2E_LEAGUE") ?? "";
-    static Session? leagueFirst, leagueGone; static int leagueSeen, leagueEnd;
+    static Session? leagueFirst, leagueGone; static int leagueSeen, leagueEnd, leagueGoing;
 
     static void LeagueMenu(MainMenu menu)
     {
-        if (menu.State != MainMenu.MenuState.Main || !menu.CanAct || menu.Transitioning) return;
+        if (menu.State != MainMenu.MenuState.Main || menu.Transitioning) return;
+        if (!menu.CanAct && !menu.Layers.Values.SelectMany(l => l.Entities).OfType<MainModeButton>().Any(b => b.Confirmed)) return;
         var at = menu.Layers.Values.SelectMany(l => l.Entities).OfType<MenuItem>().FirstOrDefault(i => i.Selected);
+        if (at == null && menu.Layers.Values.SelectMany(l => l.Entities).OfType<MainModeButton>().FirstOrDefault(b => b.Confirmed) is { } going)
+        {
+            Once("league: confirmed, as the game's modes, by " + going.GetType().Name);
+            if (++leagueGoing is 20 or 50) Shot($"league-going-{leagueGoing}");
+        }
         if (at == null) return;
         if (at.GetType().Name == "BotLeagueButton") Once($"league: between {at.LeftItem?.GetType().Name} and {at.RightItem?.GetType().Name}, back by {at.LeftItem?.RightItem?.GetType().Name} and {at.RightItem?.LeftItem?.GetType().Name}");
         if (at.GetType().Name != "BotLeagueButton") { leagueSeen = 0; if (++idle == 30) Shot("league-before"); Press(Pad.Button.Right, 60); return; }

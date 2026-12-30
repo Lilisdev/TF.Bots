@@ -20,8 +20,9 @@ static class OptionChecks
         check(Enumerable.Range(1, 8).Select(BotOptions.Most).SequenceEqual(new[] { 1, 1, 2, 3, 4, 5, 6, 7 }), "options: one core a bot, one for the game, and always one bot");
         check(BotOptions.SeatHint(8).StartsWith("A CONTROLLER") && BotOptions.SeatHint(3).Contains("FOR 2 BOTS") && BotOptions.SeatHint(2).Contains("FOR 1 BOT:"), "options: the page says when a bot has no core");
         check(BotOptions.NameOf("gone.bot", bots) == "OFF", "options: a bot whose file is gone shows OFF");
-        check(BotOptions.Reactions.SequenceEqual(new[] { -1, 0, 50, 100 }) && BotOptions.ReactionNames.SequenceEqual(new[] { "ITS OWN", "0 MS", "50 MS", "100 MS" }), "options: the reaction times offered");
-        check(BotOptions.Reaction(50) == 50 && BotOptions.Reaction(9999) == -1 && BotOptions.Reaction(-7) == -1, "options: a reaction time written by hand outside the list is each bot's own");
+        check(BotOptions.Reactions.SequenceEqual(Enumerable.Range(0, 9).Select(k => 25 * k)) && BotOptions.ReactionNames[0] == "0 MS" && BotOptions.ReactionNames[^1] == "200 MS", "options: 0 to 200 ms by steps of 25");
+        check(BotOptions.Reactions.All(ms => BotOptions.Reaction(ms) == ms) && new[] { -1, 60, 9999 }.All(ms => BotOptions.Reaction(ms) == 50), "options: any other reaction time saved is 50 ms");
+        check(BotOptions.Label("A", "3.0a", false, false) == "A 3.0A" && BotOptions.Label("A", "3.0", false, true) == "A*" && BotOptions.Label("A", "3.0", true, true) == "A**" && BotOptions.Label("A", "", false, false) == "A", "options: * for a bot that is updated, ** for one that changes by itself, else its number");
         var dir = new System.IO.DirectoryInfo(AppContext.BaseDirectory); while (dir != null && !System.IO.File.Exists(System.IO.Path.Combine(dir.FullName, "mod", "meta.json"))) dir = dir.Parent;
         string mod = System.IO.Path.Combine(dir!.FullName, "mod"), meta = (string)System.Text.Json.Nodes.JsonNode.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(mod, "meta.json")))!["version"]!;
         check(System.IO.File.ReadAllText(System.IO.Path.Combine(mod, "TF.BotLoader.csproj")).Contains($"<Version>{meta}</Version>"), $"the mod's version is the same in its two files ({meta})");
