@@ -111,6 +111,7 @@ internal static class Script
     internal static long Tick;
     static long sceneTicks, lastPress, doneAt;
     static object? lastScene;
+    static bool leagueNext;   // seen once: each later frame would put the exit off
     static bool matchDone, exiting, endChosen, startPressed;
     static readonly HashSet<string> said = new();
     // What player 2 did, as seen on screen: distinct positions and arrows it fired.
@@ -331,7 +332,8 @@ internal static class Script
         if (League != "")
         {
             leagueFirst ??= s;
-            if (!ReferenceEquals(s, leagueFirst) && level.GetPlayer(1) != null) { Say("league: next match"); matchDone = exiting = true; doneAt = Tick; return; }
+            if (leagueNext) return;
+            if (!ReferenceEquals(s, leagueFirst) && level.GetPlayer(1) != null) { leagueNext = true; Say("league: next match"); matchDone = exiting = true; doneAt = Tick; return; }
         }
         // Who plays seat 2, as the game sees it once the match runs (any mod may have assigned it).
         var seat2 = TFGame.PlayerInputs.Length > 1 ? TFGame.PlayerInputs[1] : null;
