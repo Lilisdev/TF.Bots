@@ -516,10 +516,10 @@ def accepted(args, work, version):
     with Server(args, work, version) as server:
         had = server.matches()
         text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900,
-                        {**server.client, 'E2E_ANSWERS': 'YES,INSTALL,OK', 'E2E_WAIT': '900'})
+                        {**server.client, 'E2E_ANSWERS': 'SEND,INSTALL,OK', 'E2E_WAIT': '900'})
         in_menu(text)
         got = server.matches()
-    require('the player was asked, once', len(lines(text, '[e2e] answered YES')) == 1)
+    require('the player was told, once', len(lines(text, '[e2e] answered SEND')) == 1)
     require('the newer bot was offered and accepted', len(lines(text, '[e2e] answered INSTALL')) == 1)
     installed = work / 'game/Bots/.updates' / kind / 'current.tfbot'
     require('the file installed is the one published', installed.is_file() and installed.read_bytes() == server.bot.read_bytes())
@@ -641,6 +641,8 @@ def league(args, work, end):
     starts = [re.match(r'player 1, rating (\S+), against (\S+) at (\d+) ms, rating (\S+), on seat (\d)', m) for m in said]
     starts = [m for m in starts if m]
     require(f'the first bot is of the level of a new player ({said})', bool(starts) and starts[0].group(1) == '10.0' and abs(float(starts[0].group(4)) - 10) < 1.5)
+    towers = [m for m in said if m.startswith('towers ')]
+    require(f'the match goes to the first to two towers ({towers})', 2 <= len(towers) <= 3 and '2' in towers[-1].split(' against ')[0] and '2' not in towers[-2].split(' against ')[0])
     require('no screen between the menu and the match', not lines(text, '[e2e] scene MapScene') and 'page Rollcall' not in text)
     ends = [m for m in (re.match(r'(won|lost) against \S+: rating (\S+) to (\S+), (\d) won of 1$', s) for s in said) if m]
     require(f'the level changed once ({said})', len(ends) == 1 and (float(ends[0].group(3)) > float(ends[0].group(2))) == (ends[0].group(1) == 'won'))

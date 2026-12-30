@@ -20,7 +20,7 @@ public sealed class BotSettings : ModuleSettings
     /// <summary>In Versus a bot wears the look its file brings, if any. Off: a free archer.</summary>
     public bool Looks { get; set; } = true;
 
-    /// <summary>Local matches with bots go to the TF.Bots server. Null: the player was not asked yet, and nothing is sent.</summary>
+    /// <summary>Local matches with bots go to the TF.Bots server, unless the player says no (user, 30/12: "by default"). Null: the player was not told yet, and nothing is sent before.</summary>
     public bool? SendMatches { get; set; }
     /// <summary>Looks for newer bots once a start. Nothing is installed without a yes.</summary>
     public bool LookForUpdates { get; set; } = true;
@@ -52,7 +52,7 @@ public sealed class BotSettings : ModuleSettings
         settings.CreateHeader("SERVER"); // the font has no small letters, and a header is drawn as written
         // Without a server the choice is shown, and says why it does nothing.
         string none = Online.Server == null ? "THERE IS NO SERVER YET" : "";
-        settings.CreateOnOff("Send my matches", SendMatches == true, Online.Choose, none != "" ? none : "MOVES AND RESULTS ONLY: NO NAME, NO ACCOUNT");
+        settings.CreateOnOff("Send my matches", SendMatches != false, Online.Choose, none != "" ? none : "MOVES AND RESULTS ONLY: NO NAME, NO ACCOUNT");
         settings.CreateOnOff("Look for bot updates", LookForUpdates, on => LookForUpdates = on, none != "" ? none : "ONCE A START. YOU CHOOSE WHAT IS INSTALLED");
         if (Online.Server != null) settings.CreateButton("Look now", () => Online.Look(true), "THE ANSWER COMES IN THE MAIN MENU");
         foreach (var bot in TfBotsMod.Instance?.Updated() ?? [])

@@ -8,7 +8,8 @@ using TowerFall;
 
 namespace TF.HyperfoldBotLeague;
 
-/// <summary>One match of the bot league: Last Man Standing, one against one, with the tournament rules, on a tower drawn at random.</summary>
+/// <summary>One match of the bot league, as Quick Play's (user, 30/12: "games must be tower bo2 round bo5", read as): Last Man Standing, one against one,
+/// with the tournament rules, each tower drawn at random to the first to five rounds, the match to the first to two towers.</summary>
 static class Match
 {
     /// <summary>The match being played, or null.</summary>
@@ -19,6 +20,9 @@ static class Match
     /// <summary>What the bot's seat held before, given back at the end.</summary>
     static (PlayerInput? Input, int Archer, ArcherData.ArcherTypes Type) before;
     static string? last;
+    const int Towers = 2;
+    /// <summary>Towers won in this match, by the player and by the bot; and whether the one being played is counted.</summary>
+    static int mine, its; static bool counted;
     static int tower = -1;
     /// <summary>The level before and after the match just finished.</summary>
     static (double Before, double After)? result;
@@ -63,7 +67,7 @@ static class Match
 
     static void Seat(Ladder.Rung rung)
     {
-        foe = rung; last = rung.Id; result = null;
+        foe = rung; last = rung.Id; result = null; mine = its = 0; counted = false;
         for (int i = 0; i < TFGame.Players.Length; i++) TFGame.Players[i] = i == seat || i == botSeat;
         int own = TFGame.Characters[seat];
         if (own < 0 || own >= ArcherData.Archers.Length || !SaveData.Instance.Unlocks.GetArcherUnlocked(own) || Bots.IsLook(own))
@@ -85,30 +89,47 @@ static class Match
         return settings;
     }
 
-    /// <summary>The match has a winner: the level changes, before the game writes its save.</summary>
+    /// <summary>A tower has a winner. When it is the match's too the rating changes, before the game writes its save.</summary>
     internal static void Ended()
     {
-        if (result != null || session is not { } s || s.GetWinner() is not (>= 0 and var winner)) return;
-        var level = LeagueMod.Level; bool won = winner == s.GetScoreIndex(seat); double was = level.Rating;
+        if (counted || session is not { } s || s.GetWinner() is not (>= 0 and var winner)) return;
+        counted = true;
+        if (winner == s.GetScoreIndex(seat)) mine++; else its++;
+        LeagueMod.Say($"towers {mine} - {its} against {foeName}");
+        if (mine < Towers && its < Towers) return;
+        var level = LeagueMod.Level; bool won = mine > its; double was = level.Rating;
         level.Rating = Ladder.After(was, level.Matches, foe.Rating, won);
         level.Matches++; if (won) level.Wins++;
         result = (was, level.Rating);
         LeagueMod.Say($"{(won ? "won" : "lost")} against {foeName}: rating {Ladder.Text(was)} to {Ladder.Text(level.Rating)}, {level.Wins} won of {level.Matches}");
     }
 
-    internal static string? ResultLine => result is { } r ? $"YOUR RATING {Ladder.Text(r.After)} ({Ladder.Change(r.Before, r.After)})" : null;
+    internal static string? ResultLine => result is { } r ? $"YOUR RATING {Ladder.Text(r.After)} ({Ladder.Change(r.Before, r.After)})" : counted ? $"TOWERS {mine} - {its}" : null;
+    internal static bool Goes => counted && result == null;
 
-    /// <summary>Another match at once, against the bot of the new level.</summary>
-    internal static void Next()
+    /// <summary>The same bot, on another tower.</summary>
+    internal static void NextTower()
+    {
+        Sounds.ui_click.Play();
+        counted = false; Play();
+    }
+
+    static void Play()
     {
         var played = session!.MatchSettings.LevelSystem;
-        if (Pick() is not { } rung) { Quit(); return; }
-        Sounds.ui_click.Play();
-        Seat(rung);
         MainMenu.CurrentMatchSettings = Settings();
         session = new Session(MainMenu.CurrentMatchSettings);
         session.StartGame();
         played.Dispose();
+    }
+
+    /// <summary>Another match at once, against the bot of the new level.</summary>
+    internal static void Next()
+    {
+        if (Pick() is not { } rung) { Quit(); return; }
+        Sounds.ui_click.Play();
+        Seat(rung);
+        Play();
     }
 
     internal static void Quit()
@@ -138,7 +159,7 @@ static class MatchResult
     static void Postfix(Session session) { if (Match.Is(session)) Match.Ended(); }
 }
 
-/// <summary>At the end: NEXT BOT or QUIT. In the pause menu QUIT leads to the main menu, not to the settings of VERSUS.</summary>
+/// <summary>At a tower's end: NEXT TOWER, or NEXT BOT once the match is won, or QUIT. In the pause menu QUIT leads to the main menu, not to the settings of VERSUS.</summary>
 [HarmonyPatch(typeof(PauseMenu), MethodType.Constructor, [typeof(Level), typeof(Vector2), typeof(PauseMenu.MenuType), typeof(int)])]
 static class MatchMenu
 {
@@ -150,7 +171,7 @@ static class MatchMenu
         if (menuType == PauseMenu.MenuType.VersusPause) { actions[^1] = Match.Quit; return; }
         if (menuType != PauseMenu.MenuType.VersusMatchEnd) return;
         names.Clear(); picked.Clear(); actions.Clear();
-        foreach (var (name, action) in new (string, Action)[] { ("NEXT BOT", Match.Next), ("QUIT", Match.Quit) }) { names.Add(name); picked.Add("> " + name); actions.Add(action); }
+        foreach (var (name, action) in new (string, Action)[] { Match.Goes ? ("NEXT TOWER", Match.NextTower) : ("NEXT BOT", Match.Next), ("QUIT", Match.Quit) }) { names.Add(name); picked.Add("> " + name); actions.Add(action); }
         menu.Field("optionIndex").SetValue(0);
         if (menu.Field<MenuPanel>("panel").Value is { } panel)
         {

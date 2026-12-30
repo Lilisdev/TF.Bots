@@ -1,7 +1,7 @@
 {
   "name": "TF.HyperfoldBotLeague",
   "displayName": "TF.HyperfoldBotLeague",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "author": "Lilisdev",
   "description": "BOT LEAGUE in the main menu, beside CO-OP: one press starts a local match against a bot of your rating.",
   "dll": "TF.HyperfoldBotLeague.dll",

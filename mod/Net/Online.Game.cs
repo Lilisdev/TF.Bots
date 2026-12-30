@@ -26,7 +26,7 @@ internal static class Online
     static void Say(string line) => Console.WriteLine("[TF.Bots] server: " + line);
     static Outbox Box => outbox ??= new Outbox(Path.Combine(TfBotsMod.PlayerFolder, ".waiting"), Say);
 
-    /// <summary>The player said yes, and there is a server.</summary>
+    /// <summary>The player was told and did not say no, and there is a server.</summary>
     internal static bool Allowed => Server != null && Options?.SendMatches == true;
 
     internal static void Choose(bool yes)
@@ -59,16 +59,16 @@ internal static class Online
     internal static void Menu(MainMenu menu)
     {
         if (Server == null || Options is not { } options || menu.State != MainMenu.MenuState.Main || menu.Transitioning || !menu.CanAct) return;
-        if (options.SendMatches == null) { AskOnce(menu, options); return; }
+        if (options.SendMatches == null) { TellOnce(menu, options); return; }
         if (!looked) { looked = true; Task.Run(async () => { try { await SendWaiting(); } catch (Exception e) { Say(e.Message); } }); if (options.LookForUpdates) Look(false); }
         if (toDo.TryDequeue(out var next)) next(menu);
     }
 
-    static void AskOnce(MainMenu menu, BotSettings options)
+    static void TellOnce(MainMenu menu, BotSettings options)
     {
         void Answer(bool yes) { Choose(yes); menu.SaveOnTransition = true; Say(yes ? "matches will be sent" : "nothing will be sent"); }
-        Modal(menu, "TF.Bots", ["Send your local matches with bots", "to make the bots better?", "Moves and results only:", "no name, no account.", "You can change this in the options."],
-            () => Answer(false), ("No", () => Answer(false)), ("Yes", () => Answer(true)));
+        Modal(menu, "TF.Bots", ["Your local matches with bots are sent", "to make the bots better.", "Moves and results only:", "no name, no account.", "You can change this in the options."],
+            () => Answer(true), ("Send", () => Answer(true)), ("Do not send", () => Answer(false)));
     }
 
     /// <summary>Asks the server for its list; <paramref name="asked"/>: by the player, who gets an answer in any case.</summary>

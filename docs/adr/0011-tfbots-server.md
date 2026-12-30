@@ -7,7 +7,7 @@
 Bots should improve from the local matches people play. The server is a program of its own (`server/`, .NET, sharing the reader `src/TfBot` and the match format `src/TfMatch`). It never plays with anyone. It listens on the machine itself until the user decides to open it.
 
 ## What the client sends
-**Nothing before the player says yes.** At the first start the mod explains the setting and asks; no answer means no. The setting stays visible in the options and can be turned off at any time; what was waiting is then deleted. Without a server address nothing is sent either.
+**On by default, and said before anything is sent** (user, 30/12: "by default make clients send their data"; until then nothing was sent before a yes). At the first start the mod says what is sent, with a button that turns it off; nothing leaves before that window was closed. Who had said no keeps no. The setting stays visible in the options and can be turned off at any time; what was waiting is then deleted. Without a server address nothing is sent either.
 
 One file per finished local match with at least one bot, `tfmatch/1`:
 

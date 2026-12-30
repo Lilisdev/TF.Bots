@@ -222,7 +222,7 @@ internal static class Script
 
     /// <summary>E2E_LEAGUE=quit or next: BOT LEAGUE instead of VERSUS, and what is chosen at the end of its match.</summary>
     static readonly string League = Environment.GetEnvironmentVariable("E2E_LEAGUE") ?? "";
-    static Session? leagueFirst; static int leagueSeen, leagueEnd;
+    static Session? leagueFirst, leagueGone; static int leagueSeen, leagueEnd;
 
     static void LeagueMenu(MainMenu menu)
     {
@@ -340,6 +340,7 @@ internal static class Script
         var s = level.Session;
         if (League != "")
         {
+            if (ReferenceEquals(s, leagueGone)) return;   // the tower just left
             leagueFirst ??= s;
             if (leagueNext) return;
             if (!ReferenceEquals(s, leagueFirst) && level.GetPlayer(1) != null) { leagueNext = true; Say("league: next match"); matchDone = exiting = true; doneAt = Tick; return; }
@@ -392,6 +393,12 @@ internal static class Script
             {
                 if (League != "" && ++leagueEnd == 30) Shot("league-end");
                 if (League != "" && leagueEnd < 40) return;
+                if (names.Count > 0 && names[0] == "NEXT TOWER")
+                {
+                    if (index != 0) Press(Pad.Button.Up, 20);
+                    else { Press(Pad.Button.Confirm, 60); if (lastPress == Tick) { Say("league: next tower"); leagueFirst = null; leagueEnd = 0; leagueGone = s; } }
+                    return;
+                }
                 if (League == "next") { Once("end menu: " + string.Join(", ", names)); if (index == 0) Press(Pad.Button.Confirm, 60); else Press(Pad.Button.Up, 20); return; }
                 leagueEnd = 0;
                 int quit = names.FindIndex(n => n.StartsWith("QUIT", StringComparison.Ordinal));

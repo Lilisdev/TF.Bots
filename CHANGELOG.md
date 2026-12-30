@@ -2,9 +2,11 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
-## TF.HyperfoldBotLeague 0.1.1
+## TF.BotLoader 0.4.1, TF.HyperfoldBotLeague 0.1.2
 
+- SEND MY MATCHES is on by default. The first start says so and what is sent, and turns it off at once if asked. Who had said no keeps no. There is still no server address: nothing is sent yet.
 - BOT LEAGUE says RATING where it said LEVEL. The number is the same one.
+- A match of BOT LEAGUE goes to the first to two towers, each to the first to five rounds. The rating changes once, at its end; a match left before does not count.
 
 ## TF.Bots 0.4.0, TF.BotLoader 0.4.0, TF.HyperfoldBots 0.1.6, TF.HyperfoldBotLeague 0.1.0
 
