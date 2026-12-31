@@ -42,7 +42,7 @@ sealed class Challenge : Entity
             $"YOUR RATING {Ladder.Text(me.Rating)}",
             $"LEAGUE RANK {rank} OF {met.Count + 1}   HUMAN RANK {human}",
             $"WIN STREAK {me.Streak}   BEST {me.BestStreak}",
-            $"WON {me.Wins} OF {me.Matches}   AGAINST {name} {won} - {lost}",
+            $"WON {me.Wins} OF {me.Matches}   AGAINST {name}  {won} - {lost}",
         ];
         LeagueMod.Say($"page: {name} at {foe.ReactionMs} ms, rating {Ladder.Text(foe.Rating)}; " + string.Join("; ", lines).ToLowerInvariant());
     }
@@ -95,7 +95,8 @@ sealed class Challenge : Entity
         float top = Y - Height / 2f;
         Draw.OutlineTextCentered(TFGame.Font, "BOT LEAGUE", new Vector2(X, top + 14f), Calc.HexToColor("FFDC6B"), Color.Black);
         float x = X - Width / 2f + 20f;
-        if (face != null) Draw.Texture(face, new Vector2(x, top + 26f), Color.White);
+        // Its head and shoulders only: the whole portrait would go over the lines below.
+        if (face != null) Draw.Texture(face, new Rectangle(0, 0, face.Width, Math.Min(face.Height, 66)), new Vector2(x, top + 26f), Color.White);
         float tx = face != null ? x + face.Width + 10f : x;
         Draw.OutlineTextJustify(TFGame.Font, name, new Vector2(tx, top + 34f), tint, Color.Black, Vector2.Zero, 2f);
         Draw.OutlineTextJustify(TFGame.Font, $"RATING {Ladder.Text(foe.Rating)}", new Vector2(tx, top + 56f), Color.White, Color.Black, Vector2.Zero);
