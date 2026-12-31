@@ -139,7 +139,9 @@ sealed class Challenge : Entity
 
     void Back(bool asked)
     {
-        menu.CanAct = true;
+        // The menu acts again from the next frame: the BACK press that closed the page was read again by the menu in the same frame, and the game
+        // went back to its title (seen in the browser, 1/1).
+        menu.Add(new NextFrame(() => menu.CanAct = true));
         if (from != null) from.Selected = true;
         else if (menu.Layers.Values.SelectMany(x => x.GetList<MenuItem>()).FirstOrDefault(i => i is BotLeagueButton) is { } b) b.Selected = true;
         if (!asked) Sounds.ui_invalid.Play();
@@ -213,4 +215,11 @@ sealed class Challenge : Entity
             Panels.Frame(x, y, 58, 39, on ? Panels.Selected(ticks) : new Color(70, 64, 90), on);
         }
     }
+}
+
+/// <summary>Does something on the next frame, once.</summary>
+sealed class NextFrame(Action act) : Entity
+{
+    bool waited;
+    public override void Update() { base.Update(); if (!waited) { waited = true; return; } act(); RemoveSelf(); }
 }
