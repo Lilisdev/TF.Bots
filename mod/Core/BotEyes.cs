@@ -22,11 +22,15 @@ internal static class BotEyes
     /// <summary>The milliseconds a number of frames is written as: 1 is 17, 3 is 50.</summary>
     internal static int Ms(int frames) => (int)Math.Round(frames * 1000 / 60.0, MidpointRounding.AwayFromZero);
 
-    /// <summary>How late, in frames, a bot of that reaction time sees another player's dash and shots.</summary>
-    internal static int Draw(int ms) => ms <= 0 ? 0 : Frames(ms);
+    /// <summary>How late, in frames, a bot of that reaction time sees another player's dash and shots: always an even number of frames, so that its
+    /// half is whole (user, 31/12: « reaction time is always 2 multiple, as it is halved for most information full for dash and shooting »).
+    /// An odd number goes up to the next even one: 50 ms (3 frames) is 4, 17 ms is 2.</summary>
+    internal static int Draw(int ms) => ms <= 0 ? 0 : Even(Frames(ms));
+    /// <summary>The next even number of frames, or the same.</summary>
+    internal static int Even(int frames) => Math.Min(frames + (frames & 1), MaxFrames);
 
-    /// <summary>How late, in frames, the same bot sees everything else at this frame: half as late, an odd half one frame shorter, then one longer.</summary>
-    internal static int DrawHalf(int ms, int frame) { int f = Draw(ms); return f / 2 + (f % 2 == 1 && (frame & 1) == 1 ? 1 : 0); }
+    /// <summary>How late, in frames, the same bot sees everything else: half as late. The frame no longer matters (kept for the callers).</summary>
+    internal static int DrawHalf(int ms, int frame) => Draw(ms) / 2;
 
     internal struct Arrow
     {

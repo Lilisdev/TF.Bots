@@ -60,8 +60,8 @@ public static class Ladder
     public static double Clean(double rating) => double.IsFinite(rating) ? Math.Clamp(rating, Least, Most) : Start;
 
     /// <summary>Divided by 100, one decimal, as in the league's tables.</summary>
-    /// <summary>A reaction time as it is shown: in game frames (user, 31/12: "lets make reaction time in frames rather"); 50 ms are "3 FRAMES".</summary>
-    public static string FramesText(int ms) => (int)Math.Round(ms * 60 / 1000.0, MidpointRounding.AwayFromZero) is var f && f == 1 ? "1 FRAME" : f + " FRAMES";
+    /// <summary>A reaction time as it is shown: in game frames (user, 31/12: "lets make reaction time in frames rather"); 50 ms are played as "4 FRAMES" (always an even number).</summary>
+    public static string FramesText(int ms) => (int)Math.Round(ms * 60 / 1000.0, MidpointRounding.AwayFromZero) is var f && f > 0 ? $"{f + (f & 1)} FRAMES" : "0 FRAMES";   // always even, as the bots play it
 
     public static string Text(double rating) => (rating / 100).ToString("0.0", CultureInfo.InvariantCulture);
     public static string Change(double before, double after) => ((after - before) / 100).ToString("+0.0;-0.0;+0.0", CultureInfo.InvariantCulture);

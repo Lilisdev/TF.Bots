@@ -9,19 +9,21 @@ namespace TF.Bots;
 internal static class BotOptions
 {
     internal const string Off = "OFF";
-    /// <summary>The reaction times offered, in game frames of 16.7 ms (user, 31/12: "lets make reaction time in frames rather"): 0 to 6 frames, kept in
-    /// milliseconds for the files and other mods (0, 17, 33, 50, 67, 83, 100). The one to start with is 3 frames, 50 ms ("50ms reaction time par défaut").</summary>
-    internal static readonly int[] Reactions = Enumerable.Range(0, 7).Select(Ms).ToArray();
-    internal const int DefaultReaction = 50;
+    /// <summary>The reaction times offered, in game frames of 16.7 ms (user, 31/12: "lets make reaction time in frames rather"), always an even number
+    /// (« reaction time is always 2 multiple »): 0, 2, 4, 6 frames, kept in milliseconds for the files and other mods (0, 33, 67, 100). The one to start
+    /// with is 4 frames, 67 ms: the even number next to 50 ms ("50ms reaction time par défaut").</summary>
+    internal static readonly int[] Reactions = new[] { 0, 2, 4, 6 }.Select(Ms).ToArray();
+    internal const int DefaultReaction = 67;
 
-    internal static string ReactionName(int ms) => Frames(ms) is var f && f == 1 ? "1 FRAME" : f + " FRAMES";
+    internal static string ReactionName(int ms) => Even(Frames(ms)) + " FRAMES";
     // As BotEyes, which this file cannot see in the tests that read it.
     static int Frames(int ms) => (int)Math.Round(Math.Max(0, ms) * 60 / 1000.0, MidpointRounding.AwayFromZero);
+    static int Even(int frames) => frames + (frames & 1);
     static int Ms(int frames) => (int)Math.Round(frames * 1000 / 60.0, MidpointRounding.AwayFromZero);
     internal static string[] ReactionNames => Reactions.Select(ReactionName).ToArray();
-    /// <summary>A value from the file: the frames it stands for, among those offered (10 ms, saved before, is 1 frame); -1, "its own" before 0.4.6, or
-    /// more than 6 frames is the default one.</summary>
-    internal static int Reaction(int saved) => saved >= 0 && Frames(saved) < Reactions.Length ? Reactions[Frames(saved)] : DefaultReaction;
+    /// <summary>A value from the file: the even frames it stands for, among those offered (50 ms, saved before, is 4 frames; 10 ms is 2); -1, "its own"
+    /// before 0.4.6, or more than 6 frames is the default one.</summary>
+    internal static int Reaction(int saved) => saved >= 0 && Even(Frames(saved)) <= 6 ? Ms(Even(Frames(saved))) : DefaultReaction;
 
     /// <summary>A bot's name in a list (user, 30/12): NAME** when the version installed changes by itself (it learns), NAME* when it is replaced by newer ones
     /// (ours), else a fixed version, told by its number.</summary>

@@ -553,19 +553,19 @@ def options(args, work):
     settings(work, {'Kind': ORACLE})
     swirl = 'SWIRL*'
     text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900,
-                    {'E2E_OPTIONS': f'TF.BotLoader|WAIT=4|PLAYER 2 BOT={swirl}|REACTION TIME=80 MS|BOTS LEARN=OFF|PLAYER 3 BOT={swirl}|PLAYER 3 BOT=OFF'})
+                    {'E2E_OPTIONS': f'TF.BotLoader|WAIT=4|PLAYER 2 BOT={swirl}|REACTION TIME=6 FRAMES|BOTS LEARN=OFF|PLAYER 3 BOT={swirl}|PLAYER 3 BOT=OFF'})
     in_menu(text)
     require('an ordinary computer sees no warning', bool(lines(text, '[TF.Bots] ORACLE is fast enough')) and 'may be slow' not in text and '[TF.Bots] shown: MAY BE' not in text)
     shown = lines(text, '[e2e] options shown: ')
     require('the page opens', bool(shown))
-    for title in ('PLAYER 2 BOT = ORACLE* |', 'PLAYER 3 BOT = OFF', 'PLAYER 4 BOT = OFF', 'REACTION TIME = 50 MS', 'BOTS OWN LOOKS = ON', 'BOTS LEARN = ON', 'SEND MY MATCHES = ON', 'LOOK FOR BOT UPDATES = ON'):
+    for title in ('PLAYER 2 BOT = ORACLE* |', 'PLAYER 3 BOT = OFF', 'PLAYER 4 BOT = OFF', 'REACTION TIME = 4 FRAMES', 'BOTS OWN LOOKS = ON', 'BOTS LEARN = ON', 'SEND MY MATCHES = ON', 'LOOK FOR BOT UPDATES = ON'):
         require(f'it shows {title}', title in shown[0])
     require('no failure from player 1', not lines(text, '[e2e] FAIL'))
     offered = [m for m in re.findall(r'PLAYER 3 BOT = ([^|]*) \|', '\n'.join(shown))]
     require(f'every bot is offered once, by its name ({offered})', sorted(set(offered)) == sorted(['OFF', *shipped_names('versus')]) and not re.search(r'\(2\)', ' '.join(offered)))
     saved = json.loads((work / 'launcher/Saves/TF.BotLoader/TF.BotLoader.settings.json').read_text())
     require(f'the choices are saved ({saved})', (saved['Kind'], saved['ReactionMs'], saved['Learn'], saved['Seat3'], saved['SendMatches']) == ('lili.ricochet', 80, False, None, None))
-    require('SWIRL plays, 80 ms late, without a restart', bool(lines(text, 'bot P2 SWIRL plays with a reaction time of 80 ms')))
+    require('SWIRL plays, 6 frames late, without a restart', bool(lines(text, 'bot P2 SWIRL plays with a reaction time of 100 ms, 6 frames')))
     require('two seats only', bool(lines(text, '[e2e] seats joined: 1100')))
     require('the match reached a winner', bool(lines(text, '[e2e] match over: ')))
 
@@ -605,7 +605,7 @@ def former_options(args, work):
     was = old.read_bytes()
     text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 280, end='[e2e] the archers were seen')
     in_menu(text)
-    require('SWIRL plays, 50 ms late', bool(lines(text, 'bot P2 SWIRL plays with a reaction time of 50 ms')))
+    require('SWIRL plays 50 ms late, as 4 frames', any(', 4 frames for dashes' in l for l in lines(text, 'bot P2 SWIRL plays with a reaction time of')))
     require('the former file is untouched', old.read_bytes() == was)
 
 

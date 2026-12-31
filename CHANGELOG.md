@@ -2,7 +2,12 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
-## TF.Bots 0.4.17, TF.BotLoader 0.4.12, TF.HyperfoldBotLeague 0.1.18
+## TF.Bots 0.4.18, TF.BotLoader 0.4.13, TF.HyperfoldBotLeague 0.1.19
+
+- Reaction times are always an even number of frames, so that their half is whole: 0, 2, 4, 6 frames are offered, 4 (67 ms) by default. Any time in milliseconds is played as the even number of frames at or above it (50 ms: 4 frames, everything else 2).
+- (TF.Bots 0.4.17 and TF.HyperfoldBotLeague 0.1.18 made, never delivered.)
+
+## TF.Bots 0.4.17 (not delivered), TF.BotLoader 0.4.12, TF.HyperfoldBotLeague 0.1.18
 
 - The page before a BOT LEAGUE match is a whole page, no longer a window over the menu; our bots are "BY LILI".
 
