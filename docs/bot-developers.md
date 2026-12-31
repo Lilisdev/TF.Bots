@@ -60,7 +60,7 @@ To measure it against another bot, [duel.py](../tools/duel/README.md) plays many
 - **Reaction time.** A bot sees late, by an even number of game frames: 0, 2, 4 or 6 (a frame is 16.7 ms). Another archer's dash and shots reach it after all of that time; everything else (archers, arrows in flight, chests, items) after half of it. Its own archer and shots are known at once. **In the league it is 4 frames (67 ms) for every bot sent**, whatever `reaction_ms` your file has.
 - **Guessing ahead.** A bot is told that it sees late, never by how much. A search bot may carry what it sees forward: `Anticipate`, 0 to 12 frames, 3 by default.
 - **Thirty frames.** A bot prepares its buttons 30 game frames ahead at most, and may change them until they are played. The game never waits for it: a bot still thinking goes on with what it had prepared.
-- **Late frames cost.** In a BOT LEAGUE match at home, a bot late in a share of its frames counts for less: its rating less 300 x that share. Rating duels wait for every plan, so they do not show a slow bot. Try yours in a normal match. More: [commands.md](commands.md).
+- **Late frames cost.** In a BOT LEAGUE match at home, a bot late in a share of its frames counts for less: its rating less 600 x that share. Rating duels wait for every plan, so they do not show a slow bot. Try yours in a normal match. More: [commands.md](commands.md).
 
 ## The league
 
@@ -83,7 +83,7 @@ Two more reasons to be refused come from here: `crashed in game` (the same duel 
 
 **4. The rating.** 1000 is the average of our ten bots at 4 frames. No bot has a fixed rating. It is worked out from all the league's duels, on the same scale as the players' Glicko ratings: twice as spread as usual, so 800 points above another bot means about ten wins to one. It goes from 0 to 3000. A hundred rounds leave much to chance: a gap of 100 points between two bots proves nothing.
 
-**5. A new version.** Keep the `id`, raise the `version`: 6 characters at most, compared one character after the other. `1.9` comes after `1.10`, so prefer `1.09`, `1.10`. A version number is never used twice, even after a crash in the game. The new version plays its own duels and gets its own rating.
+**5. A new version.** Keep the `id`, raise the `version`: 6 characters at most, compared one character after the other. `1.9` comes after `1.10`, so prefer `1.09`, `1.10`. A version number is never used twice, even after a crash in the game. A file the game cannot read is refused with that reason; a duel that stops because of our machine never counts against your bot. The new version plays its own duels and gets its own rating. An `id` belongs to the account that first sent it: a file with the same `id` from another account is refused.
 
 ## The state of a bot sent
 

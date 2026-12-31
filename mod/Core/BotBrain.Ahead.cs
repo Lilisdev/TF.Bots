@@ -140,6 +140,8 @@ internal sealed partial class BotBrain
         awaited = false;
         work!.Wait();   // over: this only throws its failure
         PlansPlayed++; if (overdue > 0) PlansLate++;
+        // BOT CPU (1/1): the plans made ahead count against the budget too; before, only those waited for did.
+        if (BotWork.Budget || BudgetMs > 0) Spare(TestPlanMs ?? watch.Elapsed.TotalMilliseconds);
         bool says = LogPlans && sinceLog >= 60;
         Pick(seed, seat);
         if (says) Console.WriteLine($"[TF.Bots] bot ahead P{seat + 1}: {Lead} frames promised, {PlansPlayed} plans, {PlansLate} late, {FramesHeld} frames held without a plan, {FramesNeutral} of them neutral");
@@ -154,4 +156,23 @@ internal sealed partial class BotBrain
 
     /// <summary>The buttons played <paramref name="ago"/> frames before the last ones.</summary>
     SimInput Taken(int ago) => ago < takenCount ? taken[(takenCount - 1 - ago) % taken.Length] : default;
+
+    /// <summary>Milliseconds of search a 60 Hz frame may take on average (the BOT CPU option, BotHost.SetCpu); 0: no limit, 6 with botbudget.</summary>
+    public double BudgetMs;
+    double usualMs;
+    /// <summary>Tests: the milliseconds a plan made ahead is taken to have lasted.</summary>
+    internal double? TestPlanMs;
+
+    /// <summary>A time budget (BotWork.Budget): as many frames between plans, 1 to 4, as keep the search under BudgetMs a frame.
+    /// Not fewer nodes a plan: the candidates cut first would be the last listed, the shots. A new arrow is still planned for
+    /// at once.</summary>
+    void Spare(double planMs)
+    {
+        usualMs += (planMs - usualMs) * 0.1;
+        int every = Math.Clamp((int)Math.Ceiling(usualMs / (BudgetMs > 0 ? BudgetMs : 6)), 1, 4);
+        if (every == ReplanEvery) return;
+        ReplanEvery = every;
+        if (LogPlans) Console.WriteLine(FormattableString.Invariant($"[TF.Bots] bot budget P{seat + 1}: a plan every {every} frames ({usualMs:0.0} ms a plan)"));
+    }
+
 }

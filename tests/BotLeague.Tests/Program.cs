@@ -19,10 +19,11 @@ const int Mid = 67;
 Check(shipped.All(id => ranks.Any(r => r.Id == id && r.ReactionMs == Mid)), "every bot of ours that plays Versus has a rating: " + string.Join(", ", shipped.Where(id => !ranks.Any(r => r.Id == id && r.ReactionMs == Mid))));
 Check(ranks.All(r => r.ReactionMs is >= 0 and <= 500 && r.Rating is >= 0 and <= 3000) && ranks.Select(r => (r.Id, r.ReactionMs, r.Version)).Distinct().Count() == ranks.Count, "each rating is read once and makes sense");
 
-var three = new List<Rung> { new("a", 50, 1000), new("b", 50, 1050), new("c", 100, 1500) }; var all = new HashSet<string> { "a", "b", "c" };
+var three = new List<Rung> { new("a", 50, 1000), new("b", 50, 1050), new("c", 100, 1600) }; var all = new HashSet<string> { "a", "b", "c" };
 Check(Ladder.Pick(1000, three, all, null)?.Id == "a", "the closest bot");
 Check(Ladder.Pick(1000, three, all, "a")?.Id == "b", "another one, as close, after it");
-Check(Ladder.Pick(1500, three, all, "c")?.Id == "c", "the same again when no other is of the level");
+Check(Ladder.Pick(1600, three, all, "c")?.Id == "c", "the same again when no other is of the level");
+Check(Ladder.Pick(1450, three, all, "c")?.Id == "b", "another, up to 450 further, rather than the same twice");
 Check(Ladder.Pick(1000, three, new HashSet<string> { "c" }, null)?.Id == "c", "only bots of this device");
 Check(Ladder.Pick(1000, three, new HashSet<string>(), null) == null, "none: no match");
 Check(Ladder.Pick(5, three, all, null)?.Id == "a" && Ladder.Pick(2999, three, all, null)?.Id == "c", "below and above them all: the weakest, the strongest");
@@ -67,6 +68,12 @@ foreach (int strength in new[] { 900, 1200, 1450 }.Select(x => (int)W(x - Ladder
     Check(Math.Abs(met.Average() - strength) < 150 * Glicko.Spread, $"a player worth {strength} meets bots worth {met.Average():0} on average");
 }
 
+// Under the weakest bot, a player still meets more than one (1/1).
+{
+    string? last = null; var seen = new HashSet<string>();
+    for (int n = 0; n < 6; n++) { var foe = Ladder.Pick(50, ranks, shipped, last)!; seen.Add(foe.Id); Check(foe.Id != last, $"never the same bot twice in a row, even at the bottom ({foe.Id})"); last = foe.Id; }
+    Check(seen.Count >= 2, $"a player worth 50 meets {seen.Count} bots");
+}
 Check(Ladder.Shown(1234, 0) == "PLACEMENT 0/10" && Ladder.Shown(1234, 9) == "PLACEMENT 9/10" && Ladder.Shown(1234, 10) == "RATING 12.3", "the rating is shown after ten placement matches");
 Check(Ladder.FirstProbe.Rating == 1000 && Ladder.Pick(Ladder.FirstProbe.Rating, ranks, shipped, null) is { } mid && ranks.Where(r => r.ReactionMs >= 50).All(r => Math.Abs(r.Rating - 1000) >= Math.Abs(mid.Rating - 1000)), "the first placement match: a bot of the middle of the league");
 // Ten placement matches against the bots the probe picks: the probe goes near the player's strength.

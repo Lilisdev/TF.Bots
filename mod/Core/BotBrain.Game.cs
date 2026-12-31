@@ -97,22 +97,6 @@ internal sealed partial class BotBrain
         return Advance();
     }
 
-    /// <summary>Milliseconds of search a 60 Hz frame may take on average (the BOT CPU option, BotHost.SetCpu); 0: no limit, 6 with botbudget.</summary>
-    public double BudgetMs;
-    double usualMs;
-
-    /// <summary>A time budget (BotWork.Budget): as many frames between plans, 1 to 4, as keep the search under BudgetMs a frame.
-    /// Not fewer nodes a plan: the candidates cut first would be the last listed, the shots. A new arrow is still planned for
-    /// at once.</summary>
-    void Spare(double planMs)
-    {
-        usualMs += (planMs - usualMs) * 0.1;
-        int every = Math.Clamp((int)Math.Ceiling(usualMs / (BudgetMs > 0 ? BudgetMs : 6)), 1, 4);
-        if (every == ReplanEvery) return;
-        ReplanEvery = every;
-        if (LogPlans) Console.WriteLine(FormattableString.Invariant($"[TF.Bots] bot budget P{seat + 1}: a plan every {every} frames ({usualMs:0.0} ms a plan)"));
-    }
-
     /// <summary>Leaves the plan started, if any (another level, or no archer to play it). With <see cref="Lead"/> it ends by itself, unread.</summary>
     public void Drop()
     {

@@ -20,10 +20,10 @@ A frame is **late** when the bot was still computing as the engine took it. Over
 
 The bot was then weaker than its rating. To change the rating of the person who played it, the bot counts for less, in proportion:
 
-    rating counted = bot's rating - 300 x late share
+    rating counted = bot's rating - 600 x late share
 
-A bot of 1600 late in 10 % of its frames counts as 1570; late all the time, as 1300. Beating it brings a little less, losing to it costs a little more. The bot's own rating does not change.
+A bot of 1600 late in 10 % of its frames counts as 1540; late all the time, as 1000. Beating it brings a little less, losing to it costs a little more. The bot's own rating does not change.
 
-300 comes from a simulator (26/12/2026, 200 pairs): a bot late on every plan scored 18.5 % +- 3.9 against itself on time, about 260 Elo less, 310 at the most of that interval. It was not measured in the game.
+600 is 300 on the league's scale, twice as spread as Elo since 31/12/2026. 300 comes from a simulator (26/12/2026, 200 pairs): a bot late on every plan scored 18.5 % +- 3.9 against itself on time, about 260 Elo less, 310 at the most of that interval. It was not measured in the game.
 
 What of this TF.BotLoader does today: [ADR 0015](adr/0015-thirty-frames-of-commands.md).

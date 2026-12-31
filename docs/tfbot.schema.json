@@ -36,12 +36,12 @@
   },
   "updateCheckUrl": {
    "type": "string",
-   "pattern": "^https://",
+   "pattern": "^https://[^\\s@/?#]+([/?#]\\S*)?\\Z",
    "maxLength": 2048
   },
   "downloadUrl": {
    "type": "string",
-   "pattern": "^https://",
+   "pattern": "^https://[^\\s@/?#]+([/?#]\\S*)?\\Z",
    "maxLength": 2048
   },
   "modes": {
@@ -210,7 +210,8 @@
          "trigger",
          "prism"
         ]
-       }
+       },
+       "uniqueItems": true
       }
      }
     }
@@ -220,10 +221,14 @@
    "type": "object",
    "properties": {
     "tick_hz": {
-     "type": "integer"
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 10000
     },
     "decide_hz": {
-     "type": "integer"
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 10000
     },
     "tfex": {
      "type": "boolean"

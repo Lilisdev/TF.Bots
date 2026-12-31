@@ -44,11 +44,11 @@ sealed class BotSheet : Entity
 {
     /// <summary>The place of the drawing, in the panel at the left.</summary>
     const int ArtX = 10, ArtY = 13, ArtWidth = 100, ArtHeight = 200;
-    const int Left = 130, RightEdge = 310, Rows = 8, Columns = 3;
+    const int Left = 130, RightEdge = 310, Rows = 8, Columns = 4;
     readonly Challenge page;
     readonly LeagueBot bot;
     readonly string[] about;
-    /// <summary>The reaction times of the table.</summary>
+    /// <summary>The reaction times of the table: all four rated, 0 to 6 frames (1/1: the 6 frames one was cut off).</summary>
     readonly List<int> reactions;
     int wait = 10, ticks, first;
 
@@ -94,7 +94,7 @@ sealed class BotSheet : Entity
         Panels.Text(bot.Record, Left, 83f, Panels.Gold);
         Draw.Rect(Left, 94f, RightEdge - Left, 1f, new Color(70, 64, 90));
         Panels.Text("VERSIONS", Left, 98f, Panels.Gold);
-        for (int c = 0; c < reactions.Count; c++) Panels.Right(Ladder.FramesText(reactions[c]), Column(c), 98f, Panels.Grey);
+        for (int c = 0; c < reactions.Count; c++) Panels.Right(Ladder.FramesText(reactions[c]).Split(' ')[0] + "F", Column(c), 98f, Panels.Grey);   // 4F: 4 frames, narrow enough for four
         for (int i = 0; i < Rows && first + i < bot.Versions.Count; i++)
         {
             var (version, here, ratings) = bot.Versions[first + i]; float y = 109f + 10f * i; var color = here ? Panels.Gold : Color.White;
@@ -115,7 +115,7 @@ sealed class BotSheet : Entity
         Panels.Help((bot.Foe != null ? "CONFIRM: FIGHT   " : "") + (bot.Versions.Count > Rows ? "UP/DOWN: VERSIONS   " : "") + "BACK: BOT LEAGUE");
     }
 
-    float Column(int c) => RightEdge - 43f * (reactions.Count - 1 - c);
+    float Column(int c) => RightEdge - 32f * (reactions.Count - 1 - c);
 
     // A drawing made for this place as it is; else the card, twice as large: 50x100 pixels of it fill the place exactly.
     void DrawArt()

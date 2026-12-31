@@ -36,7 +36,12 @@ def made_up_duel(args):
     if name == 'CRASH':
         raise SystemExit('ERROR: [duel] FAIL no bot duel.a')
     if name == 'HANG':
+        print('[duel] round 1 of 10', flush=True)
         time.sleep(60)
+    if name == 'NOSTART':
+        time.sleep(60)
+    if name == 'MEMORY':
+        raise SystemExit('ERROR: the game does not live long enough here')
     if name == 'NOGAME':
         raise SystemExit('unshare: not allowed')
     if name == 'BADMARK':
@@ -92,11 +97,11 @@ class League:
         os.environ['CALLS'] = str(self.t / 'calls')
         (self.t / 'calls').touch()
 
-    def send(self, data, sha=None, note=True):
+    def send(self, data, sha=None, note=True, owner=None):
         sha = sha or hashlib.sha256(data).hexdigest()
         (self.t / f'inbox/{sha}.tfbot').write_bytes(data)
         if note:
-            (self.t / f'inbox/{sha}.json').write_text(json.dumps({'uploader': '../../x', 'at': '2026-12-31T00:00:00Z'}))
+            (self.t / f'inbox/{sha}.json').write_text(json.dumps({'uploader': '../../x', 'at': '2026-12-31T00:00:00Z', **({'owner': owner} if owner else {})}))
             self.n += 1
             os.utime(self.t / f'inbox/{sha}.json', (self.n, self.n))
         return sha
@@ -143,6 +148,18 @@ with league() as l:
     check(l.state(newer)['status'] == 'queued', 'a higher version is queued')
 
 with league() as l:
+    mine = l.send(packed('EVEN', '1'), owner='account-1')
+    l.run('--duels', '0')
+    theirs = l.send(packed('EVEN', '~~~~~~'), owner='account-2')
+    nobody = l.send(packed('EVEN', '~~~~~'))
+    again = l.send(packed('EVEN', '2'), owner='account-1')
+    l.run('--duels', '0')
+    check(l.state(theirs)['status'] == 'refused' and 'another author' in l.state(theirs)['reason'], f'an id is its first owner: {l.state(theirs)}')
+    check(l.state(nobody)['status'] == 'refused' and 'another author' in l.state(nobody)['reason'], 'nor anybody without an owner')
+    check(l.state(again)['status'] == 'queued', 'its owner sends a new version')
+    check('account' not in json.dumps(l.state(again)), 'the owner is never shown')
+
+with league() as l:
     strong = l.send(packed('STRONG'))
     check(l.run('--at-once', '2') == 0, 'two duels at once')
     # 40 rounds won, and one drawn round that was not played for each of the two duels.
@@ -163,16 +180,21 @@ with league() as l:
 with league() as l:
     sha = l.send(packed('CRASH'))
     got = [(l.run(), l.state(sha)['status']) for _ in range(3)]
-    check(got == [(4, 'queued'), (4, 'queued'), (0, 'refused')] and l.state(sha)['reason'] == 'crashed in game', f'three crashes: {got}')
+    check(got == [(4, 'queued'), (4, 'queued'), (0, 'refused')] and l.state(sha)['reason'] == 'the game does not read this file', f'three crashes, the file unread: {got} {l.state(sha)["reason"]}')
     n = len(l.calls())
     check(l.run() == 0 and len(l.calls()) == n, 'then it plays no more')
 
 with league() as l:
     sha = l.send(packed('HANG'))
     l.run('--minutes', '1.01', '--grace', '-60', '--duels', '1')
-    check('CRASH 1' in l.said and 'hung' in l.said, 'a duel that hangs is stopped and counts')
+    check('CRASH 1' in l.said and 'hung' in l.said, 'a duel that hangs after its first round is stopped and counts')
 
-for name, code in (('NOGAME', 1), ('BADMARK', 1), ('SLOW', 4)):
+with league() as l:
+    sha = l.send(packed('NOSTART'))
+    l.run('--minutes', '1.01', '--grace', '-60', '--duels', '1')
+    check('CRASH' not in l.said and 'FAULT' in l.said and l.state(sha)['status'] == 'queued', 'a duel stopped before any round: the machine, not the bot')
+
+for name, code in (('NOGAME', 1), ('BADMARK', 1), ('SLOW', 4), ('MEMORY', 1)):
     with league() as l:
         sha = l.send(packed(name))
         check({l.run() for _ in range(4)} == {code} and l.state(sha)['status'] == 'queued', f'{name}: exit {code}, the bot is not blamed')

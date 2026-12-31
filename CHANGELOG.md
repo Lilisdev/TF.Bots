@@ -2,6 +2,14 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## TF.Bots 0.4.24, TF.BotLoader 0.4.15, TF.HyperfoldBotLeague 0.1.25
+
+- BOT CPU now limits bots that plan ahead, the usual case: HIGH, MEDIUM and LOW only acted on bots the game waited for.
+- BOT LEAGUE never puts the same bot twice in a row when another is installed: under the weakest bot, a player met it alone.
+- A bot's sheet shows its ratings at the four reaction times, 0 to 6 frames (the 6 frames one was cut off).
+- League uploads: a file the game cannot read is refused for that reason, and the upload check refuses what the game's reader refuses (a tick rate out of 1 to 10000, a special arrow twice, a URL with user info). A duel stopped by our machine before any round, or the game dying for want of memory, no longer counts against a bot. An `id` belongs to the account that first sent it, once the site says which account sent a file (`owner`).
+- Documents: a late bot counts for 600 points less per share of late frames on the league's scale (300 was written).
+
 ## TF.Bots 0.4.23, TF.BotLoader 0.4.14, TF.HyperfoldBotLeague 0.1.24
 
 - BOT LEAGUE's ratings measured again under today's rules (reaction in an even number of frames, another player's dash and shots seen that late, the rest half as late): the ten bots at 0, 2, 4 and 6 frames, 20 rounds against each of five fixed bots, in the real game. 1000 is the average of the ten at 4 frames; the scale is twice as wide as Elo's. The former ratings (drawn reaction times) are gone.

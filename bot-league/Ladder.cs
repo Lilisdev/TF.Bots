@@ -24,6 +24,8 @@ public static class Ladder
     public static string Shown(double rating, int matches) => matches < Placements ? $"PLACEMENT {matches}/{Placements}" : "RATING " + Text(rating);
     /// <summary>Bots this much further than the closest one still are of the same level: the same bot does not come twice in a row then.</summary>
     public const double Near = 75 * Glicko.Spread;
+    /// <summary>How much further another bot may be, rather than the same bot twice in a row.</summary>
+    public const double Apart = 225 * Glicko.Spread;
 
     public static IReadOnlyList<Rung> Read(string json)
     {
@@ -46,13 +48,15 @@ public static class Ladder
         new[] { (installed, true, Installed(rungs, new Dictionary<string, string> { [id] = installed }).OrderBy(r => r.ReactionMs).ToList()) }
         .Concat(rungs.Where(r => r.Id == id && r.Version != null && r.Version != installed).GroupBy(r => r.Version!).Select(g => (g.Key, false, g.OrderBy(r => r.ReactionMs).ToList()))).ToList();
 
-    /// <summary>The closest to the rating among the bots that are here, another than the last one when one is as close; null: none is here.</summary>
+    /// <summary>The closest to the rating among the bots that are here, another than the last one when one is as close; null: none is here.
+    /// Else another within <see cref="Apart"/> more (1/1): below ECHO the next bot is some 400 points further, and a player
+    /// there met ECHO alone, match after match.</summary>
     public static Rung? Pick(double rating, IEnumerable<Rung> rungs, IReadOnlySet<string> here, string? last)
     {
         double Far(Rung r) => Math.Abs(r.Rating - rating);
         var near = rungs.Where(r => r.Version == null && r.ReactionMs >= LeastReaction && here.Contains(r.Id)).OrderBy(Far).ThenBy(r => r.ReactionMs).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
         if (near.Count == 0) return null;
-        return near.FirstOrDefault(r => r.Id != last && Far(r) <= Far(near[0]) + Near) ?? near[0];
+        return near.FirstOrDefault(r => r.Id != last && Far(r) <= Far(near[0]) + Near) ?? near.FirstOrDefault(r => r.Id != last && Far(r) <= Far(near[0]) + Apart) ?? near[0];
     }
 
     /// <summary>The player's rating after a match against a bot of that rating.</summary>

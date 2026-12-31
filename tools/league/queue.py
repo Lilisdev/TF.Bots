@@ -40,8 +40,10 @@ SPREAD = 2          # ratings are twice as far apart as Elo, around 1000 (Glicko
 MOST_CRASHES = 3
 GRACE = 240         # seconds a duel may go on after the run's time: the part it had begun
 IDLE = 5            # tfmatch's button byte when nothing is pressed
-# What duel.py says when the game ran and the fault may be the bot's. Anything else is the machine's.
-IN_GAME = re.compile(r'\[duel\]|does not live long enough|repeats itself for ever|not enough pairs')
+# What duel.py says when the game ran and the fault may be the bot's. Anything else is the machine's: "does not live long
+# enough" is the game killed for want of memory or hung while loading, five times (duel.py), not the bot.
+IN_GAME = re.compile(r'\[duel\]|repeats itself for ever|not enough pairs')
+UNREAD = 'no bot duel.a'   # the game did not take the file: its reader refused it
 
 
 def write(path, data):
@@ -99,9 +101,20 @@ class Queue:
             if not reason and hashlib.sha256(data).hexdigest() != sha:
                 reason = 'the file is not the one its sha256 names'
             about = {k: intake.plain((m or {}).get(k, ''), 60) for k in ('name', 'version', 'author')}
-            # The name shown of who sent it proves nothing: the versions of an id only go up, whoever sends them.
-            before = max((j['version'] for j in jobs.values() if m and j['id'] == m.get('id')), default=None)
-            if not reason and before is not None and m['version'] <= before:
+            # The name shown of who sent it proves nothing. "owner" (beside the file, written by the site: a stable key of the
+            # account, never shown nor used as a path) does: an id is its first owner's. Without owners, the versions of an id
+            # only go up, whoever sends them.
+            try:
+                owner = json.loads(note.read_text()).get('owner')
+            except (ValueError, OSError, AttributeError):
+                owner = None
+            owner = owner if isinstance(owner, str) and 0 < len(owner) <= 200 else None
+            same = [j for j in jobs.values() if m and j['id'] == m.get('id')]
+            first = next((j.get('owner') for j in sorted(same, key=lambda j: j['at']) if j.get('owner')), None)
+            before = max((j['version'] for j in same), default=None)
+            if not reason and first and owner != first:
+                reason = f'{m["id"]} belongs to another author'
+            elif not reason and before is not None and m['version'] <= before:
                 reason = f'version {m["version"]} of {m["id"]} does not come after {before}, already in the league'
             if reason:
                 self.tell(sha, about, 'refused', reason=intake.plain(reason))
@@ -109,7 +122,7 @@ class Queue:
             home = self.bots / sha
             home.mkdir(exist_ok=True)
             (home / 'bot.tfbot').write_bytes(data)
-            jobs[sha] = {'id': m['id'], 'version': m['version'], 'about': about, 'at': time.time(), 'crashes': {}, 'acted': False}
+            jobs[sha] = {'id': m['id'], 'version': m['version'], 'about': about, 'at': time.time(), 'crashes': {}, 'acted': False, **({'owner': owner} if owner else {})}
             # The state first: a job without a state would never be told to anybody.
             self.tell(sha, about, 'queued')
             write(home / 'job.json', jobs[sha])
@@ -177,7 +190,8 @@ class Queue:
             shutil.rmtree(keep)
             print(f'{sha[:12]} {name}: the game changed, this duel begins again', flush=True)
             return 'left'
-        if not (hung or d or IN_GAME.search(said)) or 'no bot duel.b' in said:
+        # A duel stopped before any round was played hung on the machine (a game that never started), not on the bot.
+        if not ((hung and '[duel] round' in said) or d or (not hung and IN_GAME.search(said))) or 'no bot duel.b' in said:
             print(f'FAULT {sha[:12]} {name} (code {code}): {last}', flush=True)
             return 'fault'
         if d:   # rounds are missing in what is kept: from the start
@@ -187,7 +201,7 @@ class Queue:
         print(f'CRASH {job["crashes"][name]} {sha[:12]} {name} ({"hung" if hung else f"code {code}"}): {last}', flush=True)
         if job['crashes'][name] < MOST_CRASHES:
             return 'left'
-        self.tell(sha, job['about'], 'refused', self.played(sha), reason='crashed in game')
+        self.tell(sha, job['about'], 'refused', self.played(sha), reason='the game does not read this file' if UNREAD in said else 'crashed in game')
         return 'done'
 
     def rate(self, sha):

@@ -84,7 +84,7 @@ static class Program
     static int Main()
     {
         Section(Setting, "setting"); Section(AsBefore, "as before"); Section(Predicted, "predicted state"); Section(NeverWaits, "never waits");
-        Section(Counts, "counts"); Section(Neutral, "neutral"); Section(LateStartsWhole, "late start"); Section(Voided, "voided"); Section(Failure, "failure"); Section(RealThread, "real thread"); Section(Networks, "networks"); Section(Spacing, "replan words");
+        Section(Counts, "counts"); Section(Neutral, "neutral"); Section(LateStartsWhole, "late start"); Section(Voided, "voided"); Section(Failure, "failure"); Section(RealThread, "real thread"); Section(Networks, "networks"); Section(Spacing, "replan words"); Section(Budget, "bot cpu");
         Console.WriteLine($"{checks - failures}/{checks} checks passed");
         return failures == 0 ? 0 : 1;
     }
@@ -106,6 +106,21 @@ static class Program
             }
             Check(widest <= Math.Max(every, BotMacro.HyperCancel + 2) && (every == 1 ? plans > 150 : plans < 200 / every + 40), $"a plan every {every}: {plans} plans in 200 frames, {widest} frames apart at most");
         }
+    }
+
+    // BOT CPU (1/1): plans of 20 ms with 6 ms a frame allowed: one plan every 4 frames, also when plans are made ahead.
+    static void Budget()
+    {
+        foreach (int lead in new[] { 0, 2 })
+        {
+            var s = new Scene(lead, 0, () => 1); s.Brain.BudgetMs = 6; s.Brain.TestPlanMs = 20; s.Play(300);
+            long early = s.Brain.PlansPlayed; s.Play(300); long plans = s.Brain.PlansPlayed - early;
+            Check(s.Brain.ReplanEvery == 4 && plans <= 300 / 4 + 30, $"lead {lead}, plans of 20 ms, 6 ms allowed: a plan every {s.Brain.ReplanEvery} frames ({plans} plans in 300 frames)");
+            var free = new Scene(lead, 0, () => 1); free.Brain.TestPlanMs = 20; free.Play(600);
+            Check(free.Brain.ReplanEvery == 1, $"lead {lead}, no limit (FULL): a plan every frame still ({free.Brain.ReplanEvery})");
+        }
+        var cheap = new Scene(2, 0, () => 1); cheap.Brain.BudgetMs = 6; cheap.Brain.TestPlanMs = 2; cheap.Play(600);
+        Check(cheap.Brain.ReplanEvery == 1, $"plans of 2 ms under a 6 ms limit: a plan every frame ({cheap.Brain.ReplanEvery})");
     }
 
     static void Setting()
