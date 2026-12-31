@@ -10,6 +10,9 @@ public static class League
     /// <summary>The player's rating as it is shown: "0.0".</summary>
     public static string Rating => Ladder.Text(LeagueMod.Level.Rating);
 
+    /// <summary>Placement matches still to play before the rating is shown (0 once placed).</summary>
+    public static int PlacementsLeft => Math.Max(0, Ladder.Placements - LeagueMod.Level.Matches);
+
     /// <summary>The player's win streak now.</summary>
     public static int Streak => LeagueMod.Level.Streak;
 

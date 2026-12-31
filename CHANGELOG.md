@@ -9,6 +9,7 @@ From 0.3.1 on (made, never delivered), a number is never used again for another 
 - Reaction times go from 0 to 100 ms by steps of 10, and are drawn within 5 ms (it was 0 to 200 by 25, within 25). 0 stays 0. A frame is 16.7 ms: 50 is always 3 frames, 10 is 0 or 1. Another time saved in the options becomes 50.
 - BOT LEAGUE: a match is one random tower, to the first to three rounds (it was two towers of five).
 - BOT LEAGUE opens a page before the match: the bot to challenge (its name, rating, reaction time, what its file says of it), the player's rating, rank in the league, rank among people when another mod knows it, win streak and best one, matches won, and against this bot. CONFIRM fights, BACK comes back. The win streak is also under the button and at the match's end.
+- The first ten matches of a player are placement matches: the button, the page and the end of the match say PLACEMENT N/10, the rating and the rank are shown after them. Their bots are picked from the middle of the league, then where the results lead; the rating itself still starts at 0.
 - LEFT and RIGHT turn to the page of every other bot of the league: who made it, what it is, its ratings at each reaction time, the player's record against it. CONFIRM still fights the bot of the first page.
 - For other mods: `TF.HyperfoldBotLeague.League.Play(MainMenu)` opens that page from another screen; `League.HumanRank` gives the rank among people; `League.Streak`.
 - TF.BotLoader: `BotHost.List()` gives an 8th field, what the bot's file says of it, and a 9th, who made it.

@@ -64,6 +64,20 @@ foreach (int strength in new[] { 900, 1200, 1450 }.Select(x => (int)W(x - Ladder
     Check(Math.Abs(met.Average() - strength) < 150 * Glicko.Spread, $"a player worth {strength} meets bots worth {met.Average():0} on average");
 }
 
+Check(Ladder.Shown(1234, 0) == "PLACEMENT 0/10" && Ladder.Shown(1234, 9) == "PLACEMENT 9/10" && Ladder.Shown(1234, 10) == "RATING 12.3", "the rating is shown after ten placement matches");
+Check(Ladder.FirstProbe.Rating == 1000 && Ladder.Pick(Ladder.FirstProbe.Rating, ranks, shipped, null) is { } mid && ranks.Where(r => r.ReactionMs >= 50).All(r => Math.Abs(r.Rating - 1000) >= Math.Abs(mid.Rating - 1000)), "the first placement match: a bot of the middle of the league");
+// Ten placement matches against the bots the probe picks: the probe goes near the player's strength.
+foreach (int strength in new[] { 300, 1000, 1300 })
+{
+    var luck = new Random(11); var probe = Ladder.FirstProbe; string? last = null;
+    for (int n = 0; n < Ladder.Placements; n++)
+    {
+        var foe = Ladder.Pick(probe.Rating, ranks, shipped, last)!; last = foe.Id;
+        probe = Ladder.After(probe, foe.Rating, luck.NextDouble() < 1 / (1 + Math.Pow(10, (foe.Rating - strength) / (400.0 * Glicko.Spread))));
+    }
+    Check(Math.Abs(probe.Rating - strength) < 500, $"after ten placement matches, a player worth {strength} is looked for near {probe.Rating:0}");
+}
+
 string Version(string file) => System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file))!["version"]!.ToString();
 Check(File.ReadAllText(At("bot-league", "TF.HyperfoldBotLeague.csproj")).Contains($"<Version>{Version(At("bot-league", "meta.json"))}</Version>"), "the league's version is the same in its two files");
 // TF.Bots asks for the versions that are here.

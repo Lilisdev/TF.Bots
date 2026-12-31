@@ -72,7 +72,7 @@ static class Match
     static Ladder.Rung? Pick()
     {
         var names = Bots.Names();
-        var rung = Ladder.Pick(LeagueMod.Level.Rating, LeagueMod.Ranks, names.Keys.ToHashSet(), last);
+        var rung = Ladder.Pick(LeagueMod.Level.Target, LeagueMod.Ranks, names.Keys.ToHashSet(), last);
         if (rung == null) LeagueMod.Say("no rated bot on this device");
         else foeName = names[rung.Id];
         return rung;
@@ -112,15 +112,18 @@ static class Match
         var level = LeagueMod.Level; bool won = winner == s.GetScoreIndex(seat); double was = level.Rating;
         float late = Bots.LateShare(TFGame.PlayerInputs[botSeat]); double counts = Ladder.Counted(foe.Rating, late);
         LeagueMod.Say(FormattableString.Invariant($"{foeName} late in {100 * late:0.0} % of its frames, counts as {Ladder.Text(counts)}"));
+        if (level.Placing) level.Probe = Ladder.After(level.Probe, counts, won);
         level.Skill = Ladder.After(level.Skill, counts, won);
         level.Matches++; if (won) level.Wins++;
         level.Streak = won ? level.Streak + 1 : 0; level.BestStreak = Math.Max(level.BestStreak, level.Streak);
         var (w, l) = level.Record(foe.Id); level.Against[foe.Id] = won ? [w + 1, l] : [w, l + 1];
         result = (was, level.Rating);
-        LeagueMod.Say($"{(won ? "won" : "lost")} against {foeName}: rating {Ladder.Text(was)} to {Ladder.Text(level.Rating)}, {level.Wins} won of {level.Matches}, streak {level.Streak}");
+        LeagueMod.Say($"{(won ? "won" : "lost")} against {foeName}: rating {Ladder.Text(was)} to {Ladder.Text(level.Rating)}, {level.Wins} won of {level.Matches}, streak {level.Streak}" + (level.Matches <= Ladder.Placements ? $", placement {level.Matches} of {Ladder.Placements}" : ""));
     }
 
-    internal static string? ResultLine => result is { } r ? $"YOUR RATING {Ladder.Text(r.After)} ({Ladder.Change(r.Before, r.After)})  WIN STREAK {LeagueMod.Level.Streak}" : null;
+    internal static string? ResultLine => result is { } r && LeagueMod.Level.Matches < Ladder.Placements ? $"PLACEMENT {LeagueMod.Level.Matches} OF {Ladder.Placements} DONE  WIN STREAK {LeagueMod.Level.Streak}"
+        : result is { } p && LeagueMod.Level.Matches == Ladder.Placements ? $"PLACED: YOUR RATING {Ladder.Text(p.After)}  WIN STREAK {LeagueMod.Level.Streak}"
+        : result is { } r2 ? $"YOUR RATING {Ladder.Text(r2.After)} ({Ladder.Change(r2.Before, r2.After)})  WIN STREAK {LeagueMod.Level.Streak}" : null;
 
     static void Play()
     {

@@ -54,8 +54,8 @@ sealed class Challenge : Entity
         var (w, lo) = me.Record(foe.Id);
         mine =
         [
-            $"YOUR RATING {Ladder.Text(me.Rating)}",
-            $"LEAGUE RANK {rank} OF {met.Count + 1}   HUMAN RANK {human}",
+            .. me.Placing ? new[] { $"PLACEMENT MATCH {me.Matches + 1} OF {Ladder.Placements}", $"YOUR RATING AND RANK: AFTER {Ladder.Placements} MATCHES" }
+                : [$"YOUR RATING {Ladder.Text(me.Rating)}", $"LEAGUE RANK {rank} OF {met.Count + 1}   HUMAN RANK {human}"],
             $"WIN STREAK {me.Streak}   BEST {me.BestStreak}",
             $"WON {me.Wins} OF {me.Matches}   AGAINST {foeName}  {w} - {lo}",
         ];

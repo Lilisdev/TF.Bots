@@ -15,6 +15,12 @@ public static class Ladder
     public const double Start = Glicko.StartRating, Least = 0, Most = 3000;
     /// <summary>The shortest reaction time of a bot put against a person, in milliseconds.</summary>
     public const int LeastReaction = 50;
+    /// <summary>The first matches of a player place it: its rating and rank are shown after them.</summary>
+    public const int Placements = 10;
+    /// <summary>Where the bots of the placement matches are looked for, at first: the middle of the league.</summary>
+    public static Glicko FirstProbe => new(1000, Glicko.StartDeviation, Glicko.StartVolatility);
+    /// <summary>What the player sees of its rating: nothing before its placements.</summary>
+    public static string Shown(double rating, int matches) => matches < Placements ? $"PLACEMENT {matches}/{Placements}" : "RATING " + Text(rating);
     /// <summary>Bots this much further than the closest one still are of the same level: the same bot does not come twice in a row then.</summary>
     public const double Near = 75 * Glicko.Spread;
 
