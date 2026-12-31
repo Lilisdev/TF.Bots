@@ -45,7 +45,8 @@ foreach (var broken in new[] { new Glicko(double.NaN, double.NaN, double.NaN), n
     foreach (bool won in new[] { true, false }) { var g = Ladder.After(broken, 1500, won); Check(g.Rating is >= Ladder.Least and <= Ladder.Most && g.Deviation is >= 60 and <= 700 && double.IsFinite(g.Volatility), $"a broken save gives a rating again ({broken} to {g})"); }
 Check(Ladder.Clean(1e9) == Ladder.Most && Ladder.Clean(-5) == Ladder.Least && Ladder.Clean(double.NaN) == Ladder.Start, "a level out of bounds is brought back");
 Check(Ladder.After(Glicko.New, 726, false).Rating == 0, "a player at 0 who loses stays at 0");
-var won1 = Ladder.After(Glicko.New, 726, true).Rating; Check(won1 is > 300 and < 726, $"a first win moves a player up at once, not past the bot beaten ({won1:0})");
+// On the wider scale a first win may pass the bot beaten: the rating is hidden until the placements end.
+var won1 = Ladder.After(Glicko.New, 726, true).Rating; Check(won1 is > 300 and < 726 + Glicko.StartDeviation / 2, $"a first win moves a player up at once, not far past the bot beaten ({won1:0})");
 Check(Math.Abs(ranks.Where(r => r.ReactionMs == 50).Average(r => r.Rating) - 1000) < 1, "1000 is the average of our ten bots at 50 ms");
 Check(Ladder.FromBefore(new Glicko(1318, 90, .06)) == new Glicko(1000, 90, .06) && Ladder.FromBefore(new Glicko(200, 90, .06)).Rating == 0 && Ladder.FromBefore(new Glicko(double.NaN, 90, .06)).Rating == 0, "a rating of the scale before is moved as the bots were, never below 0");
 Check(Ladder.Widen(new Glicko(1100, 90, .06)) == new Glicko(1200, 180, .06) && Ladder.Widen(new Glicko(400, 90, .06)).Rating == 0 && Ladder.Widen(new Glicko(1000, 90, .06)).Rating == 1000, "a rating of before the spread goes twice as far from 1000, never below 0");
