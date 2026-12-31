@@ -31,26 +31,31 @@ def made(true, a, b, pairs, r):
     return a, b, [float((r.random() < p) + (r.random() < p)) for _ in range(pairs)]
 
 
-true = {'ANCHOR': 1000, 'X': 1200, 'Y': 900, 'Z': 1350}
-rows = {n: (e, lo, hi) for n, e, lo, hi, _ in elo.table([made(true, a, b, 4000, random.Random(i)) for i, (a, b) in enumerate((('X', 'ANCHOR'), ('ANCHOR', 'Y'), ('Z', 'X')))], 'ANCHOR', 50)}
+true = {'W': 850, 'X': 1050, 'Y': 750, 'Z': 1350}   # 1000 on average
+rows = {n: (e, lo, hi) for n, e, lo, hi, _ in elo.table([made(true, a, b, 4000, random.Random(i)) for i, (a, b) in enumerate((('X', 'W'), ('W', 'Y'), ('Z', 'X')))], None, 50)}
 check(all(abs(rows[n][0] - true[n]) < 25 for n in true), 'known Elos are found again, through a third bot too: ' + ', '.join(f'{n} {rows[n][0]:.0f}' for n in rows))
-check(rows['ANCHOR'] == (1000, 1000, 1000), 'the anchor stays at 1000')
+check(abs(sum(r[0] for r in rows.values()) / 4 - 1000) < 1e-6, '1000 is the average of all the bots')
+check(all(lo < e < hi for e, lo, hi in rows.values()), 'no bot has a fixed rating: each has its interval')
+duels = [made(true, a, b, 200, random.Random(9)) for a, b in (('X', 'W'), ('W', 'Y'), ('Z', 'X'))]
+two, four = ({n: e for n, e, *_ in elo.table(duels, a, 5)} for a in (['X', 'Y'], None))
+check(abs(two['X'] + two['Y'] - 2000) < 1e-6 and all(abs(two[n] - two['X'] - four[n] + four['X']) < .1 for n in true), 'another average moves every rating by as much')
+check('NOBODY' in refused(lambda: elo.table(duels, ['X', 'NOBODY'], 5)), 'an average with a bot that has not played is refused')
 inside = 0
 for k in range(100):
-    for n, e, lo, hi, _ in elo.table([made(true, 'X', 'ANCHOR', 100, random.Random(100 + k))], 'ANCHOR', 200, k):
+    for n, e, lo, hi, _ in elo.table([made(true, 'X', 'W', 100, random.Random(100 + k))], ['W'], 200, k):
         inside += n == 'X' and lo <= 1200 <= hi
 check(88 <= inside <= 99, f'the 95 % interval holds the true Elo {inside} times out of 100')
-swept = {n: e for n, e, *_ in elo.table([('X', 'ANCHOR', [2.0] * 10)], 'ANCHOR', 20)}
+swept = {n: e for n, e, *_ in elo.table([('X', 'W', [2.0] * 10)], ['W'], 20)}
 check(1300 < swept['X'] < 2500, f'a bot that never lost has a finite Elo ({swept["X"]:.0f})')
-check('Y' in refused(lambda: elo.table([('X', 'ANCHOR', [1.0] * 5), ('Y', 'Z', [1.0] * 5)], 'ANCHOR', 5)), 'a bot nothing links to the anchor is refused')
+check('Y' in refused(lambda: elo.table([('X', 'W', [1.0] * 5), ('Y', 'Z', [1.0] * 5)], None, 5)), 'bots nothing links together are refused')
 with tempfile.TemporaryDirectory() as tmp:
     f = Path(tmp) / 'd.json'
 
     def load(rounds, asked):
         f.write_text(json.dumps({'asked': asked, 'rounds': rounds}))
-        return elo.load(f'X:ANCHOR:{f}')
+        return elo.load(f'X:W:{f}')
     whole = [['0', '0', 'a'], ['0', '1', 'draw'], ['1', '0', 'b'], ['1', '1', 'b']]
-    check(load(whole, 2) == ('X', 'ANCHOR', [1.5, 0.0]), 'a duel is read: wins, draws and losses of A')
+    check(load(whole, 2) == ('X', 'W', [1.5, 0.0]), 'a duel is read: wins, draws and losses of A')
     check('not finished' in refused(lambda: load(whole, 3)), 'a duel cut short is refused')
     check('not finished' in refused(lambda: load(whole[:3], 1)), 'a pair with one seat only is refused')
 print(f'{failures} failed')

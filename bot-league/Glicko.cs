@@ -3,7 +3,7 @@ using System;
 namespace TF.HyperfoldBotLeague;
 
 /// <summary>A player's rating in Glicko-2 (Mark Glickman, "Example of the Glicko-2 system", 2013), one rating period a match, with the same constants
-/// as the online Quick Play. A person starts at 0 (user, 30/12), on the scale where NOVA is 1000. The deviation says how unsure the rating is: large at first, so the first matches move it most.</summary>
+/// as the online Quick Play. A person starts at 0 (user, 30/12), on the scale where our ten bots are worth 1000 on average at 50 ms (31/12: no bot has a fixed rating). The deviation says how unsure the rating is: large at first, so the first matches move it most.</summary>
 public readonly record struct Glicko(double Rating, double Deviation, double Volatility)
 {
     public const double StartRating = 0, StartDeviation = 350, StartVolatility = 0.06, Tau = 0.5;

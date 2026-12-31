@@ -42,6 +42,11 @@ public static class Ladder
     /// <summary>What a bot that struggled to compute counts for: less, in proportion to its late frames (TF.Bots, protocols/commands.md).</summary>
     public static double Counted(double foe, double lateShare) => foe - 300 * (double.IsFinite(lateShare) ? Math.Clamp(lateShare, 0, 1) : 0);
 
+    /// <summary>31/12: 1000 became the average of our ten bots at 50 ms; on the scale before, they were worth 1318.</summary>
+    public const double Lower = 318;
+    /// <summary>A rating saved on the scale before, on today's.</summary>
+    public static Glicko FromBefore(Glicko g) => g with { Rating = Clean(Clean(g.Rating) - Lower) };
+
     /// <summary>A rating from a save file somebody changed by hand must not break the choice.</summary>
     public static double Clean(double rating) => double.IsFinite(rating) ? Math.Clamp(rating, Least, Most) : Start;
 

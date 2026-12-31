@@ -44,6 +44,8 @@ foreach (var broken in new[] { new Glicko(double.NaN, double.NaN, double.NaN), n
 Check(Ladder.Clean(1e9) == Ladder.Most && Ladder.Clean(-5) == Ladder.Least && Ladder.Clean(double.NaN) == Ladder.Start, "a level out of bounds is brought back");
 Check(Ladder.After(Glicko.New, 863, false).Rating == 0, "a player at 0 who loses stays at 0");
 var won1 = Ladder.After(Glicko.New, 863, true).Rating; Check(won1 is > 300 and < 863, $"a first win moves a player up at once, not past the bot beaten ({won1:0})");
+Check(Math.Abs(ranks.Where(r => r.ReactionMs == 50).Average(r => r.Rating) - 1000) < 1, "1000 is the average of our ten bots at 50 ms");
+Check(Ladder.FromBefore(new Glicko(1318, 90, .06)) == new Glicko(1000, 90, .06) && Ladder.FromBefore(new Glicko(200, 90, .06)).Rating == 0 && Ladder.FromBefore(new Glicko(double.NaN, 90, .06)).Rating == 0, "a rating of the scale before is moved as the bots were, never below 0");
 Check(Ladder.Text(1035) is "10.4" or "10.3" && Ladder.Change(1000, 1032) == "+0.3" && Ladder.Change(1000, 968) == "-0.3" && Ladder.Change(1000, 1000) == "+0.0", "as it is written");
 
 // A player of a fixed strength meets bots close to it after some twenty matches, whatever the start.

@@ -16,7 +16,9 @@ public sealed class LeagueSave : ModuleSaveData
     internal Glicko Skill { get => new(Rating, Deviation, Volatility); set => (Rating, Deviation, Volatility) = value; }
     public int Matches { get; set; }
     public int Wins { get; set; }
-    public override void OnVerify() { Skill = Ladder.Clean(Skill); Matches = Math.Max(0, Matches); if (Matches == 0) Skill = Glicko.New; Wins = Math.Clamp(Wins, 0, Matches); }
+    /// <summary>1: on today's scale. A save from before 0.1.9 says nothing, which reads as 0.</summary>
+    public int Scale { get; set; }
+    public override void OnVerify() { Skill = Ladder.Clean(Skill); Matches = Math.Max(0, Matches); if (Matches == 0) Skill = Glicko.New; else if (Scale == 0) Skill = Ladder.FromBefore(Skill); Scale = 1; Wins = Math.Clamp(Wins, 0, Matches); }
 }
 
 /// <summary>TF.HyperfoldBotLeague: BOT LEAGUE in the main menu, a local match at once against a bot of the player's level.</summary>
@@ -28,7 +30,7 @@ public sealed class LeagueMod : Mod
     internal static IReadOnlyList<Ladder.Rung> Ranks { get; private set; } = [];
     internal static void Say(string line) => mod.Logger.LogInformation("{line}", line);
 
-    public override ModuleSaveData CreateSaveData() => new LeagueSave();
+    public override ModuleSaveData CreateSaveData() => new LeagueSave { Scale = 1 };
 
     public LeagueMod(IModContent content, IModuleContext context, ILogger logger) : base(content, context, logger)
     {

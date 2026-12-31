@@ -35,8 +35,8 @@ All the bots together make it rare for an equal version, and hard for one that i
 
 ## Elo
 
-`elo.py --anchor RUMBLE ORACLE:RUMBLE:d1.json "ORACLE 50 ms:RUMBLE:d2.json" ...` turns finished duels into a table, the anchor held at 1000. It takes duels of the
-real game only, refuses an unfinished one or a bot no duel links to the anchor, and gives a 95 % interval. Checks: `python3 tools/duel/elo_test.py`.
+`elo.py ORACLE:RUMBLE:d1.json "ORACLE 50 ms:RUMBLE:d2.json" ...` turns finished duels into a table: no bot has a fixed rating, 1000 is their average (`--average A,B`: the average of these). It takes duels of the
+real game only, refuses an unfinished one or bots no duel links together, and gives a 95 % interval. Checks: `python3 tools/duel/elo_test.py`.
 The table is in [docs/elo.md](../../docs/elo.md). The Elo is that of these duels (two bots, one round at a time), not of a match against people.
 
 ## Style
