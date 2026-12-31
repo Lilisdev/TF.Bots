@@ -398,14 +398,8 @@ internal static class Script
             int index = t.Field<int>("optionIndex").Value;
             if (type == PauseMenu.MenuType.VersusMatchEnd)
             {
-                if (League != "" && ++leagueEnd == 30) Shot(names.Count > 0 && names[0] == "NEXT TOWER" ? "league-tower" : "league-end");
+                if (League != "" && ++leagueEnd == 30) Shot("league-end");
                 if (League != "" && leagueEnd < 40) return;
-                if (names.Count > 0 && names[0] == "NEXT TOWER")
-                {
-                    if (index != 0) Press(Pad.Button.Up, 20);
-                    else { Press(Pad.Button.Confirm, 60); if (lastPress == Tick) { Say("league: next tower"); leagueFirst = null; leagueEnd = 0; leagueGone = s; } }
-                    return;
-                }
                 if (League == "next") { Once("end menu: " + string.Join(", ", names)); if (index == 0) Press(Pad.Button.Confirm, 60); else Press(Pad.Button.Up, 20); return; }
                 leagueEnd = 0;
                 int quit = names.FindIndex(n => n.StartsWith("QUIT", StringComparison.Ordinal));

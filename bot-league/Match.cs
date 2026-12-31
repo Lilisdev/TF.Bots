@@ -8,8 +8,8 @@ using TowerFall;
 
 namespace TF.HyperfoldBotLeague;
 
-/// <summary>One match of the bot league, as Quick Play's (user, 30/12: "games must be tower bo2 round bo5", read as): Last Man Standing, one against one,
-/// with the tournament rules, each tower drawn at random to the first to five rounds, the match to the first to two towers.</summary>
+/// <summary>One match of the bot league, as Quick Play's (user, 31/12: "1 random tower bo5 rounds last man standing"): Last Man Standing, one against one,
+/// with the tournament rules, on one tower drawn at random, to the first to three rounds.</summary>
 static class Match
 {
     /// <summary>The match being played, or null.</summary>
@@ -20,9 +20,8 @@ static class Match
     /// <summary>What the bot's seat held before, given back at the end.</summary>
     static (PlayerInput? Input, int Archer, ArcherData.ArcherTypes Type) before;
     static string? last;
-    const int Towers = 2;
-    /// <summary>Towers won in this match, by the player and by the bot; and whether the one being played is counted.</summary>
-    static int mine, its; static bool counted;
+    /// <summary>This match has changed the rating already.</summary>
+    static bool counted;
     static int tower = -1;
     /// <summary>The level before and after the match just finished.</summary>
     static (double Before, double After)? result;
@@ -78,7 +77,7 @@ static class Match
 
     static void Seat(Ladder.Rung rung)
     {
-        foe = rung; last = rung.Id; result = null; mine = its = 0; counted = false;
+        foe = rung; last = rung.Id; result = null; counted = false;
         for (int i = 0; i < TFGame.Players.Length; i++) TFGame.Players[i] = i == seat || i == botSeat;
         int own = TFGame.Characters[seat];
         if (own < 0 || own >= ArcherData.Archers.Length || !SaveData.Instance.Unlocks.GetArcherUnlocked(own) || Bots.IsLook(own))
@@ -95,20 +94,19 @@ static class Match
         if (open.Count > 1) open.Remove(tower);
         tower = open[random.Next(open.Count)];
         // Its own settings: the player's for VERSUS stay as they were.
-        var settings = new MatchSettings(GameData.VersusTowers[tower].GetLevelSystem(), Modes.LastManStanding, MatchSettings.MatchLengths.Standard) { RandomVersusTower = true, RandomLevelSeed = random.Next(1000000000) };
+        // Quick: to three rounds for two archers, half of the usual five rounded up.
+        var settings = new MatchSettings(GameData.VersusTowers[tower].GetLevelSystem(), Modes.LastManStanding, MatchSettings.MatchLengths.Quick) { RandomVersusTower = true, RandomLevelSeed = random.Next(1000000000) };
         settings.Variants.TournamentRules();
         return settings;
     }
 
-    /// <summary>A tower has a winner. When it is the match's too the rating changes, before the game writes its save.</summary>
+    /// <summary>The match has a winner: the rating changes, before the game writes its save.</summary>
     internal static void Ended()
     {
         if (counted || session is not { } s || s.GetWinner() is not (>= 0 and var winner)) return;
         counted = true;
-        if (winner == s.GetScoreIndex(seat)) mine++; else its++;
-        LeagueMod.Say($"towers {mine} - {its} against {foeName}");
-        if (mine < Towers && its < Towers) return;
-        var level = LeagueMod.Level; bool won = mine > its; double was = level.Rating;
+        LeagueMod.Say($"rounds {s.Scores[s.GetScoreIndex(seat)]} - {s.Scores[s.GetScoreIndex(botSeat)]} against {foeName}, first to {s.MatchSettings.GoalScore}");
+        var level = LeagueMod.Level; bool won = winner == s.GetScoreIndex(seat); double was = level.Rating;
         float late = Bots.LateShare(TFGame.PlayerInputs[botSeat]); double counts = Ladder.Counted(foe.Rating, late);
         LeagueMod.Say(FormattableString.Invariant($"{foeName} late in {100 * late:0.0} % of its frames, counts as {Ladder.Text(counts)}"));
         level.Skill = Ladder.After(level.Skill, counts, won);
@@ -117,15 +115,7 @@ static class Match
         LeagueMod.Say($"{(won ? "won" : "lost")} against {foeName}: rating {Ladder.Text(was)} to {Ladder.Text(level.Rating)}, {level.Wins} won of {level.Matches}");
     }
 
-    internal static string? ResultLine => result is { } r ? $"YOUR RATING {Ladder.Text(r.After)} ({Ladder.Change(r.Before, r.After)})" : counted ? $"TOWERS {mine} - {its}" : null;
-    internal static bool Goes => counted && result == null;
-
-    /// <summary>The same bot, on another tower.</summary>
-    internal static void NextTower()
-    {
-        Sounds.ui_click.Play();
-        counted = false; Play();
-    }
+    internal static string? ResultLine => result is { } r ? $"YOUR RATING {Ladder.Text(r.After)} ({Ladder.Change(r.Before, r.After)})" : null;
 
     static void Play()
     {
@@ -172,7 +162,7 @@ static class MatchResult
     static void Postfix(Session session) { if (Match.Is(session)) Match.Ended(); }
 }
 
-/// <summary>At a tower's end: NEXT TOWER, or NEXT BOT once the match is won, or QUIT. In the pause menu QUIT leads to the main menu, not to the settings of VERSUS.</summary>
+/// <summary>At the match's end: NEXT BOT or QUIT. In the pause menu QUIT leads to the main menu, not to the settings of VERSUS.</summary>
 [HarmonyPatch(typeof(PauseMenu), MethodType.Constructor, [typeof(Level), typeof(Vector2), typeof(PauseMenu.MenuType), typeof(int)])]
 static class MatchMenu
 {
@@ -184,7 +174,7 @@ static class MatchMenu
         if (menuType == PauseMenu.MenuType.VersusPause) { actions[^1] = Match.Quit; return; }
         if (menuType != PauseMenu.MenuType.VersusMatchEnd) return;
         names.Clear(); picked.Clear(); actions.Clear();
-        foreach (var (name, action) in new (string, Action)[] { Match.Goes ? ("NEXT TOWER", Match.NextTower) : ("NEXT BOT", Match.Next), ("QUIT", Match.Quit) }) { names.Add(name); picked.Add("> " + name); actions.Add(action); }
+        foreach (var (name, action) in new (string, Action)[] { ("NEXT BOT", Match.Next), ("QUIT", Match.Quit) }) { names.Add(name); picked.Add("> " + name); actions.Add(action); }
         menu.Field("optionIndex").SetValue(0);
         if (menu.Field<MenuPanel>("panel").Value is { } panel)
         {

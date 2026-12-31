@@ -641,8 +641,8 @@ def league(args, work, end):
     starts = [re.match(r'player 1, rating (\S+), against (\S+) at (\d+) ms, rating (\S+), on seat (\d)', m) for m in said]
     starts = [m for m in starts if m]
     require(f'the first bot is of the level of a new player ({said})', bool(starts) and starts[0].group(1) == '0.0' and all(int(m.group(3)) >= 50 for m in starts) and float(starts[0].group(4)) * 100 <= min(r['rating'] for r in json.loads((REPO / 'bot-league/ranks.json').read_text()) if r['reactionMs'] >= 50) + 80)
-    towers = [m for m in said if m.startswith('towers ')]
-    require(f'the match goes to the first to two towers ({towers})', 2 <= len(towers) <= 3 and '2' in towers[-1].split(' against ')[0] and '2' not in towers[-2].split(' against ')[0])
+    rounds = [m for m in (re.match(r'rounds (\d) - (\d) against \S+, first to (\d)$', x) for x in said) if m]
+    require(f'the match is one tower, to the first to three rounds ({said})', bool(rounds) and all(m.group(3) == '3' and max(m.group(1), m.group(2)) == '3' and m.group(1) != m.group(2) for m in rounds))
     require('no screen between the menu and the match', not lines(text, '[e2e] scene MapScene') and 'page Rollcall' not in text)
     ends = [m for m in (re.match(r'(won|lost) against \S+: rating (\S+) to (\S+), (\d) won of 1$', s) for s in said) if m]
     require(f'the level changed once ({said})', len(ends) == 1 and (float(ends[0].group(3)) > float(ends[0].group(2))) == (ends[0].group(1) == 'won'))
