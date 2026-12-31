@@ -33,6 +33,9 @@ static class Match
     internal static bool Left;
 
     static int asked = -1;
+    /// <summary>The bot the page shows: the one the match is then played against.</summary>
+    internal static Ladder.Rung? Chosen { get; private set; }
+    internal static string ChosenName => foeName;
     static bool Person(PlayerInput? p) => p != null && !Bots.IsBot(p);
 
     /// <summary>At the press: keeps who pressed, and whether there is somebody to play and a bot to meet.</summary>
@@ -41,7 +44,7 @@ static class Match
         var inputs = TFGame.PlayerInputs;
         asked = Array.FindIndex(inputs, p => Person(p) && p!.MenuConfirm);
         if (asked < 0) asked = Array.FindIndex(inputs, Person);
-        return asked >= 0 && Pick() != null;
+        return asked >= 0 && (Chosen = Pick()) != null;
     }
 
     internal static bool Start(MainMenu menu)
@@ -49,7 +52,7 @@ static class Match
         var inputs = TFGame.PlayerInputs;
         // Its controller may have gone since.
         int who = asked >= 0 && asked < inputs.Length && Person(inputs[asked]) ? asked : Array.FindIndex(inputs, Person);
-        if (who < 0 || Pick() is not { } rung) return false;
+        if (who < 0 || (Chosen ?? Pick()) is not { } rung) return false;
         seat = who;
         // A free seat, else the last one whose controller does not play: it comes back afterwards.
         botSeat = Array.FindIndex(inputs, p => !Person(p));
@@ -111,11 +114,13 @@ static class Match
         LeagueMod.Say(FormattableString.Invariant($"{foeName} late in {100 * late:0.0} % of its frames, counts as {Ladder.Text(counts)}"));
         level.Skill = Ladder.After(level.Skill, counts, won);
         level.Matches++; if (won) level.Wins++;
+        level.Streak = won ? level.Streak + 1 : 0; level.BestStreak = Math.Max(level.BestStreak, level.Streak);
+        var (w, l) = level.Record(foe.Id); level.Against[foe.Id] = won ? [w + 1, l] : [w, l + 1];
         result = (was, level.Rating);
-        LeagueMod.Say($"{(won ? "won" : "lost")} against {foeName}: rating {Ladder.Text(was)} to {Ladder.Text(level.Rating)}, {level.Wins} won of {level.Matches}");
+        LeagueMod.Say($"{(won ? "won" : "lost")} against {foeName}: rating {Ladder.Text(was)} to {Ladder.Text(level.Rating)}, {level.Wins} won of {level.Matches}, streak {level.Streak}");
     }
 
-    internal static string? ResultLine => result is { } r ? $"YOUR RATING {Ladder.Text(r.After)} ({Ladder.Change(r.Before, r.After)})" : null;
+    internal static string? ResultLine => result is { } r ? $"YOUR RATING {Ladder.Text(r.After)} ({Ladder.Change(r.Before, r.After)})  WIN STREAK {LeagueMod.Level.Streak}" : null;
 
     static void Play()
     {

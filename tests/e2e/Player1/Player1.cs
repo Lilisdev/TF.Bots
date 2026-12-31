@@ -222,11 +222,17 @@ internal static class Script
 
     /// <summary>E2E_LEAGUE=quit or next: BOT LEAGUE instead of VERSUS, and what is chosen at the end of its match.</summary>
     static readonly string League = Environment.GetEnvironmentVariable("E2E_LEAGUE") ?? "";
-    static Session? leagueFirst, leagueGone; static int leagueSeen, leagueEnd, leagueGoing;
+    static Session? leagueFirst, leagueGone; static int leagueSeen, leagueEnd, leagueGoing, leaguePage, leaguePages;
 
     static void LeagueMenu(MainMenu menu)
     {
         if (menu.State != MainMenu.MenuState.Main || menu.Transitioning) return;
+        if (menu.Layers.Values.SelectMany(l => l.Entities).FirstOrDefault(e => e.GetType().Name == "Challenge") != null)
+        {
+            if (++leaguePage == 40) Shot(leaguePages == 0 ? "league-page" : "league-page-2");
+            if (leaguePage > 60) { Press(leaguePages == 0 ? Pad.Button.Back : Pad.Button.Confirm, 60); if (lastPress == Tick) { Say(leaguePages == 0 ? "league: page, back" : "league: page, fight"); leaguePages++; leaguePage = 0; } }
+            return;
+        }
         if (!menu.CanAct && !menu.Layers.Values.SelectMany(l => l.Entities).OfType<MainModeButton>().Any(b => b.Confirmed)) return;
         var at = menu.Layers.Values.SelectMany(l => l.Entities).OfType<MenuItem>().FirstOrDefault(i => i.Selected);
         if (at == null && menu.Layers.Values.SelectMany(l => l.Entities).OfType<MainModeButton>().FirstOrDefault(b => b.Confirmed) is { } going)

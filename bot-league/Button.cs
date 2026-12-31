@@ -9,7 +9,8 @@ using TowerFall;
 
 namespace TF.HyperfoldBotLeague;
 
-/// <summary>BOT LEAGUE, between VERSUS and CO-OP (user, 30/12): the match starts without the archers' screen nor the map. It comes, goes and is
+/// <summary>BOT LEAGUE, between VERSUS and CO-OP (user, 30/12): the match starts without the archers' screen nor the map, after a page about the bot
+/// to challenge (user, 31/12: "clicking bot league should not instantly start the match"). It comes, goes and is
 /// confirmed as the game's two other modes.</summary>
 public sealed class BotLeagueButton : MainModeButton
 {
@@ -53,6 +54,8 @@ public sealed class BotLeagueButton : MainModeButton
         base.Added();
         league = Traverse.Create(this).Field<OutlineText>("title").Value; level = Traverse.Create(this).Field<OutlineText>("players").Value;
         Add(word = new OutlineText(TFGame.Font, "BOT", Vector2.Zero, Color.White));
+        // Its rating and win streak under its name.
+        if (level != null && LeagueMod.Level.Streak > 0) level.DrawText = $"RATING {Ladder.Text(LeagueMod.Level.Rating)} STREAK {LeagueMod.Level.Streak}";
         Place();
     }
 
@@ -101,8 +104,10 @@ public sealed class BotLeagueButton : MainModeButton
 
     protected override void MenuAction()
     {
-        try { if (Match.Start(MainMenu)) return; }
-        catch (Exception e) { LeagueMod.Say("the match does not start: " + e); }
+        bool shown = false;
+        try { shown = Challenge.Open(MainMenu, this); }
+        catch (Exception e) { LeagueMod.Say("no page before the match: " + e); }
+        if (shown) { Deconfirm(); return; }
         Sounds.ui_invalid.Play();
         Deconfirm(); Selected = true;
     }

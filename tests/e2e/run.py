@@ -643,8 +643,11 @@ def league(args, work, end):
     require(f'the first bot is of the level of a new player ({said})', bool(starts) and starts[0].group(1) == '0.0' and all(int(m.group(3)) >= 50 for m in starts) and float(starts[0].group(4)) * 100 <= min(r['rating'] for r in json.loads((REPO / 'bot-league/ranks.json').read_text()) if r['reactionMs'] >= 50) + 80)
     rounds = [m for m in (re.match(r'rounds (\d) - (\d) against \S+, first to (\d)$', x) for x in said) if m]
     require(f'the match is one tower, to the first to three rounds ({said})', bool(rounds) and all(m.group(3) == '3' and max(m.group(1), m.group(2)) == '3' and m.group(1) != m.group(2) for m in rounds))
+    pages = [m for m in said if m.startswith('page: ')]
+    require(f'a page before the match, BACK leaves it, CONFIRM fights ({pages})', len(pages) >= 3 and 'page: back' in pages and bool(re.match(r'page: \S+ at \d+ ms, rating \S+; your rating 0\.0; league rank \d+ of \d+   human rank -; win streak 0   best 0; won 0 of 0', pages[0]))
+            and bool(lines(text, '[e2e] league: page, back')) and bool(lines(text, '[e2e] league: page, fight')))
     require('no screen between the menu and the match', not lines(text, '[e2e] scene MapScene') and 'page Rollcall' not in text)
-    ends = [m for m in (re.match(r'(won|lost) against \S+: rating (\S+) to (\S+), (\d) won of 1$', s) for s in said) if m]
+    ends = [m for m in (re.match(r'(won|lost) against \S+: rating (\S+) to (\S+), (\d) won of 1, streak (\d)$', s) for s in said) if m]
     require(f'the level changed once ({said})', len(ends) == 1 and (float(ends[0].group(3)) > float(ends[0].group(2))) == (ends[0].group(1) == 'won'))
     return text, starts, ends[0]
 

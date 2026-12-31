@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using FortRise;
 using Microsoft.Extensions.Logging;
 
@@ -16,9 +17,17 @@ public sealed class LeagueSave : ModuleSaveData
     internal Glicko Skill { get => new(Rating, Deviation, Volatility); set => (Rating, Deviation, Volatility) = value; }
     public int Matches { get; set; }
     public int Wins { get; set; }
+    /// <summary>Matches won in a row now, and the most ever (user, 31/12: "it should show win streak in bot league").</summary>
+    public int Streak { get; set; }
+    public int BestStreak { get; set; }
+    /// <summary>Won and lost against each bot, by id.</summary>
+    public Dictionary<string, int[]> Against { get; set; } = new();
     /// <summary>1: on today's scale. A save from before 0.1.9 says nothing, which reads as 0.</summary>
     public int Scale { get; set; }
-    public override void OnVerify() { Skill = Ladder.Clean(Skill); Matches = Math.Max(0, Matches); if (Matches == 0) Skill = Glicko.New; else if (Scale == 0) Skill = Ladder.FromBefore(Skill); Scale = 1; Wins = Math.Clamp(Wins, 0, Matches); }
+    public override void OnVerify() { Skill = Ladder.Clean(Skill); Matches = Math.Max(0, Matches); if (Matches == 0) Skill = Glicko.New; else if (Scale == 0) Skill = Ladder.FromBefore(Skill); Scale = 1; Wins = Math.Clamp(Wins, 0, Matches);
+        Streak = Math.Clamp(Streak, 0, Wins); BestStreak = Math.Clamp(BestStreak, Streak, Wins);
+        Against = (Against ?? new()).Where(p => p.Key != null && p.Value is { Length: 2 } && p.Value[0] >= 0 && p.Value[1] >= 0).ToDictionary(p => p.Key, p => p.Value); }
+    internal (int Won, int Lost) Record(string id) => Against.TryGetValue(id, out var r) ? (r[0], r[1]) : (0, 0);
 }
 
 /// <summary>TF.HyperfoldBotLeague: BOT LEAGUE in the main menu, a local match at once against a bot of the player's level.</summary>

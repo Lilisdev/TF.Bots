@@ -62,6 +62,8 @@ public sealed class BotKind
     /// <summary>Its name in a list of bots, with * or ** when its version changes, with its number when it does not.</summary>
     public string Label => Listed ?? Name;
     internal string? Listed { get; set; }
+    /// <summary>What its file says of it (at most 200 characters), "" when nothing.</summary>
+    internal string About { get; set; } = "";
     readonly Func<string>? versionOf;
     string? version;
     internal BotKind(string id, string name, Func<IBotBrain> create, Func<string>? versionOf = null) { Id = id; Name = name; Create = create; this.versionOf = versionOf; }
