@@ -45,7 +45,7 @@ static class Panels
     internal static void Head(Subtexture? card, int x, int y, int width, int height)
     {
         Draw.Rect(x, y, width, height, new Color(38, 34, 52));
-        if (card != null) Draw.Texture(card, new Rectangle(Math.Max(0, (card.Width - width) / 2), 5, Math.Min(width, card.Width), Math.Min(height, card.Height - 5)), new Vector2(x, y), Color.White);
+        if (card != null) Draw.Texture(card, new Rectangle(Math.Max(0, (card.Width - width) / 2), 11, Math.Min(width, card.Width), Math.Min(height, card.Height - 11)), new Vector2(x, y), Color.White);
     }
 
     internal static void Frame(int x, int y, int width, int height, Color color, bool thick = false)

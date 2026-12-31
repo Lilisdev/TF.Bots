@@ -165,10 +165,10 @@ sealed class Challenge : Entity
         bool on = place == Place.Play;
         Draw.Rect(8f, 73f, 124f, 45f, on ? new Color(60, 48, 20) : new Color(28, 22, 44));
         Panels.Head(next.Card, 9, 74, 42, 43);
-        Panels.Text("NEXT MATCH", 55f, 75f, Panels.Grey);
-        Panels.Text(Panels.Fit(next.Name, 74f), 55f, 84f, next.Tint);
-        Panels.Text($"{Ladder.Text(foe.Rating)}  {Ladder.FramesText(foe.ReactionMs)}", 55f, 93f, Color.White);
-        Panels.Text("CONFIRM: PLAY", 55f, 106f, on ? Panels.Selected(ticks) : Panels.Grey);
+        Panels.Text("NEXT MATCH", 55f, 77f, Panels.Grey);
+        Panels.Text(Panels.Fit(next.Name, 74f), 55f, 86f, next.Tint);
+        Panels.Text($"{Ladder.Text(foe.Rating)}  {Ladder.FramesText(foe.ReactionMs)}", 55f, 95f, Color.White);
+        Panels.Text("CONFIRM: PLAY", 55f, 107f, on ? Panels.Selected(ticks) : Panels.Grey);
         Panels.Frame(8, 73, 124, 45, on ? Panels.Selected(ticks) : new Color(70, 64, 90), on);
     }
 
@@ -195,8 +195,8 @@ sealed class Challenge : Entity
     {
         float y = 27f + 9f * i;
         if (on) Draw.Rect(x, y - 1f, 76f, 9f, new Color(60, 48, 20));
-        Panels.Right($"{i + 1}", x + 12f, y, Panels.Grey);
-        Panels.Text(Panels.Fit(name, 38f), x + 16f, y, color);
+        Panels.Right($"{i + 1}", x + 13f, y, Panels.Grey);
+        Panels.Text(Panels.Fit(name, 38f), x + 17f, y, color);
         Panels.Right(rating, x + 75f, y, Color.White);
     }
 
@@ -209,7 +209,7 @@ sealed class Challenge : Entity
         {
             int x = 9 + 61 * ((i - first) % Across), y = 136 + 41 * ((i - first) / Across); var bot = roster[i]; bool on = place == Place.Roster && rosterAt == i;
             Panels.Head(bot.Card, x, y, 58, 39);
-            Panels.Centred(Panels.Fit(bot.Name, 54f), x + 29f, y + 30f, on ? Color.White : bot.Tint);
+            Panels.Centred(Panels.Fit(bot.Name, 54f), x + 29f, y + 31f, on ? Color.White : bot.Tint);
             Panels.Frame(x, y, 58, 39, on ? Panels.Selected(ticks) : new Color(70, 64, 90), on);
         }
     }
