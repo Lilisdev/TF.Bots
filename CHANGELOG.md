@@ -13,6 +13,7 @@ From 0.3.1 on (made, never delivered), a number is never used again for another 
 - LEFT and RIGHT turn to the page of every other bot of the league: who made it, what it is, its ratings at each reaction time, the player's record against it. CONFIRM still fights the bot of the first page.
 - For other mods: `TF.HyperfoldBotLeague.League.Play(MainMenu)` opens that page from another screen; `League.HumanRank` gives the rank among people; `League.Streak`.
 - TF.BotLoader: `BotHost.List()` gives an 8th field, what the bot's file says of it, and a 9th, who made it.
+- Reaction time in game frames (user, 31/12): the options offer 0 to 6 frames (16.7 ms each), 3 to start with; nothing is drawn any more. A time saved in milliseconds becomes its frames (10 ms: 1 frame). Files and other mods still say milliseconds (17 ms is 1 frame).
 - Reaction time: the whole of it only for another player's dash and shots; everything else (where the archers are and go, arrows already flying, chests, items) is seen in half of it. The league's ratings were measured before this.
 - Ratings twice as far apart around 1000 (bots, players, the late malus): 800 points make ten wins to one. A rating saved before goes twice as far from 1000, never below 0.
 - No bot has a fixed rating any more: 1000 is the average of our ten bots at 50 ms. It was NOVA. The rating of who has already finished a match is moved once, by as much as the bots' (3.2 lower).

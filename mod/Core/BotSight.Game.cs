@@ -84,7 +84,7 @@ internal sealed class BotSight
     readonly Vector2[] targets = new Vector2[8];
     /// <summary>The arrows that flew in the record read.</summary>
     readonly HashSet<Arrow> flew = new();
-    Level? madeFor; float madeAt = float.NaN, seen; int match;
+    Level? madeFor; float madeAt = float.NaN, seen;
 
     /// <summary>The level as this bot knows it now, with a reaction time of <paramref name="ms"/> on average, and as it expects it to be when it
     /// anticipates by <paramref name="guess"/> frames.</summary>
@@ -92,14 +92,8 @@ internal sealed class BotSight
     {
         if (ReferenceEquals(madeFor, level) && madeAt == level.FrameCounter) return;
         if (!ReferenceEquals(madeFor, level) || level.FrameCounter < madeAt) seen = float.MinValue;
-        // Each round draws its own delays: from its number and from where the archers stand when the bot first looks.
-        if (!ReferenceEquals(madeFor, level))
-        {
-            match = (level.Session?.MatchSettings?.RandomLevelSeed ?? 0) * 31 + (level.Session?.RoundIndex ?? 0);
-            foreach (var e in level[GameTags.Player]) match = unchecked((match * 31 + (int)e.X) * 31 + (int)e.Y);
-        }
         madeFor = level; madeAt = level.FrameCounter;
-        int lag = BotEyes.DrawHalf(ms, match, me.PlayerIndex, (int)level.FrameCounter), whole = BotEyes.Draw(ms, match, me.PlayerIndex, (int)level.FrameCounter);
+        int lag = BotEyes.DrawHalf(ms, (int)level.FrameCounter), whole = BotEyes.Draw(ms);
         Others.Clear(); Arrows.Clear(); Brambles.Clear(); Chests.Clear(); Pickups.Clear();
         if (!ReferenceEquals(of, level) || newest < 0) return; // the level has not run yet: nothing seen
         // The newest record at least that old, or the oldest there is (the round just began).

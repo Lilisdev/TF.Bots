@@ -79,6 +79,8 @@ foreach (int strength in new[] { 300, 1000, 1300 })
     Check(Math.Abs(probe.Rating - strength) < 500, $"after ten placement matches, a player worth {strength} is looked for near {probe.Rating:0}");
 }
 
+Check(Ladder.FramesText(0) == "0 FRAMES" && Ladder.FramesText(17) == "1 FRAME" && Ladder.FramesText(50) == "3 FRAMES" && Ladder.FramesText(100) == "6 FRAMES", "reaction times shown in frames");
+
 string Version(string file) => System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file))!["version"]!.ToString();
 Check(File.ReadAllText(At("bot-league", "TF.HyperfoldBotLeague.csproj")).Contains($"<Version>{Version(At("bot-league", "meta.json"))}</Version>"), "the league's version is the same in its two files");
 // TF.Bots asks for the versions that are here.

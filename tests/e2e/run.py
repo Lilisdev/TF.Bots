@@ -646,7 +646,7 @@ def league(args, work, end):
     require(f'the match is one tower, to the first to three rounds ({said})', bool(rounds) and all(m.group(3) == '3' and max(m.group(1), m.group(2)) == '3' and m.group(1) != m.group(2) for m in rounds))
     pages = [m for m in said if m.startswith('page: ')]
     turned = [m for m in said if re.match(r'page \d+ of \d+: ', m)]
-    require(f'the pages of the other bots, with who made them ({turned})', len(turned) >= 2 and all(re.match(r'page (\d+) of (\d+): \S+ by .+?; \d+ ms \d+\.\d(  \d+ ms \d+\.\d)*; you \d+ - \d+ against it$', m) for m in turned) and turned[0].startswith('page 2 of '))
+    require(f'the pages of the other bots, with who made them ({turned})', len(turned) >= 2 and all(re.match(r'page (\d+) of (\d+): \S+ by .+?; \d+ frames? \d+\.\d(  \d+ frames? \d+\.\d)*; you \d+ - \d+ against it$', m) for m in turned) and turned[0].startswith('page 2 of '))
     require(f'a page before the match, BACK leaves it, CONFIRM fights ({pages})', len(pages) >= 3 and 'page: back' in pages and bool(re.match(r'page: \S+ at \d+ ms, rating \S+; placement match 1 of 10; your rating and rank: after 10 matches; win streak 0   best 0; won 0 of 0', pages[0]))
             and bool(lines(text, '[e2e] league: page, back')) and bool(lines(text, '[e2e] league: page, fight')))
     require('no screen between the menu and the match', not lines(text, '[e2e] scene MapScene') and 'page Rollcall' not in text)

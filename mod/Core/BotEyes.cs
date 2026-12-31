@@ -5,41 +5,28 @@ using Microsoft.Xna.Framework;
 
 namespace TF.Bots.Core;
 
-/// <summary>A bot's reaction time (user, 22/12): what another player does is known to the bot only that long after
-/// it was applied in the game (not after it came over the network). The whole time holds for another player's dash and shots only; everything else is known
-/// in half of it (user, 31/12: "Reaction time is only about other player dash inputs or shoot inputs, it is halved for everything else"). The time chosen is an average: how late the bot sees is
-/// drawn within 5 ms of it, again and again (user, 31/12), then played to the nearest frame, 16.7 ms. The bot knows that it sees late, never how late; it may
-/// anticipate, carrying what it sees some frames forward, by its own guess: an arrow flies on, a dodge goes on, a
-/// runner keeps running. Its own archer and its own shots are known at once. 0 ms: nothing here is used.</summary>
+/// <summary>A bot's reaction time, in game frames (user, 22/12, then 31/12: "lets make reaction time in frames rather"). Another player's dash and shots
+/// are known to the bot only that many frames after they were applied in the game (not after they came over the network); everything else in half of
+/// them (user, 31/12: "Reaction time is only about other player dash inputs or shoot inputs, it is halved for everything else"): an odd number of
+/// frames gives a half that is one frame shorter and one frame longer in turn. Nothing is drawn: a frame is the finest step the game has. The bot knows
+/// that it sees late, never how late; it may anticipate, carrying what it sees some frames forward, by its own guess: an arrow flies on, a dodge goes on,
+/// a runner keeps running. Its own archer and its own shots are known at once. 0: nothing here is used. Other mods and the files still say milliseconds.</summary>
 internal static class BotEyes
 {
-    internal const int MaxMs = 500, Spread = 5, MaxFrames = 32;
-    /// <summary>Frames before the delay is drawn again.</summary>
-    internal const int Lasts = 15;
+    internal const int MaxMs = 500, MaxFrames = 32;
     /// <summary>The frames a bot anticipates when nothing says otherwise (BotParams.Anticipate; the networks have no say).</summary>
     internal const int Guess = 3;
 
-    /// <summary>The delays an average stands for, in milliseconds: 50 is 45 to 55, 10 is 5 to 15, 0 is 0.</summary>
-    internal static (int Least, int Most) Range(int ms) { int half = Math.Clamp(ms, 0, Spread); return (Math.Max(0, ms - half), Math.Max(0, ms) + half); }
-
-    /// <summary>How late, in frames, a bot of that average sees at this frame. From the match and the seat, no Random: the same match gives the same.</summary>
-    internal static int Draw(int ms, int match, int seat, int frame) => Frames(DrawMs(ms, match, seat, frame));
-
-    /// <summary>How late, in frames, the same bot sees everything but another player's dash and shots: half as late.</summary>
-    internal static int DrawHalf(int ms, int match, int seat, int frame) => Frames(DrawMs(ms, match, seat, frame) / 2);
-
-    /// <summary>The delay drawn, in milliseconds.</summary>
-    internal static double DrawMs(int ms, int match, int seat, int frame)
-    {
-        if (ms <= 0) return 0;
-        uint h = 2166136261u;
-        foreach (int v in stackalloc[] { match, seat, frame / Lasts }) { h = (h ^ (uint)v) * 16777619u; h ^= h >> 15; h *= 0x2c1b3c6du; h ^= h >> 13; }
-        var (least, most) = Range(ms);
-        return least + (most - least) * (h / 4294967296.0);
-    }
-
     /// <summary>Game frames (60 a second) of a reaction time: 50 ms are 3, 100 ms are 6.</summary>
     internal static int Frames(double ms) => Math.Clamp((int)Math.Round(ms * 60 / 1000.0, MidpointRounding.AwayFromZero), 0, MaxFrames);
+    /// <summary>The milliseconds a number of frames is written as: 1 is 17, 3 is 50.</summary>
+    internal static int Ms(int frames) => (int)Math.Round(frames * 1000 / 60.0, MidpointRounding.AwayFromZero);
+
+    /// <summary>How late, in frames, a bot of that reaction time sees another player's dash and shots.</summary>
+    internal static int Draw(int ms) => ms <= 0 ? 0 : Frames(ms);
+
+    /// <summary>How late, in frames, the same bot sees everything else at this frame: half as late, an odd half one frame shorter, then one longer.</summary>
+    internal static int DrawHalf(int ms, int frame) { int f = Draw(ms); return f / 2 + (f % 2 == 1 && (frame & 1) == 1 ? 1 : 0); }
 
     internal struct Arrow
     {

@@ -43,7 +43,7 @@ sealed class Challenge : Entity
             Subtexture? face = null; var tint = Color.White;
             if (Bots.Look(id, -1) is { } look && look >= 0 && look < ArcherData.Archers.Length) { face = ArcherData.Archers[look].Portraits.NotJoined; tint = ArcherData.Archers[look].ColorA; }
             var (won, lost) = me.Record(id);
-            string ratings = rated.TryGetValue(id, out var rs) ? string.Join("  ", rs.Select(r => $"{r.ReactionMs} MS {Ladder.Text(r.Rating)}")) : "NOT RATED";
+            string ratings = rated.TryGetValue(id, out var rs) ? string.Join("  ", rs.Select(r => $"{Ladder.FramesText(r.ReactionMs)} {Ladder.Text(r.Rating)}")) : "NOT RATED";
             sheets.Add(new(id, name, authors.TryGetValue(id, out var by) && by.Length > 0 ? by.ToUpperInvariant() : "UNKNOWN",
                 text.Length == 0 ? [] : Calc.SplitLines(text.ToUpperInvariant(), TFGame.Font, Width - 30).Take(3).ToArray(), face, tint, ratings, $"YOU {won} - {lost} AGAINST IT"));
         }
@@ -124,11 +124,11 @@ sealed class Challenge : Entity
         if (at == 0)
         {
             Draw.OutlineTextJustify(TFGame.Font, $"RATING {Ladder.Text(foe.Rating)}", new Vector2(tx, top + 64f), Color.White, Color.Black, Vector2.Zero);
-            Draw.OutlineTextJustify(TFGame.Font, $"REACTION {foe.ReactionMs} MS", new Vector2(tx, top + 76f), Color.White, Color.Black, Vector2.Zero);
+            Draw.OutlineTextJustify(TFGame.Font, $"REACTION {Ladder.FramesText(foe.ReactionMs)}", new Vector2(tx, top + 76f), Color.White, Color.Black, Vector2.Zero);
         }
         else Draw.OutlineTextJustify(TFGame.Font, s.Record, new Vector2(tx, top + 64f), Color.White, Color.Black, Vector2.Zero);
         for (int i = 0; i < s.About.Length; i++) Draw.OutlineTextCentered(TFGame.Font, s.About[i], new Vector2(X, top + 100f + 10f * i), Color.LightGray, Color.Black);
-        string[] lines = at == 0 ? mine : ["RATINGS BY REACTION TIME", s.Ratings];
+        string[] lines = at == 0 ? mine : ["RATINGS BY REACTION, IN FRAMES", s.Ratings];
         for (int i = 0; i < lines.Length; i++) Draw.OutlineTextCentered(TFGame.Font, lines[i], new Vector2(X, top + 136f + 11f * i), Color.White, Color.Black);
         Draw.OutlineTextCentered(TFGame.Font, $"< > BOTS   CONFIRM: FIGHT {foeName}   BACK: MENU", new Vector2(X, top + Height - 12f), Gold, Color.Black);
     }

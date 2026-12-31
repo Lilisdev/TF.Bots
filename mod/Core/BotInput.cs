@@ -42,7 +42,7 @@ public sealed class BotInput : PlayerInput
     /// <summary>The reaction time chosen for this seat, in milliseconds; null: the bot's own (its file).</summary>
     public int? ReactionChoice { get; set; }
 
-    /// <summary>The reaction time this seat plays with: an average (BotEyes.Range).</summary>
+    /// <summary>The reaction time this seat plays with, in milliseconds; played in whole frames (BotEyes.Frames).</summary>
     public int ReactionMs => Math.Clamp(ReactionChoice ?? Kind.ReactionMs, 0, BotEyes.MaxMs);
 
     /// <summary>The kind this seat plays.</summary>
