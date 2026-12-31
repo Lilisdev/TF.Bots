@@ -641,7 +641,7 @@ def league(args, work, end):
     starts = [re.match(r'player 1, rating (\S+), against (\S+) at (\d+) ms, rating (\S+), on seat (\d)', m) for m in said]
     starts = [m for m in starts if m]
     middle = [r['rating'] for r in json.loads((REPO / 'bot-league/ranks.json').read_text()) if r['reactionMs'] >= 50]
-    require(f'a new player starts at 0, its first placement match against a bot of the middle of the league ({said})', bool(starts) and starts[0].group(1) == '0.0' and all(int(m.group(3)) >= 50 for m in starts) and abs(float(starts[0].group(4)) * 100 - 1000) <= min(abs(r - 1000) for r in middle) + 1)
+    require(f'a new player starts at 0, its first placement match against a bot of the middle of the league ({said})', bool(starts) and starts[0].group(1) == '0.0' and all(int(m.group(3)) >= 50 for m in starts) and abs(float(starts[0].group(4)) * 100 - 1000) <= min(abs(r - 1000) for r in middle) + 6)   # the log shows the rating to a tenth: 992 is 9.9
     rounds = [m for m in (re.match(r'rounds (\d) - (\d) against \S+, first to (\d)$', x) for x in said) if m]
     require(f'the match is one tower, to the first to three rounds ({said})', bool(rounds) and all(m.group(3) == '3' and max(m.group(1), m.group(2)) == '3' and m.group(1) != m.group(2) for m in rounds))
     pages = [m for m in said if m.startswith('page: ')]
