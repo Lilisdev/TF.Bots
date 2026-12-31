@@ -2,7 +2,10 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
-## TF.Bots 0.4.24, TF.BotLoader 0.4.15, TF.HyperfoldBotLeague 0.1.25
+## TF.Bots 0.4.24, TF.BotLoader 0.4.15, TF.HyperfoldBotLeague 0.1.25, TF.HyperfoldBots 0.1.8
+
+- A bot's sheet shows its whole card in its 100x200 place, not half of it twice as large.
+- QUIVER (7ff7a3) and WARDEN (e61906): their descriptions say "With Lili's static analysis and strategy simulations"; the bots play as before.
 
 - BOT CPU is now an amount of computing a second, not of time: 300K, 150K, 75K or 30K search nodes a second given to a bot, counted, so the same on every device. The bot spends it as it plans; nothing else of its rhythm is imposed. 300K is what our bots spend at most: none of them is limited by default. A bot's file may say the computing it was made with (`rules.nodes_per_second`); it never gets more.
 - Each device is tried in advance: while the menu is shown, every bot that searches makes a few plans aside, which gives the search nodes a second this device holds for it. A bot that asks more than that, or more than BOT CPU, is not offered (a seat that still has it keeps it). Before, BOT CPU came from the device's own speed, and only for bots the game waited for.

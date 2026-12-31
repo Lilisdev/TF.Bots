@@ -119,14 +119,19 @@ sealed class BotSheet : Entity
 
     float Column(int c) => RightEdge - 32f * (reactions.Count - 1 - c);
 
-    // A drawing made for this place as it is; else the card, twice as large: 50x100 pixels of it fill the place exactly.
+    // A drawing made for this place as it is; else the whole card, as large as the place allows (user, 1/1: « you can use 100x200 in bot details »):
+    // a card of 60x120 fills the 100x200 exactly, five thirds as large. Before, half of it was shown twice as large.
     void DrawArt()
     {
         Draw.Rect(ArtX, ArtY, ArtWidth, ArtHeight, new Color(38, 34, 52));
         if ((bot.Armed ?? bot.Card) is { } art)
         {
             if (art.Width == ArtWidth && art.Height == ArtHeight) Draw.Texture(art, new Vector2(ArtX, ArtY), Color.White);
-            else Draw.Texture(art, new Rectangle(Math.Max(0, (art.Width - ArtWidth / 2) / 2), 0, Math.Min(ArtWidth / 2, art.Width), Math.Min(ArtHeight / 2, art.Height)), new Vector2(ArtX, ArtY), Color.White, 2f);
+            else
+            {
+                float scale = Math.Min(ArtWidth / (float)art.Width, ArtHeight / (float)art.Height);
+                Draw.Texture(art, new Rectangle(0, 0, art.Width, art.Height), new Vector2((int)(ArtX + (ArtWidth - art.Width * scale) / 2), (int)(ArtY + (ArtHeight - art.Height * scale) / 2)), Color.White, scale);
+            }
         }
         else Panels.Centred("NO PICTURE", ArtX + ArtWidth / 2f, ArtY + ArtHeight / 2f, Panels.Grey);
         Panels.Frame(ArtX, ArtY, ArtWidth, ArtHeight, bot.Tint);
