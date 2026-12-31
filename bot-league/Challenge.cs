@@ -38,19 +38,19 @@ sealed class Challenge : Entity
         int Strength(string id) => rated[id].Where(r => r.ReactionMs >= Ladder.LeastReaction).Select(r => r.Rating).DefaultIfEmpty(0).Max();
         foreach (var id in new[] { foe.Id }.Concat(rated.Keys.Where(k => k != foe.Id).OrderByDescending(Strength).ThenBy(k => k, StringComparer.Ordinal)))
         {
-            string name = names.TryGetValue(id, out var l) ? l : id;
-            string text = about.TryGetValue(id, out var a) ? a : "";
+            string name = Printable(names.TryGetValue(id, out var l) ? l : id);
+            string text = Printable(about.TryGetValue(id, out var a) ? a : "").ToUpperInvariant();
             Subtexture? face = null; var tint = Color.White;
             if (Bots.Look(id, -1) is { } look && look >= 0 && look < ArcherData.Archers.Length) { face = ArcherData.Archers[look].Portraits.NotJoined; tint = ArcherData.Archers[look].ColorA; }
             var (won, lost) = me.Record(id);
             string ratings = rated.TryGetValue(id, out var rs) ? string.Join("  ", rs.Select(r => $"{Ladder.FramesText(r.ReactionMs)} {Ladder.Text(r.Rating)}")) : "NOT RATED";
-            sheets.Add(new(id, name, authors.TryGetValue(id, out var by) && by.Length > 0 ? by.ToUpperInvariant() : "UNKNOWN",
-                text.Length == 0 ? [] : Calc.SplitLines(text.ToUpperInvariant(), TFGame.Font, Width - 30).Take(3).ToArray(), face, tint, ratings, $"YOU {won} - {lost} AGAINST IT"));
+            sheets.Add(new(id, name, authors.TryGetValue(id, out var by) && Printable(by) is { Length: > 0 } author ? author.ToUpperInvariant() : "UNKNOWN",
+                text.Length == 0 ? [] : Calc.SplitLines(text, TFGame.Font, Width - 30).Take(3).ToArray(), face, tint, ratings, $"YOU {won} - {lost} AGAINST IT"));
         }
         foeName = sheets[0].Name;
         var met = LeagueMod.Ranks.Where(r => r.ReactionMs >= Ladder.LeastReaction && here.Contains(r.Id)).ToList();
         int rank = 1 + met.Count(r => r.Rating > me.Rating);
-        string human = League.HumanRank is { } h ? Safe(() => h(me.Rating)) ?? "-" : "-";
+        string human = League.HumanRank is { } h ? Printable(Safe(() => h(me.Rating)) ?? "-") : "-";
         var (w, lo) = me.Record(foe.Id);
         mine =
         [
@@ -60,6 +60,17 @@ sealed class Challenge : Entity
             $"WON {me.Wins} OF {me.Matches}   AGAINST {foeName}  {w} - {lo}",
         ];
         LeagueMod.Say($"page: {foeName} at {foe.ReactionMs} ms, rating {Ladder.Text(foe.Rating)}; " + string.Join("; ", mine).ToLowerInvariant());
+    }
+
+    /// <summary>What a bot's file says, in the letters the game's font has: a file may say anything (QUIVER's has "·"), and a letter the font lacks
+    /// stops the drawing. Accents are taken off, anything else the font lacks becomes a space.</summary>
+    internal static string Printable(string text)
+    {
+        var plain = new System.Text.StringBuilder();
+        foreach (char c in text.Normalize(System.Text.NormalizationForm.FormD))
+            if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark)
+                plain.Append(TFGame.Font.Characters.Contains(c) ? c : ' ');
+        return System.Text.RegularExpressions.Regex.Replace(plain.ToString(), " {2,}", " ").Trim();
     }
 
     static string? Safe(Func<string?> f) { try { return f(); } catch { return null; } }

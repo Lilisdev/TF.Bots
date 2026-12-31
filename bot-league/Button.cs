@@ -108,6 +108,9 @@ public sealed class BotLeagueButton : MainModeButton
         try { shown = Challenge.Open(MainMenu, this); }
         catch (Exception e) { LeagueMod.Say("no page before the match: " + e); }
         if (shown) { Deconfirm(); return; }
+        // Without its page, the match all the same: BOT LEAGUE must open whatever a bot's file says.
+        try { if (Match.Start(MainMenu)) return; }
+        catch (Exception e) { LeagueMod.Say("the match does not start: " + e); }
         Sounds.ui_invalid.Play();
         Deconfirm(); Selected = true;
     }
