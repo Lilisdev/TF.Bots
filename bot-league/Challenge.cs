@@ -12,7 +12,8 @@ namespace TF.HyperfoldBotLeague;
 /// les pages de chaque bot et leur créateur, description, etc"). CONFIRM fights the bot of the first page, BACK comes back to BOT LEAGUE.</summary>
 sealed class Challenge : Entity
 {
-    const int Width = 260, Height = 200;
+    // A whole page, not a window over the menu (user, 31/12: « the bot league page is not a popup »).
+    const int Width = 320, Height = 240;
     static readonly Color Gold = Calc.HexToColor("FFDC6B");
     readonly MainMenu menu;
     readonly MenuItem? from;
@@ -30,7 +31,6 @@ sealed class Challenge : Entity
     {
         this.menu = menu; this.from = from; this.foe = foe;
         Depth = -1000000; Position = new Vector2(160f, 120f);
-        Add(new MenuPanel(Width, Height));
         var me = LeagueMod.Level;
         var names = Bots.Labels(); var about = Bots.About(); var authors = Bots.Authors();
         var here = Bots.Names().Keys.ToHashSet();
@@ -44,7 +44,7 @@ sealed class Challenge : Entity
             if (Bots.Look(id, -1) is { } look && look >= 0 && look < ArcherData.Archers.Length) { face = ArcherData.Archers[look].Portraits.NotJoined; tint = ArcherData.Archers[look].ColorA; }
             var (won, lost) = me.Record(id);
             string ratings = rated.TryGetValue(id, out var rs) ? string.Join("  ", rs.Select(r => $"{Ladder.FramesText(r.ReactionMs)} {Ladder.Text(r.Rating)}")) : "NOT RATED";
-            sheets.Add(new(id, name, authors.TryGetValue(id, out var by) && Printable(by) is { Length: > 0 } author ? author.ToUpperInvariant() : "UNKNOWN",
+            sheets.Add(new(id, name, authors.TryGetValue(id, out var by) && Printable(AuthorShown(by)) is { Length: > 0 } author ? author.ToUpperInvariant() : "UNKNOWN",
                 text.Length == 0 ? [] : Calc.SplitLines(text, TFGame.Font, Width - 30).Take(3).ToArray(), face, tint, ratings, $"YOU {won} - {lost} AGAINST IT"));
         }
         foeName = sheets[0].Name;
@@ -72,6 +72,9 @@ sealed class Challenge : Entity
                 plain.Append(TFGame.Font.Characters.Contains(c) ? c : ' ');
         return System.Text.RegularExpressions.Regex.Replace(plain.ToString(), " {2,}", " ").Trim();
     }
+
+    /// <summary>Our bots' files name the account, Lilisdev; the page says Lili (user, 31/12: « write "By Lili" instead of by Lilisdev »).</summary>
+    internal static string AuthorShown(string author) => string.Equals(author.Trim(), "Lilisdev", StringComparison.OrdinalIgnoreCase) ? "Lili" : author;
 
     static string? Safe(Func<string?> f) { try { return f(); } catch { return null; } }
 
@@ -123,24 +126,27 @@ sealed class Challenge : Entity
 
     public override void Render()
     {
+        Draw.Rect(0f, 0f, 320f, 240f, new Color(12, 10, 20));
+        Draw.Rect(0f, 0f, 320f, 26f, new Color(28, 22, 44));
+        Draw.Rect(0f, 214f, 320f, 26f, new Color(28, 22, 44));
         base.Render();
         var s = sheets[at];
         float top = Y - Height / 2f, x = X - Width / 2f + 20f;
         Draw.OutlineTextCentered(TFGame.Font, at == 0 ? "BOT LEAGUE: NEXT MATCH" : $"BOT LEAGUE: BOT {at + 1} OF {sheets.Count}", new Vector2(X, top + 14f), Gold, Color.Black);
         // Its head and shoulders only: the whole portrait would go over the lines below.
-        if (s.Face != null) Draw.Texture(s.Face, new Rectangle(0, 0, s.Face.Width, Math.Min(s.Face.Height, 66)), new Vector2(x, top + 26f), Color.White);
+        if (s.Face != null) Draw.Texture(s.Face, new Rectangle(0, 0, s.Face.Width, Math.Min(s.Face.Height, 66)), new Vector2(x, top + 36f), Color.White);
         float tx = s.Face != null ? x + s.Face.Width + 10f : x;
-        Draw.OutlineTextJustify(TFGame.Font, s.Name, new Vector2(tx, top + 32f), s.Tint, Color.Black, Vector2.Zero, 2f);
-        Draw.OutlineTextJustify(TFGame.Font, "BY " + s.Author, new Vector2(tx, top + 52f), Color.LightGray, Color.Black, Vector2.Zero);
+        Draw.OutlineTextJustify(TFGame.Font, s.Name, new Vector2(tx, top + 42f), s.Tint, Color.Black, Vector2.Zero, 2f);
+        Draw.OutlineTextJustify(TFGame.Font, "BY " + s.Author, new Vector2(tx, top + 62f), Color.LightGray, Color.Black, Vector2.Zero);
         if (at == 0)
         {
-            Draw.OutlineTextJustify(TFGame.Font, $"RATING {Ladder.Text(foe.Rating)}", new Vector2(tx, top + 64f), Color.White, Color.Black, Vector2.Zero);
-            Draw.OutlineTextJustify(TFGame.Font, $"REACTION {Ladder.FramesText(foe.ReactionMs)}", new Vector2(tx, top + 76f), Color.White, Color.Black, Vector2.Zero);
+            Draw.OutlineTextJustify(TFGame.Font, $"RATING {Ladder.Text(foe.Rating)}", new Vector2(tx, top + 74f), Color.White, Color.Black, Vector2.Zero);
+            Draw.OutlineTextJustify(TFGame.Font, $"REACTION {Ladder.FramesText(foe.ReactionMs)}", new Vector2(tx, top + 86f), Color.White, Color.Black, Vector2.Zero);
         }
-        else Draw.OutlineTextJustify(TFGame.Font, s.Record, new Vector2(tx, top + 64f), Color.White, Color.Black, Vector2.Zero);
-        for (int i = 0; i < s.About.Length; i++) Draw.OutlineTextCentered(TFGame.Font, s.About[i], new Vector2(X, top + 100f + 10f * i), Color.LightGray, Color.Black);
+        else Draw.OutlineTextJustify(TFGame.Font, s.Record, new Vector2(tx, top + 74f), Color.White, Color.Black, Vector2.Zero);
+        for (int i = 0; i < s.About.Length; i++) Draw.OutlineTextCentered(TFGame.Font, s.About[i], new Vector2(X, top + 114f + 10f * i), Color.LightGray, Color.Black);
         string[] lines = at == 0 ? mine : ["RATINGS BY REACTION, IN FRAMES", s.Ratings];
-        for (int i = 0; i < lines.Length; i++) Draw.OutlineTextCentered(TFGame.Font, lines[i], new Vector2(X, top + 136f + 11f * i), Color.White, Color.Black);
+        for (int i = 0; i < lines.Length; i++) Draw.OutlineTextCentered(TFGame.Font, lines[i], new Vector2(X, top + 152f + 11f * i), Color.White, Color.Black);
         Draw.OutlineTextCentered(TFGame.Font, $"< > BOTS   CONFIRM: FIGHT {foeName}   BACK: MENU", new Vector2(X, top + Height - 12f), Gold, Color.Black);
     }
 }

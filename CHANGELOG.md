@@ -2,6 +2,10 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## TF.Bots 0.4.17, TF.BotLoader 0.4.12, TF.HyperfoldBotLeague 0.1.18
+
+- The page before a BOT LEAGUE match is a whole page, no longer a window over the menu; our bots are "BY LILI".
+
 ## TF.Bots 0.4.16, TF.BotLoader 0.4.12, TF.HyperfoldBotLeague 0.1.17
 
 (TF.Bots 0.4.8 to 0.4.12, TF.BotLoader 0.4.8 and 0.4.9, TF.HyperfoldBotLeague 0.1.9 to 0.1.13 were made, never delivered; TF.Bots 0.4.13, TF.BotLoader 0.4.10, TF.HyperfoldBotLeague 0.1.14 were given to the alpha; TF.Bots 0.4.14, TF.BotLoader 0.4.11, TF.HyperfoldBotLeague 0.1.15 made, never delivered; so were TF.Bots 0.4.15 and TF.HyperfoldBotLeague 0.1.16.)
