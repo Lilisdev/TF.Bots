@@ -111,7 +111,8 @@ class Queue:
             owner = owner if isinstance(owner, str) and 0 < len(owner) <= 200 else None
             same = [j for j in jobs.values() if m and j['id'] == m.get('id')]
             first = next((j.get('owner') for j in sorted(same, key=lambda j: j['at']) if j.get('owner')), None)
-            before = max((j['version'] for j in same), default=None)
+            # A file without owner never holds an id against a checked account (Hyperfold, 1/1): its versions do not count then.
+            before = max((j['version'] for j in same if not owner or j.get('owner') == owner), default=None)
             if not reason and first and owner != first:
                 reason = f'{m["id"]} belongs to another author'
             elif not reason and before is not None and m['version'] <= before:

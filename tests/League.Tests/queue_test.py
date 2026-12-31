@@ -148,6 +148,13 @@ with league() as l:
     check(l.state(newer)['status'] == 'queued', 'a higher version is queued')
 
 with league() as l:
+    blocker = l.send(packed('EVEN', '~~~~~~'))
+    l.run('--duels', '0')
+    real = l.send(packed('EVEN', '1'), owner='account-1')
+    l.run('--duels', '0')
+    check(l.state(real)['status'] == 'queued', f'a file without owner does not hold the id against a checked account: {l.state(real)}')
+
+with league() as l:
     mine = l.send(packed('EVEN', '1'), owner='account-1')
     l.run('--duels', '0')
     theirs = l.send(packed('EVEN', '~~~~~~'), owner='account-2')
