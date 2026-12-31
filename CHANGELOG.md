@@ -2,15 +2,16 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
-## TF.Bots 0.4.11, TF.BotLoader 0.4.9, TF.HyperfoldBotLeague 0.1.12
+## TF.Bots 0.4.12, TF.BotLoader 0.4.9, TF.HyperfoldBotLeague 0.1.13
 
-(TF.Bots 0.4.8 to 0.4.10, TF.BotLoader 0.4.8, TF.HyperfoldBotLeague 0.1.9 to 0.1.11 were made, never delivered.)
+(TF.Bots 0.4.8 to 0.4.11, TF.BotLoader 0.4.8, TF.HyperfoldBotLeague 0.1.9 to 0.1.12 were made, never delivered.)
 
 - Reaction times go from 0 to 100 ms by steps of 10, and are drawn within 5 ms (it was 0 to 200 by 25, within 25). 0 stays 0. A frame is 16.7 ms: 50 is always 3 frames, 10 is 0 or 1. Another time saved in the options becomes 50.
 - BOT LEAGUE: a match is one random tower, to the first to three rounds (it was two towers of five).
 - BOT LEAGUE opens a page before the match: the bot to challenge (its name, rating, reaction time, what its file says of it), the player's rating, rank in the league, rank among people when another mod knows it, win streak and best one, matches won, and against this bot. CONFIRM fights, BACK comes back. The win streak is also under the button and at the match's end.
 - For other mods: `TF.HyperfoldBotLeague.League.Play(MainMenu)` opens that page from another screen; `League.HumanRank` gives the rank among people; `League.Streak`.
 - TF.BotLoader: `BotHost.List()` gives an 8th field, what the bot's file says of it.
+- Ratings twice as far apart around 1000 (bots, players, the late malus): 800 points make ten wins to one. A rating saved before goes twice as far from 1000, never below 0.
 - No bot has a fixed rating any more: 1000 is the average of our ten bots at 50 ms. It was NOVA. The rating of who has already finished a match is moved once, by as much as the bots' (3.2 lower).
 - BOT LEAGUE: the ratings of the ten bots at 0, 50 and 100 ms, all measured in the real game, with delays still drawn within 25 ms (100 rounds each, 1,160 for ORACLE, RUMBLE, TRACE and ECHO at 50 ms).
 

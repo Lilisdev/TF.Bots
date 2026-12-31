@@ -6,10 +6,13 @@ namespace TF.HyperfoldBotLeague;
 /// as the online Quick Play. A person starts at 0 (user, 30/12), on the scale where our ten bots are worth 1000 on average at 50 ms (31/12: no bot has a fixed rating). The deviation says how unsure the rating is: large at first, so the first matches move it most.</summary>
 public readonly record struct Glicko(double Rating, double Deviation, double Volatility)
 {
-    public const double StartRating = 0, StartDeviation = 350, StartVolatility = 0.06, Tau = 0.5;
+    /// <summary>Ratings twice as far apart as on the usual scale, around 1000 (user, 31/12: "il faut que les notes se dispersent un peu plus"): 800 points
+    /// between two players make ten wins to one, not 400. The rule is the same; only its unit changes, the deviations with it.</summary>
+    public const double Spread = 2;
+    public const double StartRating = 0, StartDeviation = 350 * Spread, StartVolatility = 0.06, Tau = 0.5;
     /// <summary>A bot's rating is measured and does not move.</summary>
-    public const double BotDeviation = 50;
-    const double Middle = 1000, Scale = 173.7178, Close = 0.000001;
+    public const double BotDeviation = 50 * Spread;
+    const double Middle = 1000, Scale = 173.7178 * Spread, Close = 0.000001;
     public static Glicko New => new(StartRating, StartDeviation, StartVolatility);
 
     static double G(double phi) => 1 / Math.Sqrt(1 + 3 * phi * phi / (Math.PI * Math.PI));

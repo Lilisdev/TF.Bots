@@ -16,7 +16,7 @@ public static class Ladder
     /// <summary>The shortest reaction time of a bot put against a person, in milliseconds.</summary>
     public const int LeastReaction = 50;
     /// <summary>Bots this much further than the closest one still are of the same level: the same bot does not come twice in a row then.</summary>
-    public const double Near = 75;
+    public const double Near = 75 * Glicko.Spread;
 
     public static IReadOnlyList<Rung> Read(string json)
     {
@@ -36,16 +36,19 @@ public static class Ladder
     /// <summary>The player's rating after a match against a bot of that rating.</summary>
     public static Glicko After(Glicko player, double foe, bool won) => Clean(Clean(player).After((foe, Glicko.BotDeviation, won ? 1 : 0)));
 
-    public static Glicko Clean(Glicko g) => new(Clean(g.Rating), Within(g.Deviation, 30, Glicko.StartDeviation, Glicko.StartDeviation), Within(g.Volatility, 0.01, 0.2, Glicko.StartVolatility));
+    public static Glicko Clean(Glicko g) => new(Clean(g.Rating), Within(g.Deviation, 30 * Glicko.Spread, Glicko.StartDeviation, Glicko.StartDeviation), Within(g.Volatility, 0.01, 0.2, Glicko.StartVolatility));
     static double Within(double x, double least, double most, double otherwise) => double.IsFinite(x) && x > 0 ? Math.Clamp(x, least, most) : otherwise;
 
     /// <summary>What a bot that struggled to compute counts for: less, in proportion to its late frames (TF.Bots, protocols/commands.md).</summary>
-    public static double Counted(double foe, double lateShare) => foe - 300 * (double.IsFinite(lateShare) ? Math.Clamp(lateShare, 0, 1) : 0);
+    public static double Counted(double foe, double lateShare) => foe - 300 * Glicko.Spread * (double.IsFinite(lateShare) ? Math.Clamp(lateShare, 0, 1) : 0);
 
     /// <summary>31/12: 1000 became the average of our ten bots at 50 ms; on the scale before, they were worth 1318.</summary>
     public const double Lower = 318;
     /// <summary>A rating saved on the scale before, on today's.</summary>
     public static Glicko FromBefore(Glicko g) => g with { Rating = Clean(Clean(g.Rating) - Lower) };
+
+    /// <summary>A rating saved before the spread (31/12), on today's scale: twice as far from 1000, never below 0.</summary>
+    public static Glicko Widen(Glicko g) => new(Clean(1000 + Glicko.Spread * (Clean(g.Rating) - 1000)), g.Deviation * Glicko.Spread, g.Volatility);
 
     /// <summary>A rating from a save file somebody changed by hand must not break the choice.</summary>
     public static double Clean(double rating) => double.IsFinite(rating) ? Math.Clamp(rating, Least, Most) : Start;

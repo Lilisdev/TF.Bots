@@ -28,37 +28,40 @@ Check(Ladder.Pick(5, three, all, null)?.Id == "a" && Ladder.Pick(2999, three, al
 Check(Ladder.Pick(1200, [new("a", 0, 1200), new("a", 25, 1190), new("b", 50, 500)], all, null) is { Id: "b", ReactionMs: 50 } && Ladder.Pick(1200, [new("a", 0, 1200)], all, null) == null, "a person never meets a bot faster than 50 ms, however close its rating");
 Check(Enumerable.Range(0, 31).All(k => Ladder.Pick(100 * k, ranks, shipped, null)!.ReactionMs >= 50), "nor with the ratings shipped, at any level");
 
-var paper = new Glicko(1000, 200, .06).After((900, 30, 1), (1050, 100, 0), (1200, 300, 0));
-Check(Math.Abs(paper.Rating - 964.06) < .01 && Math.Abs(paper.Deviation - 151.52) < .01 && Math.Abs(paper.Volatility - .05999) < .00001, $"Glickman's own example ({paper})");
-var fresh = Glicko.New; var old = new Glicko(1000, 60, .06);
+// Glickman's example, on our scale: every distance and deviation twice as large.
+double W(double r) => 1000 + Glicko.Spread * (r - 1000);
+var paper = new Glicko(1000, 2 * 200, .06).After((W(900), 2 * 30, 1), (W(1050), 2 * 100, 0), (W(1200), 2 * 300, 0));
+Check(Math.Abs(paper.Rating - W(964.06)) < .02 && Math.Abs(paper.Deviation - 2 * 151.52) < .02 && Math.Abs(paper.Volatility - .05999) < .00001, $"Glickman's own example ({paper})");
+var fresh = Glicko.New; var old = new Glicko(1000, 120, .06);
 Check(fresh.After() == fresh && Ladder.Text(fresh.Rating) == "0.0", "a player starts at 0.0, and no match changes nothing");
-fresh = new Glicko(1000, 350, .06);
+fresh = new Glicko(1000, Glicko.StartDeviation, .06);
 double first = Ladder.After(fresh, 1000, true).Rating - 1000, later = Ladder.After(old, 1000, true).Rating - 1000;
 Check(first > 5 * later && later > 0 && Math.Abs(first + Ladder.After(fresh, 1000, false).Rating - 1000) < 1e-6, $"the first match moves the rating most ({first:0}, then {later:0}), as much down as up");
-Check(Ladder.After(fresh, 1000, true).Deviation < 350, "each match makes it surer");
-Check(Ladder.Counted(1600, 0) == 1600 && Math.Abs(Ladder.Counted(1600, .1) - 1570) < 1e-6 && Ladder.Counted(1600, 1) == 1300 && Ladder.Counted(1600, 7) == 1300 && Ladder.Counted(1600, double.NaN) == 1600, "a bot that struggled counts for less, in proportion");
+Check(Ladder.After(fresh, 1000, true).Deviation < Glicko.StartDeviation, "each match makes it surer");
+Check(Ladder.Counted(1600, 0) == 1600 && Math.Abs(Ladder.Counted(1600, .1) - 1540) < 1e-6 && Ladder.Counted(1600, 1) == 1000 && Ladder.Counted(1600, 7) == 1000 && Ladder.Counted(1600, double.NaN) == 1600, "a bot that struggled counts for less, in proportion");
 foreach (bool won in new[] { true, false }) Check(Ladder.After(old, Ladder.Counted(1100, .5), won).Rating < Ladder.After(old, 1100, won).Rating, $"against a bot that struggled, {(won ? "a win brings less" : "a loss costs more")}");
 Check(Ladder.After(old, 1400, true).Rating > Ladder.After(old, 600, true).Rating, "beating a stronger bot is worth more");
 foreach (var broken in new[] { new Glicko(double.NaN, double.NaN, double.NaN), new Glicko(1e9, 0, -1), new Glicko(-5, 1e9, 1e9), default })
-    foreach (bool won in new[] { true, false }) { var g = Ladder.After(broken, 1500, won); Check(g.Rating is >= Ladder.Least and <= Ladder.Most && g.Deviation is >= 30 and <= 350 && double.IsFinite(g.Volatility), $"a broken save gives a rating again ({broken} to {g})"); }
+    foreach (bool won in new[] { true, false }) { var g = Ladder.After(broken, 1500, won); Check(g.Rating is >= Ladder.Least and <= Ladder.Most && g.Deviation is >= 60 and <= 700 && double.IsFinite(g.Volatility), $"a broken save gives a rating again ({broken} to {g})"); }
 Check(Ladder.Clean(1e9) == Ladder.Most && Ladder.Clean(-5) == Ladder.Least && Ladder.Clean(double.NaN) == Ladder.Start, "a level out of bounds is brought back");
-Check(Ladder.After(Glicko.New, 863, false).Rating == 0, "a player at 0 who loses stays at 0");
-var won1 = Ladder.After(Glicko.New, 863, true).Rating; Check(won1 is > 300 and < 863, $"a first win moves a player up at once, not past the bot beaten ({won1:0})");
+Check(Ladder.After(Glicko.New, 726, false).Rating == 0, "a player at 0 who loses stays at 0");
+var won1 = Ladder.After(Glicko.New, 726, true).Rating; Check(won1 is > 300 and < 726, $"a first win moves a player up at once, not past the bot beaten ({won1:0})");
 Check(Math.Abs(ranks.Where(r => r.ReactionMs == 50).Average(r => r.Rating) - 1000) < 1, "1000 is the average of our ten bots at 50 ms");
 Check(Ladder.FromBefore(new Glicko(1318, 90, .06)) == new Glicko(1000, 90, .06) && Ladder.FromBefore(new Glicko(200, 90, .06)).Rating == 0 && Ladder.FromBefore(new Glicko(double.NaN, 90, .06)).Rating == 0, "a rating of the scale before is moved as the bots were, never below 0");
+Check(Ladder.Widen(new Glicko(1100, 90, .06)) == new Glicko(1200, 180, .06) && Ladder.Widen(new Glicko(400, 90, .06)).Rating == 0 && Ladder.Widen(new Glicko(1000, 90, .06)).Rating == 1000, "a rating of before the spread goes twice as far from 1000, never below 0");
 Check(Ladder.Text(1035) is "10.4" or "10.3" && Ladder.Change(1000, 1032) == "+0.3" && Ladder.Change(1000, 968) == "-0.3" && Ladder.Change(1000, 1000) == "+0.0", "as it is written");
 
 // A player of a fixed strength meets bots close to it after some twenty matches, whatever the start.
-// The same three players as on the scale before 31/12 (900, 1200, 1450), moved as the bots were.
-foreach (int strength in new[] { 900, 1200, 1450 }.Select(x => x - (int)Ladder.Lower))
+// The same three players as on the scale before 31/12 (900, 1200, 1450), moved and spread as the bots were.
+foreach (int strength in new[] { 900, 1200, 1450 }.Select(x => (int)W(x - Ladder.Lower)))
 {
     var luck = new Random(7); var level = Glicko.New; string? last = null; var met = new List<int>();
     for (int n = 0; n < 60; n++)
     {
         var foe = Ladder.Pick(level.Rating, ranks, shipped, last)!; last = foe.Id; if (n >= 20) met.Add(foe.Rating);
-        level = Ladder.After(level, foe.Rating, luck.NextDouble() < 1 / (1 + Math.Pow(10, (foe.Rating - strength) / 400.0)));
+        level = Ladder.After(level, foe.Rating, luck.NextDouble() < 1 / (1 + Math.Pow(10, (foe.Rating - strength) / (400.0 * Glicko.Spread))));
     }
-    Check(Math.Abs(met.Average() - strength) < 150, $"a player worth {strength} meets bots worth {met.Average():0} on average");
+    Check(Math.Abs(met.Average() - strength) < 150 * Glicko.Spread, $"a player worth {strength} meets bots worth {met.Average():0} on average");
 }
 
 string Version(string file) => System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file))!["version"]!.ToString();
