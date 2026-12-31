@@ -64,6 +64,8 @@ public sealed class BotKind
     internal string? Listed { get; set; }
     /// <summary>What its file says of it (at most 200 characters), "" when nothing.</summary>
     internal string About { get; set; } = "";
+    /// <summary>Who made it, as its file says; "" when nothing.</summary>
+    internal string Author { get; set; } = "";
     readonly Func<string>? versionOf;
     string? version;
     internal BotKind(string id, string name, Func<IBotBrain> create, Func<string>? versionOf = null) { Id = id; Name = name; Create = create; this.versionOf = versionOf; }

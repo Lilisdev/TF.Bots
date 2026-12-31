@@ -53,6 +53,8 @@ public static class BotHost
             // Its name for a list: with * or ** when its version changes, with its number when it does not.
             k.Label,
             // What its file says of it, "" when nothing (0.4.9).
-            k.About }).ToArray();
+            k.About,
+            // Who made it, "" when nothing (0.4.10).
+            k.Author }).ToArray();
     }
 }

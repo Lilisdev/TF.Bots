@@ -30,6 +30,7 @@ static class Bots
 
     /// <summary>The names of the bots of this device that play Versus, by id.</summary>
     internal static Dictionary<string, string> About() => list().Where(b => (int.Parse(b[4]) & 1) != 0).GroupBy(b => b[0]).ToDictionary(g => g.Key, g => g.First().Length > 7 ? g.First()[7] : "");
+    internal static Dictionary<string, string> Authors() => list().Where(b => (int.Parse(b[4]) & 1) != 0).GroupBy(b => b[0]).ToDictionary(g => g.Key, g => g.First().Length > 8 ? g.First()[8] : "");
     /// <summary>Its name as in the lists: with * or **, or its number.</summary>
     internal static Dictionary<string, string> Labels() => list().Where(b => (int.Parse(b[4]) & 1) != 0).GroupBy(b => b[0]).ToDictionary(g => g.Key, g => g.First().Length > 6 ? g.First()[6] : g.First()[1]);
 
