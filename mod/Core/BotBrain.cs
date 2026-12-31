@@ -59,14 +59,36 @@ internal sealed partial class BotBrain
         bool locked = Clock < LockFrames(Current);
         bool due = !locked && (Clock == Current.Length || sinceReplan >= ReplanEvery || arrowSig != lastArrowSig);
         lastArrowSig = arrowSig;
-        return due;
+        return due && Afford();
+    }
+
+    /// <summary>BOT CPU (user, 1/1: « on parle de cpu, quantité de compute par sec. pas d'ingérence »): search nodes a second given to this bot,
+    /// counted, not timed, so the same on every device; 0: no limit. The bot spends them as it plans: each frame brings a sixtieth, up to
+    /// half a second kept; a plan due is made when a quarter of its own nodes is there, with as many as there are, at most its own.</summary>
+    public double NodesPerSecond;
+    /// <summary>What our search bots spend at most: 5000 nodes a plan, a plan a frame.</summary>
+    public const int DefaultNodesPerSecond = 300_000;
+    double bank; int own, capped = -1; bool banked;
+    /// <summary>Nodes there now (tests).</summary>
+    internal double Bank => bank;
+
+    void Earn() { if (NodesPerSecond > 0) bank = Math.Min(bank + NodesPerSecond / 60, Math.Max(NodesPerSecond / 2, own)); }
+
+    bool Afford()
+    {
+        if (NodesPerSecond <= 0) return true;
+        if (!banked) { banked = true; bank = NodesPerSecond / 2; }   // a match starts with what may be kept
+        if (search.NodeBudget != capped) own = search.NodeBudget;   // set again by the caller (BotSearchSetup), or the first time
+        if (bank < own / 4.0) return false;
+        search.NodeBudget = capped = (int)Math.Min(own, bank);
+        return true;
     }
 
     /// <summary>The running macro's buttons for this frame (after a plan, if one was due).</summary>
     internal SimInput Advance()
     {
         var input = Current.Input(Clock);
-        Clock++; sinceReplan++; sinceLog++;
+        Clock++; sinceReplan++; sinceLog++; Earn();
         return input;
     }
 
@@ -113,6 +135,7 @@ internal sealed partial class BotBrain
     void Pick(uint h, int index)
     {
         sinceReplan = 0;
+        if (NodesPerSecond > 0) bank -= search.Nodes;
         worstUs = Math.Max(worstUs, watch.Elapsed.TotalMilliseconds * 1000);
         worstNodes = Math.Max(worstNodes, search.Nodes);
 

@@ -20,17 +20,24 @@ internal sealed class BotCost
     internal bool? Slow { get; private set; }
     /// <summary>The median of the last <see cref="Few"/> decisions.</summary>
     internal double Usual { get; private set; }
+    /// <summary>Search nodes a second this device gives that bot on a core of its own, with room left (<see cref="Share"/>): from the trial's plans,
+    /// once known (user, 1/1: « la machine doit être testée en avance pour pouvoir fournir ce calcul »); 0: not known, or not a search.</summary>
+    internal double NodesHere { get; private set; }
+    internal const double Share = 0.75;
+    readonly double[] nodes = new double[Few];
 
     /// <summary>One more decision, which took <paramref name="ms"/>, over at <paramref name="now"/> (milliseconds of any clock).</summary>
-    internal void Add(double ms, double now)
+    internal void Add(double ms, double now, int searched = 0)
     {
         if (Slow != null) return;
         if (double.IsNaN(began)) began = now;
+        nodes[count % Few] = searched;
         last[count++ % Few] = ms;
         if (count < Few) return;
         last.CopyTo(sorted, 0); Array.Sort(sorted); Usual = sorted[Few / 2];
         if (Usual <= Limit) Slow = false;
         else if (count >= Enough && now - began >= SettleMs) Slow = true;
+        if (Slow != null && Usual > 0) { var n = (double[])nodes.Clone(); Array.Sort(n); NodesHere = n[Few / 2] / Usual * 1000 * Share; }
     }
 }
 

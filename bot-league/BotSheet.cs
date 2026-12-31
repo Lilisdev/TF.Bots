@@ -44,7 +44,7 @@ sealed class BotSheet : Entity
 {
     /// <summary>The place of the drawing, in the panel at the left.</summary>
     const int ArtX = 10, ArtY = 13, ArtWidth = 100, ArtHeight = 200;
-    const int Left = 130, RightEdge = 310, Rows = 8, Columns = 4;
+    const int Left = 130, RightEdge = 310, Rows = 7, Columns = 4;
     readonly Challenge page;
     readonly LeagueBot bot;
     readonly string[] about;
@@ -94,10 +94,12 @@ sealed class BotSheet : Entity
         Panels.Text(bot.Record, Left, 83f, Panels.Gold);
         Draw.Rect(Left, 94f, RightEdge - Left, 1f, new Color(70, 64, 90));
         Panels.Text("VERSIONS", Left, 98f, Panels.Gold);
-        for (int c = 0; c < reactions.Count; c++) Panels.Right(Ladder.FramesText(reactions[c]).Split(' ')[0] + "F", Column(c), 98f, Panels.Grey);   // 4F: 4 frames, narrow enough for four
+        // Over the columns, what they are: the rating at each reaction time (4F REACTION: 4 frames).
+        if (reactions.Count > 0) Panels.Right("RATING BY REACTION", RightEdge, 98f, Panels.Grey);
+        for (int c = 0; c < reactions.Count; c++) Panels.Right(Ladder.FramesText(reactions[c]).Split(' ')[0] + "F", Column(c), 107f, Panels.Grey);
         for (int i = 0; i < Rows && first + i < bot.Versions.Count; i++)
         {
-            var (version, here, ratings) = bot.Versions[first + i]; float y = 109f + 10f * i; var color = here ? Panels.Gold : Color.White;
+            var (version, here, ratings) = bot.Versions[first + i]; float y = 117f + 10f * i; var color = here ? Panels.Gold : Color.White;
             if (here) Draw.Rect(Left - 2, y - 1f, RightEdge - Left + 4, 9f, new Color(60, 48, 20));
             Panels.Text(Panels.Fit(Panels.Printable(version).ToUpperInvariant(), 52f), Left, y, color);
             if (ratings.Count == 0) Panels.Right("NOT RATED", RightEdge, y, Panels.Grey);
@@ -108,7 +110,7 @@ sealed class BotSheet : Entity
         if (bot.Foe is { } foe)
         {
             Draw.Rect(Left, 202f, RightEdge - Left, 12f, Panels.Selected(ticks));
-            string fight = $"FIGHT IT AT {Ladder.FramesText(foe.ReactionMs)}";
+            string fight = $"FIGHT IT AT {Ladder.ReactionText(foe.ReactionMs)}";
             Draw.TextJustify(TFGame.Font, fight, new Vector2((int)((Left + RightEdge - TFGame.Font.MeasureString(fight).X) / 2f), 205f), Color.Black, Vector2.Zero);
         }
         else Panels.Centred("NOT RATED: NO MATCH AGAINST IT", (Left + RightEdge) / 2f, 205f, Panels.Grey);

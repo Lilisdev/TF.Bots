@@ -41,11 +41,46 @@ static class Panels
         Centred(text, 160f, 229f, Gold);
     }
 
-    /// <summary>The head on a bot's card (60x120), as large as the place; a bot without a look of its own has its place in grey.</summary>
+    /// <summary>The head on a bot's card (60x120), as large as the place, centred on the head itself (user, 1/1: « les miniatures des bots ne sont pas
+    /// toutes centrés sur les têtes »); a bot without a look of its own has its place in grey.</summary>
     internal static void Head(Subtexture? card, int x, int y, int width, int height)
     {
         Draw.Rect(x, y, width, height, new Color(38, 34, 52));
-        if (card != null) Draw.Texture(card, new Rectangle(Math.Max(0, (card.Width - width) / 2), 11, Math.Min(width, card.Width), Math.Min(height, card.Height - 11)), new Vector2(x, y), Color.White);
+        if (card == null) return;
+        var (cx, top) = HeadOf(card);
+        int left = Math.Clamp(cx - width / 2, 0, Math.Max(0, card.Width - width)), from = Math.Clamp(top - 2, 0, Math.Max(0, card.Height - height));
+        Draw.Texture(card, new Rectangle(left, from, Math.Min(width, card.Width), Math.Min(height, card.Height - from)), new Vector2(x, y), Color.White);
+    }
+
+    static readonly System.Collections.Generic.Dictionary<Subtexture, (int X, int Top)> heads = new();
+
+    /// <summary>Where the head is on a card: the middle of what differs from the card's background in the 24 rows below the first such row, and that
+    /// row. Read once from the picture's pixels; the card's middle and row 11 (as before) when they cannot be read.</summary>
+    internal static (int X, int Top) HeadOf(Subtexture card)
+    {
+        if (heads.TryGetValue(card, out var known)) return known;
+        var head = (card.Width / 2, 11);
+        try
+        {
+            var r = card.Rect; var px = new Color[r.Width * r.Height];
+            card.Texture.Texture2D.GetData(0, r, px, 0, px.Length);
+            head = HeadIn(px, r.Width, r.Height) ?? head;
+        }
+        catch (Exception e) { LeagueMod.Say("bot card not read: " + e.GetType().Name); }
+        return heads[card] = head;
+    }
+
+    /// <summary>The same, on the pixels themselves (row after row).</summary>
+    internal static (int X, int Top)? HeadIn(Color[] px, int width, int height)
+    {
+        var back = px[0];
+        bool Ink(Color c) => c.A > 128 && Math.Abs(c.R - back.R) + Math.Abs(c.G - back.G) + Math.Abs(c.B - back.B) > 60 || back.A <= 128 && c.A > 128;
+        int top = -1;
+        for (int y = 0; y < height && top < 0; y++) for (int x = 0; x < width; x++) if (Ink(px[y * width + x])) { top = y; break; }
+        if (top < 0) return null;
+        long sum = 0; int n = 0;
+        for (int y = top; y < Math.Min(height, top + 24); y++) for (int x = 0; x < width; x++) if (Ink(px[y * width + x])) { sum += x; n++; }
+        return n == 0 ? null : ((int)(sum / n), top);
     }
 
     internal static void Frame(int x, int y, int width, int height, Color color, bool thick = false)

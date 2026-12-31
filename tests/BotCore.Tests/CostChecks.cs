@@ -35,6 +35,8 @@ static class CostChecks
     internal static void Run(Action<bool, string> check)
     {
         check(Judge(_ => 0.4) == (false, BotCost.Few), "cost: a PC is known at once");
+        var here = new BotCost(); double t0 = 1e6; for (int k = 0; k < 200 && here.Slow == null; k++) { t0 += 20; here.Add(4 + k % 10, t0, 2000); }
+        check(here.NodesHere > 150_000 && here.NodesHere < 250_000, $"cost: the nodes a second a device gives a bot, from the trial's plans, with room left ({here.NodesHere:0}: 2000 nodes in 8 or 9 ms, three quarters)");
         var phone = Judge(k => 4 + k % 10); check(phone.Slow == true && phone.After >= BotCost.Enough, $"cost: a phone's 4 to 13 ms are slow (after {phone.After})");
         check(Judge(k => k < 70 ? 30 - k * 0.3 : 0.4).Slow == false, "cost: a PC whose code starts slowly is not");
         check(Judge(k => k % 10 == 3 ? 60 : 0.5) == (false, BotCost.Few), "cost: nor one long decision in ten");

@@ -167,7 +167,7 @@ sealed class Challenge : Entity
         Panels.Head(next.Card, 9, 74, 42, 43);
         Panels.Text("NEXT MATCH", 55f, 77f, Panels.Grey);
         Panels.Text(Panels.Fit(next.Name, 74f), 55f, 86f, next.Tint);
-        Panels.Text($"{Ladder.Text(foe.Rating)}  {Ladder.FramesText(foe.ReactionMs)}", 55f, 95f, Color.White);
+        Panels.Text($"{Ladder.Text(foe.Rating)}  {Ladder.ReactionText(foe.ReactionMs)}", 55f, 95f, Color.White);
         Panels.Text("CONFIRM: PLAY", 55f, 107f, on ? Panels.Selected(ticks) : Panels.Grey);
         Panels.Frame(8, 73, 124, 45, on ? Panels.Selected(ticks) : new Color(70, 64, 90), on);
     }

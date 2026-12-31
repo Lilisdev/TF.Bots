@@ -84,7 +84,7 @@ static class Program
     static int Main()
     {
         Section(Setting, "setting"); Section(AsBefore, "as before"); Section(Predicted, "predicted state"); Section(NeverWaits, "never waits");
-        Section(Counts, "counts"); Section(Neutral, "neutral"); Section(LateStartsWhole, "late start"); Section(Voided, "voided"); Section(Failure, "failure"); Section(RealThread, "real thread"); Section(Networks, "networks"); Section(Spacing, "replan words"); Section(Budget, "bot cpu");
+        Section(Counts, "counts"); Section(Neutral, "neutral"); Section(LateStartsWhole, "late start"); Section(Voided, "voided"); Section(Failure, "failure"); Section(RealThread, "real thread"); Section(Networks, "networks"); Section(Spacing, "replan words"); Section(Nodes, "nodes a second"); Section(Budget, "bot cpu");
         Console.WriteLine($"{checks - failures}/{checks} checks passed");
         return failures == 0 ? 0 : 1;
     }
@@ -122,6 +122,27 @@ static class Program
         var cheap = new Scene(2, 0, () => 1); cheap.Brain.BudgetMs = 6; cheap.Brain.TestPlanMs = 2; cheap.Play(600);
         Check(cheap.Brain.ReplanEvery == 1, $"plans of 2 ms under a 6 ms limit: a plan every frame ({cheap.Brain.ReplanEvery})");
     }
+
+    // BOT CPU, nodes a second (1/1): what our bots spend is never cut at 300K; less is spent as the bot plans, never more than given.
+    static void Nodes()
+    {
+        foreach (int lead in new[] { -1, 0, 2 })
+        {
+            var free = new Scene(lead, 0, lead < 0 ? null : () => 1); var given = new Scene(lead, 0, lead < 0 ? null : () => 1); given.Brain.NodesPerSecond = BotBrain.DefaultNodesPerSecond;
+            int same = 0;
+            for (int f = 0; f < 600; f++)
+            {
+                var x = lead < 0 ? free.Waited() : Next(free); var y = lead < 0 ? given.Waited() : Next(given);
+                if (Same(x, y)) same++; free.Move(x); given.Move(y);
+            }
+            Check(same == 600, $"lead {lead}: 300K nodes a second cut nothing of a bot of 5000 nodes a plan ({same}/600 frames alike)");
+        }
+        var less = new Scene(0, 0, () => 1); less.Brain.NodesPerSecond = 30_000; long spent = 0; int plans = 0;
+        for (int f = 0; f < 600; f++) { long n0 = less.Brain.PlansPlayed; less.Move(Next(less)); if (less.Brain.PlansPlayed > n0) { plans++; spent += less.Brain.Search.Nodes; } }
+        Check(spent <= 30_000 * 10 + 15_000 + 5000 && plans > 20, $"30K nodes a second: {spent} nodes in 10 s over {plans} plans, never more than given");
+    }
+
+    static SimInput Next(Scene s) { s.Ask(); return s.Brain.Take(); }
 
     static void Setting()
     {

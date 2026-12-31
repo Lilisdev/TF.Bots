@@ -66,6 +66,8 @@ public sealed class BotKind
     internal string About { get; set; } = "";
     /// <summary>Who made it, as its file says; "" when nothing.</summary>
     internal string Author { get; set; } = "";
+    /// <summary>Search nodes a second the bot asks (its file's rules.nodes_per_second; 0: <see cref="TF.Bots.Core.BotBrain.DefaultNodesPerSecond"/>).</summary>
+    internal int NodesPerSecond { get; set; }
     readonly Func<string>? versionOf;
     string? version;
     internal BotKind(string id, string name, Func<IBotBrain> create, Func<string>? versionOf = null) { Id = id; Name = name; Create = create; this.versionOf = versionOf; }

@@ -4,9 +4,11 @@ From 0.3.1 on (made, never delivered), a number is never used again for another 
 
 ## TF.Bots 0.4.24, TF.BotLoader 0.4.15, TF.HyperfoldBotLeague 0.1.25
 
-- BOT CPU now limits bots that plan ahead, the usual case: HIGH, MEDIUM and LOW only acted on bots the game waited for.
+- BOT CPU is now an amount of computing a second, not of time: 300K, 150K, 75K or 30K search nodes a second given to a bot, counted, so the same on every device. The bot spends it as it plans; nothing else of its rhythm is imposed. 300K is what our bots spend at most: none of them is limited by default. A bot's file may say the computing it was made with (`rules.nodes_per_second`); it never gets more.
+- Each device is tried in advance: while the menu is shown, every bot that searches makes a few plans aside, which gives the search nodes a second this device holds for it. A bot that asks more than that, or more than BOT CPU, is not offered (a seat that still has it keeps it). Before, BOT CPU came from the device's own speed, and only for bots the game waited for.
 - BOT LEAGUE never puts the same bot twice in a row when another is installed: under the weakest bot, a player met it alone.
-- A bot's sheet shows its ratings at the four reaction times, 0 to 6 frames (the 6 frames one was cut off).
+- A bot's sheet shows its ratings at the four reaction times, 0 to 6 frames (the 6 frames one was cut off), under RATING BY REACTION; the next match and the fight button say 4F REACTION, not 4 FRAMES alone.
+- The bots' small pictures are centred on their heads, found in each picture.
 - League uploads: a file the game cannot read is refused for that reason, and the upload check refuses what the game's reader refuses (a tick rate out of 1 to 10000, a special arrow twice, a URL with user info). A duel stopped by our machine before any round, or the game dying for want of memory, no longer counts against a bot. An `id` belongs to the account that first sent it, once the site says which account sent a file (`owner`).
 - Documents: a late bot counts for 600 points less per share of late frames on the league's scale (300 was written).
 

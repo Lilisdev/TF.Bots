@@ -22,8 +22,11 @@ static class OptionChecks
         check(BotOptions.NameOf("gone.bot", bots) == "OFF", "options: a bot whose file is gone shows OFF");
         check(BotOptions.Reactions.SequenceEqual(new[] { 0, 33, 67, 100 }) && BotOptions.ReactionNames.SequenceEqual(new[] { "0 FRAMES", "2 FRAMES", "4 FRAMES", "6 FRAMES" }) && BotOptions.DefaultReaction == 67
             && BotOptions.Reaction(50) == 67 && BotOptions.Reaction(10) == 33 && BotOptions.Reaction(-1) == 67 && BotOptions.Reaction(200) == 67, "options: 0, 2, 4, 6 frames");
-        check(BotOptions.Cpus.SequenceEqual(new[] { 0, 12, 6, 2 }) && BotOptions.CpuNames.SequenceEqual(new[] { "FULL", "HIGH", "MEDIUM", "LOW" }) && BotOptions.Cpu(5) == 0 && BotOptions.Cpu(6) == 6
-            && BotOptions.CpuName(2) == "LOW" && BotOptions.CpuName(99) == "FULL", "options: BOT CPU, no limit by default");
+        check(BotOptions.Cpus.SequenceEqual(new[] { 0, 12, 6, 2 }) && BotOptions.CpuNames.SequenceEqual(new[] { "300K A SECOND", "150K A SECOND", "75K A SECOND", "30K A SECOND" }) && BotOptions.Cpu(5) == 0 && BotOptions.Cpu(6) == 6
+            && BotOptions.CpuName(2) == "30K A SECOND" && BotOptions.CpuName(99) == "300K A SECOND", "options: BOT CPU, 300K nodes a second by default");
+        check(BotOptions.NodesFor(0, 0) == 300_000 && BotOptions.NodesFor(6, 0) == 75_000 && BotOptions.NodesFor(0, 50_000) == 50_000 && BotOptions.NodesFor(2, 50_000) == 30_000, "options: a bot gets what it was made with, never more than BOT CPU");
+        check(BotOptions.Fits(0, 0, 0) && BotOptions.Fits(0, 0, 400_000) && !BotOptions.Fits(0, 0, 200_000) && BotOptions.Fits(0, 100_000, 200_000) && !BotOptions.Fits(6, 0, 1e9) && BotOptions.Fits(6, 75_000, 1e9),
+            "options: a bot is offered when what it asks fits BOT CPU and what this device gives; only bots that ask less on a slower one (1/1)");
         check(BotOptions.Reactions.All(ms => BotOptions.Reaction(ms) == ms) && BotOptions.Reaction(10) == 33 && BotOptions.Reaction(40) == 33 && BotOptions.Reaction(75) == 100 && new[] { -1, 200, 9999 }.All(ms => BotOptions.Reaction(ms) == 67), "options: a time saved in milliseconds becomes its even frames; -1 or more than 6 frames, 4 frames");
         check(BotOptions.Label("A", "3.0a", false, false) == "A 3.0A" && BotOptions.Label("A", "3.0", false, true) == "A*" && BotOptions.Label("A", "3.0", true, true) == "A**" && BotOptions.Label("A", "", false, false) == "A", "options: * for a bot that is updated, ** for one that changes by itself, else its number");
         var dir = new System.IO.DirectoryInfo(AppContext.BaseDirectory); while (dir != null && !System.IO.File.Exists(System.IO.Path.Combine(dir.FullName, "mod", "meta.json"))) dir = dir.Parent;

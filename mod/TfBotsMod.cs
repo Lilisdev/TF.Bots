@@ -246,7 +246,7 @@ public sealed class TfBotsMod : Mod
 
     void List(TfBotFile placed, TfBotFile plays)
     {
-        if (BotRegistry.Find(placed.Id) is { } kind) { kind.Listed = BotOptions.Label(plays.Name, plays.Version, placed.Learns && Learning, shipped.ContainsKey(placed.Id)); kind.About = plays.Description ?? ""; kind.Author = plays.Author ?? ""; }
+        if (BotRegistry.Find(placed.Id) is { } kind) { kind.Listed = BotOptions.Label(plays.Name, plays.Version, placed.Learns && Learning, shipped.ContainsKey(placed.Id)); kind.About = plays.Description ?? ""; kind.Author = plays.Author ?? ""; kind.NodesPerSecond = plays.Rules?.NodesPerSecond ?? 0; }
     }
 
     /// <summary>A level ended: if it ended a Local Play Versus match (a winner), each learning bot that played

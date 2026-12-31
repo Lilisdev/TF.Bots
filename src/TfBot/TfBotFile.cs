@@ -57,6 +57,9 @@ public sealed class TfBotRules
     public int? TickHz { get; init; }
     public int? DecideHz { get; init; }
     public bool? TfEx { get; init; }
+    /// <summary><c>nodes_per_second</c>: the computing the bot was made and trained with, in search nodes a second (user, 1/1: « le bot fonctionne et est
+    /// entrainé selon une valeur CPU max attribuée »). A device that cannot give it is not offered the bot; null: 300000 for a search bot.</summary>
+    public int? NodesPerSecond { get; init; }
 }
 
 /// <summary><c>learning</c>: a bot that improves itself (docs/tfbot.md, "Bots that improve themselves").</summary>

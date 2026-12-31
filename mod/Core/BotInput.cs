@@ -44,7 +44,7 @@ public sealed class BotInput : PlayerInput
 
     /// <summary>The reaction time this seat plays with, in milliseconds; played in whole frames (BotEyes.Frames).</summary>
     public int ReactionMs => Math.Clamp(ReactionChoice ?? Kind.ReactionMs, 0, BotEyes.MaxMs);
-    /// <summary>Milliseconds of search a frame for this seat (BotHost.SetCpu); null: the BOT CPU option.</summary>
+    /// <summary>This seat's BOT CPU (BotHost.SetCpu) as the option saves it (BotOptions.Cpus); null: the option.</summary>
     public int? CpuChoice { get; set; }
     public int CpuMs => Math.Max(0, CpuChoice ?? TF.Bots.TfBotsMod.Instance?.GetSettings<TF.Bots.BotSettings>()?.CpuMs ?? 0);
 
@@ -291,9 +291,11 @@ public sealed class BotInput : PlayerInput
         if (TFGame.Instance?.Scene is Level haunted && haunted[GameTags.PlayerGhost].Count > 0 && Haunts(haunted)) return;
         // A search style or a registered search bot: the same search with its weights, value network and models.
         if (!brain.SearchBusy) { (kind.Search ?? BotSearchSetup.Mod).Apply(brain.Search); brain.Search.Strategy.Contest = BotStrategy.ContestFor(kind.Id); brain.Search.Homing = brain.Search.PrismKills = !BotStrategy.OldArrows(kind.Id); }
-        // botbudget sets it from the plans' own times (BotBrain.Spare).
-        brain.BudgetMs = CpuMs;
-        if (!BotWork.Budget && CpuMs == 0) brain.ReplanEvery = BotBrain.ReplanFor(kind.Id);
+        // BOT CPU: search nodes a second, counted (BotBrain.NodesPerSecond), never a time nor a rhythm imposed (1/1); the bot plans as it
+        // always does. Only the botbudget trial still spaces plans from their own times (BotBrain.Spare).
+        brain.BudgetMs = 0;
+        brain.NodesPerSecond = TF.Bots.BotOptions.NodesFor(CpuMs, kind.NodesPerSecond);
+        if (!BotWork.Budget) brain.ReplanEvery = BotBrain.ReplanFor(kind.Id);
         // Without another core a plan can only be made while the game waits: as before.
         int lead = BotWork.Leads ? BotWork.LeadFor(kind.Id) : -1;
         if (brain.Lead != lead) { brain.Drop(); brain.Lead = lead; }

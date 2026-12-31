@@ -16,7 +16,7 @@ internal static class BotCosts
     /// <summary>TFBOTS_PREVIEW=slowdevice (tests): every time counts 40 times.</summary>
     static readonly double times = (Environment.GetEnvironmentVariable("TFBOTS_PREVIEW") ?? "").Contains("slowdevice") ? 40 : 1;
     static readonly Dictionary<string, BotCost> known = new(StringComparer.Ordinal);
-    static string? trying; static BotTrial? trial; static BotWork? work; static bool planning; static double took;
+    static string? trying; static BotTrial? trial; static BotWork? work; static bool planning; static double took; static int searched;
 
     static double Now => Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency;
 
@@ -25,10 +25,14 @@ internal static class BotCosts
     {
         if (kind == null) return false;
         if (known.TryGetValue(kind.Id, out var cost)) return cost.Slow == true;
-        if (trying != null || !BotRegistry.IsSearch(kind)) return false;
-        known[kind.Id] = new BotCost(); trying = kind.Id; trial = new BotTrial(kind.Search ?? BotSearchSetup.Mod);
+        if (trying == null && BotRegistry.IsSearch(kind)) Try(kind);
         return false;
     }
+
+    static void Try(BotKind kind) { known[kind.Id] = new BotCost(); trying = kind.Id; trial = new BotTrial(kind.Search ?? BotSearchSetup.Mod); }
+    internal static bool Search(BotKind kind) => BotRegistry.IsSearch(kind);
+    /// <summary>Search nodes a second this device was found to give that bot (BotCost.NodesHere); 0: not known yet.</summary>
+    internal static double NodesHere(string id) => known.TryGetValue(id, out var c) ? c.NodesHere : 0;
 
     /// <summary>One decision of a bot that plays through its brain. Many only repeat the last buttons: each time counted is the longest of
     /// <see cref="Together"/> in a row.</summary>
@@ -42,22 +46,26 @@ internal static class BotCosts
     const int Together = 4;
     static readonly Dictionary<string, (int N, double Ms)> longest = new(StringComparer.Ordinal);
 
-    static void Add(string id, double ms)
+    static void Add(string id, double ms, int nodes = 0)
     {
         if (!known.TryGetValue(id, out var cost)) known[id] = cost = new BotCost();
         if (cost.Slow != null) return;
-        cost.Add(ms * times, Now);
-        if (cost.Slow is bool slow) Console.WriteLine(FormattableString.Invariant($"[TF.Bots] {BotRegistry.Find(id)?.Name ?? id} {(slow ? "may be slow" : "is fast enough")} on this device: {cost.Usual:0.00} ms a decision"));
+        cost.Add(ms * times, Now, nodes);
+        if (cost.Slow is bool slow) Console.WriteLine(FormattableString.Invariant($"[TF.Bots] {BotRegistry.Find(id)?.Name ?? id} {(slow ? "may be slow" : "is fast enough")} on this device: {cost.Usual:0.00} ms a decision") + (cost.NodesHere > 0 ? FormattableString.Invariant($", {cost.NodesHere:0} search nodes a second") : ""));
     }
 
     /// <summary>The menu's update: the plan started before is counted, the next one starts.</summary>
     internal static void Menu()
     {
+        // Every bot that searches is tried in advance, one after the other, while the menu is shown (1/1).
+        if (trying == null && work is not { Done: false })
+            foreach (var k in BotRegistry.For(BotModes.Versus))
+                if (BotRegistry.IsSearch(k) && !known.ContainsKey(k.Id)) { Try(k); break; }
         if (trying == null || work is { Done: false }) return;
-        if (planning) { planning = false; work!.Wait(); Add(trying, took); }
+        if (planning) { planning = false; work!.Wait(); Add(trying, took, searched); }
         if (known[trying].Slow != null) { trying = null; trial = null; return; }
         planning = true;
-        (work ??= new BotWork(() => { long from = Stopwatch.GetTimestamp(); trial!.Plan(); took = Stopwatch.GetElapsedTime(from).TotalMilliseconds; })).Start();
+        (work ??= new BotWork(() => { long from = Stopwatch.GetTimestamp();  searched = trial!.Plan(); took = Stopwatch.GetElapsedTime(from).TotalMilliseconds; })).Start();
     }
 
     /// <summary>A trial that fails says nothing about the device: that bot is left without a warning.</summary>

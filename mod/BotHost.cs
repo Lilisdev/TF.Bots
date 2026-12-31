@@ -36,8 +36,9 @@ public static class BotHost
     /// <summary>A seat's reaction time in milliseconds (below 0: the bot's own, from its file).</summary>
     public static void SetReaction(PlayerInput? input, int ms) { if (input is BotInput bot) bot.ReactionChoice = ms < 0 ? null : ms; }
     public static int Reaction(PlayerInput? input) => (input as BotInput)?.ReactionMs ?? 0;
-    /// <summary>A seat's search budget in milliseconds a frame (0: no limit; below 0: the BOT CPU option). A slower plan is made less often,
-    /// the game never waits for it. BOT LEAGUE plays its matches without a limit, as its ratings were measured.</summary>
+    /// <summary>A seat's BOT CPU, as the option saves it (below 0: the option). Since TF.BotLoader 0.4.15 search nodes a second, counted, the same on
+    /// every device: 0 is 300000 (what our bots spend at most), 12 is 150000, 6 is 75000, 2 is 30000; never more than the bot's file asks. The bot plans
+    /// as it chooses within it. BOT LEAGUE plays at 0, as its ratings were measured.</summary>
     public static void SetCpu(PlayerInput? input, int ms) { if (input is BotInput bot) bot.CpuChoice = ms < 0 ? null : ms; }
     public static string? KindId(PlayerInput? input) => (input as BotInput)?.Kind.Id;
     public static bool IsBot(PlayerInput? input) => input is BotInput;

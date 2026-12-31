@@ -21,9 +21,15 @@ internal static class BotOptions
     static int Even(int frames) => frames + (frames & 1);
     static int Ms(int frames) => (int)Math.Round(frames * 1000 / 60.0, MidpointRounding.AwayFromZero);
     internal static string[] ReactionNames => Reactions.Select(ReactionName).ToArray();
-    /// <summary>The BOT CPU choices, milliseconds of search a frame: 0 FULL (no limit), 12 HIGH, 6 MEDIUM, 2 LOW.</summary>
+    /// <summary>The BOT CPU choices as saved (milliseconds until 1/1; the numbers stay): 0, 12, 6, 2. Since 1/1 search nodes a second given to a bot
+    /// (user: « on parle de cpu, quantité de compute par sec. pas d'ingérence »): 300000, what our bots spend at most, then 150000, 75000, 30000.</summary>
     internal static readonly int[] Cpus = [0, 12, 6, 2];
-    internal static readonly string[] CpuNames = ["FULL", "HIGH", "MEDIUM", "LOW"];
+    internal static readonly int[] CpuNodes = [300_000, 150_000, 75_000, 30_000];
+    internal static readonly string[] CpuNames = ["300K A SECOND", "150K A SECOND", "75K A SECOND", "30K A SECOND"];
+    /// <summary>The nodes a second a bot gets: what it was made with (its file; 0: 300000), never more than the option.</summary>
+    internal static int NodesFor(int saved, int asked) => Math.Min(asked > 0 ? asked : CpuNodes[0], CpuNodes[Array.IndexOf(Cpus, Cpu(saved))]);
+    /// <summary>A bot is offered when what it asks fits the option and what this device was found to give it (BotCosts); 0: not known yet.</summary>
+    internal static bool Fits(int saved, int asked, double deviceNodes) => (asked > 0 ? asked : CpuNodes[0]) <= CpuNodes[Array.IndexOf(Cpus, Cpu(saved))] && (deviceNodes <= 0 || (asked > 0 ? asked : CpuNodes[0]) <= deviceNodes);
     internal static int Cpu(int saved) => Array.IndexOf(Cpus, saved) >= 0 ? saved : 0;
     internal static string CpuName(int ms) => CpuNames[Array.IndexOf(Cpus, Cpu(ms))];
     /// <summary>A value from the file: the even frames it stands for, among those offered (50 ms, saved before, is 4 frames; 10 ms is 2); -1, "its own"

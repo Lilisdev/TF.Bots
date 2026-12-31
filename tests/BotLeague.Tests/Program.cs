@@ -74,6 +74,7 @@ foreach (int strength in new[] { 900, 1200, 1450 }.Select(x => (int)W(x - Ladder
     for (int n = 0; n < 6; n++) { var foe = Ladder.Pick(50, ranks, shipped, last)!; seen.Add(foe.Id); Check(foe.Id != last, $"never the same bot twice in a row, even at the bottom ({foe.Id})"); last = foe.Id; }
     Check(seen.Count >= 2, $"a player worth 50 meets {seen.Count} bots");
 }
+Check(Ladder.ReactionText(67) == "4F REACTION" && Ladder.ReactionText(0) == "0F REACTION" && Ladder.ReactionText(100) == "6F REACTION", "a reaction time says it is one: 4F REACTION");
 Check(Ladder.Shown(1234, 0) == "PLACEMENT 0/10" && Ladder.Shown(1234, 9) == "PLACEMENT 9/10" && Ladder.Shown(1234, 10) == "RATING 12.3", "the rating is shown after ten placement matches");
 Check(Ladder.FirstProbe.Rating == 1000 && Ladder.Pick(Ladder.FirstProbe.Rating, ranks, shipped, null) is { } mid && ranks.Where(r => r.ReactionMs >= 50).All(r => Math.Abs(r.Rating - 1000) >= Math.Abs(mid.Rating - 1000)), "the first placement match: a bot of the middle of the league");
 // Ten placement matches against the bots the probe picks: the probe goes near the player's strength.

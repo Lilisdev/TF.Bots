@@ -232,6 +232,11 @@
     },
     "tfex": {
      "type": "boolean"
+    },
+    "nodes_per_second": {
+     "type": "integer",
+     "minimum": 1000,
+     "maximum": 100000000
     }
    }
   },
