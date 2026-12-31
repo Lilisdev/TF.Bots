@@ -85,7 +85,7 @@ sealed class Challenge : Entity
         {
             if (place == Place.Play) { Match.Choose(foe); Fight(); return; }
             Sounds.ui_click.Play();
-            Active = Visible = false;
+            Active = false;   // still drawn, under the sheet: that one comes an update later
             menu.Add(new BotSheet(this, On));
         }
         else if (MenuInput.Back) { Sounds.ui_clickBack.Play(); menu.Remove(this); Back(true); }
@@ -135,7 +135,7 @@ sealed class Challenge : Entity
     }
 
     /// <summary>Back from a sheet. The press that closed it is not read again.</summary>
-    internal void Resume() { Active = Visible = true; wait = 6; }
+    internal void Resume() { Active = true; wait = 6; }
 
     void Back(bool asked)
     {
