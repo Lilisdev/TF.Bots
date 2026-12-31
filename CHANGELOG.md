@@ -2,9 +2,9 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
-## TF.Bots 0.4.14, TF.BotLoader 0.4.11, TF.HyperfoldBotLeague 0.1.15
+## TF.Bots 0.4.15, TF.BotLoader 0.4.12, TF.HyperfoldBotLeague 0.1.16
 
-(TF.Bots 0.4.8 to 0.4.12, TF.BotLoader 0.4.8 and 0.4.9, TF.HyperfoldBotLeague 0.1.9 to 0.1.13 were made, never delivered; TF.Bots 0.4.13, TF.BotLoader 0.4.10, TF.HyperfoldBotLeague 0.1.14 were given to the alpha.)
+(TF.Bots 0.4.8 to 0.4.12, TF.BotLoader 0.4.8 and 0.4.9, TF.HyperfoldBotLeague 0.1.9 to 0.1.13 were made, never delivered; TF.Bots 0.4.13, TF.BotLoader 0.4.10, TF.HyperfoldBotLeague 0.1.14 were given to the alpha; TF.Bots 0.4.14, TF.BotLoader 0.4.11, TF.HyperfoldBotLeague 0.1.15 made, never delivered.)
 
 - Reaction times go from 0 to 100 ms by steps of 10, and are drawn within 5 ms (it was 0 to 200 by 25, within 25). 0 stays 0. A frame is 16.7 ms: 50 is always 3 frames, 10 is 0 or 1. Another time saved in the options becomes 50.
 - BOT LEAGUE: a match is one random tower, to the first to three rounds (it was two towers of five).
