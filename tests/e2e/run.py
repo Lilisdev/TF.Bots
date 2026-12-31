@@ -564,7 +564,7 @@ def options(args, work):
     offered = [m for m in re.findall(r'PLAYER 3 BOT = ([^|]*) \|', '\n'.join(shown))]
     require(f'every bot is offered once, by its name ({offered})', sorted(set(offered)) == sorted(['OFF', *shipped_names('versus')]) and not re.search(r'\(2\)', ' '.join(offered)))
     saved = json.loads((work / 'launcher/Saves/TF.BotLoader/TF.BotLoader.settings.json').read_text())
-    require(f'the choices are saved ({saved})', (saved['Kind'], saved['ReactionMs'], saved['Learn'], saved['Seat3'], saved['SendMatches']) == ('lili.ricochet', 80, False, None, None))
+    require(f'the choices are saved ({saved})', (saved['Kind'], saved['ReactionMs'], saved['Learn'], saved['Seat3'], saved['SendMatches']) == ('lili.ricochet', 100, False, None, None))
     require('SWIRL plays, 6 frames late, without a restart', bool(lines(text, 'bot P2 SWIRL plays with a reaction time of 100 ms, 6 frames')))
     require('two seats only', bool(lines(text, '[e2e] seats joined: 1100')))
     require('the match reached a winner', bool(lines(text, '[e2e] match over: ')))
