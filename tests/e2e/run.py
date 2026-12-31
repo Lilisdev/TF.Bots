@@ -640,16 +640,29 @@ def league(args, work, end):
     said = mod_messages(text, 'TF.HyperfoldBotLeague')
     starts = [re.match(r'player 1, rating (\S+), against (\S+) at (\d+) ms, rating (\S+), on seat (\d)', m) for m in said]
     starts = [m for m in starts if m]
-    middle = [r['rating'] for r in json.loads((REPO / 'bot-league/ranks.json').read_text()) if r['reactionMs'] >= 50]
-    require(f'a new player starts at 0, its first placement match against a bot of the middle of the league ({said})', bool(starts) and starts[0].group(1) == '0.0' and all(int(m.group(3)) >= 50 for m in starts) and abs(float(starts[0].group(4)) * 100 - 1000) <= min(abs(r - 1000) for r in middle) + 6)   # the log shows the rating to a tenth: 992 is 9.9
+    require(f'a new player starts at 0, against a bot at 50 ms or slower ({said})', bool(starts) and starts[0].group(1) == '0.0' and all(int(m.group(3)) >= 50 for m in starts))
     rounds = [m for m in (re.match(r'rounds (\d) - (\d) against \S+, first to (\d)$', x) for x in said) if m]
     require(f'the match is one tower, to the first to three rounds ({said})', bool(rounds) and all(m.group(3) == '3' and max(m.group(1), m.group(2)) == '3' and m.group(1) != m.group(2) for m in rounds))
     pages = [m for m in said if m.startswith('page: ')]
-    turned = [m for m in said if re.match(r'page \d+ of \d+: ', m)]
-    require(f'the pages of the other bots, with who made them ({turned})', len(turned) >= 2 and all(re.match(r'page (\d+) of (\d+): \S+ by .+?; \d+ frames? \d+\.\d(  \d+ frames? \d+\.\d)*; you \d+ - \d+ against it$', m) for m in turned) and turned[0].startswith('page 2 of '))
-    require(f'our bots are by Lili ({turned})', any(' by lili;' in m for m in turned))
-    require(f'a page before the match, BACK leaves it, CONFIRM fights ({pages})', len(pages) >= 3 and 'page: back' in pages and bool(re.match(r'page: \S+ at \d+ ms, rating \S+; placement match 1 of 10; your rating and rank: after 10 matches; win streak 0   best 0; won 0 of 0', pages[0]))
-            and bool(lines(text, '[e2e] league: page, back')) and bool(lines(text, '[e2e] league: page, fight')))
+    ranks = json.loads((REPO / 'bot-league/ranks.json').read_text())
+    best = {}
+    for r in ranks:
+        if r['reactionMs'] >= 50 and 'version' not in r:
+            best[r['id']] = max(r['rating'], best.get(r['id'], 0))
+    first = re.match(r'page: next match \S+ at \d+ ms, rating (\S+); placement 0/10; bot rank -; human rank -; win streak 0  best 0; won 0 of 0; top bots (.+); top humans not connected; roster (\d+)$', pages[0]) if pages else None
+    require(f'the page: the player, its next match, the best bots, the roster ({pages})', bool(first) and int(first.group(3)) >= len(best))
+    middle = [r['rating'] for r in ranks if r['reactionMs'] >= 50 and 'version' not in r]
+    require('the next match of a new player is a bot of the middle of the league', abs(float(first.group(1)) * 100 - 1000) <= min(abs(r - 1000) for r in middle) + 6)   # the log shows the rating to a tenth: 992 is 9.9
+    shown = [float(b.rsplit(' ', 1)[1]) for b in first.group(2).split(', ')]
+    require(f'the ten best bots, best first ({shown})', len(shown) == min(10, len(best)) and shown == sorted(shown, reverse=True) and abs(shown[0] * 100 - max(best.values())) <= 6)
+    top = [b.rsplit(' ', 1)[0] for b in first.group(2).split(', ')]
+    walk = [f'page: on top bots {top[0]}', 'page: on next match', f'page: on roster {top[0]}', f'page: on roster {top[1]}', f'page: on roster {top[6]}', 'page: back']
+    require(f'the D-pad goes over the panels, BACK leaves the page ({pages})', [p for p in pages[1:] if not p.startswith('page: next match')][:6] == walk)
+    sheets = [m for m in said if m.startswith('bot sheet: ')]
+    opened = [m for m in sheets if m != 'bot sheet: back']
+    require(f'CONFIRM opens the sheet of a bot: who made it, its versions with their ratings, the matches against it ({sheets})', len(opened) >= 2 and sheets.count('bot sheet: back') == 2
+            and all(re.match(r'bot sheet: \S+ by .+?; version \S+ installed: \d+ frames \d+\.\d(  \d+ frames \d+\.\d)*(; version \S+: [^;]+)*; you \d+ - \d+ against it; fight at \d+ ms$', m) for m in opened)
+            and opened[0].startswith(f'bot sheet: {top[0]} by lili;') and opened[1].startswith(f'bot sheet: {top[6]} by lili;'))
     require('no screen between the menu and the match', not lines(text, '[e2e] scene MapScene') and 'page Rollcall' not in text)
     ends = [m for m in (re.match(r'(won|lost) against \S+: rating (\S+) to (\S+), (\d) won of 1, streak (\d), placement 1 of 10$', s) for s in said) if m]
     require(f'the level changed once ({said})', len(ends) == 1 and (float(ends[0].group(3)) > float(ends[0].group(2))) == (ends[0].group(1) == 'won'))
@@ -658,7 +671,7 @@ def league(args, work, end):
 
 def bot_league(args, work):
     text, starts, end = league(args, work, 'quit')
-    require('one match', len(starts) == 1)
+    require('one match, against the bot of the page', len(starts) == 1 and any(m.startswith(f'page: next match {starts[0].group(2).lower()} at {starts[0].group(3)} ms') for m in mod_messages(text, 'TF.HyperfoldBotLeague')))
     require('BOT LEAGUE is between VERSUS and CO-OP, both ways', bool(lines(text, '[e2e] league: between FightButton and CoOpButton, back by BotLeagueButton and BotLeagueButton')))
     require('BOT LEAGUE is confirmed with the flashes of the other modes', bool(lines(text, "[e2e] league: confirmed, as the game's modes, by BotLeagueButton")))
     require('back in the main menu, on BOT LEAGUE', bool(lines(text, '[e2e] league: back, selected BotLeagueButton, bots left 0')))
@@ -668,6 +681,8 @@ def bot_league(args, work):
 
 def bot_league_next(args, work):
     text, starts, end = league(args, work, 'next')
+    sheet = [m for m in mod_messages(text, 'TF.HyperfoldBotLeague') if m.startswith('bot sheet: ')][-1]
+    require(f'CONFIRM on a sheet fights its bot ({sheet})', sheet.startswith(f'bot sheet: {starts[0].group(2).lower()} by ') and sheet.endswith(f'fight at {starts[0].group(3)} ms'))
     require('NEXT BOT starts another match at once, at the new level', len(starts) == 2 and starts[1].group(1) == end.group(3) and bool(lines(text, '[e2e] league: next match')))
 
 

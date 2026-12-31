@@ -1,0 +1,132 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Microsoft.Xna.Framework;
+using Monocle;
+using TowerFall;
+
+namespace TF.HyperfoldBotLeague;
+
+/// <summary>A bot of the league, as its page and its sheet show it.</summary>
+sealed class LeagueBot
+{
+    internal readonly string Id, Name, Author, About;
+    /// <summary>Its card without and with its weapon in hand; null: it has no look of its own.</summary>
+    internal readonly Subtexture? Card, Armed;
+    internal readonly Color Tint = Color.White;
+    internal readonly List<(string Version, bool Here, List<Ladder.Rung> Ratings)> Versions;
+    /// <summary>What a person meets it at: the reaction time whose rating is the closest to theirs. Null: not rated.</summary>
+    internal readonly Ladder.Rung? Foe;
+    internal readonly string Record;
+    internal string Installed => Versions[0].Version;
+
+    internal LeagueBot(string id, string name, string author, string about, string version)
+    {
+        Id = id; Name = Panels.Printable(name); About = Panels.Printable(about).ToUpperInvariant();
+        Author = Panels.Printable(AuthorShown(author)).ToUpperInvariant() is { Length: > 0 } by ? by : "UNKNOWN";
+        if (Bots.Look(id, -1) is { } look && look >= 0 && look < ArcherData.Archers.Length)
+            (Card, Armed, Tint) = (ArcherData.Archers[look].Portraits.NotJoined, ArcherData.Archers[look].Portraits.Joined, ArcherData.Archers[look].ColorA);
+        Versions = Ladder.Versions(LeagueMod.Ranks, id, version);
+        Foe = Ladder.Pick(LeagueMod.Level.Target, Versions[0].Ratings, new HashSet<string> { id }, null);
+        var (won, lost) = LeagueMod.Level.Record(id);
+        Record = $"YOU {won} - {lost} AGAINST IT";
+    }
+
+    /// <summary>Our bots' files name the account, Lilisdev; the page says Lili (user, 31/12: « write "By Lili" instead of by Lilisdev »).</summary>
+    static string AuthorShown(string author) => string.Equals(author.Trim(), "Lilisdev", StringComparison.OrdinalIgnoreCase) ? "Lili" : author;
+
+    internal static string Ratings(List<Ladder.Rung> ratings) => ratings.Count == 0 ? "NOT RATED" : string.Join("  ", ratings.Select(r => $"{Ladder.FramesText(r.ReactionMs)} {Ladder.Text(r.Rating)}"));
+}
+
+/// <summary>The sheet of a bot, over the page (user, 31/12: "you can click A to get more info and all the versions of this bot and its ratings").
+/// CONFIRM fights it, BACK comes back to the page.</summary>
+sealed class BotSheet : Entity
+{
+    /// <summary>The place of the drawing, in the panel at the left.</summary>
+    const int ArtX = 10, ArtY = 13, ArtWidth = 100, ArtHeight = 200;
+    const int Left = 130, RightEdge = 310, Rows = 8, Columns = 3;
+    readonly Challenge page;
+    readonly LeagueBot bot;
+    readonly string[] about;
+    /// <summary>The reaction times of the table.</summary>
+    readonly List<int> reactions;
+    int wait = 10, ticks, first;
+
+    internal BotSheet(Challenge page, LeagueBot bot)
+    {
+        this.page = page; this.bot = bot;
+        Depth = -1000001;
+        about = bot.About.Length == 0 ? [] : Calc.SplitLines(bot.About, TFGame.Font, RightEdge - Left).Take(4).ToArray();
+        reactions = bot.Versions.SelectMany(v => v.Ratings).Select(r => r.ReactionMs).Distinct().OrderBy(ms => ms).Take(Columns).ToList();
+        LeagueMod.Say($"bot sheet: {bot.Name} by {bot.Author}; ".ToLowerInvariant() + string.Join("; ", bot.Versions.Select(v => $"version {v.Version}{(v.Here ? " installed" : "")}: {LeagueBot.Ratings(v.Ratings)}")).ToLowerInvariant()
+            + $"; {bot.Record}; ".ToLowerInvariant() + (bot.Foe is { } foe ? $"fight at {foe.ReactionMs} ms" : "no fight"));
+    }
+
+    public override void Update()
+    {
+        base.Update();
+        ticks++;
+        if (wait > 0) { wait--; return; }
+        if (MenuInput.Down && first + Rows < bot.Versions.Count) { first++; Sounds.ui_move1.Play(); }
+        else if (MenuInput.Up && first > 0) { first--; Sounds.ui_move1.Play(); }
+        else if (MenuInput.Confirm)
+        {
+            if (bot.Foe is { } foe) { Scene.Remove(this); Match.Choose(foe); page.Fight(); }
+            else Sounds.ui_invalid.Play();
+        }
+        else if (MenuInput.Back)
+        {
+            Sounds.ui_clickBack.Play(); Scene.Remove(this); page.Resume();
+            LeagueMod.Say("bot sheet: back");
+        }
+    }
+
+    public override void Render()
+    {
+        Draw.Rect(0f, 0f, 320f, 240f, Panels.Behind);
+        base.Render();
+        Panels.Panel(0, 3, 120, 220);
+        Panels.Panel(120, 3, 200, 220);
+        DrawArt();
+        Panels.Text(Panels.Fit(bot.Name, RightEdge - Left, 2f), Left, 13f, bot.Tint, 2f);
+        Panels.Text(Panels.Fit("BY " + bot.Author, RightEdge - Left), Left, 29f, Panels.Grey);
+        for (int i = 0; i < about.Length; i++) Panels.Text(about[i], Left, 42f + 9f * i, Color.White);
+        Panels.Text(bot.Record, Left, 83f, Panels.Gold);
+        Draw.Rect(Left, 94f, RightEdge - Left, 1f, new Color(70, 64, 90));
+        Panels.Text("VERSIONS", Left, 98f, Panels.Gold);
+        for (int c = 0; c < reactions.Count; c++) Panels.Right(Ladder.FramesText(reactions[c]), Column(c), 98f, Panels.Grey);
+        for (int i = 0; i < Rows && first + i < bot.Versions.Count; i++)
+        {
+            var (version, here, ratings) = bot.Versions[first + i]; float y = 109f + 10f * i; var color = here ? Panels.Gold : Color.White;
+            if (here) Draw.Rect(Left - 2, y - 1f, RightEdge - Left + 4, 9f, new Color(60, 48, 20));
+            Panels.Text(Panels.Fit(Panels.Printable(version).ToUpperInvariant(), 52f), Left, y, color);
+            if (ratings.Count == 0) Panels.Right("NOT RATED", RightEdge, y, Panels.Grey);
+            else for (int c = 0; c < reactions.Count; c++) Panels.Right(ratings.Find(r => r.ReactionMs == reactions[c]) is { } r ? Ladder.Text(r.Rating) : "-", Column(c), y, color);
+        }
+        Panels.Text(Panels.Fit("INSTALLED: " + Panels.Printable(bot.Installed).ToUpperInvariant(), RightEdge - Left), Left, 191f, Panels.Gold);
+        if (bot.Versions.Count > Rows) Panels.Right($"{first + 1}-{Math.Min(first + Rows, bot.Versions.Count)} OF {bot.Versions.Count}", RightEdge, 191f, Panels.Grey);
+        if (bot.Foe is { } foe)
+        {
+            Draw.Rect(Left, 202f, RightEdge - Left, 12f, Panels.Selected(ticks));
+            string fight = $"FIGHT IT AT {Ladder.FramesText(foe.ReactionMs)}";
+            Draw.TextJustify(TFGame.Font, fight, new Vector2((int)((Left + RightEdge - TFGame.Font.MeasureString(fight).X) / 2f), 205f), Color.Black, Vector2.Zero);
+        }
+        else Panels.Centred("NOT RATED: NO MATCH AGAINST IT", (Left + RightEdge) / 2f, 205f, Panels.Grey);
+        Panels.Help((bot.Foe != null ? "CONFIRM: FIGHT   " : "") + (bot.Versions.Count > Rows ? "UP/DOWN: VERSIONS   " : "") + "BACK: BOT LEAGUE");
+    }
+
+    float Column(int c) => RightEdge - 43f * (reactions.Count - 1 - c);
+
+    // A drawing made for this place as it is; else the card, twice as large: 50x100 pixels of it fill the place exactly.
+    void DrawArt()
+    {
+        Draw.Rect(ArtX, ArtY, ArtWidth, ArtHeight, new Color(38, 34, 52));
+        if ((bot.Armed ?? bot.Card) is { } art)
+        {
+            if (art.Width == ArtWidth && art.Height == ArtHeight) Draw.Texture(art, new Vector2(ArtX, ArtY), Color.White);
+            else Draw.Texture(art, new Rectangle(Math.Max(0, (art.Width - ArtWidth / 2) / 2), 0, Math.Min(ArtWidth / 2, art.Width), Math.Min(ArtHeight / 2, art.Height)), new Vector2(ArtX, ArtY), Color.White, 2f);
+        }
+        else Panels.Centred("NO PICTURE", ArtX + ArtWidth / 2f, ArtY + ArtHeight / 2f, Panels.Grey);
+        Panels.Frame(ArtX, ArtY, ArtWidth, ArtHeight, bot.Tint);
+    }
+}

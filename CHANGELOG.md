@@ -2,6 +2,14 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## TF.Bots 0.4.20, TF.BotLoader 0.4.13, TF.HyperfoldBotLeague 0.1.21
+
+- BOT LEAGUE opens a page of panels: the player (rating, ranks, win streak) and its next match, the ten best bots, the ten best people, and the roster of every bot of this device. The D-pad goes from one to the other, CONFIRM on the next match plays it.
+- CONFIRM on a bot opens its sheet: its picture, who made it, what it is, the player's record against it, and every version known with its ratings by reaction time, the installed one marked. CONFIRM there fights it, at the reaction time whose rating is the closest to the player's; that match counts as any other.
+- The rank of the player in the league counts each bot once, at its best rating (it counted each reaction time apart).
+- `ranks.json`: an entry may say its `version`; without one it is of the installed version, as before. No rating of an older version is there yet.
+- For other mods: `League.HumanTop` gives the best people; without it the page says the online ranks are not connected.
+
 ## TF.Bots 0.4.19, TF.BotLoader 0.4.13, TF.HyperfoldBotLeague 0.1.20
 
 - A new BOT LEAGUE icon: a robot archer drawing its bow.

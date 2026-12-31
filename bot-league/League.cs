@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using TowerFall;
 
 namespace TF.HyperfoldBotLeague;
@@ -20,7 +21,11 @@ public static class League
     /// Without it the page says the rank among people is not known on this device.</summary>
     public static Func<double, string?>? HumanRank { get; set; }
 
-    /// <summary>As BOT LEAGUE does, from the main menu: the page of the bot to challenge, whose CONFIRM starts the match and BACK comes back to the menu.
+    /// <summary>Set by a mod that knows the people's ratings: the best people, best first, their rating as in ranks.json (1260 is shown "12.6").
+    /// Without it the page shows the player alone.</summary>
+    public static Func<IReadOnlyList<(string Name, int Rating)>>? HumanTop { get; set; }
+
+    /// <summary>As BOT LEAGUE does, from the main menu: the page of the league, whose CONFIRM starts the match and BACK comes back to the menu.
     /// The player is who holds CONFIRM, else the first controller. Leave the lobby or the search first.
     /// False: nothing changed (no controller, no rated bot on this device, or a match is starting).</summary>
     public static bool Play(MainMenu menu)

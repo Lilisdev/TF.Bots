@@ -15,7 +15,7 @@ var ranks = Ladder.Read(File.ReadAllText(At("bot-league", "ranks.json")));
 var shipped = Directory.GetFiles(At("hyperfold-bots", "bots"), "*.tfbot").Select(f => TfBotReader.Read(File.ReadAllBytes(f))).Where(b => b.Modes.HasFlag(TfBotModes.Versus)).Select(b => b.Id).ToHashSet();
 Check(ranks.Count > 0 && ranks.All(r => shipped.Contains(r.Id)), "every rated bot is one of ours, and plays Versus: " + string.Join(", ", ranks.Select(r => r.Id).Except(shipped)));
 Check(shipped.All(id => ranks.Any(r => r.Id == id && r.ReactionMs == 50)), "every bot of ours that plays Versus has a rating: " + string.Join(", ", shipped.Where(id => !ranks.Any(r => r.Id == id && r.ReactionMs == 50))));
-Check(ranks.All(r => r.ReactionMs is >= 0 and <= 500 && r.Rating is >= 0 and <= 3000) && ranks.Select(r => (r.Id, r.ReactionMs)).Distinct().Count() == ranks.Count, "each rating is read once and makes sense");
+Check(ranks.All(r => r.ReactionMs is >= 0 and <= 500 && r.Rating is >= 0 and <= 3000) && ranks.Select(r => (r.Id, r.ReactionMs, r.Version)).Distinct().Count() == ranks.Count, "each rating is read once and makes sense");
 
 var three = new List<Rung> { new("a", 50, 1000), new("b", 50, 1050), new("c", 100, 1500) }; var all = new HashSet<string> { "a", "b", "c" };
 Check(Ladder.Pick(1000, three, all, null)?.Id == "a", "the closest bot");
@@ -80,6 +80,20 @@ foreach (int strength in new[] { 300, 1000, 1300 })
 }
 
 Check(Ladder.FramesText(0) == "0 FRAMES" && Ladder.FramesText(17) == "2 FRAMES" && Ladder.FramesText(50) == "4 FRAMES" && Ladder.FramesText(67) == "4 FRAMES" && Ladder.FramesText(100) == "6 FRAMES", "reaction times shown in frames");
+
+// Versions of a bot: an entry without one is of the installed version, as in every ranks.json until 0.1.20.
+var read = Ladder.Read("""[{"id":"a","reactionMs":50,"rating":900},{"id":"a","reactionMs":0,"rating":1400},{"id":"a","reactionMs":50,"rating":700,"version":"1.0"},{"id":"b","reactionMs":50,"rating":1100,"version":"2.0"},{"id":"b","reactionMs":100,"rating":1000,"version":"2.0"},{"id":"b","reactionMs":50,"rating":1300,"version":"1.9"},{"id":"c","reactionMs":0,"rating":1500}]""");
+var here = new Dictionary<string, string> { ["a"] = "1.1", ["b"] = "2.0", ["c"] = "1" };
+Check(read[0] == new Rung("a", 50, 900) && read[2].Version == "1.0", "an entry without a version is read as before, one with a version says it");
+var installed = Ladder.Installed(read, here);
+Check(installed.Count == 5 && installed.All(r => r.Version == null) && installed.Contains(new("b", 50, 1100)) && !installed.Contains(new("b", 50, 1300)), "the ratings of the installed versions: without a version, or with its number");
+Check(Ladder.Installed([new("a", 50, 900), new("a", 50, 950, "1.1")], here) is [{ Rating: 950 }], "the number of the installed version says more than no number");
+Check(Ladder.Pick(700, read, all, null) is { Rating: 900, Version: null }, "a person never meets the rating of another version");
+Check(Ladder.Top(installed).SequenceEqual([("b", 1100), ("a", 900)]), "the best bots: each once, by its best rating at 50 ms or slower");
+Check(Ladder.Top(Ladder.Installed(ranks, shipped.ToDictionary(id => id, _ => "x"))) is var best && best.Count == shipped.Count && best.Zip(best.Skip(1)).All(p => p.First.Rating >= p.Second.Rating), "our bots are all in the table, best first");
+var versions = Ladder.Versions(read, "a", "1.1");
+Check(versions.Count == 2 && versions[0] is { Version: "1.1", Here: true, Ratings: [{ ReactionMs: 0 }, { ReactionMs: 50, Rating: 900 }] } && versions[1] is { Version: "1.0", Here: false, Ratings: [{ Rating: 700 }] }, "every version of a bot, the installed one first, its ratings by reaction time");
+Check(Ladder.Versions(read, "z", "3") is [{ Version: "3", Here: true, Ratings: [] }], "a bot without a rating has its installed version");
 
 string Version(string file) => System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file))!["version"]!.ToString();
 Check(File.ReadAllText(At("bot-league", "TF.HyperfoldBotLeague.csproj")).Contains($"<Version>{Version(At("bot-league", "meta.json"))}</Version>"), "the league's version is the same in its two files");
