@@ -14,9 +14,10 @@ static class EyesChecks
         foreach (int ms in Enumerable.Range(1, 10).Select(k => 10 * k))
         {
             var all = Enumerable.Range(0, 4000).Select(k => BotEyes.Draw(ms, 12345, 1, k * BotEyes.Lasts)).ToArray(); var (least, most) = BotEyes.Range(ms);
+            // The longest one is never reached: 20 ms stops just under 25, which is still 1 frame.
             double mean = all.Average() * 1000 / 60;
             check(Math.Abs(mean - ms) < 5, FormattableString.Invariant($"eyes: {ms} ms is within a third of a frame of what is played on average ({mean:0.0})"));
-            check(all.Min() == BotEyes.Frames(least) && all.Max() == BotEyes.Frames(most), $"eyes: {ms} ms, from {all.Min()} to {all.Max()} frames");
+            check(all.Min() == BotEyes.Frames(least) && all.Max() == BotEyes.Frames(most - 0.01), $"eyes: {ms} ms, from {all.Min()} to {all.Max()} frames");
         }
         var one = Enumerable.Range(0, 600).Select(f => BotEyes.Draw(10, 5, 0, f)).ToArray();
         check(one.SequenceEqual(Enumerable.Range(0, 600).Select(f => BotEyes.Draw(10, 5, 0, f))), "eyes: the same match draws the same");
