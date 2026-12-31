@@ -2,10 +2,13 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
-## TF.Bots 0.4.8, TF.HyperfoldBotLeague 0.1.9
+## TF.Bots 0.4.9, TF.BotLoader 0.4.8, TF.HyperfoldBotLeague 0.1.10
 
+(TF.Bots 0.4.8 and TF.HyperfoldBotLeague 0.1.9 were made, never delivered.)
+
+- Reaction times go from 0 to 100 ms by steps of 10, and are drawn within 5 ms (it was 0 to 200 by 25, within 25). 0 stays 0. A frame is 16.7 ms: 50 is always 3 frames, 10 is 0 or 1. Another time saved in the options becomes 50.
 - No bot has a fixed rating any more: 1000 is the average of our ten bots at 50 ms. It was NOVA. The rating of who has already finished a match is moved once, by as much as the bots' (3.2 lower).
-- BOT LEAGUE: the ratings of the ten bots at 0, 50, 100 and 200 ms, all measured in the real game with the reaction times of 0.4.7 (100 rounds each, 1,160 for ORACLE, RUMBLE, TRACE and ECHO at 50 ms).
+- BOT LEAGUE: the ratings of the ten bots at 0, 50 and 100 ms, all measured in the real game, with delays still drawn within 25 ms (100 rounds each, 1,160 for ORACLE, RUMBLE, TRACE and ECHO at 50 ms).
 
 ## TF.Bots 0.4.7, TF.BotLoader 0.4.7, TF.HyperfoldBotLeague 0.1.8
 

@@ -553,7 +553,7 @@ def options(args, work):
     settings(work, {'Kind': ORACLE})
     swirl = 'SWIRL*'
     text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900,
-                    {'E2E_OPTIONS': f'TF.BotLoader|WAIT=4|PLAYER 2 BOT={swirl}|REACTION TIME=75 MS|BOTS LEARN=OFF|PLAYER 3 BOT={swirl}|PLAYER 3 BOT=OFF'})
+                    {'E2E_OPTIONS': f'TF.BotLoader|WAIT=4|PLAYER 2 BOT={swirl}|REACTION TIME=80 MS|BOTS LEARN=OFF|PLAYER 3 BOT={swirl}|PLAYER 3 BOT=OFF'})
     in_menu(text)
     require('an ordinary computer sees no warning', bool(lines(text, '[TF.Bots] ORACLE is fast enough')) and 'may be slow' not in text and '[TF.Bots] shown: MAY BE' not in text)
     shown = lines(text, '[e2e] options shown: ')
@@ -564,8 +564,8 @@ def options(args, work):
     offered = [m for m in re.findall(r'PLAYER 3 BOT = ([^|]*) \|', '\n'.join(shown))]
     require(f'every bot is offered once, by its name ({offered})', sorted(set(offered)) == sorted(['OFF', *shipped_names('versus')]) and not re.search(r'\(2\)', ' '.join(offered)))
     saved = json.loads((work / 'launcher/Saves/TF.BotLoader/TF.BotLoader.settings.json').read_text())
-    require(f'the choices are saved ({saved})', (saved['Kind'], saved['ReactionMs'], saved['Learn'], saved['Seat3'], saved['SendMatches']) == ('lili.ricochet', 75, False, None, None))
-    require('SWIRL plays, 75 ms late, without a restart', bool(lines(text, 'bot P2 SWIRL plays with a reaction time of 75 ms')))
+    require(f'the choices are saved ({saved})', (saved['Kind'], saved['ReactionMs'], saved['Learn'], saved['Seat3'], saved['SendMatches']) == ('lili.ricochet', 80, False, None, None))
+    require('SWIRL plays, 80 ms late, without a restart', bool(lines(text, 'bot P2 SWIRL plays with a reaction time of 80 ms')))
     require('two seats only', bool(lines(text, '[e2e] seats joined: 1100')))
     require('the match reached a winner', bool(lines(text, '[e2e] match over: ')))
 

@@ -9,8 +9,8 @@ namespace TF.Bots;
 internal static class BotOptions
 {
     internal const string Off = "OFF";
-    /// <summary>The reaction times offered, in milliseconds (user, 30/12: "de 0 à 200 de 25 en 25"), and the one to start with ("50ms reaction time par défaut").</summary>
-    internal static readonly int[] Reactions = { 0, 25, 50, 75, 100, 125, 150, 175, 200 };
+    /// <summary>The reaction times offered, in milliseconds (user, 31/12: "every 10ms from 0 to 100"), and the one to start with ("50ms reaction time par défaut").</summary>
+    internal static readonly int[] Reactions = { 0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100 };
     internal const int DefaultReaction = 50;
 
     internal static string ReactionName(int ms) => ms + " MS";

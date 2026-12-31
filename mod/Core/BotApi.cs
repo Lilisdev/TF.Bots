@@ -68,7 +68,7 @@ public sealed class BotKind
     /// <summary>A search kind other than TF.Bots' own (a style, a registered <see cref="SearchBotSpec"/>):
     /// what its search plays with (null: Oracle as the mod plays it, or not a search bot).</summary>
     internal TF.Bots.Core.BotSearchSetup? Search { get; init; }
-    /// <summary>Its reaction time in milliseconds, on average (drawn within 25 of it): what another player does is known to it only that long after it
+    /// <summary>Its reaction time in milliseconds, on average (drawn within 5 of it): what another player does is known to it only that long after it
     /// was applied in the game (BotEyes). 0: at once. Applied to search and neural bots; a brain of another mod
     /// reads the level itself, so nothing can be hidden from it.</summary>
     public int ReactionMs { get; init; }
