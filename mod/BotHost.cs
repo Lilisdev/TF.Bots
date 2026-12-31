@@ -40,6 +40,9 @@ public static class BotHost
     /// every device: 0 is 300000 (what our bots spend at most), 12 is 150000, 6 is 75000, 2 is 30000; never more than the bot's file asks. The bot plans
     /// as it chooses within it. BOT LEAGUE plays at 0, as its ratings were measured.</summary>
     public static void SetCpu(PlayerInput? input, int ms) { if (input is BotInput bot) bot.CpuChoice = ms < 0 ? null : ms; }
+    /// <summary>The search nodes a second a seat's bot asks, instead of what its file says (0 or below: its file's): a variant of the bot (TF.BotLoader 0.4.15).
+    /// The bot declares what it needs; SetCpu, or the option, is only the upper limit.</summary>
+    public static void SetNodes(PlayerInput? input, int nodesPerSecond) { if (input is BotInput bot) bot.NodesChoice = nodesPerSecond > 0 ? nodesPerSecond : null; }
     public static string? KindId(PlayerInput? input) => (input as BotInput)?.Kind.Id;
     public static bool IsBot(PlayerInput? input) => input is BotInput;
     /// <summary>How much this bot struggled to compute since it took its seat, 0 to 1 (docs/commands.md).</summary>

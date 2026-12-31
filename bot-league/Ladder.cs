@@ -11,7 +11,9 @@ public static class Ladder
 {
     /// <summary>A bot at one reaction time, and its measured rating (ranks.json). Bots at 0 ms are rated too, but no person meets them (user, 30/12).</summary>
     /// <param name="Version">Of the bot; null: the version installed on this device.</param>
-    public sealed record Rung(string Id, int ReactionMs, int Rating, string? Version = null);
+    /// <param name="Nodes">A variant's search nodes a second (ranks.json "nodesPerSecond"); null: what the bot's file asks (user, 1/1: « Une variante d'un bot
+    /// peut changer donc le reaction time et le CPU (pour changer le score) »).</param>
+    public sealed record Rung(string Id, int ReactionMs, int Rating, string? Version = null, int? Nodes = null);
 
     public const double Start = Glicko.StartRating, Least = 0, Most = 3000;
     /// <summary>The shortest reaction time of a bot put against a person, in milliseconds.</summary>
@@ -31,22 +33,31 @@ public static class Ladder
     {
         using var all = JsonDocument.Parse(json);
         return all.RootElement.EnumerateArray().Select(r => new Rung(r.GetProperty("id").GetString()!, r.GetProperty("reactionMs").GetInt32(), r.GetProperty("rating").GetInt32(),
-            r.TryGetProperty("version", out var v) ? v.GetString() : null)).ToList();
+            r.TryGetProperty("version", out var v) ? v.GetString() : null, r.TryGetProperty("nodesPerSecond", out var n) && n.TryGetInt32(out int nodes) && nodes > 0 ? nodes : null)).ToList();
     }
 
     /// <summary>The ratings of the bots that are here (their version, by id), in the version that is here: said by its number, else by none. All without a number.</summary>
     public static List<Rung> Installed(IEnumerable<Rung> rungs, IReadOnlyDictionary<string, string> versions) => rungs
         .Where(r => versions.TryGetValue(r.Id, out var v) && (r.Version == null || r.Version == v))
-        .GroupBy(r => (r.Id, r.ReactionMs)).Select(g => g.OrderBy(r => r.Version == null).First() with { Version = null }).ToList();
+        .GroupBy(r => (r.Id, r.ReactionMs, r.Nodes)).Select(g => g.OrderBy(r => r.Version == null).First() with { Version = null }).ToList();
 
     /// <summary>The bots by their best rating at a reaction time a person meets, best first.</summary>
     public static List<(string Id, int Rating)> Top(IEnumerable<Rung> installed) => installed.Where(r => r.Version == null && r.ReactionMs >= LeastReaction)
         .GroupBy(r => r.Id).Select(g => (Id: g.Key, Rating: g.Max(r => r.Rating))).OrderByDescending(b => b.Rating).ThenBy(b => b.Id, StringComparer.Ordinal).ToList();
 
-    /// <summary>Every version known of a bot, the installed one first, then as in ranks.json, with its ratings by reaction time.</summary>
-    public static List<(string Version, bool Here, List<Rung> Ratings)> Versions(IReadOnlyCollection<Rung> rungs, string id, string installed) =>
-        new[] { (installed, true, Installed(rungs, new Dictionary<string, string> { [id] = installed }).OrderBy(r => r.ReactionMs).ToList()) }
-        .Concat(rungs.Where(r => r.Id == id && r.Version != null && r.Version != installed).GroupBy(r => r.Version!).Select(g => (g.Key, false, g.OrderBy(r => r.ReactionMs).ToList()))).ToList();
+    /// <summary>Every version known of a bot, the installed one first, then as in ranks.json, with its ratings by reaction time.
+    /// A variant at another computing is a row of its own, said by its nodes a second ("1.0 75K").</summary>
+    public static List<(string Version, bool Here, List<Rung> Ratings)> Versions(IReadOnlyCollection<Rung> rungs, string id, string installed)
+    {
+        var here = Installed(rungs, new Dictionary<string, string> { [id] = installed });
+        var rows = new List<(string, bool, List<Rung>)> { (installed, true, here.Where(r => r.Nodes == null).OrderBy(r => r.ReactionMs).ToList()) };
+        rows.AddRange(here.Where(r => r.Nodes != null).GroupBy(r => r.Nodes!.Value).OrderByDescending(g => g.Key).Select(g => (Variant(installed, g.Key), true, g.OrderBy(r => r.ReactionMs).ToList())));
+        rows.AddRange(rungs.Where(r => r.Id == id && r.Version != null && r.Version != installed).GroupBy(r => (r.Version!, r.Nodes)).Select(g => (g.Key.Nodes is int n ? Variant(g.Key.Item1, n) : g.Key.Item1, false, g.OrderBy(r => r.ReactionMs).ToList())));
+        return rows;
+    }
+
+    /// <summary>A version at a variant's computing: "1.0 75K".</summary>
+    public static string Variant(string version, int nodes) => $"{version} {nodes / 1000}K";
 
     /// <summary>The closest to the rating among the bots that are here, another than the last one when one is as close; null: none is here.
     /// Else another within <see cref="Apart"/> more (1/1): below ECHO the next bot is some 400 points further, and a player

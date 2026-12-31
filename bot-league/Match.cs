@@ -86,10 +86,10 @@ static class Match
         int own = TFGame.Characters[seat];
         if (own < 0 || own >= ArcherData.Archers.Length || !SaveData.Instance.Unlocks.GetArcherUnlocked(own) || Bots.IsLook(own))
             (TFGame.Characters[seat], TFGame.AltSelect[seat]) = (own = 0, ArcherData.ArcherTypes.Normal);
-        TFGame.PlayerInputs[botSeat] = Bots.Create(rung.Id, rung.ReactionMs);
+        TFGame.PlayerInputs[botSeat] = Bots.Create(rung.Id, rung.ReactionMs, rung.Nodes);
         TFGame.Characters[botSeat] = Bots.Look(rung.Id, own) ?? (own == 0 ? 1 : 0);
         TFGame.AltSelect[botSeat] = ArcherData.ArcherTypes.Normal;
-        LeagueMod.Say($"player {seat + 1}, rating {Ladder.Text(LeagueMod.Level.Rating)}, against {foeName} at {rung.ReactionMs} ms, rating {Ladder.Text(rung.Rating)}, on seat {botSeat + 1}");
+        LeagueMod.Say($"player {seat + 1}, rating {Ladder.Text(LeagueMod.Level.Rating)}, against {foeName} at {rung.ReactionMs} ms{(rung.Nodes is int n ? $" and {n} nodes a second" : "")}, rating {Ladder.Text(rung.Rating)}, on seat {botSeat + 1}");
     }
 
     static MatchSettings Settings()

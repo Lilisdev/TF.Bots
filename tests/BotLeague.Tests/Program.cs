@@ -74,6 +74,12 @@ foreach (int strength in new[] { 900, 1200, 1450 }.Select(x => (int)W(x - Ladder
     for (int n = 0; n < 6; n++) { var foe = Ladder.Pick(50, ranks, shipped, last)!; seen.Add(foe.Id); Check(foe.Id != last, $"never the same bot twice in a row, even at the bottom ({foe.Id})"); last = foe.Id; }
     Check(seen.Count >= 2, $"a player worth 50 meets {seen.Count} bots");
 }
+var variants = Ladder.Read("""[{"id":"a","reactionMs":67,"rating":1000},{"id":"a","reactionMs":67,"rating":700,"nodesPerSecond":75000},{"id":"a","reactionMs":67,"rating":600,"version":"0.9","nodesPerSecond":75000}]""");
+Check(variants[1].Nodes == 75000 && variants[0].Nodes == null, "ranks.json: a variant says its nodes a second");
+var vrows = Ladder.Versions(variants, "a", "1.0");
+Check(vrows.Count == 3 && vrows[0].Version == "1.0" && vrows[0].Ratings.Single().Rating == 1000 && vrows[1].Version == "1.0 75K" && vrows[1].Here && vrows[1].Ratings.Single().Rating == 700 && vrows[2].Version == "0.9 75K" && !vrows[2].Here,
+    "a variant at another computing is a row of its own, and a foe of its own (user, 1/1)");
+Check(Ladder.Installed(variants, new Dictionary<string, string> { ["a"] = "1.0" }).Count == 2, "the installed bot and its variant are two foes");
 Check(Ladder.ReactionText(67) == "4F REACTION" && Ladder.ReactionText(0) == "0F REACTION" && Ladder.ReactionText(100) == "6F REACTION", "a reaction time says it is one: 4F REACTION");
 Check(Ladder.Shown(1234, 0) == "PLACEMENT 0/10" && Ladder.Shown(1234, 9) == "PLACEMENT 9/10" && Ladder.Shown(1234, 10) == "RATING 12.3", "the rating is shown after ten placement matches");
 Check(Ladder.FirstProbe.Rating == 1000 && Ladder.Pick(Ladder.FirstProbe.Rating, ranks, shipped, null) is { } mid && ranks.Where(r => r.ReactionMs >= 50).All(r => Math.Abs(r.Rating - 1000) >= Math.Abs(mid.Rating - 1000)), "the first placement match: a bot of the middle of the league");

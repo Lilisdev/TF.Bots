@@ -47,6 +47,9 @@ public sealed class BotInput : PlayerInput
     /// <summary>This seat's BOT CPU (BotHost.SetCpu) as the option saves it (BotOptions.Cpus); null: the option.</summary>
     public int? CpuChoice { get; set; }
     public int CpuMs => Math.Max(0, CpuChoice ?? TF.Bots.TfBotsMod.Instance?.GetSettings<TF.Bots.BotSettings>()?.CpuMs ?? 0);
+    /// <summary>Search nodes a second this seat's bot asks instead of its file's (BotHost.SetNodes: a variant, user 1/1: « Une variante d'un bot peut changer
+    /// donc le reaction time et le CPU »); null: the file's. Never more than BOT CPU, the upper limit.</summary>
+    public int? NodesChoice { get; set; }
 
     /// <summary>The kind this seat plays.</summary>
     public TF.Bots.BotKind Kind => TF.Bots.BotRegistry.Find(KindId) ?? TF.Bots.BotRegistry.Selected;
@@ -294,7 +297,7 @@ public sealed class BotInput : PlayerInput
         // BOT CPU: search nodes a second, counted (BotBrain.NodesPerSecond), never a time nor a rhythm imposed (1/1); the bot plans as it
         // always does. Only the botbudget trial still spaces plans from their own times (BotBrain.Spare).
         brain.BudgetMs = 0;
-        brain.NodesPerSecond = TF.Bots.BotOptions.NodesFor(CpuMs, kind.NodesPerSecond);
+        brain.NodesPerSecond = TF.Bots.BotOptions.NodesFor(CpuMs, NodesChoice ?? kind.NodesPerSecond);
         if (!BotWork.Budget) brain.ReplanEvery = BotBrain.ReplanFor(kind.Id);
         // Without another core a plan can only be made while the game waits: as before.
         int lead = BotWork.Leads ? BotWork.LeadFor(kind.Id) : -1;
