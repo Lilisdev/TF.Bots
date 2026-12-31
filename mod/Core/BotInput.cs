@@ -284,7 +284,7 @@ public sealed class BotInput : PlayerInput
         var kind = TFGame.Instance?.Scene is Level l && CoopBrain.Plays(l) ? TF.Bots.BotRegistry.Coop : Kind;
         // Seated for co-op, then the match is a Versus one: that brain knows no archer.
         if (ReferenceEquals(kind, TF.Bots.BotRegistry.Coop) && TFGame.Instance?.Scene is Level v && !CoopBrain.Plays(v)) kind = TF.Bots.BotRegistry.Selected;
-        if (TFGame.Instance?.Scene is Level && ReactionMs != saidReaction) { saidReaction = ReactionMs; Console.WriteLine($"[TF.Bots] bot P{Index + 1} {kind.Name} plays with a reaction time of {ReactionMs} ms, drawn from {BotEyes.Range(ReactionMs).Least} to {BotEyes.Range(ReactionMs).Most}"); }
+        if (TFGame.Instance?.Scene is Level && ReactionMs != saidReaction) { saidReaction = ReactionMs; Console.WriteLine($"[TF.Bots] bot P{Index + 1} {kind.Name} plays with a reaction time of {ReactionMs} ms, {BotEyes.Draw(ReactionMs)} frames for dashes and shots, half for the rest"); }
         if (TFGame.Instance?.Scene is Level haunted && haunted[GameTags.PlayerGhost].Count > 0 && Haunts(haunted)) return;
         // A search style or a registered search bot: the same search with its weights, value network and models.
         if (!brain.SearchBusy) { (kind.Search ?? BotSearchSetup.Mod).Apply(brain.Search); brain.Search.Strategy.Contest = BotStrategy.ContestFor(kind.Id); brain.Search.Homing = brain.Search.PrismKills = !BotStrategy.OldArrows(kind.Id); }

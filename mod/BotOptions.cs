@@ -11,14 +11,17 @@ internal static class BotOptions
     internal const string Off = "OFF";
     /// <summary>The reaction times offered, in game frames of 16.7 ms (user, 31/12: "lets make reaction time in frames rather"): 0 to 6 frames, kept in
     /// milliseconds for the files and other mods (0, 17, 33, 50, 67, 83, 100). The one to start with is 3 frames, 50 ms ("50ms reaction time par défaut").</summary>
-    internal static readonly int[] Reactions = Enumerable.Range(0, 7).Select(Core.BotEyes.Ms).ToArray();
+    internal static readonly int[] Reactions = Enumerable.Range(0, 7).Select(Ms).ToArray();
     internal const int DefaultReaction = 50;
 
-    internal static string ReactionName(int ms) => Core.BotEyes.Frames(ms) is var f && f == 1 ? "1 FRAME" : f + " FRAMES";
+    internal static string ReactionName(int ms) => Frames(ms) is var f && f == 1 ? "1 FRAME" : f + " FRAMES";
+    // As BotEyes, which this file cannot see in the tests that read it.
+    static int Frames(int ms) => (int)Math.Round(Math.Max(0, ms) * 60 / 1000.0, MidpointRounding.AwayFromZero);
+    static int Ms(int frames) => (int)Math.Round(frames * 1000 / 60.0, MidpointRounding.AwayFromZero);
     internal static string[] ReactionNames => Reactions.Select(ReactionName).ToArray();
     /// <summary>A value from the file: the frames it stands for, among those offered (10 ms, saved before, is 1 frame); -1, "its own" before 0.4.6, or
     /// more than 6 frames is the default one.</summary>
-    internal static int Reaction(int saved) => saved >= 0 && Core.BotEyes.Frames(saved) < Reactions.Length ? Reactions[Core.BotEyes.Frames(saved)] : DefaultReaction;
+    internal static int Reaction(int saved) => saved >= 0 && Frames(saved) < Reactions.Length ? Reactions[Frames(saved)] : DefaultReaction;
 
     /// <summary>A bot's name in a list (user, 30/12): NAME** when the version installed changes by itself (it learns), NAME* when it is replaced by newer ones
     /// (ours), else a fixed version, told by its number.</summary>
