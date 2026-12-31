@@ -20,6 +20,11 @@ FIGURES = [('near the middle of the screen, % of the time', 'middle'), ('distanc
 
 def read(path):
     """The first round of a tfmatch/1 file of two seats: its winner, its number of updates, its snapshots."""
+    return first_round(path)[:3]
+
+
+def first_round(path):
+    """The same, then its buttons: two bytes per update and seat (docs/tfmatch.md)."""
     b = gzip.decompress(path.read_bytes())
     at = 0
 
@@ -49,7 +54,7 @@ def read(path):
             take('H')
     take('H')
     _, _, winner, updates = take('96s96sbH')
-    take(f'{updates * seats * 2}s')
+    buttons, = take(f'{updates * seats * 2}s')
     shots = []
     for _ in range(0, updates, 4):
         archers = []
@@ -60,7 +65,7 @@ def read(path):
         items = [take('?hh') for _ in range(take('B')[0])]
         take('?hh')
         shots.append((archers, [(c, x / 8, y / 8) for c, x, y in items]))
-    return winner, updates, shots
+    return winner, updates, shots, buttons
 
 
 def far(a, b):
