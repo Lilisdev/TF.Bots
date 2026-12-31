@@ -26,6 +26,8 @@ static class Bots
         list = Method<Func<string[][]>>("BotHost", "List");
         freeArcher = Method<Func<string?, Func<int, bool>, int?>>("BotLooks", "FreeArcherOf");
         create = Method<Func<string?, PlayerInput>>("BotHost", "Create");
+        // TF.BotLoader 0.4.14 and later: the league plays without a CPU limit, as its ratings were measured.
+        if (mod.GetType("TF.Bots.BotHost")?.GetMethod("SetCpu") is { } cpu) setCpu = cpu.CreateDelegate<Action<PlayerInput?, int>>();
     }
 
     /// <summary>The names of the bots of this device that play Versus, by id.</summary>
@@ -36,7 +38,8 @@ static class Bots
 
     internal static Dictionary<string, string> Names() => list().Where(b => (int.Parse(b[4]) & 1) != 0).GroupBy(b => b[0]).ToDictionary(g => g.Key, g => g.First()[1]);
 
-    internal static PlayerInput Create(string? id, int reactionMs) { var bot = create(id); setReaction(bot, reactionMs); return bot; }
+    static Action<PlayerInput?, int>? setCpu;
+    internal static PlayerInput Create(string? id, int reactionMs) { var bot = create(id); setReaction(bot, reactionMs); setCpu?.Invoke(bot, 0); return bot; }
     internal static int? Look(string id, int butNot) => freeArcher(id, a => a == butNot);
 
     /// <summary>An archer made for a bot: the player is not given it.</summary>

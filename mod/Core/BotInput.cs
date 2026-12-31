@@ -44,6 +44,9 @@ public sealed class BotInput : PlayerInput
 
     /// <summary>The reaction time this seat plays with, in milliseconds; played in whole frames (BotEyes.Frames).</summary>
     public int ReactionMs => Math.Clamp(ReactionChoice ?? Kind.ReactionMs, 0, BotEyes.MaxMs);
+    /// <summary>Milliseconds of search a frame for this seat (BotHost.SetCpu); null: the BOT CPU option.</summary>
+    public int? CpuChoice { get; set; }
+    public int CpuMs => Math.Max(0, CpuChoice ?? TF.Bots.TfBotsMod.Instance?.GetSettings<TF.Bots.BotSettings>()?.CpuMs ?? 0);
 
     /// <summary>The kind this seat plays.</summary>
     public TF.Bots.BotKind Kind => TF.Bots.BotRegistry.Find(KindId) ?? TF.Bots.BotRegistry.Selected;
@@ -289,7 +292,8 @@ public sealed class BotInput : PlayerInput
         // A search style or a registered search bot: the same search with its weights, value network and models.
         if (!brain.SearchBusy) { (kind.Search ?? BotSearchSetup.Mod).Apply(brain.Search); brain.Search.Strategy.Contest = BotStrategy.ContestFor(kind.Id); brain.Search.Homing = brain.Search.PrismKills = !BotStrategy.OldArrows(kind.Id); }
         // botbudget sets it from the plans' own times (BotBrain.Spare).
-        if (!BotWork.Budget) brain.ReplanEvery = BotBrain.ReplanFor(kind.Id);
+        brain.BudgetMs = CpuMs;
+        if (!BotWork.Budget && CpuMs == 0) brain.ReplanEvery = BotBrain.ReplanFor(kind.Id);
         // Without another core a plan can only be made while the game waits: as before.
         int lead = BotWork.Leads ? BotWork.LeadFor(kind.Id) : -1;
         if (brain.Lead != lead) { brain.Drop(); brain.Lead = lead; }

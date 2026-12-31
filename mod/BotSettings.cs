@@ -15,6 +15,8 @@ public sealed class BotSettings : ModuleSettings
     public string? Seat4 { get; set; }
     /// <summary>The reaction time of the bots seated here, in milliseconds.</summary>
     public int ReactionMs { get; set; } = BotOptions.DefaultReaction;
+    /// <summary>How much a bot may compute a frame, in milliseconds of search (user, 31/12: "Can we restrict CPU usage for bots ?"): 0, no limit.</summary>
+    public int CpuMs { get; set; }
     /// <summary>Learning bots learn from the matches played here. Off: they play what they know.</summary>
     public bool Learn { get; set; } = true;
 
@@ -31,7 +33,7 @@ public sealed class BotSettings : ModuleSettings
 
     internal static string SeatTitle(int index) => $"Player {index + 1} bot";
 
-    public override void OnVerify() => ReactionMs = BotOptions.Reaction(ReactionMs);
+    public override void OnVerify() { ReactionMs = BotOptions.Reaction(ReactionMs); CpuMs = BotOptions.Cpu(CpuMs); }
 
     public override void Create(ISettingsCreate settings)
     {
@@ -47,6 +49,7 @@ public sealed class BotSettings : ModuleSettings
             settings.CreateOptions(SeatTitle(3), BotOptions.NameOf(Seat4, bots), names, pick => { Seat4 = BotOptions.IdAt(pick.Item2, bots); BotSeats.Apply(); }, BotOptions.SeatHint(Environment.ProcessorCount));
             settings.CreateOptions("Reaction time", BotOptions.ReactionName(BotOptions.Reaction(ReactionMs)), BotOptions.ReactionNames,
                 pick => { ReactionMs = BotOptions.Reactions[pick.Item2]; BotSeats.Apply(); }, "HOW LATE BOTS SEE WHAT YOU DO");
+            settings.CreateOptions("Bot CPU", BotOptions.CpuName(CpuMs), BotOptions.CpuNames, pick => CpuMs = BotOptions.Cpus[pick.Item2], "LESS: BOTS THINK LESS, THE GAME STAYS FAST");
         }
         settings.CreateOnOff("Bots own looks", Looks, on => Looks = on, "IN VERSUS, WHEN A BOT BRINGS ONE. OFF: A FREE ARCHER");
         settings.CreateOnOff("Bots learn", Learn, on => { Learn = on; TfBotsMod.Instance?.Scan(true); }, "BOTS MADE TO LEARN IMPROVE FROM YOUR MATCHES");

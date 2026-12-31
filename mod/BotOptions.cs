@@ -21,6 +21,11 @@ internal static class BotOptions
     static int Even(int frames) => frames + (frames & 1);
     static int Ms(int frames) => (int)Math.Round(frames * 1000 / 60.0, MidpointRounding.AwayFromZero);
     internal static string[] ReactionNames => Reactions.Select(ReactionName).ToArray();
+    /// <summary>The BOT CPU choices, milliseconds of search a frame: 0 FULL (no limit), 12 HIGH, 6 MEDIUM, 2 LOW.</summary>
+    internal static readonly int[] Cpus = [0, 12, 6, 2];
+    internal static readonly string[] CpuNames = ["FULL", "HIGH", "MEDIUM", "LOW"];
+    internal static int Cpu(int saved) => Array.IndexOf(Cpus, saved) >= 0 ? saved : 0;
+    internal static string CpuName(int ms) => CpuNames[Array.IndexOf(Cpus, Cpu(ms))];
     /// <summary>A value from the file: the even frames it stands for, among those offered (50 ms, saved before, is 4 frames; 10 ms is 2); -1, "its own"
     /// before 0.4.6, or more than 6 frames is the default one.</summary>
     internal static int Reaction(int saved) => saved >= 0 && Even(Frames(saved)) <= 6 ? Ms(Even(Frames(saved))) : DefaultReaction;

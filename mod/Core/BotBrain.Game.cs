@@ -89,7 +89,7 @@ internal sealed partial class BotBrain
             double planMs = watch.Elapsed.TotalMilliseconds;
             if (LogPlans && (waitedMs >= SlowMs || planMs >= SlowMs || readMs >= SlowMs)) Console.WriteLine(FormattableString.Invariant($"[TF.Bots] bot slow plan P{seat + 1}: round {askedRound + 1} frame {askedFrame}, game waited {waitedMs:0.0} ms, read {readMs:0.0} ms, started after {wokeMs:0.0} ms, search {planMs:0.0} ms, nodes {search.Nodes}, collections {GC.CollectionCount(0) - gc0}/{GC.CollectionCount(1) - gc1}/{GC.CollectionCount(2) - gc2}"));
             if (BotWork.Checks) CheckAgain();
-            if (BotWork.Budget) Spare(planMs);
+            if (BotWork.Budget || BudgetMs > 0) Spare(planMs);
             bool says = LogPlans && sinceLog >= 60;
             Pick(seed, seat);
             if (says && work != null) { Console.WriteLine($"[TF.Bots] bot plan P{seat + 1}: made on another thread, the game waited {worstWaitMs:0.0} ms at most"); worstWaitMs = 0; }
@@ -97,8 +97,8 @@ internal sealed partial class BotBrain
         return Advance();
     }
 
-    // Milliseconds of search a 60 Hz frame may take on average.
-    const double BudgetMs = 6;
+    /// <summary>Milliseconds of search a 60 Hz frame may take on average (the BOT CPU option, BotHost.SetCpu); 0: no limit, 6 with botbudget.</summary>
+    public double BudgetMs;
     double usualMs;
 
     /// <summary>A time budget (BotWork.Budget): as many frames between plans, 1 to 4, as keep the search under BudgetMs a frame.
@@ -107,7 +107,7 @@ internal sealed partial class BotBrain
     void Spare(double planMs)
     {
         usualMs += (planMs - usualMs) * 0.1;
-        int every = Math.Clamp((int)Math.Ceiling(usualMs / BudgetMs), 1, 4);
+        int every = Math.Clamp((int)Math.Ceiling(usualMs / (BudgetMs > 0 ? BudgetMs : 6)), 1, 4);
         if (every == ReplanEvery) return;
         ReplanEvery = every;
         if (LogPlans) Console.WriteLine(FormattableString.Invariant($"[TF.Bots] bot budget P{seat + 1}: a plan every {every} frames ({usualMs:0.0} ms a plan)"));

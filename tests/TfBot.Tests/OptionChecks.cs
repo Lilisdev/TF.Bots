@@ -22,6 +22,8 @@ static class OptionChecks
         check(BotOptions.NameOf("gone.bot", bots) == "OFF", "options: a bot whose file is gone shows OFF");
         check(BotOptions.Reactions.SequenceEqual(new[] { 0, 33, 67, 100 }) && BotOptions.ReactionNames.SequenceEqual(new[] { "0 FRAMES", "2 FRAMES", "4 FRAMES", "6 FRAMES" }) && BotOptions.DefaultReaction == 67
             && BotOptions.Reaction(50) == 67 && BotOptions.Reaction(10) == 33 && BotOptions.Reaction(-1) == 67 && BotOptions.Reaction(200) == 67, "options: 0, 2, 4, 6 frames");
+        check(BotOptions.Cpus.SequenceEqual(new[] { 0, 12, 6, 2 }) && BotOptions.CpuNames.SequenceEqual(new[] { "FULL", "HIGH", "MEDIUM", "LOW" }) && BotOptions.Cpu(5) == 0 && BotOptions.Cpu(6) == 6
+            && BotOptions.CpuName(2) == "LOW" && BotOptions.CpuName(99) == "FULL", "options: BOT CPU, no limit by default");
         check(BotOptions.Reactions.All(ms => BotOptions.Reaction(ms) == ms) && BotOptions.Reaction(10) == 33 && BotOptions.Reaction(40) == 33 && BotOptions.Reaction(75) == 100 && new[] { -1, 200, 9999 }.All(ms => BotOptions.Reaction(ms) == 67), "options: a time saved in milliseconds becomes its even frames; -1 or more than 6 frames, 4 frames");
         check(BotOptions.Label("A", "3.0a", false, false) == "A 3.0A" && BotOptions.Label("A", "3.0", false, true) == "A*" && BotOptions.Label("A", "3.0", true, true) == "A**" && BotOptions.Label("A", "", false, false) == "A", "options: * for a bot that is updated, ** for one that changes by itself, else its number");
         var dir = new System.IO.DirectoryInfo(AppContext.BaseDirectory); while (dir != null && !System.IO.File.Exists(System.IO.Path.Combine(dir.FullName, "mod", "meta.json"))) dir = dir.Parent;

@@ -2,6 +2,10 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## TF.Bots 0.4.21, TF.BotLoader 0.4.14, TF.HyperfoldBotLeague 0.1.22
+
+- BOT CPU in the options: FULL (no limit, as before), HIGH, MEDIUM, LOW: 12, 6 or 2 milliseconds of search a frame on average; a slower bot plans less often, the game never waits for it. `BotHost.SetCpu(input, ms)` for a mod that seats bots. BOT LEAGUE plays without a limit, as its ratings were measured. (0.1.21 and 0.4.20 are kept for the new BOT LEAGUE page.)
+
 ## TF.Bots 0.4.19, TF.BotLoader 0.4.13, TF.HyperfoldBotLeague 0.1.20
 
 - A new BOT LEAGUE icon: a robot archer drawing its bow.
