@@ -7,6 +7,8 @@ A `.tfbot` file is one TowerFall bot: what it is called, which brain plays it, a
 
 A player adds a bot by dropping its `.tfbot` into the bots folder (see "Where the files go"). Nothing else is needed.
 
+To make a bot step by step and send it to the league: [bot-developers.md](bot-developers.md).
+
 ## Container
 
 A `.tfbot` is a **ZIP archive**, chosen because any language reads it and any tool can open it:
