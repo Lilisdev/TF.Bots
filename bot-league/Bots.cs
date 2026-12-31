@@ -38,6 +38,8 @@ static class Bots
 
     internal static Dictionary<string, string> Names() => list().Where(b => (int.Parse(b[4]) & 1) != 0).GroupBy(b => b[0]).ToDictionary(g => g.Key, g => g.First()[1]);
 
+    internal static Dictionary<string, string> Versions() => list().Where(b => (int.Parse(b[4]) & 1) != 0).GroupBy(b => b[0]).ToDictionary(g => g.Key, g => g.First()[2]);
+
     static Action<PlayerInput?, int>? setCpu;
     internal static PlayerInput Create(string? id, int reactionMs) { var bot = create(id); setReaction(bot, reactionMs); setCpu?.Invoke(bot, 0); return bot; }
     internal static int? Look(string id, int butNot) => freeArcher(id, a => a == butNot);

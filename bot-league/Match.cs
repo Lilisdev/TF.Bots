@@ -35,7 +35,8 @@ static class Match
     static int asked = -1;
     /// <summary>The bot the page shows: the one the match is then played against.</summary>
     internal static Ladder.Rung? Chosen { get; private set; }
-    internal static string ChosenName => foeName;
+    /// <summary>Another bot than the page's next match, from its sheet.</summary>
+    internal static void Choose(Ladder.Rung rung) { Chosen = rung; foeName = Bots.Names()[rung.Id]; }
     static bool Person(PlayerInput? p) => p != null && !Bots.IsBot(p);
 
     /// <summary>At the press: keeps who pressed, and whether there is somebody to play and a bot to meet.</summary>
@@ -72,7 +73,7 @@ static class Match
     static Ladder.Rung? Pick()
     {
         var names = Bots.Names();
-        var rung = Ladder.Pick(LeagueMod.Level.Target, LeagueMod.Ranks, names.Keys.ToHashSet(), last);
+        var rung = Ladder.Pick(LeagueMod.Level.Target, Ladder.Installed(LeagueMod.Ranks, Bots.Versions()), names.Keys.ToHashSet(), last);
         if (rung == null) LeagueMod.Say("no rated bot on this device");
         else foeName = names[rung.Id];
         return rung;

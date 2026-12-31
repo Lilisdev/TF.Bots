@@ -33,7 +33,7 @@ public sealed class Player1Mod : Mod
 internal sealed class Pad : PlayerInput
 {
     internal static readonly Pad Instance = new();
-    internal enum Button { Confirm, Back, Start, Up, Down, Right }
+    internal enum Button { Confirm, Back, Start, Up, Down, Left, Right }
     readonly Dictionary<Button, long> pulses = new();
     internal void Press(Button b) => pulses[b] = Script.Tick + 1;
     bool P(Button b) => pulses.TryGetValue(b, out var t) && t == Script.Tick;
@@ -57,7 +57,7 @@ internal sealed class Pad : PlayerInput
     public override bool MenuSaveReplayCheck => false;
     public override bool MenuUp => P(Button.Up);
     public override bool MenuDown => P(Button.Down);
-    public override bool MenuLeft => false;
+    public override bool MenuLeft => P(Button.Left);
     public override bool MenuRight => P(Button.Right);
     public override bool MenuUpCheck => P(Button.Up);
     public override bool MenuDownCheck => P(Button.Down);
@@ -222,16 +222,33 @@ internal static class Script
 
     /// <summary>E2E_LEAGUE=quit or next: BOT LEAGUE instead of VERSUS, and what is chosen at the end of its match.</summary>
     static readonly string League = Environment.GetEnvironmentVariable("E2E_LEAGUE") ?? "";
-    static Session? leagueFirst, leagueGone; static int leagueSeen, leagueEnd, leagueGoing, leaguePage, leaguePages, leagueTurns;
+    static Session? leagueFirst, leagueGone; static int leagueSeen, leagueEnd, leagueGoing, leaguePage, leagueStep;
+
+    /// <summary>What is pressed on the page of the league and on the sheet of a bot, each after its picture: the best bots, the roster, two sheets, back in the menu,
+    /// then the match: the page's own, or with E2E_LEAGUE=next the one of a sheet.</summary>
+    static readonly (Pad.Button Press, string On, string Shot)[] LeagueWalk =
+    [
+        (Pad.Button.Right, "Challenge", "league-page"), (Pad.Button.Confirm, "Challenge", "league-page-top"), (Pad.Button.Back, "BotSheet", "league-sheet-top"),
+        (Pad.Button.Left, "Challenge", "league-page-again"), (Pad.Button.Down, "Challenge", "league-page-play"), (Pad.Button.Right, "Challenge", "league-page-roster"),
+        (Pad.Button.Down, "Challenge", "league-page-roster-2"), (Pad.Button.Confirm, "Challenge", "league-page-roster-3"), (Pad.Button.Back, "BotSheet", "league-sheet-roster"),
+        (Pad.Button.Back, "Challenge", "league-page-leaving"),
+        .. League == "next" ? new[] { (Pad.Button.Down, "Challenge", "league-page-2"), (Pad.Button.Confirm, "Challenge", "league-page-3"), (Pad.Button.Confirm, "BotSheet", "league-sheet-fight") }
+            : [(Pad.Button.Confirm, "Challenge", "league-page-2")],
+    ];
 
     static void LeagueMenu(MainMenu menu)
     {
         if (menu.State != MainMenu.MenuState.Main || menu.Transitioning) return;
-        if (menu.Layers.Values.SelectMany(l => l.Entities).FirstOrDefault(e => e.GetType().Name == "Challenge") != null)
+        string? shown = menu.Layers.Values.SelectMany(l => l.Entities).Select(e => e.GetType().Name).FirstOrDefault(n => n == "BotSheet") ?? menu.Layers.Values.SelectMany(l => l.Entities).Select(e => e.GetType().Name).FirstOrDefault(n => n == "Challenge");
+        if (shown != null)
         {
-            if (++leaguePage == 40) Shot(leaguePages == 0 ? (leagueTurns == 0 ? "league-page" : "league-page-bot") : "league-page-2");
-            if (leaguePages == 0 && leagueTurns < 2 && leaguePage > 60) { Press(Pad.Button.Right, 40); if (lastPress == Tick) { leagueTurns++; if (leagueTurns == 1) leaguePage = 20; } return; }
-            if (leaguePage > 60) { Press(leaguePages == 0 ? Pad.Button.Back : Pad.Button.Confirm, 60); if (lastPress == Tick) { Say(leaguePages == 0 ? "league: page, back" : "league: page, fight"); leaguePages++; leaguePage = 0; } }
+            if (leagueStep >= LeagueWalk.Length) return;
+            var (button, on, shot) = LeagueWalk[leagueStep];
+            if (shown != on) { if (++leaguePage > 600) Fail($"league: {shown} is shown, not {on}, at step {leagueStep}"); return; }
+            if (++leaguePage == 30) Shot(shot);
+            if (leaguePage <= 40) return;
+            Press(button, 40);
+            if (lastPress == Tick) { Say($"league: {on}, {button}"); leagueStep++; leaguePage = 0; }
             return;
         }
         if (!menu.CanAct && !menu.Layers.Values.SelectMany(l => l.Entities).OfType<MainModeButton>().Any(b => b.Confirmed)) return;

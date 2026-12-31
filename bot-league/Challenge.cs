@@ -7,76 +7,53 @@ using TowerFall;
 
 namespace TF.HyperfoldBotLeague;
 
-/// <summary>The page before a match (user, 31/12: "there is a page with information about the bot you are about to challenge, and also you rank and your
-/// human rank in the league and your rating, win streak etc"). LEFT and RIGHT turn to the page of every other bot of the league (user, 31/12: "on peut voir
-/// les pages de chaque bot et leur créateur, description, etc"). CONFIRM fights the bot of the first page, BACK comes back to BOT LEAGUE.</summary>
+/// <summary>The page of BOT LEAGUE (user, 31/12: "you need a page with multiple panels. Bot roster. top 10 bots, top 10 humans"): the player and its next
+/// match, the best bots, the best people, every bot of this device. The D-pad goes from one to the other; CONFIRM starts the next match, or opens the
+/// sheet of a bot; BACK comes back to the menu.</summary>
 sealed class Challenge : Entity
 {
-    // A whole page, not a window over the menu (user, 31/12: « the bot league page is not a popup »).
-    const int Width = 320, Height = 240;
-    static readonly Color Gold = Calc.HexToColor("FFDC6B");
+    enum Place { Play, Top, Roster }
+    const int Best = 10, Across = 5, Down = 2;
     readonly MainMenu menu;
     readonly MenuItem? from;
     readonly Ladder.Rung foe;
-    readonly string foeName;
-    /// <summary>The bot to fight first, then the others, strongest first.</summary>
-    readonly List<Sheet> sheets = new();
+    /// <summary>Every bot of this device that plays Versus: the rated ones first, best first.</summary>
+    readonly List<LeagueBot> roster;
+    readonly List<(LeagueBot Bot, int Rating)> top;
+    /// <summary>Null: no mod knows the people's ratings.</summary>
+    readonly List<(string Name, int Rating)>? humans;
+    readonly LeagueBot next;
     readonly string[] mine;
-    int at, wait = 12;
+    Place place = Place.Play;
+    int topAt, rosterAt, wait = 12, ticks;
     internal static bool Shown { get; private set; }
-
-    sealed record Sheet(string Id, string Name, string Author, string[] About, Subtexture? Face, Color Tint, string Ratings, string Record);
 
     Challenge(MainMenu menu, MenuItem? from, Ladder.Rung foe)
     {
         this.menu = menu; this.from = from; this.foe = foe;
-        Depth = -1000000; Position = new Vector2(160f, 120f);
+        Depth = -1000000;
         var me = LeagueMod.Level;
-        var names = Bots.Labels(); var about = Bots.About(); var authors = Bots.Authors();
-        var here = Bots.Names().Keys.ToHashSet();
-        var rated = LeagueMod.Ranks.Where(r => here.Contains(r.Id)).GroupBy(r => r.Id).ToDictionary(g => g.Key, g => g.OrderBy(r => r.ReactionMs).ToList());
-        int Strength(string id) => rated[id].Where(r => r.ReactionMs >= Ladder.LeastReaction).Select(r => r.Rating).DefaultIfEmpty(0).Max();
-        foreach (var id in new[] { foe.Id }.Concat(rated.Keys.Where(k => k != foe.Id).OrderByDescending(Strength).ThenBy(k => k, StringComparer.Ordinal)))
-        {
-            string name = Printable(names.TryGetValue(id, out var l) ? l : id);
-            string text = Printable(about.TryGetValue(id, out var a) ? a : "").ToUpperInvariant();
-            Subtexture? face = null; var tint = Color.White;
-            if (Bots.Look(id, -1) is { } look && look >= 0 && look < ArcherData.Archers.Length) { face = ArcherData.Archers[look].Portraits.NotJoined; tint = ArcherData.Archers[look].ColorA; }
-            var (won, lost) = me.Record(id);
-            string ratings = rated.TryGetValue(id, out var rs) ? string.Join("  ", rs.Select(r => $"{Ladder.FramesText(r.ReactionMs)} {Ladder.Text(r.Rating)}")) : "NOT RATED";
-            sheets.Add(new(id, name, authors.TryGetValue(id, out var by) && Printable(AuthorShown(by)) is { Length: > 0 } author ? author.ToUpperInvariant() : "UNKNOWN",
-                text.Length == 0 ? [] : Calc.SplitLines(text, TFGame.Font, Width - 30).Take(3).ToArray(), face, tint, ratings, $"YOU {won} - {lost} AGAINST IT"));
-        }
-        foeName = sheets[0].Name;
-        var met = LeagueMod.Ranks.Where(r => r.ReactionMs >= Ladder.LeastReaction && here.Contains(r.Id)).ToList();
-        int rank = 1 + met.Count(r => r.Rating > me.Rating);
-        string human = League.HumanRank is { } h ? Printable(Safe(() => h(me.Rating)) ?? "-") : "-";
-        var (w, lo) = me.Record(foe.Id);
+        var names = Bots.Names(); var about = Bots.About(); var authors = Bots.Authors(); var versions = Bots.Versions();
+        var best = Ladder.Top(Ladder.Installed(LeagueMod.Ranks, versions));
+        var bots = names.ToDictionary(n => n.Key, n => new LeagueBot(n.Key, n.Value, authors[n.Key], about[n.Key], versions[n.Key]));
+        top = best.Take(Best).Select(b => (bots[b.Id], b.Rating)).ToList();
+        roster = best.Select(b => bots[b.Id]).Concat(bots.Values.Where(b => best.All(x => x.Id != b.Id)).OrderBy(b => b.Name, StringComparer.Ordinal)).ToList();
+        next = bots[foe.Id];
+        humans = Safe(() => League.HumanTop?.Invoke())?.Take(Best).Select(h => (Panels.Printable(h.Name ?? "").ToUpperInvariant(), h.Rating)).ToList();
+        string human = me.Placing ? "-" : Panels.Printable(Safe(() => League.HumanRank?.Invoke(me.Rating)) ?? "-");
         mine =
         [
-            .. me.Placing ? new[] { $"PLACEMENT MATCH {me.Matches + 1} OF {Ladder.Placements}", $"YOUR RATING AND RANK: AFTER {Ladder.Placements} MATCHES" }
-                : [$"YOUR RATING {Ladder.Text(me.Rating)}", $"LEAGUE RANK {rank} OF {met.Count + 1}   HUMAN RANK {human}"],
-            $"WIN STREAK {me.Streak}   BEST {me.BestStreak}",
-            $"WON {me.Wins} OF {me.Matches}   AGAINST {foeName}  {w} - {lo}",
+            me.Placing ? $"PLACEMENT {me.Matches}/{Ladder.Placements}" : $"RATING {Ladder.Text(me.Rating)}",
+            "BOT RANK " + (me.Placing ? "-" : $"{1 + best.Count(b => b.Rating > me.Rating)} OF {best.Count + 1}"),
+            $"HUMAN RANK {human}",
+            $"WIN STREAK {me.Streak}  BEST {me.BestStreak}",
+            $"WON {me.Wins} OF {me.Matches}",
         ];
-        LeagueMod.Say($"page: {foeName} at {foe.ReactionMs} ms, rating {Ladder.Text(foe.Rating)}; " + string.Join("; ", mine).ToLowerInvariant());
+        LeagueMod.Say($"page: next match {next.Name} at {foe.ReactionMs} ms, rating {Ladder.Text(foe.Rating)}; ".ToLowerInvariant() + string.Join("; ", mine).ToLowerInvariant()
+            + $"; top bots {string.Join(", ", top.Select(b => $"{b.Bot.Name} {Ladder.Text(b.Rating)}"))}; top humans {(humans == null ? "not connected" : humans.Count)}; roster {roster.Count}".ToLowerInvariant());
     }
 
-    /// <summary>What a bot's file says, in the letters the game's font has: a file may say anything (QUIVER's has "·"), and a letter the font lacks
-    /// stops the drawing. Accents are taken off, anything else the font lacks becomes a space.</summary>
-    internal static string Printable(string text)
-    {
-        var plain = new System.Text.StringBuilder();
-        foreach (char c in text.Normalize(System.Text.NormalizationForm.FormD))
-            if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark)
-                plain.Append(TFGame.Font.Characters.Contains(c) ? c : ' ');
-        return System.Text.RegularExpressions.Regex.Replace(plain.ToString(), " {2,}", " ").Trim();
-    }
-
-    /// <summary>Our bots' files name the account, Lilisdev; the page says Lili (user, 31/12: « write "By Lili" instead of by Lilisdev »).</summary>
-    internal static string AuthorShown(string author) => string.Equals(author.Trim(), "Lilisdev", StringComparison.OrdinalIgnoreCase) ? "Lili" : author;
-
-    static string? Safe(Func<string?> f) { try { return f(); } catch { return null; } }
+    static T? Safe<T>(Func<T?> f) where T : class { try { return f(); } catch (Exception e) { LeagueMod.Say("the people's ranks: " + e.Message); return null; } }
 
     internal static bool Open(MainMenu menu, MenuItem? from)
     {
@@ -97,23 +74,68 @@ sealed class Challenge : Entity
     public override void Update()
     {
         base.Update();
+        ticks++;
         if (wait > 0) { wait--; return; }
-        if (MenuInput.Right || MenuInput.Left)
-        {
-            at = (at + (MenuInput.Right ? 1 : sheets.Count - 1)) % sheets.Count; Sounds.ui_move1.Play();
-            var s = sheets[at];
-            LeagueMod.Say($"page {at + 1} of {sheets.Count}: {s.Name} by {s.Author}; {s.Ratings}; {s.Record}".ToLowerInvariant());
-        }
+        var was = (place, topAt, rosterAt);
+        if (MenuInput.Left) GoLeft();
+        else if (MenuInput.Right) GoRight();
+        else if (MenuInput.Up) GoUp();
+        else if (MenuInput.Down) GoDown();
         else if (MenuInput.Confirm)
         {
-            Sounds.ui_click.Play(); menu.Remove(this);
-            bool started = false;
-            try { started = Match.Start(menu); }
-            catch (Exception e) { LeagueMod.Say("the match does not start: " + e); }
-            if (!started) Back(false);
+            if (place == Place.Play) { Match.Choose(foe); Fight(); return; }
+            Sounds.ui_click.Play();
+            Active = false;   // still drawn, under the sheet: that one comes an update later
+            menu.Add(new BotSheet(this, On));
         }
         else if (MenuInput.Back) { Sounds.ui_clickBack.Play(); menu.Remove(this); Back(true); }
+        if (was == (place, topAt, rosterAt)) return;
+        Sounds.ui_move1.Play();
+        LeagueMod.Say("page: on " + (place == Place.Play ? "next match" : (place == Place.Top ? "top bots " : "roster ") + On.Name.ToLowerInvariant()));
     }
+
+    LeagueBot On => place == Place.Top ? top[topAt].Bot : roster[rosterAt];
+
+    void GoLeft()
+    {
+        if (place == Place.Top) place = Place.Play;
+        else if (place == Place.Roster && rosterAt > 0) rosterAt--;
+    }
+
+    void GoRight()
+    {
+        if (place == Place.Play && top.Count > 0) place = Place.Top;
+        else if (place == Place.Roster && rosterAt < roster.Count - 1) rosterAt++;
+    }
+
+    // Above the first bots of the roster is the next match, above the others the best bots.
+    void GoUp()
+    {
+        if (place == Place.Top) topAt = Math.Max(0, topAt - 1);
+        else if (place == Place.Roster && rosterAt >= Across) rosterAt -= Across;
+        else if (place == Place.Roster) { place = rosterAt < 2 || top.Count == 0 ? Place.Play : Place.Top; topAt = Math.Max(0, top.Count - 1); }
+    }
+
+    void GoDown()
+    {
+        if (place == Place.Play) { place = Place.Roster; rosterAt = 0; }
+        else if (place == Place.Top && topAt < top.Count - 1) topAt++;
+        else if (place == Place.Top) { place = Place.Roster; rosterAt = Math.Min(Across / 2, roster.Count - 1); }
+        else if (rosterAt / Across < (roster.Count - 1) / Across) rosterAt = Math.Min(rosterAt + Across, roster.Count - 1);
+    }
+
+    /// <summary>The match against the bot chosen, from here or from its sheet.</summary>
+    internal void Fight()
+    {
+        Sounds.ui_click.Play(); menu.Remove(this);
+        bool started = false;
+        try { started = Match.Start(menu); }
+        catch (Exception e) { LeagueMod.Say("the match does not start: " + e); }
+        if (!started) Back(false);
+    }
+
+    /// <summary>Back from a sheet. The press that closed it is not read again.</summary>
+    internal void Resume() { Active = true; wait = 6; }
 
     void Back(bool asked)
     {
@@ -126,27 +148,69 @@ sealed class Challenge : Entity
 
     public override void Render()
     {
-        Draw.Rect(0f, 0f, 320f, 240f, new Color(12, 10, 20));
-        Draw.Rect(0f, 0f, 320f, 26f, new Color(28, 22, 44));
-        Draw.Rect(0f, 214f, 320f, 26f, new Color(28, 22, 44));
+        Draw.Rect(0f, 0f, 320f, 240f, Panels.Behind);
         base.Render();
-        var s = sheets[at];
-        float top = Y - Height / 2f, x = X - Width / 2f + 20f;
-        Draw.OutlineTextCentered(TFGame.Font, at == 0 ? "BOT LEAGUE: NEXT MATCH" : $"BOT LEAGUE: BOT {at + 1} OF {sheets.Count}", new Vector2(X, top + 14f), Gold, Color.Black);
-        // Its head and shoulders only: the whole portrait would go over the lines below.
-        if (s.Face != null) Draw.Texture(s.Face, new Rectangle(0, 0, s.Face.Width, Math.Min(s.Face.Height, 66)), new Vector2(x, top + 36f), Color.White);
-        float tx = s.Face != null ? x + s.Face.Width + 10f : x;
-        Draw.OutlineTextJustify(TFGame.Font, s.Name, new Vector2(tx, top + 42f), s.Tint, Color.Black, Vector2.Zero, 2f);
-        Draw.OutlineTextJustify(TFGame.Font, "BY " + s.Author, new Vector2(tx, top + 62f), Color.LightGray, Color.Black, Vector2.Zero);
-        if (at == 0)
+        Panels.Centred("BOT LEAGUE", 160f, 2f, Panels.Gold, 2f);
+        DrawYou();
+        DrawTop();
+        DrawHumans();
+        DrawRoster();
+        Panels.Help($"D-PAD: MOVE   CONFIRM: {(place == Place.Play ? "PLAY" : "BOT INFO")}   BACK: MENU");
+    }
+
+    void DrawYou()
+    {
+        Panels.Panel(0, 16, 140, 110, "YOU");
+        for (int i = 0; i < mine.Length; i++) Panels.Text(Panels.Fit(mine[i], 122f), 9f, 27f + 9f * i, i == 0 ? Panels.Gold : Color.White);
+        bool on = place == Place.Play;
+        Draw.Rect(8f, 73f, 124f, 45f, on ? new Color(60, 48, 20) : new Color(28, 22, 44));
+        Panels.Head(next.Card, 9, 74, 42, 43);
+        Panels.Text("NEXT MATCH", 55f, 77f, Panels.Grey);
+        Panels.Text(Panels.Fit(next.Name, 74f), 55f, 86f, next.Tint);
+        Panels.Text($"{Ladder.Text(foe.Rating)}  {Ladder.FramesText(foe.ReactionMs)}", 55f, 95f, Color.White);
+        Panels.Text("CONFIRM: PLAY", 55f, 107f, on ? Panels.Selected(ticks) : Panels.Grey);
+        Panels.Frame(8, 73, 124, 45, on ? Panels.Selected(ticks) : new Color(70, 64, 90), on);
+    }
+
+    void DrawTop()
+    {
+        Panels.Panel(140, 16, 90, 110, "TOP 10 BOTS");
+        for (int i = 0; i < top.Count; i++)
         {
-            Draw.OutlineTextJustify(TFGame.Font, $"RATING {Ladder.Text(foe.Rating)}", new Vector2(tx, top + 74f), Color.White, Color.Black, Vector2.Zero);
-            Draw.OutlineTextJustify(TFGame.Font, $"REACTION {Ladder.FramesText(foe.ReactionMs)}", new Vector2(tx, top + 86f), Color.White, Color.Black, Vector2.Zero);
+            bool on = place == Place.Top && topAt == i;
+            Row(147, i, top[i].Bot.Name, Ladder.Text(top[i].Rating), on ? Panels.Selected(ticks) : top[i].Bot.Tint, on);
         }
-        else Draw.OutlineTextJustify(TFGame.Font, s.Record, new Vector2(tx, top + 74f), Color.White, Color.Black, Vector2.Zero);
-        for (int i = 0; i < s.About.Length; i++) Draw.OutlineTextCentered(TFGame.Font, s.About[i], new Vector2(X, top + 114f + 10f * i), Color.LightGray, Color.Black);
-        string[] lines = at == 0 ? mine : ["RATINGS BY REACTION, IN FRAMES", s.Ratings];
-        for (int i = 0; i < lines.Length; i++) Draw.OutlineTextCentered(TFGame.Font, lines[i], new Vector2(X, top + 152f + 11f * i), Color.White, Color.Black);
-        Draw.OutlineTextCentered(TFGame.Font, $"< > BOTS   CONFIRM: FIGHT {foeName}   BACK: MENU", new Vector2(X, top + Height - 12f), Gold, Color.Black);
+    }
+
+    void DrawHumans()
+    {
+        Panels.Panel(230, 16, 90, 110, "TOP 10 HUMANS");
+        if (humans != null) { for (int i = 0; i < humans.Count; i++) Row(237, i, humans[i].Name, Ladder.Text(humans[i].Rating), Color.White, false); return; }
+        Row(237, 0, "YOU", LeagueMod.Level.Placing ? "-" : Ladder.Text(LeagueMod.Level.Rating), Panels.Gold, false);
+        Panels.Centred("ONLINE RANKS:", 275f, 66f, Panels.Grey);
+        Panels.Centred("NOT CONNECTED", 275f, 75f, Panels.Grey);
+    }
+
+    static void Row(int x, int i, string name, string rating, Color color, bool on)
+    {
+        float y = 27f + 9f * i;
+        if (on) Draw.Rect(x, y - 1f, 76f, 9f, new Color(60, 48, 20));
+        Panels.Right($"{i + 1}", x + 13f, y, Panels.Grey);
+        Panels.Text(Panels.Fit(name, 38f), x + 17f, y, color);
+        Panels.Right(rating, x + 75f, y, Color.White);
+    }
+
+    void DrawRoster()
+    {
+        // Two rows are seen: the one of the bot selected is always among them.
+        int rows = (roster.Count + Across - 1) / Across, above = Math.Clamp(rosterAt / Across - (Down - 1), 0, Math.Max(0, rows - Down)), first = above * Across, last = Math.Min(roster.Count, first + Across * Down);
+        Panels.Panel(0, 126, 320, 100, rows > Down ? $"ROSTER {first + 1}-{last} OF {roster.Count}" : "ROSTER");
+        for (int i = first; i < last; i++)
+        {
+            int x = 9 + 61 * ((i - first) % Across), y = 136 + 41 * ((i - first) / Across); var bot = roster[i]; bool on = place == Place.Roster && rosterAt == i;
+            Panels.Head(bot.Card, x, y, 58, 39);
+            Panels.Centred(Panels.Fit(bot.Name, 54f), x + 29f, y + 31f, on ? Color.White : bot.Tint);
+            Panels.Frame(x, y, 58, 39, on ? Panels.Selected(ticks) : new Color(70, 64, 90), on);
+        }
     }
 }
