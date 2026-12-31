@@ -49,7 +49,8 @@ Check(Ladder.FromBefore(new Glicko(1318, 90, .06)) == new Glicko(1000, 90, .06) 
 Check(Ladder.Text(1035) is "10.4" or "10.3" && Ladder.Change(1000, 1032) == "+0.3" && Ladder.Change(1000, 968) == "-0.3" && Ladder.Change(1000, 1000) == "+0.0", "as it is written");
 
 // A player of a fixed strength meets bots close to it after some twenty matches, whatever the start.
-foreach (int strength in new[] { 900, 1200, 1450 })
+// The same three players as on the scale before 31/12 (900, 1200, 1450), moved as the bots were.
+foreach (int strength in new[] { 900, 1200, 1450 }.Select(x => x - (int)Ladder.Lower))
 {
     var luck = new Random(7); var level = Glicko.New; string? last = null; var met = new List<int>();
     for (int n = 0; n < 60; n++)
