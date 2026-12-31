@@ -2,6 +2,10 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## TF.Bots 0.4.23, TF.BotLoader 0.4.14, TF.HyperfoldBotLeague 0.1.24
+
+- BOT LEAGUE's ratings measured again under today's rules (reaction in an even number of frames, another player's dash and shots seen that late, the rest half as late): the ten bots at 0, 2, 4 and 6 frames, 20 rounds against each of five fixed bots, in the real game. 1000 is the average of the ten at 4 frames; the scale is twice as wide as Elo's. The former ratings (drawn reaction times) are gone.
+
 ## TF.Bots 0.4.22, TF.BotLoader 0.4.14, TF.HyperfoldBotLeague 0.1.23
 
 - BOT LEAGUE opens a page of panels: the player (rating, ranks, win streak) and its next match, the ten best bots, the ten best people, and the roster of every bot of this device. The D-pad goes from one to the other, CONFIRM on the next match plays it.
