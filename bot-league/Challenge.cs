@@ -186,7 +186,7 @@ sealed class Challenge : Entity
 
     void DrawHumans()
     {
-        Panels.Panel(230, 16, 90, 110, "TOP 10 HUMANS");
+        Panels.Panel(230, 16, 90, 110, "TOP 10 HUMANS", atLeft: true);
         if (humans != null) { for (int i = 0; i < humans.Count; i++) Row(237, i, humans[i].Name, Ladder.Text(humans[i].Rating), Color.White, false); return; }
         Row(237, 0, "YOU", LeagueMod.Level.Placing ? "-" : Ladder.Text(LeagueMod.Level.Rating), Panels.Gold, false);
         Panels.Centred("ONLINE RANKS:", 275f, 66f, Panels.Grey);

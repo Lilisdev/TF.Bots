@@ -15,13 +15,14 @@ static class Panels
     internal static Color Selected(int ticks) => ticks / 12 % 2 == 0 ? Gold : Color.White;
 
     /// <summary>The game's panel, its title over the top edge. The game draws it by tens of pixels, 60 at least.</summary>
-    internal static void Panel(int x, int y, int width, int height, string title = "")
+    /// <param name="atLeft">The title at the panel's left, not centred: the site's settings button covers the screen's top right corner (Hyperfold, 1/1).</param>
+    internal static void Panel(int x, int y, int width, int height, string title = "", bool atLeft = false)
     {
         MenuPanel.DrawPanel(x, y, width, height);
         if (title.Length == 0) return;
-        int w = (int)TFGame.Font.MeasureString(title).X;
-        Draw.Rect(x + (width - w) / 2 - 4, y, w + 8, 9f, Color.Black);
-        Text(title, x + (width - w) / 2, y + 1, Gold);
+        int w = (int)TFGame.Font.MeasureString(title).X, from = atLeft ? x + 6 : x + (width - w) / 2;
+        Draw.Rect(from - 4, y, w + 8, 9f, Color.Black);
+        Text(title, from, y + 1, Gold);
     }
 
     internal static void Text(string text, float x, float y, Color color, float scale = 1f) => Draw.OutlineTextJustify(TFGame.Font, text, new Vector2(x, y), color, Color.Black, Vector2.Zero, scale);
