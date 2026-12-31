@@ -14,7 +14,9 @@ string At(params string[] p) => Path.Combine([root!.FullName, .. p]);
 var ranks = Ladder.Read(File.ReadAllText(At("bot-league", "ranks.json")));
 var shipped = Directory.GetFiles(At("hyperfold-bots", "bots"), "*.tfbot").Select(f => TfBotReader.Read(File.ReadAllBytes(f))).Where(b => b.Modes.HasFlag(TfBotModes.Versus)).Select(b => b.Id).ToHashSet();
 Check(ranks.Count > 0 && ranks.All(r => shipped.Contains(r.Id)), "every rated bot is one of ours, and plays Versus: " + string.Join(", ", ranks.Select(r => r.Id).Except(shipped)));
-Check(shipped.All(id => ranks.Any(r => r.Id == id && r.ReactionMs == 50)), "every bot of ours that plays Versus has a rating: " + string.Join(", ", shipped.Where(id => !ranks.Any(r => r.Id == id && r.ReactionMs == 50))));
+// The reference reaction time: 4 frames, 67 ms, since the ratings were measured again with even frames (1/1).
+const int Mid = 67;
+Check(shipped.All(id => ranks.Any(r => r.Id == id && r.ReactionMs == Mid)), "every bot of ours that plays Versus has a rating: " + string.Join(", ", shipped.Where(id => !ranks.Any(r => r.Id == id && r.ReactionMs == Mid))));
 Check(ranks.All(r => r.ReactionMs is >= 0 and <= 500 && r.Rating is >= 0 and <= 3000) && ranks.Select(r => (r.Id, r.ReactionMs, r.Version)).Distinct().Count() == ranks.Count, "each rating is read once and makes sense");
 
 var three = new List<Rung> { new("a", 50, 1000), new("b", 50, 1050), new("c", 100, 1500) }; var all = new HashSet<string> { "a", "b", "c" };
@@ -47,7 +49,7 @@ Check(Ladder.Clean(1e9) == Ladder.Most && Ladder.Clean(-5) == Ladder.Least && La
 Check(Ladder.After(Glicko.New, 726, false).Rating == 0, "a player at 0 who loses stays at 0");
 // On the wider scale a first win may pass the bot beaten: the rating is hidden until the placements end.
 var won1 = Ladder.After(Glicko.New, 726, true).Rating; Check(won1 is > 300 and < 726 + Glicko.StartDeviation / 2, $"a first win moves a player up at once, not far past the bot beaten ({won1:0})");
-Check(Math.Abs(ranks.Where(r => r.ReactionMs == 50).Average(r => r.Rating) - 1000) < 1, "1000 is the average of our ten bots at 50 ms");
+Check(Math.Abs(ranks.Where(r => r.ReactionMs == Mid && r.Version == null).Average(r => r.Rating) - 1000) < 1, "1000 is the average of our ten bots at 4 frames");
 Check(Ladder.FromBefore(new Glicko(1318, 90, .06)) == new Glicko(1000, 90, .06) && Ladder.FromBefore(new Glicko(200, 90, .06)).Rating == 0 && Ladder.FromBefore(new Glicko(double.NaN, 90, .06)).Rating == 0, "a rating of the scale before is moved as the bots were, never below 0");
 Check(Ladder.Widen(new Glicko(1100, 90, .06)) == new Glicko(1200, 180, .06) && Ladder.Widen(new Glicko(400, 90, .06)).Rating == 0 && Ladder.Widen(new Glicko(1000, 90, .06)).Rating == 1000, "a rating of before the spread goes twice as far from 1000, never below 0");
 Check(Ladder.Text(1035) is "10.4" or "10.3" && Ladder.Change(1000, 1032) == "+0.3" && Ladder.Change(1000, 968) == "-0.3" && Ladder.Change(1000, 1000) == "+0.0", "as it is written");
