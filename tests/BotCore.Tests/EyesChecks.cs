@@ -23,6 +23,9 @@ static class EyesChecks
         check(one.SequenceEqual(Enumerable.Range(0, 600).Select(f => BotEyes.Draw(10, 5, 0, f))), "eyes: the same match draws the same");
         check(Enumerable.Range(0, 600).All(f => one[f] == one[f - f % BotEyes.Lasts]), "eyes: a delay lasts a quarter of a second");
         check(!one.SequenceEqual(Enumerable.Range(0, 600).Select(f => BotEyes.Draw(10, 5, 1, f))) && !one.SequenceEqual(Enumerable.Range(0, 600).Select(f => BotEyes.Draw(10, 6, 0, f))), "eyes: another seat or another match draws others");
+        check(Enumerable.Range(0, 3000).All(f => BotEyes.DrawHalf(50, 9, 1, f) == BotEyes.Frames(BotEyes.DrawMs(50, 9, 1, f) / 2) && BotEyes.DrawHalf(50, 9, 1, f) <= BotEyes.Draw(50, 9, 1, f))
+            && Enumerable.Range(0, 3000).All(f => BotEyes.DrawHalf(50, 9, 1, f) is 1 or 2) && Enumerable.Range(0, 3000).All(f => BotEyes.DrawHalf(10, 9, 1, f) == 0) && BotEyes.DrawHalf(0, 9, 1, 5) == 0,
+            "eyes: everything but another player's dash and shots is seen half as late (50 ms: 1 or 2 frames; 10 ms: at once)");
         check(BotEyes.Draw(BotEyes.MaxMs, 1, 1, 1) <= BotEyes.MaxFrames, "eyes: the longest delay is still written down");
     }
 }

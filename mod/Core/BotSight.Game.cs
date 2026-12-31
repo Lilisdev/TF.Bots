@@ -99,7 +99,7 @@ internal sealed class BotSight
             foreach (var e in level[GameTags.Player]) match = unchecked((match * 31 + (int)e.X) * 31 + (int)e.Y);
         }
         madeFor = level; madeAt = level.FrameCounter;
-        int lag = BotEyes.Draw(ms, match, me.PlayerIndex, (int)level.FrameCounter);
+        int lag = BotEyes.DrawHalf(ms, match, me.PlayerIndex, (int)level.FrameCounter), whole = BotEyes.Draw(ms, match, me.PlayerIndex, (int)level.FrameCounter);
         Others.Clear(); Arrows.Clear(); Brambles.Clear(); Chests.Clear(); Pickups.Clear();
         if (!ReferenceEquals(of, level) || newest < 0) return; // the level has not run yet: nothing seen
         // The newest record at least that old, or the oldest there is (the round just began).
@@ -114,12 +114,35 @@ internal sealed class BotSight
             r = older;
         }
         seen = r.Frame;
+        // The record as old as the whole delay: a dash or a shot of another player newer than it is not known yet.
+        var full = r;
+        for (int k = 1; k < records.Length && full.Frame > now + into - whole + 0.01f; k++)
+        {
+            var older = records[(newest + records.Length - k) % records.Length];
+            if (!older.Used || older.Frame >= full.Frame) break;
+            full = older;
+        }
         // The bot's guess, whatever was drawn: the true delay is used nowhere past this line.
         int flight = guess, frames = Math.Max(0, guess - (int)Math.Round(into));
-        foreach (var a in r.Archers) if (a.Index != me.PlayerIndex) Others.Add(a);
-        Arrows.AddRange(r.Arrows); flew.Clear(); foreach (var a in r.Arrows) if (a.E.Flying) flew.Add(a.Of);
-        Brambles.AddRange(r.Brambles); Chests.AddRange(r.Chests); Pickups.AddRange(r.Pickups);
         var world = BotWorld.For(level); world.T = 0;
+        int hidden = (int)Math.Round(r.Frame - full.Frame);
+        foreach (var a in r.Archers)
+        {
+            if (a.Index == me.PlayerIndex) continue;
+            // A dash begun since the whole delay: the archer is seen as it was before it, going on with what it was doing.
+            if (a.A.Dodging && hidden > 0 && full.Archers.FindIndex(o => o.Index == a.Index) is var i and >= 0 && !full.Archers[i].A.Dodging)
+            {
+                var before = full.Archers[i];
+                for (int f = 0; f < hidden; f++) BotEyes.Carry(world, ref before.A);
+                Others.Add(before);
+            }
+            else Others.Add(a);
+        }
+        // An arrow another player shot since the whole delay is not known yet.
+        foreach (var a in r.Arrows)
+            if (!(hidden > 0 && a.E.Flying && a.E.Owner >= 0 && a.E.Owner != me.PlayerIndex && !full.Arrows.Exists(o => ReferenceEquals(o.Of, a.Of)))) Arrows.Add(a);
+        flew.Clear(); foreach (var a in Arrows) if (a.E.Flying) flew.Add(a.Of);
+        Brambles.AddRange(r.Brambles); Chests.AddRange(r.Chests); Pickups.AddRange(r.Pickups);
         for (int b = 0; b < Brambles.Count; b++) { var p = Brambles[b]; p.From = Math.Max(0, p.From - frames); Brambles[b] = p; }
         for (int f = 0; f < flight; f++)
         {

@@ -6,7 +6,8 @@ using Microsoft.Xna.Framework;
 namespace TF.Bots.Core;
 
 /// <summary>A bot's reaction time (user, 22/12): what another player does is known to the bot only that long after
-/// it was applied in the game (not after it came over the network). The time chosen is an average: how late the bot sees is
+/// it was applied in the game (not after it came over the network). The whole time holds for another player's dash and shots only; everything else is known
+/// in half of it (user, 31/12: "Reaction time is only about other player dash inputs or shoot inputs, it is halved for everything else"). The time chosen is an average: how late the bot sees is
 /// drawn within 5 ms of it, again and again (user, 31/12), then played to the nearest frame, 16.7 ms. The bot knows that it sees late, never how late; it may
 /// anticipate, carrying what it sees some frames forward, by its own guess: an arrow flies on, a dodge goes on, a
 /// runner keeps running. Its own archer and its own shots are known at once. 0 ms: nothing here is used.</summary>
@@ -22,13 +23,19 @@ internal static class BotEyes
     internal static (int Least, int Most) Range(int ms) { int half = Math.Clamp(ms, 0, Spread); return (Math.Max(0, ms - half), Math.Max(0, ms) + half); }
 
     /// <summary>How late, in frames, a bot of that average sees at this frame. From the match and the seat, no Random: the same match gives the same.</summary>
-    internal static int Draw(int ms, int match, int seat, int frame)
+    internal static int Draw(int ms, int match, int seat, int frame) => Frames(DrawMs(ms, match, seat, frame));
+
+    /// <summary>How late, in frames, the same bot sees everything but another player's dash and shots: half as late.</summary>
+    internal static int DrawHalf(int ms, int match, int seat, int frame) => Frames(DrawMs(ms, match, seat, frame) / 2);
+
+    /// <summary>The delay drawn, in milliseconds.</summary>
+    internal static double DrawMs(int ms, int match, int seat, int frame)
     {
         if (ms <= 0) return 0;
         uint h = 2166136261u;
         foreach (int v in stackalloc[] { match, seat, frame / Lasts }) { h = (h ^ (uint)v) * 16777619u; h ^= h >> 15; h *= 0x2c1b3c6du; h ^= h >> 13; }
         var (least, most) = Range(ms);
-        return Frames(least + (most - least) * (h / 4294967296.0));
+        return least + (most - least) * (h / 4294967296.0);
     }
 
     /// <summary>Game frames (60 a second) of a reaction time: 50 ms are 3, 100 ms are 6.</summary>

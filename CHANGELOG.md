@@ -2,9 +2,9 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
-## TF.Bots 0.4.13, TF.BotLoader 0.4.10, TF.HyperfoldBotLeague 0.1.14
+## TF.Bots 0.4.14, TF.BotLoader 0.4.11, TF.HyperfoldBotLeague 0.1.15
 
-(TF.Bots 0.4.8 to 0.4.12, TF.BotLoader 0.4.8 and 0.4.9, TF.HyperfoldBotLeague 0.1.9 to 0.1.13 were made, never delivered.)
+(TF.Bots 0.4.8 to 0.4.12, TF.BotLoader 0.4.8 and 0.4.9, TF.HyperfoldBotLeague 0.1.9 to 0.1.13 were made, never delivered; TF.Bots 0.4.13, TF.BotLoader 0.4.10, TF.HyperfoldBotLeague 0.1.14 were given to the alpha.)
 
 - Reaction times go from 0 to 100 ms by steps of 10, and are drawn within 5 ms (it was 0 to 200 by 25, within 25). 0 stays 0. A frame is 16.7 ms: 50 is always 3 frames, 10 is 0 or 1. Another time saved in the options becomes 50.
 - BOT LEAGUE: a match is one random tower, to the first to three rounds (it was two towers of five).
@@ -13,6 +13,7 @@ From 0.3.1 on (made, never delivered), a number is never used again for another 
 - LEFT and RIGHT turn to the page of every other bot of the league: who made it, what it is, its ratings at each reaction time, the player's record against it. CONFIRM still fights the bot of the first page.
 - For other mods: `TF.HyperfoldBotLeague.League.Play(MainMenu)` opens that page from another screen; `League.HumanRank` gives the rank among people; `League.Streak`.
 - TF.BotLoader: `BotHost.List()` gives an 8th field, what the bot's file says of it, and a 9th, who made it.
+- Reaction time: the whole of it only for another player's dash and shots; everything else (where the archers are and go, arrows already flying, chests, items) is seen in half of it. The league's ratings were measured before this.
 - Ratings twice as far apart around 1000 (bots, players, the late malus): 800 points make ten wins to one. A rating saved before goes twice as far from 1000, never below 0.
 - No bot has a fixed rating any more: 1000 is the average of our ten bots at 50 ms. It was NOVA. The rating of who has already finished a match is moved once, by as much as the bots' (3.2 lower).
 - BOT LEAGUE: the ratings of the ten bots at 0, 50 and 100 ms, all measured in the real game, with delays still drawn within 25 ms (100 rounds each, 1,160 for ORACLE, RUMBLE, TRACE and ECHO at 50 ms).
