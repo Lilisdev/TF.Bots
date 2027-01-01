@@ -44,7 +44,6 @@ sealed class Challenge : Entity
         mine =
         [
             me.Placing ? $"PLACEMENT {me.Matches}/{Ladder.Placements}" : $"RATING {Ladder.Text(me.Rating)}",
-            "BOT RANK " + (me.Placing ? "-" : $"{1 + best.Count(b => b.Rating > me.Rating)} OF {best.Count + 1}"),
             $"HUMAN RANK {human}",
             $"WIN STREAK {me.Streak}  BEST {me.BestStreak}",
             $"WON {me.Wins} OF {me.Matches}",
