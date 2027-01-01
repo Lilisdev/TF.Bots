@@ -2,8 +2,9 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
-## 083: TF.Bots 0.4.41, TF.BotLoader 0.4.27, TF.HyperfoldBots 0.1.19
+## 083: TF.Bots 0.4.41, TF.BotLoader 0.4.27, TF.HyperfoldBots 0.1.19, TF.HyperfoldBotLeague 0.1.41
 
+- BOT LEAGUE: the next match says `NEXT: ECHO`, then a line each for the reaction time, the CPU and the rating (user, 1/1); no more `FIRST TO 5`.
 - Every `.tfbot` declares its reaction time, `reaction_ms`, one a file (user, 1/1: « reaction time is per version »). An uploaded file without it is refused; an older file still plays, at 4 frames. Our bots play as before.
 
 ## 082: TF.Bots 0.4.40, TF.HyperfoldBotLeague 0.1.40

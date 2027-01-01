@@ -180,11 +180,11 @@ sealed class Challenge : Entity
         bool on = place == Place.Play;
         Draw.Rect(8f, 73f, 124f, 45f, on ? new Color(60, 48, 20) : new Color(28, 22, 44));
         Panels.Head(next.Card, next.Head, 9, 74, 42, 43);
-        Panels.Text("NEXT: FIRST TO 5", 55f, 76f, Panels.Grey);   // first to 5 rounds (user, 1/1: « the bot league is best of 9 »; before, « bo5 »)
-        Panels.Text(Panels.Fit(next.Name, 74f), 55f, 84f, Color.White);
-        string rating = "RATING " + Ladder.Text(foe.Rating) + "  "; Panels.Text(rating, 55f, 92f, Color.White);
-        Panels.Reaction(foe.ReactionMs, 55f + (int)TFGame.Font.MeasureString(rating).X, 92f, Color.White);
-        Panels.Text(next.Cpu(foe.Nodes), 55f, 100f, Color.White);
+        // The bot on the first line, its version under it: one reaction time, one CPU, one rating (user, 1/1: « just put next: echo, to save a line to put reaction time »).
+        Panels.Text(Panels.Fit("NEXT: " + next.Name, 76f), 55f, 76f, Color.White);
+        Panels.Text("REACTION", 55f, 84f, Panels.Grey); Panels.ReactionRight(foe.ReactionMs, 129f, 84f, Color.White);
+        Panels.Text("CPU", 55f, 92f, Panels.Grey); Panels.Right(next.Cpu(foe.Nodes).Replace("CPU ", "").Replace("/S", ""), 129f, 92f, Color.White);
+        Panels.Text("RATING", 55f, 100f, Panels.Grey); Panels.Right(Ladder.Text(foe.Rating), 129f, 100f, Color.White);
         Panels.Text("CONFIRM: PLAY", 55f, 109f, on ? Panels.Selected(ticks) : Panels.Grey);
         Panels.Frame(8, 73, 124, 45, on ? Panels.Selected(ticks) : new Color(70, 64, 90), on);
     }
