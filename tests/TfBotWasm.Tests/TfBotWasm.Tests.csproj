@@ -8,5 +8,9 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <DefineConstants>$(DefineConstants);HF_ARENA</DefineConstants>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="nova/nova.wasm" LogicalName="nova.wasm" />
+    <EmbeddedResource Include="nova/nova-rust.wasm" LogicalName="nova-rust.wasm" />
+  </ItemGroup>
   <ItemGroup><ProjectReference Include="../../src/TfBotWasm/TfBotWasm.csproj" /></ItemGroup>
 </Project>

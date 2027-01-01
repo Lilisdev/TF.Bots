@@ -1,0 +1,13 @@
+[package]
+name = "nova"
+version = "0.1.0"
+edition = "2021"
+# NOVA's logic is by ebe1kenobi, published without a licence: this crate is not under the repository's MIT licence (THIRD-PARTY.md).
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[dependencies]
+tfbot = { path = "../tfbot" }

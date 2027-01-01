@@ -1,0 +1,9 @@
+[package]
+name = "tfbot"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Write a TowerFall bot in Rust: tfbot-abi/1, the brain of a .tfbot version 2, compiled to wasm32-unknown-unknown."
+
+[lib]
+path = "src/lib.rs"

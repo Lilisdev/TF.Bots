@@ -57,3 +57,13 @@ NOVA, a bot TF.Bots had until 0.3.2, written again in C (a 16 KB module, taken o
 - The host stops a runaway brain by its work, its time and its memory.
 - On 27/12/2026, over views taken from the real game instead of made-up ones, it decided as the mod's NOVA on all 99,586 frames compared ([what that leaves unchecked](../tfbot-v2.md#checks)).
 - Still unknown: a phone, a browser, and a search bot with its network. Until then no host is in the mod, and v1 stays the format of every shipped bot.
+
+## A bot written in Rust (1/1/2027)
+
+User, 1/1: « .tfbot should be Rust code inside, no ? the botengine should be in C# and execute .tfbot ».
+- `rust/tfbot`: a kit to write a brain in Rust (the records, and the module's exports from one `brain!`), no standard library.
+- `rust/nova`: NOVA written again with it, line for line from the C one. Over the 12 made-up matches it decides as NOVA in C, frame for frame,
+  and the C one still as the leaderboard's Nova. In the host on the development server: 0.56 ms a frame in Rust, 0.63 in C (one run).
+- The module is 205 KB against 18 for C (the kit's buffers are in it); it asks for a 1 MiB stack (NOVA is built on it before it is kept).
+- Rust 1.95 has no stable `f32.sqrt` on wasm32: the kit calls C's `sqrtf`, which the target turns into that instruction (correctly rounded, the same bits).
+- Still as above: no host in the mod, no phone, no browser.

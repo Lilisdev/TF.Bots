@@ -121,5 +121,6 @@ using (var b = Load(Brain()))
     var t = Stopwatch.StartNew(); for (int f = 3000; f < 13000; f++) { See(b, f, 1, 2); b.Think(1, out _); }
     Console.WriteLine($"a view in and a plan out: {t.Elapsed.TotalMicroseconds / 10000:0.0} microseconds on this machine (not a phone)");
 }
+NovaInWasm.Run(Check);
 Console.WriteLine($"{checks - failures}/{checks} checks passed");
 return failures == 0 ? 0 : 1;
