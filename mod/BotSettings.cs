@@ -31,6 +31,8 @@ public sealed class BotSettings : ModuleSettings
     /// <summary>The bot chosen for a seat (0 to 3), or null.</summary>
     internal string? Seat(int index) => index switch { 1 => Kind, 2 => Seat3, 3 => Seat4, _ => null };
 
+    internal string?[] Seats => [null, Kind, Seat3, Seat4];
+
     internal static string SeatTitle(int index) => $"Player {index + 1} bot";
 
     public override void OnVerify() { ReactionMs = BotOptions.Reaction(ReactionMs); CpuMs = BotOptions.Cpu(CpuMs); }
@@ -45,10 +47,13 @@ public sealed class BotSettings : ModuleSettings
             var bots = BotOptions.Offered(BotRegistry.For(BotModes.Versus)
                 // A bot already on a seat stays listed even when it asks more than BOT CPU or the device gives: the seat never says OFF while its bot plays (critique 1/1).
                 .Where(k => k.Id == Kind || k.Id == Seat3 || k.Id == Seat4 || BotOptions.Fits(CpuMs, k.NodesPerSecond, TF.Bots.Core.BotCosts.NodesHere(k.Id))).Select(k => (k.Id, k.Label, BotRegistry.IsBuiltIn(k.Id))).ToArray(), [Kind, Seat3, Seat4]);
-            var names = BotOptions.Names(bots);
-            settings.CreateOptions(SeatTitle(1), BotOptions.NameOf(Kind, bots), names, pick => { Kind = BotOptions.IdAt(pick.Item2, bots); BotSeats.Apply(); }, BotOptions.SeatHint(Environment.ProcessorCount));
-            settings.CreateOptions(SeatTitle(2), BotOptions.NameOf(Seat3, bots), names, pick => { Seat3 = BotOptions.IdAt(pick.Item2, bots); BotSeats.Apply(); }, BotOptions.SeatHint(Environment.ProcessorCount));
-            settings.CreateOptions(SeatTitle(3), BotOptions.NameOf(Seat4, bots), names, pick => { Seat4 = BotOptions.IdAt(pick.Item2, bots); BotSeats.Apply(); }, BotOptions.SeatHint(Environment.ProcessorCount));
+            // A list for each seat: the page reads the names as they are now, and a bot already on another seat is said TAKEN.
+            var lists = Enumerable.Range(1, 3).Select(seat => BotOptions.NamesFor(Seats, seat, bots)).ToArray();
+            void Chosen() { for (int n = 0; n < lists.Length; n++) BotOptions.NamesFor(Seats, n + 1, bots).CopyTo(lists[n], 0); BotSeats.Apply(); }
+            string Shown(int seat) => lists[seat - 1][Array.IndexOf(BotOptions.Names(bots), BotOptions.NameOf(Seat(seat), bots))];
+            settings.CreateOptions(SeatTitle(1), Shown(1), lists[0], pick => { Kind = BotOptions.IdAt(pick.Item2, bots); Chosen(); }, BotOptions.SeatHint(Environment.ProcessorCount));
+            settings.CreateOptions(SeatTitle(2), Shown(2), lists[1], pick => { Seat3 = BotOptions.IdAt(pick.Item2, bots); Chosen(); }, BotOptions.SeatHint(Environment.ProcessorCount));
+            settings.CreateOptions(SeatTitle(3), Shown(3), lists[2], pick => { Seat4 = BotOptions.IdAt(pick.Item2, bots); Chosen(); }, BotOptions.SeatHint(Environment.ProcessorCount));
             settings.CreateOptions("Reaction time", BotOptions.ReactionName(BotOptions.Reaction(ReactionMs)), BotOptions.ReactionNames,
                 pick => { ReactionMs = BotOptions.Reactions[pick.Item2]; BotSeats.Apply(); }, "HOW LATE BOTS SEE WHAT YOU DO (NOT THE BOTS OF OTHER AUTHORS)");
             settings.CreateOptions("Bot CPU", BotOptions.CpuName(CpuMs), BotOptions.CpuNames, pick => CpuMs = BotOptions.Cpus[pick.Item2], "A BOT THAT ASKS FOR MORE IS NOT LISTED");
@@ -80,7 +85,7 @@ internal static class BotSeats
             var had = inputs[seat] as BotInput;
             if (inputs[seat] != null && had == null) continue;
             string? id = options.Seat(seat);
-            if (id == null || BotRegistry.Find(id) is not { } kind || !kind.Modes.HasFlag(BotModes.Versus) || seated >= BotHost.MostBots())
+            if (id == null || BotOptions.Taken(options.Seats, seat) || BotRegistry.Find(id) is not { } kind || !kind.Modes.HasFlag(BotModes.Versus) || seated >= BotHost.MostBots())
             {
                 if (had == null) continue;
                 inputs[seat] = null;

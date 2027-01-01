@@ -401,15 +401,16 @@ def shipped_looks(args, work):
 
 
 def same_bot(args, work):
-    """The same bot in seats 2, 3 and 4: its look in three shades, one a seat."""
+    """The same bot saved on seats 2, 3 and 4 sits once (user, 1/1: « 2 same bots cannot be added in the same versus game »); the others say TAKEN and stay empty."""
     settings(work, {'Kind': ORACLE, 'Seat3': ORACLE, 'Seat4': ORACLE})
-    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 280, {'E2E_SHOTS': str(args.shots)} if args.shots else {}, end='[e2e] the archers were seen')
+    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900, {'E2E_OPTIONS': 'TF.BotLoader|WAIT=4', **({'E2E_SHOTS': str(args.shots)} if args.shots else {})})
     in_menu(text)
-    for seat in (2, 3, 4):
-        worn = [l.split(' archer: ', 1)[1] for l in lines(text, f'[e2e] seat {seat} archer: ')]
-        require(f'seat {seat} wears the look of ORACLE ({worn})', worn == ['ORACLE BOT'])
-    archers = lines(text, '[e2e] archers: ')[0].split('archers: ', 1)[1].strip().split('/')
-    require(f'four archers, all different ({archers})', len(archers) == 4 and len(set(archers)) == 4 and '-' not in archers)
+    require('no failure from player 1', not lines(text, '[e2e] FAIL'))
+    shown = lines(text, '[e2e] options shown: ')[0]
+    for title in ('PLAYER 2 BOT = ORACLE* |', 'PLAYER 3 BOT = ORACLE* TAKEN', 'PLAYER 4 BOT = ORACLE* TAKEN'):
+        require(f'the page shows {title}', title in shown)
+    require('two seats only', bool(lines(text, '[e2e] seats joined: 1100')))
+    require('the match reached a winner', bool(lines(text, '[e2e] match over: ')))
 
 
 def quest_look(args, work):
@@ -578,7 +579,7 @@ def options(args, work):
     settings(work, {'Kind': ORACLE})
     swirl = 'SWIRL*'
     text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900,
-                    {'E2E_OPTIONS': f'TF.BotLoader|WAIT=4|PLAYER 2 BOT={swirl}|REACTION TIME=6 FRAMES|BOTS LEARN=OFF|PLAYER 3 BOT={swirl}|PLAYER 3 BOT=OFF'})
+                    {'E2E_OPTIONS': f'TF.BotLoader|WAIT=4|PLAYER 2 BOT={swirl}|REACTION TIME=6 FRAMES|BOTS LEARN=OFF|PLAYER 3 BOT={swirl} TAKEN|PLAYER 3 BOT=OFF'})
     in_menu(text)
     require('an ordinary computer sees no warning', bool(lines(text, '[TF.Bots] ORACLE is fast enough')) and 'may be slow' not in text and '[TF.Bots] shown: MAY BE' not in text)
     shown = lines(text, '[e2e] options shown: ')
@@ -587,7 +588,8 @@ def options(args, work):
         require(f'it shows {title}', title in shown[0])
     require('no failure from player 1', not lines(text, '[e2e] FAIL'))
     offered = [m for m in re.findall(r'PLAYER 3 BOT = ([^|]*) \|', '\n'.join(shown))]
-    require(f'every bot is offered once, by its name ({offered})', sorted(set(offered)) == sorted(['OFF', *shipped_names('versus')]) and not re.search(r'\(2\)', ' '.join(offered)))
+    require(f'a bot already on seat 2 is said taken ({offered})', swirl + ' TAKEN' in offered)
+    require(f'every bot is offered once, by its name ({offered})', sorted({o.removesuffix(' TAKEN') for o in offered}) == sorted(['OFF', *shipped_names('versus')]) and not re.search(r'\(2\)', ' '.join(offered)))
     saved = json.loads((work / 'launcher/Saves/TF.BotLoader/TF.BotLoader.settings.json').read_text())
     require(f'the choices are saved ({saved})', (saved['Kind'], saved['ReactionMs'], saved['Learn'], saved['Seat3'], saved['SendMatches']) == ('lili.ricochet', 100, False, None, None))
     require('SWIRL plays, 6 frames late, without a restart', bool(lines(text, 'bot P2 SWIRL plays with a reaction time of 100 ms, 6 frames')))

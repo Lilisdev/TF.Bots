@@ -65,6 +65,18 @@ internal static class BotOptions
         return names.ToArray();
     }
 
+    /// <summary>The bot of a seat (0 to 3) is already on a seat before it: never the same bot twice in a match (user, 1/1: « 2 same bots cannot be added in the same versus game
+    /// or lobby »). The choice is kept: the bot sits once the other seat has let it go.</summary>
+    internal static bool Taken(IReadOnlyList<string?> seats, int seat) => seats[seat] != null && seats.Take(seat).Contains(seats[seat]);
+
+    /// <summary><see cref="Names"/> for one seat: its own choice says TAKEN when it does not sit.</summary>
+    internal static string[] NamesFor(IReadOnlyList<string?> seats, int seat, IReadOnlyList<(string Id, string Tag)> bots)
+    {
+        var names = Names(bots);
+        for (int i = 0; i < bots.Count; i++) if (bots[i].Id == seats[seat] && Taken(seats, seat)) names[i + 1] += " TAKEN";
+        return names;
+    }
+
     /// <summary>The name to show for a saved id; OFF when its bot is not there (its file taken away), without forgetting it.</summary>
     internal static string NameOf(string? id, IReadOnlyList<(string Id, string Tag)> bots)
     {

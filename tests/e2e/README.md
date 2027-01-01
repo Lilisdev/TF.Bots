@@ -24,7 +24,7 @@ ORACLE is the bot under test: it ships with TF.Bots, so the test needs no extra 
 | `refused-file` | a corrupted `.tfbot` in `Bots/` | refused with a reason, the game goes on, the other bots load |
 | `own-look` | ORACLE's file with twelve pictures drawn by the test | seat 2 wears them and plays to a winner |
 | `shipped-looks` | the shipped bots that bring a look, three a match | every one wears its own, and moves about the level; the match is not played to its end |
-| `same-bot` | ORACLE in seats 2, 3 and 4 | it wears its look in all three, each in another shade; the match is not played to its end |
+| `same-bot` | the same bot saved on three seats | it sits once; the two other seats say TAKEN and stay empty |
 | `wrong-look` | the same, one picture spoilt | the log says why, the bot wears the look of PEBBLE |
 | `look-off` | the same good pictures, the option off | a free archer plays |
 | `options` | the page of TF.Bots walked with the pad: another bot, 50 ms, no learning | the page shows and saves the choices, the match obeys them |

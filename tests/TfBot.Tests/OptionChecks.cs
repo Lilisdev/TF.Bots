@@ -13,6 +13,9 @@ static class OptionChecks
         var names = BotOptions.Names(bots);
         check(names.Length == 4 && names[0] == "OFF" && names.Distinct().Count() == 4, "options: OFF, then each bot under a name of its own");
         check(Enumerable.Range(1, 3).All(i => BotOptions.IdAt(i, bots) == bots[i - 1].Item1 && BotOptions.NameOf(bots[i - 1].Item1, bots) == names[i]), "options: a pick is saved, and shown again, as that very bot");
+        string?[] twice = [null, bots[0].Item1, bots[0].Item1, bots[1].Item1];
+        check(!BotOptions.Taken(twice, 1) && BotOptions.Taken(twice, 2) && !BotOptions.Taken(twice, 3) && !BotOptions.Taken([null, null, null, null], 2), "options: never the same bot on two seats");
+        check(BotOptions.NamesFor(twice, 2, bots)[1] == names[1] + " TAKEN" && BotOptions.NamesFor(twice, 1, bots).SequenceEqual(names), "options: the second seat says TAKEN");
         check(BotOptions.IdAt(0, bots) == null && BotOptions.NameOf(null, bots) == "OFF" && BotOptions.IdAt(9, bots) == null, "options: OFF seats nobody");
         var kinds = new[] { ("old.oracle", "ORACLE", true), ("old.lone", "LONE", true), ("lili.oracle", "ORACLE", false), ("me.oracle", "ORACLE", false) };
         check(BotOptions.Offered(kinds, [null]).Select(k => k.Id).SequenceEqual(new[] { "lili.oracle", "me.oracle" }), "options: the bots to pick are files, not the built-in ones");

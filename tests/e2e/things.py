@@ -145,7 +145,7 @@ def play(args, bot, label, extra, levels=()):
             (work / 'game/Bots').mkdir(exist_ok=True)
             for name in ('new', 'old'):
                 renamed(run.REPO / 'hyperfold-bots/bots/oracle.tfbot', work / f'game/Bots/{name}.tfbot', 'duel.' + name)
-        run.settings(work, {'Kind': bot, 'Seat3': args.against or bot, 'Learn': False, 'SendMatches': False, 'LookForUpdates': False})
+        run.settings(work, {'Kind': bot, 'Seat3': args.against or (run.ORACLE if bot != run.ORACLE else 'lili.warden'), 'Learn': False, 'SendMatches': False, 'LookForUpdates': False})
         text = run.run_game(args, work / 'game', work / 'launcher', work / 'game.log', args.limit, {'E2E_THINGS': str(args.rounds), 'E2E_HZ': str(args.hz), **extra}, silence=150)
         shutil.copy2(work / 'game.log', f'things-{label}.log')
         for log in work.rglob('error_log.txt'):
