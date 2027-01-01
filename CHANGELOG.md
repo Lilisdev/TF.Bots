@@ -2,7 +2,7 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
-## Next
+## 074: TF.Bots 0.4.32, TF.BotLoader 0.4.21, TF.HyperfoldBots 0.1.13, TF.HyperfoldBotLeague 0.1.32
 
 - Every bot's gem in the archer select is a solid cut gem in its colour, shaded as the game's own archers' gems (user, 1/1: « bot gem in champ select are too low res »). New versions of all fourteen bots, same play.
 - NOVA, JIMMY, KEPLER and PROTEAN, bots without an archer of their own, wear a simple PEBBLE (user, 1/1): the same standing picture on both cards, eyes closed before the seat is chosen, open once it is; the same head for a win and a loss, only the eyes change (^ ^ and x x). PEBBLE keeps its lively portraits. PROTEAN had no look: it has this one.
