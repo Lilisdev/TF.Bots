@@ -56,7 +56,7 @@ public static class BotHost
         BotRegistry.RaiseListing();
         return BotRegistry.All.Select(k => new[] { k.Id, k.Name, k.Version, k.Tag, ((int)k.Modes).ToString(),
             // Its own reaction time, or -1: a brain of another mod reads the level itself, nothing can be hidden from it.
-            (BotRegistry.IsSearch(k) || k.Neural ? k.ReactionMs : -1).ToString(),
+            (k.Reacts ? k.ReactionMs : -1).ToString(),
             // Its name for a list: with * or ** when its version changes, with its number when it does not.
             k.Label,
             // What its file says of it, "" when nothing (0.4.9).

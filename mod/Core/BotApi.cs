@@ -80,6 +80,10 @@ public sealed class BotKind
     public int ReactionMs { get; init; }
     /// <summary>TF.Bots' neural brain with a policy network.</summary>
     internal bool Neural { get; init; }
+
+    /// <summary>Whether a reaction time applies to it: TF.Bots' search and neural bots. A brain of another mod or author (NOVA) reads the level
+    /// as it is: nothing can be hidden from it, it is rated at 0 frames only and never met by a person (the one rule, critique 1/1).</summary>
+    internal bool Reacts => BotRegistry.IsSearch(this) || Neural;
     /// <summary>The seat menus where it can be picked (<see cref="BotModes"/>; TF.Bots' own bots: both).</summary>
     public BotModes Modes { get; init; } = BotModes.Both;
 
