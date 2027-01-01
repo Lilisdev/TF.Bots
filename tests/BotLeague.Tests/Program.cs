@@ -52,7 +52,9 @@ Check(Ladder.Clean(1e9) == Ladder.Most && Ladder.Clean(-5) == Ladder.Least && La
 Check(Ladder.After(Glicko.New, 726, false).Rating == 0, "a player at 0 who loses stays at 0");
 // On the wider scale a first win may pass the bot beaten: the rating is hidden until the placements end.
 var won1 = Ladder.After(Glicko.New, 726, true).Rating; Check(won1 is > 300 and < 726 + Glicko.StartDeviation / 2, $"a first win moves a player up at once, not far past the bot beaten ({won1:0})");
-Check(Math.Abs(ranks.Where(r => r.ReactionMs == Mid && r.Version == null).Average(r => r.Rating) - 1000) < 1, "1000 is the average of our ten bots at 4 frames");
+// The ten of the reference (PROTEAN, rated too since 1/1, is not one of them: it changes by itself).
+var ten = new HashSet<string> { "lili.vanguard", "lili.echo", "lili.oracle", "lili.pebble", "lili.nnue-prophet", "lili.hammer", "lili.ricochet", "lili.nn-shaper", "lili.warden", "lili.berserker" };
+Check(Math.Abs(ranks.Where(r => r.ReactionMs == Mid && r.Version == null && ten.Contains(r.Id)).Average(r => r.Rating) - 1000) < 1, "1000 is the average of our ten bots at 4 frames");
 Check(Ladder.FromBefore(new Glicko(1318, 90, .06)) == new Glicko(1000, 90, .06) && Ladder.FromBefore(new Glicko(200, 90, .06)).Rating == 0 && Ladder.FromBefore(new Glicko(double.NaN, 90, .06)).Rating == 0, "a rating of the scale before is moved as the bots were, never below 0");
 Check(Ladder.Widen(new Glicko(1100, 90, .06)) == new Glicko(1200, 180, .06) && Ladder.Widen(new Glicko(400, 90, .06)).Rating == 0 && Ladder.Widen(new Glicko(1000, 90, .06)).Rating == 1000, "a rating of before the spread goes twice as far from 1000, never below 0");
 Check(Ladder.Text(1035) is "10.4" or "10.3" && Ladder.Change(1000, 1032) == "+0.3" && Ladder.Change(1000, 968) == "-0.3" && Ladder.Change(1000, 1000) == "+0.0", "as it is written");
