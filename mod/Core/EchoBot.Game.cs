@@ -50,9 +50,8 @@ internal sealed class EchoBot : TF.Bots.IBotBrain, IPreparesAhead
     public TF.Bots.BotButtons Decide(in TF.Bots.BotView view)
     {
         DodgeAgain = false;
-        accum += view.TimeMult > 0f ? view.TimeMult : 1f;
-        if (started && accum < 1f - BotInput.FrameSlack) return current;
-        accum = 0f; started = true;
+        if (!BotFrames.Over(ref accum, view.TimeMult > 0f ? view.TimeMult : 1f) && started) return current;   // the rest counts (critique 1/1)
+        started = true;
         Ask(view.Level, view.Me, view.Index);
         int t = Prepared.Take();
         if (t < 0) current = default;

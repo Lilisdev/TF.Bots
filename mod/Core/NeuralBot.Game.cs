@@ -58,11 +58,9 @@ internal sealed class NeuralBot : TF.Bots.IBotBrain, IPreparesAhead
     public TF.Bots.BotButtons Decide(in TF.Bots.BotView view)
     {
         float tm = view.TimeMult > 0f ? view.TimeMult : 1f;
-        frameAccum += tm;
-        // The game's step is never exactly 1: a little short of a frame is one (BotInput.FrameSlack), or the decision came an update late.
-        if (!started || frameAccum >= 1f - BotInput.FrameSlack)
+        // The game's step is never exactly 1: BotFrames.Over counts a little short of a frame as one and keeps the rest (critique 1/1).
+        if (BotFrames.Over(ref frameAccum, tm) || !started)
         {
-            if (started) frameAccum = 0f;
             started = true;
             Ask(view, tm);
             int t = Prepared.Take();

@@ -32,11 +32,11 @@ internal sealed class NovaBot : TF.Bots.IBotBrain
 
     public TF.Bots.BotButtons Decide(in TF.Bots.BotView view)
     {
-        accum += view.TimeMult > 0f ? view.TimeMult : 1f;
-        NewFrame = !started || accum >= 1f - BotInput.FrameSlack;
+        // What is left over counts for the next frame (BotFrames.Over): 60 decisions a second on any screen (critique 1/1).
+        NewFrame = BotFrames.Over(ref accum, view.TimeMult > 0f ? view.TimeMult : 1f) || !started;
         if (NewFrame)
         {
-            accum = 0f; started = true;
+            started = true;
             logic ??= new NovaLogic(view.Index);
             Capture(view.Level, view.Me, logic.world); log?.See(view.Level, view.Me);
             var a = BotSearch.Snapshot(view.Me);
