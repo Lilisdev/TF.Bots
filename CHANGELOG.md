@@ -2,6 +2,11 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## TF.Bots 0.4.27, TF.BotLoader 0.4.16, TF.HyperfoldBots 0.1.9, TF.HyperfoldBotLeague 0.1.28
+
+- ECHO dc153c: on top of its network, three habits of the player it imitates, all measured in human-against-human matches only: a dodge at the last moment when an arrow is about to hit, getting out from under an enemy about to land, and a shot corrected when it would miss (`brain.params`: `LastDodge`, `HeadDodge`, `TrueAim`; off when absent). Judged before it was kept: 73.9 % (69.3 to 78.0) of 200 pairs against ECHO a9c3f9, and as close to the player's way of moving.
+- BOT LEAGUE: each bot once in the roster (a bot brought by a file hides TF.Bots' own bot of the same name, as in the game's lists); a bot's card says how many of its versions the league rates ("4V"); reaction times are a number of frames before a small stopwatch.
+
 ## TF.Bots 0.4.26, TF.HyperfoldBotLeague 0.1.27
 
 - BOT LEAGUE rates older versions of the bots too, measured under today's rules (4 frames, 20 rounds against each of five bots, in the real game): DRIFT 1.0.8, ORACLE 2025b8, RUMBLE 2025b6, SWIRL 2025b6, 3.0 and 3.1.9, WARDEN 2025b8, ZEALOT 2025b6 and 3.0.6. They show on each bot's sheet, under its versions.

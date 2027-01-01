@@ -1,7 +1,7 @@
 {
   "name": "TF.HyperfoldBots",
   "displayName": "TF.HyperfoldBots",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "author": "Lilisdev",
   "description": "Bots for TF.BotLoader, with their looks. Only files: TF.BotLoader plays them.",
   "dependencies": [
@@ -11,7 +11,7 @@
     },
     {
       "name": "TF.BotLoader",
-      "version": "0.4.0"
+      "version": "0.4.16"
     }
   ]
 }
