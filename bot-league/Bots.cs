@@ -37,8 +37,8 @@ static class Bots
     static IEnumerable<string[]> Versus()
     {
         var fit = list().Where(b => (int.Parse(b[4]) & 1) != 0).ToArray();
-        return fit.Where(b => !Own(b) || !fit.Any(o => !Own(o) && o[1] == b[1]));
-        static bool Own(string[] bot) => bot[0].StartsWith("hyperfold.", StringComparison.Ordinal);
+        var shown = Ladder.Shown(fit.Select(b => (b[0], b[1]))).ToHashSet();
+        return fit.Where(b => shown.Contains(b[0]));
     }
 
     /// <summary>The names of the bots of this device that play Versus, by id.</summary>

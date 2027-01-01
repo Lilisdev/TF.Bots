@@ -95,6 +95,14 @@ public static class Ladder
     /// <summary>Said as a reaction time, short (user, 1/1: « You say a number of frames in bot detail, without telling it is reaction time, instead write
     /// 4F reaction for instanxe »).</summary>
     public static string ReactionText(int ms) => FramesText(ms).Split(' ')[0] + "F REACTION";
+    /// <summary>The bots a list shows, by (id, name): TF.Bots' own ("hyperfold.") only where no file brings one of the same name (user, 1/1: "in the roster I see bots in double").</summary>
+    public static IEnumerable<string> Shown(IEnumerable<(string Id, string Name)> bots)
+    {
+        var all = bots.ToList();
+        static bool Own(string id) => id.StartsWith("hyperfold.", StringComparison.Ordinal);
+        return all.Where(b => !Own(b.Id) || !all.Any(o => !Own(o.Id) && o.Name == b.Name)).Select(b => b.Id);
+    }
+
     public static int FramesOf(int ms) => int.Parse(FramesText(ms).Split(' ')[0]);
     public static string FramesText(int ms) => (int)Math.Round(ms * 60 / 1000.0, MidpointRounding.AwayFromZero) is var f && f > 0 ? $"{f + (f & 1)} FRAMES" : "0 FRAMES";   // always even, as the bots play it
 
