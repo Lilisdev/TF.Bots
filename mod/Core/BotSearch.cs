@@ -2014,15 +2014,26 @@ internal sealed partial class BotSearch
             ref readonly var it = ref (isMe ? ref foeStart[f] : ref meStart);
             var d = new Vector2(BotWorld.Delta(it.Pos.X + it.Speed.X * t - from.X, BotWorld.Width), BotWorld.Delta(it.Pos.Y + (it.OnGround ? 0f : it.Speed.Y * t) - from.Y, BotWorld.Height));
             float far = d.LengthSquared();
-            if (far >= best || far <= 0f) continue;
-            float l = MathF.Sqrt(far);
-            if ((d.X * dir.X + d.Y * dir.Y) / l < LockCone) continue;
-            bool sees = true;
-            for (float s = 5f; s < l && sees; s += 5f) sees = !world.SolidAt(BotWorld.WrapX(from.X + d.X * s / l), BotWorld.WrapY(from.Y + d.Y * s / l));
-            if (!sees) continue;
-            best = far; to = d / l;
+            if (far >= best || far <= 0f || !Locks(world, dir, from, d, far)) continue;
+            best = far; to = d / MathF.Sqrt(far);
         }
         return to;
+    }
+
+    /// <summary>An enemy <paramref name="d"/> from the bow is within 65 degrees of the aim and in sight.</summary>
+    static bool Locks(BotWorld world, Vector2 dir, Vector2 from, Vector2 d, float far)
+    {
+        float l = MathF.Sqrt(far);
+        if ((d.X * dir.X + d.Y * dir.Y) / l < LockCone) return false;
+        for (float s = 5f; s < l; s += 5f) if (world.SolidAt(BotWorld.WrapX(from.X + d.X * s / l), BotWorld.WrapY(from.Y + d.Y * s / l))) return false;
+        return true;
+    }
+
+    /// <summary>The way an arrow leaves the bow at <paramref name="from"/> when an enemy stands at <paramref name="at"/>.</summary>
+    internal static Vector2 LockOn(BotWorld world, Vector2 dir, Vector2 from, Vector2 at)
+    {
+        var d = new Vector2(BotWorld.Delta(at.X - from.X, BotWorld.Width), BotWorld.Delta(at.Y - from.Y, BotWorld.Height)); float far = d.LengthSquared();
+        return far < LockReach * LockReach && far > 0f && Locks(world, dir, from, d, far) ? d / MathF.Sqrt(far) : dir;
     }
 
     /// <summary>An archer encased in a prism for <paramref name="frames"/> more frames (ModelsSpecials

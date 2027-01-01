@@ -61,7 +61,7 @@ internal sealed class BotSight
         foreach (var e in level[GameTags.PlayerCollectible]) if (e is Pickup && e.Collidable) r.Pickups.Add(e.Position);
     }
 
-    static Flight Read(Level level, Arrow a)
+    internal static Flight Read(Level level, Arrow a)
     {
         var kind = BotSearch.KindOf(a); bool drilling = kind == ArrowKind.Drill && a.State == Arrow.ArrowStates.Drilling;
         return new Flight

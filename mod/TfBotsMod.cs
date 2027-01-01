@@ -237,7 +237,7 @@ public sealed class TfBotsMod : Mod
         else if (plays.Brain.Kind == TfBotReader.NeuralKind)
             BotRegistry.RegisterNeural(plays.Id, plays.Name, plays.Version, plays.FileBytes[plays.Brain.PolicyNet!], modes, plays.ReactionMs);
         else if (plays.Brain.Kind == TfBotReader.EchoKind)
-            BotRegistry.RegisterEcho(plays.Id, plays.Name, plays.Version, plays.FileBytes[plays.Brain.PolicyNet!], modes, plays.ReactionMs);
+            BotRegistry.RegisterEcho(plays.Id, plays.Name, plays.Version, plays.FileBytes[plays.Brain.PolicyNet!], plays.Brain.Params, modes, plays.ReactionMs);
         else return;
         registered[placed.Id] = signature; List(placed, plays);
         log.LogInformation("{id}: {name} {version} ({kind}, {modes}, identity {hash}) from {file}{how}",

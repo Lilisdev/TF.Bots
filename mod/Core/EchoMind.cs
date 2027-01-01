@@ -7,7 +7,7 @@ using Microsoft.Xna.Framework;
 namespace TF.Bots.Core;
 
 /// <summary>ECHO without the game: from what <see cref="EchoBot"/> read of the level to the buttons (its inputs, its network, its
-/// draws, <see cref="NeuralGuard"/> and <see cref="EchoHands"/>).</summary>
+/// draws, <see cref="EchoHabits"/>, <see cref="NeuralGuard"/> and <see cref="EchoHands"/>).</summary>
 internal sealed class EchoMind
 {
     internal const int Held = 6, Inputs = ValueFeatures.Size2 + Held, Outputs = 21, Repeat = 2;
@@ -27,10 +27,13 @@ internal sealed class EchoMind
     EchoHands hands;
     SimInput current;
 
-    internal EchoMind(NeuralNet net)
+    /// <summary>The player's habits that the bot's file sets, and the arrows they look at.</summary>
+    internal readonly EchoHabits Habits;
+
+    internal EchoMind(NeuralNet net, EchoHabits? habits = null)
     {
         if (!Fits(net)) throw new ArgumentException($"an Echo network has {Inputs} inputs and {Outputs} outputs");
-        this.net = net; act = net.NewActivations();
+        this.net = net; Habits = habits ?? new EchoHabits(); act = net.NewActivations();
     }
 
     internal static bool Fits(NeuralNet net) => net.Inputs == Inputs && net.Outputs == Outputs && net.Repeat == Repeat && !net.OutputSigmoid;
@@ -59,18 +62,19 @@ internal sealed class EchoMind
     /// <summary>The buttons for the next <see cref="Repeat"/> frames. <paramref name="dodgeAgain"/>: the dodge is pressed anew, though held.</summary>
     internal SimInput Decide(NeuralScene scene, bool aiming, out bool dodgeAgain)
     {
-        var b = Pick(net.Forward(act), scene);
+        var b = Pick(net.Forward(act), scene, aiming);
         b.DodgeCheck = hands.Dodge(b.DodgeCheck, Repeat, out dodgeAgain);
         b.Shoot = hands.Shoot(b.Shoot, current.Shoot, aiming);
         return current = b;
     }
 
-    SimInput Pick(float[] z, NeuralScene scene)
+    SimInput Pick(float[] z, NeuralScene scene, bool aiming)
     {
         Span<int> c = stackalloc int[Heads.Length];
         for (int h = 0, o = 0; h < Heads.Length; o += Heads[h++]) c[h] = Draw(z.AsSpan(o, Heads[h]), draw!.NextDouble());
-        var aim = Vector2.Zero;   // drawn above, whatever the guard says: its draws stay the same
-        if (c[5] > 0) { double turn = (c[5] - 1) * Math.PI / 4; aim = new Vector2((float)Math.Cos(turn), (float)Math.Sin(turn)); }
+        // All drawn above, whatever the habits and the guard say: the network's draws stay the same.
+        if (Habits.Any) Habits.Apply(scene, c, z, aiming && current.Shoot && c[3] == 0, hands.DodgeLeft);
+        var aim = EchoHabits.Way(c[5]);
         if (!Blind && NeuralGuard.Apply(scene, c, z, 0, Repeat, aim, EchoHands.DodgeHold, hands.DodgeLeft) && c[4] == 1) aim = new Vector2(c[0] - 1, c[1] - 1);
         return new SimInput { MoveX = c[0] - 1, MoveY = c[1] - 1, Jump = c[2] == 1, Shoot = c[3] == 1, DodgeCheck = c[4] == 1, Aim = aim };
     }

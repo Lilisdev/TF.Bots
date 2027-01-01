@@ -34,9 +34,9 @@ internal sealed class EchoBot : TF.Bots.IBotBrain, IPreparesAhead
     bool started;
     TF.Bots.BotButtons current;
 
-    public EchoBot(NeuralNet net, int reactionMs = 0)
+    public EchoBot(NeuralNet net, int reactionMs = 0, IReadOnlyDictionary<string, float>? habits = null)
     {
-        mind = new EchoMind(net); late = reactionMs;
+        mind = new EchoMind(net, EchoHabits.From(habits)); late = reactionMs;
         Prepared = new BotPrepared(() => decided = mind.Decide(scene, aiming, out again), Repeat);
     }
 
@@ -86,7 +86,8 @@ internal sealed class EchoBot : TF.Bots.IBotBrain, IPreparesAhead
     bool Look(Level level, Player me)
     {
         var (arrows, bombs, brambles) = (mind.Arrows, mind.Bombs, mind.Brambles);
-        arrows.Clear(); bombs.Clear(); brambles.Clear();
+        var (arrowsAt, habits) = (mind.Habits.Arrows, mind.Habits.Any);
+        arrows.Clear(); bombs.Clear(); brambles.Clear(); arrowsAt.Clear();
         var world = own = BotWorld.For(level).CopyInto(own);
         var mine = Archer(me);
         dangers.Read(level, world, null, true);
@@ -113,7 +114,10 @@ internal sealed class EchoBot : TF.Bots.IBotBrain, IPreparesAhead
             foreach (var a in sight.Arrows)
             {
                 if (a.E.Fuse >= 0) bombs.Add(new ValueHazard { Pos = a.E.Pos, Frames = a.E.Fuse });
-                if (a.E.Flying && a.E.Drill != 1) Flying(a.E.Kind, a.E.Pos, a.E.Speed, a.E.Fuse, a.CannotHit);
+                if (a.E.Flying && a.E.Drill != 1) {
+                    Flying(a.E.Kind, a.E.Pos, a.E.Speed, a.E.Fuse, a.CannotHit);
+                    if (habits && a.Dangerous && a.CannotHit != me.PlayerIndex) arrowsAt.Add(a.E);
+                }
                 else if (a.Pickup) Lying(a.E.Kind, a.E.Pos, a.E.Fuse);
             }
             foreach (var p in sight.Brambles) brambles.Add(new ValueHazard { Pos = p.At, Frames = Math.Max(0, p.From) });
@@ -129,7 +133,11 @@ internal sealed class EchoBot : TF.Bots.IBotBrain, IPreparesAhead
                 if (e is not Arrow a) continue;
                 var kind = BotSearch.KindOf(a); int fuse = BotSearch.FuseLeft(a);
                 if (fuse >= 0) bombs.Add(new ValueHazard { Pos = a.Position, Frames = fuse });
-                if (ArrowPath.Flying(a)) Flying(kind, a.Position, a.Speed, fuse, a.CannotHit is Player p ? p.PlayerIndex : -1);
+                if (ArrowPath.Flying(a))
+                {
+                    Flying(kind, a.Position, a.Speed, fuse, a.CannotHit is Player p ? p.PlayerIndex : -1);
+                    if (habits && a.Dangerous && a.CannotHit != me && a is not ToyArrow) arrowsAt.Add(BotSight.Read(level, a).E);
+                }
                 else if (a.State is Arrow.ArrowStates.Stuck or Arrow.ArrowStates.LayingOnGround && BotLootGame.Lies(a)) Lying(kind, a.Position, fuse);
             }
             foreach (var layer in level.Layers.Values)
@@ -137,6 +145,7 @@ internal sealed class EchoBot : TF.Bots.IBotBrain, IPreparesAhead
                     if (BotSearch.BramblePatch(piece) is { } p) brambles.Add(new ValueHazard { Pos = p.At, Frames = Math.Max(0, p.From) });
         }
 
+        if (habits) scene.AddFoe(foe);
         mind.See(world, mine, BotSearch.NextShotKind(me), best < float.MaxValue ? at : null, foe, foeNext, foeBest < float.MaxValue ? foeAt : null);
         return true;
     }

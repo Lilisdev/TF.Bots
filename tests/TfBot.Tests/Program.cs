@@ -251,6 +251,10 @@ static class Program
         Check(ef.Brain.Known && ef.Brain.Kind == TfBotReader.EchoKind && ef.Brain.PolicyNet == "p.hfnn", "an Echo file reads");
         Refused("an Echo network of 178 inputs", () => TfBotReader.Read(TfBotWriter.Pack(Echo(1), EchoNet(178, 21))), "Echo network");
         Refused("an Echo network of 12 outputs", () => TfBotReader.Read(TfBotWriter.Pack(Echo(1), EchoNet(184, 12))), "Echo network");
+        JsonObject Habits(string name, float v) { var m = Echo(1); ((JsonObject)m["brain"]!)["params"] = new JsonObject { [name] = v }; return m; }
+        Check(ef.Brain.Params.Count == 0 && TfBotReader.Read(TfBotWriter.Pack(Habits("LastDodge", 6), EchoNet(184, 21))).Brain.Params["LastDodge"] == 6f, "an Echo file may set its habits");
+        Refused("an unknown habit", () => TfBotReader.Read(TfBotWriter.Pack(Habits("Kill", 1000), EchoNet(184, 21))), "unknown weight");
+        Refused("a habit out of range", () => TfBotReader.Read(TfBotWriter.Pack(Habits("LastDodge", 60), EchoNet(184, 21))), "outside");
         Refused("Echo version 2", () => TfBotReader.Read(TfBotWriter.Pack(Echo(2), EchoNet(184, 21))), "not known");
         Refused("a policy of 13 outputs", () => TfBotReader.Read(TfBotWriter.Pack(new JsonObject
         {
