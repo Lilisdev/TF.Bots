@@ -4,7 +4,7 @@ Nothing here goes by the tower's name: what is in the level is read, on any map,
 game's code (decompiled, the constants of Spikeball, Icicle, Orb, Lava and Player's jumps checked again in the game's IL).
 Counts: the 192 Versus levels of the game (Dark World included), things / levels that have some.
 
-"Search": ORACLE, its styles and every `tfbots.search` file. TRACE (a policy network) and ECHO look through
+"Search": Lili's Search, the planner of ORACLE, its styles and every `tfbots.search` file. TRACE (a policy network) and ECHO look through
 inputs fixed when they were trained: they have no input for a danger, only the blocks below. Both are stopped short of one
 (`NeuralGuard`, below).
 

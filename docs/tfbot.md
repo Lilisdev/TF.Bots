@@ -149,7 +149,7 @@ Kinds known in v1:
 
 The kinds `tfbots.*` were written `hyperfold.*` before TF.Bots 0.3.0. A reader takes both names for ever; TF.Bots before 0.3.0 knows only the former ones.
 
-- **`tfbots.search`, version 1:** the planner bot. It covers Oracle and its styles (Warden, Zealot, …), and Oracle with a value network.
+- **`tfbots.search`, version 1:** Lili's Search, the planner. ORACLE, WARDEN, ZEALOT and the other search bots are Lili's Search with their own weights, some with a value network.
 - **`tfbots.neural`, version 1:** the policy network bot.
 - **`ebe1kenobi.nova`, `ebe1kenobi.jimmy`, `ebe1kenobi.kepler`, version 1:** NOVA, JIMMY and KEPLER by ebe1kenobi (github.com/ebe1kenobi), ported to TF.BotLoader. No other field: everything they need is in their code. They read the level as it is, whatever reaction time is asked.
 

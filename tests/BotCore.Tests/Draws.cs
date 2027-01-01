@@ -27,7 +27,7 @@ internal static class Draws
         return 0;
     }
 
-    /// <summary>Every shipped search bot, then ORACLE's search with every special arrow.</summary>
+    /// <summary>Every shipped search bot, then Lili's Search with ORACLE's weights and every special arrow.</summary>
     internal static BotSearch[] Searches() => Searching().Select(b => Search(b, false)).Append(Search(Searching().First(b => b.Name == "ORACLE"), true)).ToArray();
 
     internal static TfBot.TfBotFile[] Searching() => Shipped().Where(b => b.Brain.Kind == TfBot.TfBotReader.SearchKind).ToArray();

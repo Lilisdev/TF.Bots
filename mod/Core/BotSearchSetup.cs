@@ -4,7 +4,7 @@ using System.Reflection;
 
 namespace TF.Bots.Core;
 
-/// <summary>What a search kind plays with (BotRegistry: Oracle, its styles, a registered
+/// <summary>What a search kind plays with (Lili's Search, BotRegistry: ORACLE, its styles, a registered
 /// <see cref="TF.Bots.SearchBotSpec"/>): the weights, the leaf value network with its blend,
 /// and the models. <see cref="Apply"/> sets them on a search before it plans (BotInput, every
 /// update; Bot.Arena's seats). <see cref="Mod"/> is what the mod has always played: the defaults,
@@ -26,7 +26,7 @@ internal sealed class BotSearchSetup
         | BotSearch.SpecialBit(ArrowKind.Laser) | BotSearch.SpecialBit(ArrowKind.Bolt) | BotSearch.SpecialBit(ArrowKind.Feather)
         | BotSearch.SpecialBit(ArrowKind.Prism);
 
-    /// <summary>Oracle as the mod plays it.</summary>
+    /// <summary>Lili's Search with ORACLE's weights, as the mod plays it.</summary>
     public static readonly BotSearchSetup Mod = new();
 
     static readonly BotMacro[] WallMacros = BotMacro.WithAerial(BotMacro.Aerial.None, walls: true);

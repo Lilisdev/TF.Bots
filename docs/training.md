@@ -1,6 +1,6 @@
 # Training on received matches
 
-`training/` (a program) and `training/improve.py` (the whole way). ORACLE's search weighs where a move ends with a small **value network**:
+`training/` (a program) and `training/improve.py` (the whole way). Lili's Search (the planner of ORACLE and the other search bots) weighs where a move ends with a small **value network**:
 the chance that the enemy dies, and that the archer dies, within the next second. That network is what goes on learning.
 
 1. **Read** the matches of two archers, without teams or variants. Each snapshot is an example from each side, its inputs made by the bots' own

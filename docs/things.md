@@ -2,7 +2,7 @@
 
 Read in the game's code (decompiled), then in the mod. Dangers, blocks and floors: [decor.md](decor.md).
 
-**Search**: ORACLE, its styles, QUIVER, every `tfbots.search` file.
+**Search**: Lili's Search, the planner of ORACLE, its styles, QUIVER and every `tfbots.search` file.
 **TRACE**, **ECHO**: networks, their inputs fixed when they were trained. **Co-op**: the Quest and Dark World brain.
 "Seen": by its rule. "Approx.": seen, not by its rule. "No": ignored. **Bold**: changed on 25/12 (before: in brackets).
 

@@ -77,7 +77,7 @@ public sealed class BotKind
     string? version;
     internal BotKind(string id, string name, Func<IBotBrain> create, Func<string>? versionOf = null) { Id = id; Name = name; Create = create; this.versionOf = versionOf; }
     /// <summary>A search kind other than TF.Bots' own (a style, a registered <see cref="SearchBotSpec"/>):
-    /// what its search plays with (null: Oracle as the mod plays it, or not a search bot).</summary>
+    /// what its search plays with (null: Lili's Search with ORACLE's weights, as the mod plays it, or not a search bot).</summary>
     internal TF.Bots.Core.BotSearchSetup? Search { get; init; }
     /// <summary>Its reaction time in milliseconds, always an even number of frames: what another player does is known to it only that long after it
     /// was applied in the game (BotEyes). 0: at once. Applied to search and neural bots; a brain of another mod
@@ -113,7 +113,7 @@ public static class BotRegistry
     public const string Neural = TF.Bots.Core.NeuralBot.Id;
     static readonly List<BotKind> kinds = new()
     {
-        // User 12/12-13/12: the search bot is called Oracle.
+        // User 12/12-13/12: the search bot is called Oracle; its algorithm is Lili's Search (user, 1/1: « it is Lili's Search »).
         new BotKind(BuiltIn, "ORACLE", () => throw new InvalidOperationException("built in"), TF.Bots.Core.BotVersion.BuildCommit),
     };
     // Preserve the original embedded policy for saved seats and diagnostic replays only.
