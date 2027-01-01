@@ -117,7 +117,7 @@ sealed class BotSheet : Entity
             Draw.TextJustify(TFGame.Font, fight, new Vector2(at, 205f), Color.Black, Vector2.Zero);
             string n = Ladder.FramesOf(foe.ReactionMs).ToString(); float nx = at + (int)TFGame.Font.MeasureString(fight).X;
             Draw.TextJustify(TFGame.Font, n, new Vector2(nx, 205f), Color.Black, Vector2.Zero);
-            Panels.Stopwatch(nx + (int)TFGame.Font.MeasureString(n).X + 2, 204f, Panels.Behind);
+            Panels.Stopwatch(nx + (int)TFGame.Font.MeasureString(n).X + 2, 204f, Color.Black, outline: false);   // on the gold button: no outline, as the words
         }
         else Panels.Centred("NOT RATED: NO MATCH AGAINST IT", (Left + RightEdge) / 2f, 205f, Panels.Grey);
         Panels.Help((bot.Foe != null ? "CONFIRM: FIGHT   " : "") + (bot.Versions.Count > Rows ? "UP/DOWN: VERSIONS   " : "") + "BACK: BOT LEAGUE");

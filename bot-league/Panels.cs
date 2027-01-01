@@ -99,10 +99,10 @@ static class Panels
     /// <summary>A small stopwatch, the sign of a reaction time (user, 1/1: "find a small icon for reaction time and place the number of frames in front of it").</summary>
     static readonly string[] Watch = ["..###..", "...#...", ".#####.", "#..#..#", "#..##.#", "#.....#", "#.....#", ".#####."];
     internal const int WatchWidth = 7;
-    internal static void Stopwatch(float x, float y, Color color)
+    internal static void Stopwatch(float x, float y, Color color, bool outline = true)
     {
         int left = (int)x, top = (int)y;
-        for (int pass = 0; pass < 2; pass++)
+        for (int pass = outline ? 0 : 1; pass < 2; pass++)
             for (int r = 0; r < Watch.Length; r++)
                 for (int c = 0; c < WatchWidth; c++)
                     if (Watch[r][c] == '#')
