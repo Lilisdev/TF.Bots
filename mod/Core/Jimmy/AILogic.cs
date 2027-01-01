@@ -81,7 +81,8 @@ namespace TF.Bots.Core.Jimmy
     public const int MIN_Y_SHOOT = 15; // portée minimale en Y pour tirer
     public const int MIN_X_DIAG_SHOOT = 17; // portée minimale en X pour tirer
     public const int MIN_Y_DIAG_SHOOT = 9; // portée minimale en Y pour tirer
-    private readonly Random rand = new Random();
+    // Port: seeded by the seat, as his other generator (critique 1/1: the same seed must give the same rounds). Upstream: new Random().
+    private Random rand = new Random(1);
 
     public const int ARROW_CATCH_RANGE = 1; // nombre de cases autour du joueur pour tenter le catch
 
@@ -100,6 +101,7 @@ namespace TF.Bots.Core.Jimmy
     {
       this.index = index;
       random = new Random(index * 666);
+      rand = new Random(index * 7919 + 1);
 
       playerInfo = new PlayerInfo();
       enemyInfo = new PlayerInfo();
@@ -110,7 +112,11 @@ namespace TF.Bots.Core.Jimmy
       this.level = level;
     }
 
-    public void Gone() { }
+    // Port: a new round starts clean (critique 1/1: a move or a shot under way went on into the next round).
+    public void Gone()
+    {
+      currentActions.Clear(); currentAction = null; shootState = 0; prevInputState = default;
+    }
 
     public System.Collections.Generic.List<int> Update(float step)
     {
