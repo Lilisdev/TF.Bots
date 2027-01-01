@@ -229,7 +229,12 @@ internal static class Script
 
     /// <summary>What is pressed on the page of the league and on the sheet of a bot, each after its picture: the best bots, the roster, two sheets, back in the menu,
     /// then the match: the page's own, or with E2E_LEAGUE=next the one of a sheet.</summary>
-    static readonly (Pad.Button Press, string On, string Shot)[] LeagueWalk =
+    /// <summary>E2E_LEAGUE=sheet: the sheet of one of the best bots, E2E_DOWN rows under the first, then its fight.</summary>
+    static readonly (Pad.Button Press, string On, string Shot)[] LeagueWalk = League == "sheet" ?
+    [
+        (Pad.Button.Right, "Challenge", "league-page"), .. Enumerable.Repeat((Pad.Button.Down, "Challenge", "league-top"), int.Parse(Environment.GetEnvironmentVariable("E2E_DOWN") ?? "0")),
+        (Pad.Button.Confirm, "Challenge", "league-top-on"), (Pad.Button.Confirm, "BotSheet", "league-sheet-large"), (Pad.Button.Up, "BotSheet", "league-sheet-large-chosen"),
+    ] :
     [
         (Pad.Button.Right, "Challenge", "league-page"), (Pad.Button.Confirm, "Challenge", "league-page-top"), (Pad.Button.Back, "BotSheet", "league-sheet-top"),
         (Pad.Button.Left, "Challenge", "league-page-again"), (Pad.Button.Down, "Challenge", "league-page-play"), (Pad.Button.Right, "Challenge", "league-page-roster"),
@@ -238,7 +243,7 @@ internal static class Script
         .. League == "next" ? ((Pad.Button, string, string)[])[(Pad.Button.Right, "Challenge", "league-page-2"),
             // Down the two ladders, past the ten rows seen at once, then back to the roster.
             .. Enumerable.Repeat((Pad.Button.Down, "Challenge", "league-top"), 10), (Pad.Button.Right, "Challenge", "league-top-11"), .. Enumerable.Repeat((Pad.Button.Down, "Challenge", "league-humans"), 99),
-            (Pad.Button.Left, "Challenge", "league-humans-100"), (Pad.Button.Left, "Challenge", "league-top-again"), (Pad.Button.Down, "Challenge", "league-page-play-2"), (Pad.Button.Confirm, "Challenge", "league-page-3"), (Pad.Button.Confirm, "BotSheet", "league-sheet-fight")]
+            (Pad.Button.Left, "Challenge", "league-humans-100"), (Pad.Button.Left, "Challenge", "league-top-again"), (Pad.Button.Down, "Challenge", "league-page-play-2"), (Pad.Button.Confirm, "Challenge", "league-page-3"), (Pad.Button.Up, "BotSheet", "league-sheet-fight"), (Pad.Button.Confirm, "BotSheet", "league-sheet-other")]
             : [(Pad.Button.Confirm, "Challenge", "league-page-2")],
     ];
 

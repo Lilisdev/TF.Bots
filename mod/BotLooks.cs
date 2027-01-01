@@ -34,6 +34,12 @@ public static class BotLooks
         return null;
     }
 
+    /// <summary>By bot, its large drawings (docs/tfbot.md, <c>large</c>): chosen, and not chosen yet.</summary>
+    static readonly Dictionary<string, (Lazy<Subtexture> Card, Lazy<Subtexture>? Free)> larges = new(StringComparer.Ordinal);
+
+    /// <summary>The bot drawn large, 100 x 200, chosen or not chosen yet, or null: its file brings none. For a mod that shows a page of the bot.</summary>
+    public static Subtexture? Large(string? botId, bool chosen) => botId != null && larges.TryGetValue(botId, out var l) ? (chosen ? l.Card : l.Free)?.Value : null;
+
     internal static bool IsLook(int archer) => archers.Values.Any(a => a.Contains(archer));
 
     /// <summary>One of the other shades: a player who scrolls through the archers does not meet them.</summary>
@@ -43,6 +49,11 @@ public static class BotLooks
     internal static void Make(IModRegistry r, TfBotFile bot)
     {
         if (bot.Character is not { } look || archers.ContainsKey(bot.Id)) return;
+        if (look.Large is { } large)
+        {
+            Lazy<Subtexture> One(string file) { var t = Open(bot, file, TfBotCharacter.LargeWidth, TfBotCharacter.LargeHeight); return new(() => new Subtexture(t.Value)); }
+            larges[bot.Id] = (One(large.Card), large.Free is { } free ? One(free) : null);
+        }
         var made = new List<int>();
         try
         {
@@ -63,24 +74,25 @@ public static class BotLooks
         finally { if (made.Count > 0) archers[bot.Id] = made.ToArray(); }
     }
 
+    static Lazy<Monocle.Texture> Open(TfBotFile bot, string file, int width, int height)
+    {
+        var px = TfBotCharacter.Pixels(bot.FileBytes[file], file);
+        return new(() =>
+        {
+            var colours = new Color[width * height];   // the game draws premultiplied colours
+            for (int i = 0; i < colours.Length; i++) { int a = px[4 * i + 3]; colours[i] = new Color(px[4 * i] * a / 255, px[4 * i + 1] * a / 255, px[4 * i + 2] * a / 255, a); }
+            var t = new Texture2D(Engine.Instance.GraphicsDevice, width, height); t.SetData(colours);
+            return new Monocle.Texture(t);
+        });
+    }
+
     /// <summary>An archer whose pictures are all on two sheets, laid out as an ArcherLoader archer's (docs/tfbot.md): team colours, statue, aimer
     /// and rolling with, without a hat and crowned are its own too. The animations are the same for every one.</summary>
     static int MakeFromSheets(IModRegistry r, TfBotFile bot, TfBotCharacter look, int which)
     {
         string shade = which == 0 ? "" : TfBotCharacter.Shades[which - 1];
-        Lazy<Monocle.Texture> Open(string file, int width, int height)
-        {
-            var px = TfBotCharacter.Pixels(bot.FileBytes[file], file);
-            return new(() =>
-            {
-                var colours = new Color[width * height];   // the game draws premultiplied colours
-                for (int i = 0; i < colours.Length; i++) { int a = px[4 * i + 3]; colours[i] = new Color(px[4 * i] * a / 255, px[4 * i + 1] * a / 255, px[4 * i + 2] * a / 255, a); }
-                var t = new Texture2D(Engine.Instance.GraphicsDevice, width, height); t.SetData(colours);
-                return new Monocle.Texture(t);
-            });
-        }
-        var atlas = Open(look.Sheets[which].Atlas, TfBotCharacter.SheetWidth, TfBotCharacter.SheetHeight);
-        var menu = Open(look.Sheets[which].Menu, TfBotCharacter.MenuWidth, TfBotCharacter.MenuHeight);
+        var atlas = Open(bot, look.Sheets[which].Atlas, TfBotCharacter.SheetWidth, TfBotCharacter.SheetHeight);
+        var menu = Open(bot, look.Sheets[which].Menu, TfBotCharacter.MenuWidth, TfBotCharacter.MenuHeight);
         ISubtextureEntry Pic(string part)
         {
             var p = TfBotCharacter.SheetParts[part]; var sheet = p.Menu ? menu : atlas;

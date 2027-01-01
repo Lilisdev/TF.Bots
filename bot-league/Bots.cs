@@ -31,6 +31,7 @@ static class Bots
         if (mod.GetType("TF.Bots.BotHost")?.GetMethod("SetCpu") is { } cpu) setCpu = cpu.CreateDelegate<Action<PlayerInput?, int>>();
         // TF.BotLoader 0.4.24 and later: a league match rates the bot as it is, it learns nothing from it.
         if (mod.GetType("TF.Bots.BotHost")?.GetMethod("SetLearns") is { } learns) setLearns = learns.CreateDelegate<Action<PlayerInput?, bool>>();
+        if (mod.GetType("TF.Bots.BotLooks")?.GetMethod("Large") is { } drawn) large = drawn.CreateDelegate<Func<string?, bool, Monocle.Subtexture?>>();
         // TF.BotLoader 0.4.15 and later: a variant of a bot asks its own computing; the league's limit stays the upper one.
         if (mod.GetType("TF.Bots.BotHost")?.GetMethod("SetNodes") is { } nodes) setNodes = nodes.CreateDelegate<Action<PlayerInput?, int>>();
     }
@@ -58,6 +59,10 @@ static class Bots
     internal static Dictionary<string, int> Cpus() => Versus().Where(b => b.Length > 12).GroupBy(b => b[0]).ToDictionary(g => g.Key, g => int.Parse(g.First()[12]));
 
     internal static Dictionary<string, string> Versions() => Versus().GroupBy(b => b[0]).ToDictionary(g => g.Key, g => g.First()[2]);
+
+    static Func<string?, bool, Monocle.Subtexture?>? large;
+    /// <summary>The bot drawn large for its page, chosen or not yet; null: its file brings none, or TF.BotLoader is older than 0.4.26.</summary>
+    internal static Monocle.Subtexture? Large(string id, bool chosen) => large?.Invoke(id, chosen);
 
     static Action<PlayerInput?, int>? setCpu, setNodes; static Action<PlayerInput?, bool>? setLearns;
     /// <summary>A bot as the league plays it: at a reaction time, and its own computing or a variant's (<paramref name="nodes"/>), under the league's upper limit (300K).</summary>

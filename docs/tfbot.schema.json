@@ -5,7 +5,9 @@
  "type": "object",
  "required": [
   "format",
-  "brain"
+  "brain",
+  "rules",
+  "reaction_ms"
  ],
  "properties": {
   "format": {
@@ -108,6 +110,22 @@
      "additionalProperties": {
       "type": "string",
       "pattern": "^[a-z0-9._-]+\\.png$"
+     }
+    },
+    "large": {
+     "type": "object",
+     "required": [
+      "card"
+     ],
+     "properties": {
+      "card": {
+       "type": "string",
+       "pattern": "^[a-z0-9._-]+\\.png$"
+      },
+      "card_free": {
+       "type": "string",
+       "pattern": "^[a-z0-9._-]+\\.png$"
+      }
      }
     },
     "sheets": {
@@ -228,6 +246,9 @@
   },
   "rules": {
    "type": "object",
+   "required": [
+    "nodes_per_second"
+   ],
    "properties": {
     "tick_hz": {
      "type": "integer",

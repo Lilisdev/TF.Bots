@@ -156,6 +156,14 @@ static class CharacterChecks
         Loses("a sheet not in the file", "not listed", Sheets(new JsonArray(Two("other.png"))), pair);
         Loses("a sheet that cannot be opened", "cannot be opened", Sheets(new JsonArray(Two())), ("a.png", Png(320, 248, 33)), pair[1]);
         var odder = Sheets(new JsonArray(Two())); odder["gender"] = "none"; Loses("an unknown gender", "male, female or other", odder, pair);
+        // Drawn large, for the page of a bot.
+        JsonObject Drawn(JsonNode? large) { var c = Sheets(new JsonArray(Two())); c["large"] = large; return c; }
+        (string, byte[])[] drawn = [.. pair, ("l.png", Real(100, 200)), ("f.png", Real(100, 200))];
+        check(TfBotReader.Read(Pack(Drawn(new JsonObject { ["card"] = "l.png", ["card_free"] = "f.png" }), drawn)).Character?.Large == ("l.png", "f.png"), "character: drawn large, chosen and not chosen yet");
+        check(TfBotReader.Read(Pack(Drawn(new JsonObject { ["card"] = "l.png" }), drawn)).Character?.Large == ("l.png", null) && sheeted.Character!.Large == null, "character: drawn large once, or not at all");
+        Loses("a large drawing of another size", "100 x 200 expected", Drawn(new JsonObject { ["card"] = "m.png" }), drawn);
+        Loses("a large drawing not chosen alone", "required", Drawn(new JsonObject { ["card_free"] = "f.png" }), drawn);
+        Loses("a large drawing not in the file", "not listed", Drawn(new JsonObject { ["card"] = "other.png" }), drawn);
         check(sheeted.Character!.BowOrigin == 2, "character: a bow is held at 2 when nothing is said");
         check(sheeted.Character!.Head == (30, 27), "character: a head is at 30, 27 when nothing is said");
         odder = Sheets(new JsonArray(Two())); odder["head"] = new JsonArray(24); Loses("a head with one number", "[x, y]", odder, pair);

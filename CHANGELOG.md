@@ -2,6 +2,34 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## 083: TF.Bots 0.4.41, TF.BotLoader 0.4.27, TF.HyperfoldBots 0.1.19
+
+- Every `.tfbot` declares its reaction time, `reaction_ms`, one a file (user, 1/1: « reaction time is per version »). An uploaded file without it is refused; an older file still plays, at 4 frames. Our bots play as before.
+
+## 082: TF.Bots 0.4.40, TF.HyperfoldBotLeague 0.1.40
+
+- BOT LEAGUE: a version of a bot has one reaction time, one CPU and one rating, and is one line on the bot's page (user, 1/1: « reaction time is per version »). Up and down choose the version to fight. The table with a column for each reaction time is gone.
+
+## 081: TF.Bots 0.4.39, TF.BotLoader 0.4.26, TF.HyperfoldBots 0.1.18, TF.HyperfoldBotLeague 0.1.39
+
+- ECHO's page in BOT LEAGUE shows the drawings made for it, 100 x 200 (user, 1/1): one when the page opens, the other a moment before the match.
+- A `.tfbot` may bring such drawings, `character.large` (docs/tfbot.md); `BotLooks.Large` gives them to another mod; `tools/character.py --large` puts them in a file.
+
+## 080: TF.Bots 0.4.38, TF.HyperfoldBotLeague 0.1.38
+
+- A bot's sheet shows its ratings alone, no more `MARGIN` line (user, 1/1).
+
+## 079: TF.Bots 0.4.37, TF.BotLoader 0.4.25, TF.HyperfoldBots 0.1.17, TF.HyperfoldBotLeague 0.1.37
+
+- Every `.tfbot` declares its CPU, `rules.nodes_per_second` (user, 1/1: « CPU is something a tfbot MUST declare »), and BOT LEAGUE shows it: no more `NO SEARCH`. A bot that does not search gives a small number. An uploaded file without it is refused; an older file still plays, as 300,000. The option BOT CPU goes for every bot. Our bots play as before.
+- BOT LEAGUE: the sheet of a bot lets the player choose its reaction time (LEFT/RIGHT), with its rating there: the best bots can be met at their best.
+- TOP 100 HUMANS: a name cut in its column is said whole under the page.
+
+## 078: TF.Bots 0.4.36, TF.HyperfoldBotLeague 0.1.36
+
+- BOT LEAGUE: the crown of a bot beaten is under the number of versions, not behind it.
+- End-to-end test `learns-in-teams`.
+
 ## 077: TF.Bots 0.4.35, TF.BotLoader 0.4.24, TF.HyperfoldBots 0.1.16, TF.HyperfoldBotLeague 0.1.35
 
 - ECHO's face is the one its artist drew again (user, 1/1: « Echo face changed too much »): 076's is gone, only a thin mouth is added on the two cards.
