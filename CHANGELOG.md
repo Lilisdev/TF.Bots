@@ -2,7 +2,9 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
-## TF.Bots 0.4.24, TF.BotLoader 0.4.15, TF.HyperfoldBotLeague 0.1.25, TF.HyperfoldBots 0.1.8
+## TF.Bots 0.4.25, TF.BotLoader 0.4.15, TF.HyperfoldBotLeague 0.1.26, TF.HyperfoldBots 0.1.8
+
+- (TF.Bots 0.4.24 and TF.HyperfoldBotLeague 0.1.25 made, never delivered: the small pictures showed only the hair.)
 
 - A bot's sheet shows its whole card in its 100x200 place, not half of it twice as large.
 - QUIVER (7ff7a3) and WARDEN (e61906): their descriptions say "With Lili's static analysis and strategy simulations"; the bots play as before.

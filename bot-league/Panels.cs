@@ -48,19 +48,20 @@ static class Panels
     {
         Draw.Rect(x, y, width, height, new Color(38, 34, 52));
         if (card == null) return;
-        var (cx, top) = HeadOf(card);
-        int left = Math.Clamp(cx - width / 2, 0, Math.Max(0, card.Width - width)), from = Math.Clamp(top - 2, 0, Math.Max(0, card.Height - height));
+        var (cx, middle) = HeadOf(card);
+        // A little above the middle: the bot's name is written over the bottom of the place.
+        int left = Math.Clamp(cx - width / 2, 0, Math.Max(0, card.Width - width)), from = Math.Clamp(middle - height / 2 + 3, 0, Math.Max(0, card.Height - height));
         Draw.Texture(card, new Rectangle(left, from, Math.Min(width, card.Width), Math.Min(height, card.Height - from)), new Vector2(x, y), Color.White);
     }
 
-    static readonly System.Collections.Generic.Dictionary<Subtexture, (int X, int Top)> heads = new();
+    static readonly System.Collections.Generic.Dictionary<Subtexture, (int X, int Middle)> heads = new();
 
     /// <summary>Where the head is on a card: the middle of what differs from the card's background in the 24 rows below the first such row, and that
     /// row. Read once from the picture's pixels; the card's middle and row 11 (as before) when they cannot be read.</summary>
-    internal static (int X, int Top) HeadOf(Subtexture card)
+    internal static (int X, int Middle) HeadOf(Subtexture card)
     {
         if (heads.TryGetValue(card, out var known)) return known;
-        var head = (card.Width / 2, 11);
+        var head = (card.Width / 2, 11 + 20);
         try
         {
             var r = card.Rect; var px = new Color[r.Width * r.Height];
@@ -71,17 +72,28 @@ static class Panels
         return heads[card] = head;
     }
 
-    /// <summary>The same, on the pixels themselves (row after row).</summary>
+    /// <summary>The same, on the pixels themselves (row after row): the head runs from the first row with ink down to where the shoulders widen it
+    /// (half again as wide as its top, or 60 rows); its middle row and column are given, and the place is centred on them (1/1: the first version
+    /// showed only the hair).</summary>
     internal static (int X, int Top)? HeadIn(Color[] px, int width, int height)
     {
         var back = px[0];
         bool Ink(Color c) => c.A > 128 && Math.Abs(c.R - back.R) + Math.Abs(c.G - back.G) + Math.Abs(c.B - back.B) > 60 || back.A <= 128 && c.A > 128;
-        int top = -1;
-        for (int y = 0; y < height && top < 0; y++) for (int x = 0; x < width; x++) if (Ink(px[y * width + x])) { top = y; break; }
-        if (top < 0) return null;
-        long sum = 0; int n = 0;
-        for (int y = top; y < Math.Min(height, top + 24); y++) for (int x = 0; x < width; x++) if (Ink(px[y * width + x])) { sum += x; n++; }
-        return n == 0 ? null : ((int)(sum / n), top);
+        int top = -1, narrow = 0, end = -1; long sum = 0; int n = 0;
+        for (int y = 0; y < height; y++)
+        {
+            int l = -1, r = -1;
+            for (int x = 0; x < width; x++) if (Ink(px[y * width + x])) { if (l < 0) l = x; r = x; }
+            if (l < 0) { if (top >= 0 && y - top > 12) { end = y; break; } continue; }
+            if (top < 0) top = y;
+            int w = r - l + 1;
+            if (y - top < 10) narrow = Math.Max(narrow, w);
+            else if (w > narrow * 3 / 2 + 6 || y - top >= 60) { end = y; break; }
+            for (int x = l; x <= r; x++) if (Ink(px[y * width + x])) { sum += x; n++; }
+        }
+        if (top < 0 || n == 0) return null;
+        if (end < 0) end = Math.Min(height, top + 60);
+        return ((int)(sum / n), (top + end) / 2);
     }
 
     internal static void Frame(int x, int y, int width, int height, Color color, bool thick = false)
