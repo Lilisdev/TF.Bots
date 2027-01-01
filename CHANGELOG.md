@@ -2,11 +2,17 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
-## Next
+## TF.Bots 0.4.30, TF.BotLoader 0.4.19, TF.HyperfoldBots 0.1.12, TF.HyperfoldBotLeague 0.1.31 (1/1/2027)
 
 - BotHost.List gives where each bot comes from, last field: "mod:NAME" (a mod brings it), "player", "update" (a browser update), "" for TF.Bots' own; a host page can show the loaded bots and which mod to untick.
 - PROTEAN p32, the network that mutates itself, shipped as a .tfbot (its best version so far).
-- JIMMY and KEPLER, by ebe1kenobi, ported as .tfbot (credited in each file and in THIRD-PARTY.md); rated at 0 frames only.
+- JIMMY, by ebe1kenobi (github.com/ebe1kenobi/tf-mod-fortrise-ai-jimmy), ported to TF.BotLoader as a .tfbot (kind `ebe1kenobi.jimmy`) and shipped in TF.HyperfoldBots: a set of rules, moves measured by hand and chained by a path search. Unlike the original, it never stops its archer dead by writing its speed in the game: it plays by its buttons only.
+- KEPLER, by ebe1kenobi (github.com/ebe1kenobi/tf-mod-fortrise-ai-kepler), ported to TF.BotLoader as a .tfbot (kind `ebe1kenobi.kepler`) and shipped in TF.HyperfoldBots: it simulates its own jumps and dashes, and crosses each level by a map of moves made in the background when the round begins.
+- JIMMY and KEPLER are credited in THIRD-PARTY.md (with NOVA), in the README and in the packages; JIMMY's sheet says he always shoots straight ahead; his shot delay is seeded by his seat and a new round starts clean.
+- The .tfbot declares its reaction time, its CPU and now its memory (`rules.memory_mib`, 64 MiB when not given): a file whose data alone is more than it declares is refused. docs/tfbot.md starts from that: what the bot declares, then the code that gives the inputs of the next frames.
+- NOVA, ECHO, TRACE, JIMMY, KEPLER and the co-op bot decide 60 times a second on any screen (75, 100, 144 Hz screens made them decide less often).
+- Options: a seated bot stays in its list when BOT CPU is lowered; its seat no longer says OFF while it plays. NOVA is timed on the device as the others.
+- BOT LEAGUE: a person has a rating and a human rank, no bot rank. « RATING 10.1 » on the next match, « 4 VER. » on the cards, an arrow under the roster when it has more bots. A bot rated at 0 frames only says « 0 FRAMES ONLY: PLAY IT IN VERSUS ». A match that fails to start gives the seat back.
 - Other authors' bots (NOVA, JIMMY, KEPLER) wear PEBBLE's look, with a plain head and two dots for eyes.
 - BOT LEAGUE: no bot colours in TOP 10 BOTS nor on the next match, only in the roster.
 - DRIFT 1.1.4 keeps its two small pistols (the bow of 1.1.2 is taken back); RUMBLE 3.1.2 holds no weapon at all, as it never shoots.
@@ -18,8 +24,6 @@ From 0.3.1 on (made, never delivered), a number is never used again for another 
 
 - DRIFT 1.1.2 holds a bow, not the twin pistols its delivered sheets had; RUMBLE 3.1.1 gets the clearer, curved bow. Their play is unchanged.
 - NOVA, by ebe1kenobi (github.com/ebe1kenobi/tf-mod-fortrise-ai-nova), ported to TF.BotLoader as a .tfbot (kind `ebe1kenobi.nova`) and shipped in TF.HyperfoldBots, credited on its sheet.
-- JIMMY, by ebe1kenobi (github.com/ebe1kenobi/tf-mod-fortrise-ai-jimmy), ported to TF.BotLoader as a .tfbot (kind `ebe1kenobi.jimmy`) and shipped in TF.HyperfoldBots: a set of rules, moves measured by hand and chained by a path search. Unlike the original, it never stops its archer dead by writing its speed in the game: it plays by its buttons only.
-- KEPLER, by ebe1kenobi (github.com/ebe1kenobi/tf-mod-fortrise-ai-kepler), ported to TF.BotLoader as a .tfbot (kind `ebe1kenobi.kepler`) and shipped in TF.HyperfoldBots: it simulates its own jumps and dashes, and crosses each level by a map of moves made in the background when the round begins.
 
 - ECHO dc153c (BOT LEAGUE 5.9 at 4 frames, the previous one 1.5): on top of its network, three habits of the player it imitates, all measured in human-against-human matches only: a dodge at the last moment when an arrow is about to hit, getting out from under an enemy about to land, and a shot corrected when it would miss (`brain.params`: `LastDodge`, `HeadDodge`, `TrueAim`; off when absent). Judged before it was kept: 73.9 % (69.3 to 78.0) of 200 pairs against ECHO a9c3f9, and as close to the player's way of moving.
 - BOT LEAGUE: its menu icon drawn again 60 pixels high, as large as VERSUS's arrows, pixels the same size as theirs.
