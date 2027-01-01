@@ -216,6 +216,14 @@ sealed class Challenge : Entity
             Panels.Frame(x, y, 58, 39, on ? Panels.Selected(ticks) : new Color(70, 64, 90), on);
             if (bot.Rated > 1) Panels.Right($"{bot.Rated} VER.", x + 56f, y + 2f, on ? Color.White : Panels.Gold);   // versions rated (critique 1/1: « 4V » said nothing)
         }
+        // More bots below or above: a small arrow says so, not only « 1-10 OF 11 » (critique 1/1).
+        if (above + Down < rows) Arrow(313f, 221f, down: true);
+        if (above > 0) Arrow(313f, 131f, down: false);
+    }
+
+    void Arrow(float x, float y, bool down)
+    {
+        for (int k = 0; k < 3; k++) Draw.Rect(x - k, down ? y - k : y + k, 1 + 2 * k, 1f, Panels.Gold);
     }
 }
 
