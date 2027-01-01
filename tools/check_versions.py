@@ -31,7 +31,8 @@ def digest(*parts):
 def history():
     bots, root = {}, git('rev-parse', '--show-toplevel').decode().strip()
     where = [f':(top){p}' for p in PLACES]
-    for line in git('log', '--reverse', '--format=%h %cs', '--', *where).decode().splitlines():
+    # Along the main line only: a merged branch's own commits may hold files older than the line's (1/1, ECHO's branch).
+    for line in git('log', '--first-parent', '--reverse', '--format=%h %cs', '--', *where).decode().splitlines():
         commit, day = line.split()
         for path in git('-C', root, 'ls-tree', '-r', '--name-only', commit, '--', *PLACES).decode().split():
             if not path.endswith('.tfbot'):
