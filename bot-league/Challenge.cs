@@ -1,3 +1,4 @@
+using BotRating;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -40,10 +41,10 @@ sealed class Challenge : Entity
         roster = best.Select(b => bots[b.Id]).Concat(bots.Values.Where(b => best.All(x => x.Id != b.Id)).OrderBy(b => b.Name, StringComparer.Ordinal)).ToList();
         next = bots[foe.Id];
         humans = Safe(() => League.HumanTop?.Invoke())?.Take(Best).Select(h => (Panels.Printable(h.Name ?? "").ToUpperInvariant(), h.Rating)).ToList();
-        string human = me.Placing ? "-" : Panels.Printable(Safe(() => League.HumanRank?.Invoke(me.Rating)) ?? "-");
+        string human = me.Placing ? "-" : Panels.Printable(Safe(() => League.HumanRank?.Invoke(me.Skill.Rating)) ?? "-");
         mine =
         [
-            me.Placing ? $"PLACEMENT {me.Matches}/{Ladder.Placements}" : $"RATING {Ladder.Text(me.Rating)}",
+            me.Placing ? $"PLACEMENT {me.Matches}/{Ladder.Placements}" : $"RATING {Ladder.Text(me.Skill.Rating)}",
             $"HUMAN RANK {human}",
             $"WIN STREAK {me.Streak}  BEST {me.BestStreak}",
             $"WON {me.Wins} OF {me.Matches}",
@@ -188,7 +189,7 @@ sealed class Challenge : Entity
     {
         Panels.Panel(230, 16, 90, 110, "TOP 10 HUMANS", atLeft: true);
         if (humans != null) { for (int i = 0; i < humans.Count; i++) Row(237, i, humans[i].Name, Ladder.Text(humans[i].Rating), Color.White, false); return; }
-        Row(237, 0, "YOU", LeagueMod.Level.Placing ? "-" : Ladder.Text(LeagueMod.Level.Rating), Panels.Gold, false);
+        Row(237, 0, "YOU", LeagueMod.Level.Placing ? "-" : Ladder.Text(LeagueMod.Level.Skill.Rating), Panels.Gold, false);
         Panels.Centred("ONLINE RANKS:", 275f, 66f, Panels.Grey);
         Panels.Centred("NOT CONNECTED", 275f, 75f, Panels.Grey);
     }

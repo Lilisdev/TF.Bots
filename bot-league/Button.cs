@@ -1,3 +1,4 @@
+using BotRating;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -39,7 +40,7 @@ public sealed class BotLeagueButton : MainModeButton
     public override float AddYMult => .65f;
 
     // It comes from the right with CO-OP, by as much.
-    internal BotLeagueButton(MenuItem versus, MenuItem coop) : base(new Vector2(185f, 132f), new Vector2(400f, 112f), "LEAGUE", Ladder.Shown(LeagueMod.Level.Rating, LeagueMod.Level.Matches))
+    internal BotLeagueButton(MenuItem versus, MenuItem coop) : base(new Vector2(185f, 132f), new Vector2(400f, 112f), "LEAGUE", Ladder.Shown(LeagueMod.Level.Skill.Rating, LeagueMod.Level.Matches))
     {
         this.versus = versus; this.coop = Beside = coop;
         LeftItem = versus; RightItem = coop;
@@ -55,7 +56,7 @@ public sealed class BotLeagueButton : MainModeButton
         league = Traverse.Create(this).Field<OutlineText>("title").Value; level = Traverse.Create(this).Field<OutlineText>("players").Value;
         Add(word = new OutlineText(TFGame.Font, "BOT", Vector2.Zero, Color.White));
         // Its rating and win streak under its name.
-        if (level != null && LeagueMod.Level.Streak > 0) level.DrawText = $"{Ladder.Shown(LeagueMod.Level.Rating, LeagueMod.Level.Matches)} STREAK {LeagueMod.Level.Streak}";
+        if (level != null && LeagueMod.Level.Streak > 0) level.DrawText = $"{Ladder.Shown(LeagueMod.Level.Skill.Rating, LeagueMod.Level.Matches)} STREAK {LeagueMod.Level.Streak}";
         Place();
     }
 

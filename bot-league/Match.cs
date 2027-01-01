@@ -1,3 +1,4 @@
+using BotRating;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -92,7 +93,7 @@ static class Match
         TFGame.PlayerInputs[botSeat] = Bots.Create(rung.Id, rung.ReactionMs, rung.Nodes);
         TFGame.Characters[botSeat] = Bots.Look(rung.Id, own) ?? (own == 0 ? 1 : 0);
         TFGame.AltSelect[botSeat] = ArcherData.ArcherTypes.Normal;
-        LeagueMod.Say($"player {seat + 1}, rating {Ladder.Text(LeagueMod.Level.Rating)}, against {foeName} at {rung.ReactionMs} ms{(rung.Nodes is int n ? $" and {n} nodes a second" : "")}, rating {Ladder.Text(rung.Rating)}, on seat {botSeat + 1}");
+        LeagueMod.Say($"player {seat + 1}, rating {Ladder.Text(LeagueMod.Level.Skill.Rating)}, against {foeName} at {rung.ReactionMs} ms{(rung.Nodes is int n ? $" and {n} nodes a second" : "")}, rating {Ladder.Text(rung.Rating)}, on seat {botSeat + 1}");
     }
 
     static MatchSettings Settings()
@@ -113,16 +114,12 @@ static class Match
         if (counted || session is not { } s || s.GetWinner() is not (>= 0 and var winner)) return;
         counted = true;
         LeagueMod.Say($"rounds {s.Scores[s.GetScoreIndex(seat)]} - {s.Scores[s.GetScoreIndex(botSeat)]} against {foeName}, first to {s.MatchSettings.GoalScore}");
-        var level = LeagueMod.Level; bool won = winner == s.GetScoreIndex(seat); double was = level.Rating;
+        var level = LeagueMod.Level; bool won = winner == s.GetScoreIndex(seat); double was = level.Skill.Rating;
         float late = Bots.LateShare(TFGame.PlayerInputs[botSeat]); double counts = Ladder.Counted(foe.Rating, late);
         LeagueMod.Say(FormattableString.Invariant($"{foeName} late in {100 * late:0.0} % of its frames, counts as {Ladder.Text(counts)}"));
-        if (level.Placing) level.Probe = Ladder.After(level.Probe, counts, won);
-        level.Skill = Ladder.After(level.Skill, counts, won);
-        level.Matches++; if (won) level.Wins++;
-        level.Streak = won ? level.Streak + 1 : 0; level.BestStreak = Math.Max(level.BestStreak, level.Streak);
-        var (w, l) = level.Record(foe.Id); level.Against[foe.Id] = won ? [w + 1, l] : [w, l + 1];
-        result = (was, level.Rating);
-        LeagueMod.Say($"{(won ? "won" : "lost")} against {foeName}: rating {Ladder.Text(was)} to {Ladder.Text(level.Rating)}, {level.Wins} won of {level.Matches}, streak {level.Streak}" + (level.Matches <= Ladder.Placements ? $", placement {level.Matches} of {Ladder.Placements}" : ""));
+        level.Played(foe.Id, counts, won);
+        result = (was, level.Skill.Rating);
+        LeagueMod.Say($"{(won ? "won" : "lost")} against {foeName}: rating {Ladder.Text(was)} to {Ladder.Text(level.Skill.Rating)}, {level.Wins} won of {level.Matches}, streak {level.Streak}" + (level.Matches <= Ladder.Placements ? $", placement {level.Matches} of {Ladder.Placements}" : ""));
     }
 
     internal static string? ResultLine => result is { } r && LeagueMod.Level.Matches < Ladder.Placements ? $"PLACEMENT {LeagueMod.Level.Matches} OF {Ladder.Placements} DONE  WIN STREAK {LeagueMod.Level.Streak}"

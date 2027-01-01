@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 
-namespace TF.HyperfoldBotLeague;
+namespace BotRating;
 
 /// <summary>Which bot is of the player's level, and what a match changes to that level. Nothing of the game here.</summary>
 public static class Ladder

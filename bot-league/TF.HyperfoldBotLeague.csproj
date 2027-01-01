@@ -12,6 +12,8 @@
     <TowerFallRefs Condition="'$(TowerFallRefs)' == ''">$(MSBuildThisFileDirectory)../.refs/towerfall</TowerFallRefs>
   </PropertyGroup>
   <ItemGroup>
+    <!-- One DLL: src/BotRating is built in, and compiles alone in its own project. -->
+    <Compile Include="../src/BotRating/*.cs" Link="BotRating/%(Filename)%(Extension)" />
     <EmbeddedResource Include="ranks.json" LogicalName="ranks.json" />
     <Reference Include="TowerFall"><HintPath>$(TowerFallRefs)/TowerFall.Patch.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="FNA"><HintPath>$(TowerFallRefs)/FNA.dll</HintPath><Private>false</Private></Reference>

@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using TF.HyperfoldBotLeague;
+using BotRating;
 using TfBot;
-using Rung = TF.HyperfoldBotLeague.Ladder.Rung;
+using Rung = BotRating.Ladder.Rung;
 
 int checks = 0, failures = 0;
 void Check(bool ok, string what) { checks++; if (!ok) { failures++; Console.WriteLine("FAIL " + what); } }
@@ -126,6 +126,16 @@ Check(Ladder.Top(Ladder.Installed(ranks, shipped.ToDictionary(id => id, _ => "x"
 var versions = Ladder.Versions(read, "a", "1.1");
 Check(versions.Count == 2 && versions[0] is { Version: "1.1", Here: true, Ratings: [{ ReactionMs: 0 }, { ReactionMs: 50, Rating: 900 }] } && versions[1] is { Version: "1.0", Here: false, Ratings: [{ Rating: 700 }] }, "every version of a bot, the installed one first, its ratings by reaction time");
 Check(Ladder.Versions(read, "z", "3") is [{ Version: "3", Here: true, Ratings: [] }], "a bot without a rating has its installed version");
+
+// A player's progress: placements, streaks, its record against a bot; an old or broken save is mended.
+var me = new Progress();
+Check(me is { Placing: true, PlacementsLeft: Ladder.Placements, Target: 1000 } && me.Skill.Rating == 0, "a new player is placed from the middle of the league, its rating starts at 0");
+foreach (bool won in new[] { true, true, false, true }) me.Played("a", 1000, won);
+Check(me is { Matches: 4, Wins: 3, Streak: 1, BestStreak: 2, PlacementsLeft: Ladder.Placements - 4 } && me.Record("a") == (3, 1) && me.Record("b") == (0, 0), "matches, wins, streaks and the record against a bot");
+for (int n = 4; n < Ladder.Placements; n++) me.Played("b", 1000, false);
+Check(!me.Placing && me.Target == me.Skill.Rating, "once placed, bots are looked for at the rating shown");
+var torn = new Progress { Skill = new(double.NaN, -1, 9), Matches = 3, Wins = 50, Streak = 70, BestStreak = -2, Against = new() { ["a"] = [1], ["b"] = [2, 1] } }; torn.Mend(2);
+Check(torn is { Matches: 3, Wins: 3, Streak: 3, BestStreak: 3 } && double.IsFinite(torn.Skill.Rating) && torn.Against.Keys.Single() == "b", "a save changed by hand is brought back within bounds");
 
 string Version(string file) => System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file))!["version"]!.ToString();
 Check(File.ReadAllText(At("bot-league", "TF.HyperfoldBotLeague.csproj")).Contains($"<Version>{Version(At("bot-league", "meta.json"))}</Version>"), "the league's version is the same in its two files");

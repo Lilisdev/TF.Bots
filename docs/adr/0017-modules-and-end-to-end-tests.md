@@ -39,7 +39,7 @@ Each module is a project. What it offers is public, everything else is `internal
 Small steps; the game plays the same after each (same decisions on the same recorded worlds, then the scenarios).
 
 1. Write the scenarios that are missing, so that the next steps are protected.
-2. `BotRating`: small, nearly free of the game already.
+2. `BotRating`: done (1/1): ratings, choice of the next bot, a player's progress. `bot-league` keeps the pages, the match and the save file.
 3. `TfBotEngine`: pure files first, then one `X.Game.cs` at a time. `training` and the duels use it.
 4. Turn the tests of point 2 into contract tests.
 5. Remove `BotCore.Tests`, `BotAhead.Tests` and the `mutate.py` of sources, one group at a time, only once a scenario or a contract test covers what the group protected.

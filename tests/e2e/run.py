@@ -773,7 +773,23 @@ def bot_league_next(args, work):
     require('NEXT BOT starts another match at once, at the new level', len(starts) == 2 and starts[1].group(1) == end.group(3) and bool(lines(text, '[e2e] league: next match')))
 
 
-SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, own_look, shipped_looks, same_bot, quest_look, wrong_look, look_off, options, removed_bot, slow_device, bot_updates, server_yes, server_no, trained_bot, former_options, style_rules, bot_league, bot_league_next)}
+def league_comes_back(args, work):
+    """A player who quit the game finds its progress again: the save of an earlier version, read as it was written."""
+    install(LEAGUE, work / 'game/Mods')
+    settings(work, {'Kind': None})
+    saved = work / 'launcher/Saves/TF.HyperfoldBotLeague/TF.HyperfoldBotLeague.saveData.json'
+    saved.parent.mkdir(parents=True, exist_ok=True)
+    saved.write_text(json.dumps({'Rating': 643.0, 'Deviation': 210.0, 'Volatility': 0.06, 'Matches': 12, 'Wins': 7, 'Streak': 2, 'ProbeRating': 700.0, 'ProbeDeviation': 220.0,
+                                 'ProbeVolatility': 0.06, 'BestStreak': 4, 'Against': {ORACLE: [1, 2]}, 'Scale': 2}))
+    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 300, {'E2E_LEAGUE': 'quit'}, end='page: next match')
+    in_menu(text)
+    page = [m for m in mod_messages(text, 'TF.HyperfoldBotLeague') if m.startswith('page: ')]
+    require(f'the page shows the rating, the streaks and the matches saved ({page})', bool(page) and '; rating 6.4; human rank -; win streak 2  best 4; won 7 of 12; ' in page[0])
+    near = re.match(r'page: next match \S+ at \d+ ms, rating (\S+);', page[0])
+    require(f'the next bot is of its level, not of a new player ({near and near.group(1)})', near is not None and abs(float(near.group(1)) - 6.4) < 3)
+
+
+SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, own_look, shipped_looks, same_bot, quest_look, wrong_look, look_off, options, removed_bot, slow_device, bot_updates, server_yes, server_no, trained_bot, former_options, style_rules, bot_league, bot_league_next, league_comes_back)}
 
 
 def main():
