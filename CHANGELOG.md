@@ -2,8 +2,9 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
-## 079: TF.Bots 0.4.37, TF.HyperfoldBotLeague 0.1.37
+## 079: TF.Bots 0.4.37, TF.BotLoader 0.4.25, TF.HyperfoldBots 0.1.17, TF.HyperfoldBotLeague 0.1.37
 
+- Every `.tfbot` declares its CPU, `rules.nodes_per_second` (user, 1/1: « CPU is something a tfbot MUST declare »), and BOT LEAGUE shows it: no more `NO SEARCH`. A bot that does not search gives a small number. An uploaded file without it is refused; an older file still plays, as 300,000. The option BOT CPU goes for every bot. Our bots play as before.
 - BOT LEAGUE: the sheet of a bot lets the player choose its reaction time (LEFT/RIGHT), with its rating there: the best bots can be met at their best.
 - TOP 100 HUMANS: a name cut in its column is said whole under the page.
 

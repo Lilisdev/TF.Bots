@@ -39,7 +39,7 @@ def zipped(entries):
 
 def bot(change=lambda m: None, files=None, more=(), raw=None):
     files = files or {}
-    m = {'format': 'tfbot/1', 'id': 'someone.scout', 'name': 'SCOUT', 'version': '1', 'author': 'Someone', 'modes': ['versus'], 'brain': {'kind': 'tfbots.search', 'version': 1},
+    m = {'format': 'tfbot/1', 'id': 'someone.scout', 'name': 'SCOUT', 'version': '1', 'author': 'Someone', 'modes': ['versus'], 'brain': {'kind': 'tfbots.search', 'version': 1}, 'rules': {'nodes_per_second': 300000},
          'files': {n: 'sha256:' + hashlib.sha256(d).hexdigest() for n, d in files.items()}}
     change(m)
     return zipped([('bot.json', raw or json.dumps(m)), *files.items(), *more])
@@ -69,7 +69,8 @@ for f in sorted((ROOT / 'hyperfold-bots/bots').glob('*.tfbot')):
     m = json.loads(dict(inside)['bot.json'])
     m['id'] = 'test.copy'
     reason = intake.check(zipped([(n, json.dumps(m) if n == 'bot.json' else d) for n, d in inside]))[1]
-    check((reason is None) if m['brain']['kind'] in intake.KINDS else 'brain.kind' in reason, f'{f.name} under another id: {reason or "ok"}')
+    ours = m['brain']['kind'] in intake.KINDS
+    check(reason is None if ours else bool(reason) and 'brain.kind' in reason, f'{f.name} under another id: {reason or "ok"}')
 
 check(intake.check(bot())[1] is None, 'a small bot passes')
 check(intake.check(bot(lambda m: m.pop('modes')))[1] is None, 'without modes it is for versus')
@@ -77,12 +78,15 @@ check(intake.check(policy(net((343, 8, 12))))[1] is None, 'a policy network pass
 check(len(intake.WEIGHTS) > 50 and intake.WEIGHTS['Kill'] == (500, 5000), f'{len(intake.WEIGHTS)} weights read from the reader')
 
 # What the game's reader refuses is refused here too (1/1): it would only play as a crash.
-refused('tick_hz 0', bot(lambda m: m.update(rules={'tick_hz': 0})), 'tick_hz')
-refused('decide_hz above 10000', bot(lambda m: m.update(rules={'decide_hz': 10001})), 'decide_hz')
+# User, 1/1: « CPU is something a tfbot MUST declare ».
+refused('no rules', bot(lambda m: m.pop('rules')), 'rules: missing')
+refused('no CPU', bot(lambda m: m.update(rules={'tick_hz': 60})), 'nodes_per_second')
+refused('tick_hz 0', bot(lambda m: m['rules'].update(tick_hz=0)), 'tick_hz')
+refused('decide_hz above 10000', bot(lambda m: m['rules'].update(decide_hz=10001)), 'decide_hz')
 refused('a special arrow twice', bot(lambda m: m['brain'].update(models={'specials': ['laser', 'laser']})), 'specials')
 refused('a URL with user info', bot(lambda m: m.update(updateCheckUrl='https://a@b.c')), 'updateCheckUrl')
 refused('a URL ending in a line break', bot(lambda m: m.update(downloadUrl='https://b.c/x\n')), 'downloadUrl')
-_, why = intake.check(bot(lambda m: (m.update(rules={'tick_hz': 60}, updateCheckUrl='https://b.c/p@q'), m['brain'].update(models={'specials': ['laser', 'bolt']}))))
+_, why = intake.check(bot(lambda m: (m['rules'].update(tick_hz=60), m.update(updateCheckUrl='https://b.c/p@q'), m['brain'].update(models={'specials': ['laser', 'bolt']}))))
 check(why is None, f'what the reader takes is still taken: {why}')
 refused('not a zip', b'hello', 'not a valid zip')
 refused('an empty file', b'', 'not a valid zip')

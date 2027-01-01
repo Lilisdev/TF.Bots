@@ -839,7 +839,7 @@ def league(args, work, end):
     for r in ranks:
         if r['reactionMs'] >= 50 and 'version' not in r:
             best[r['id']] = max(r['rating'], best.get(r['id'], 0))
-    first = re.match(r'page: next match \S+ at \d+ ms, rating ([\d.]+), cpu(?: \d+k/s|: no search); placement 0/10; to find your level; win streak 0  best 0; won 0 of 0; bots beaten 0/(?:\d+); top bots (.+); top humans (?:not connected|100); roster (\d+); versions (.*)$', pages[0]) if pages else None
+    first = re.match(r'page: next match \S+ at \d+ ms, rating ([\d.]+), cpu \d+k/s; placement 0/10; to find your level; win streak 0  best 0; won 0 of 0; bots beaten 0/(?:\d+); top bots (.+); top humans (?:not connected|100); roster (\d+); versions (.*)$', pages[0]) if pages else None
     require(f'the page: the player, its next match, the best bots, the roster ({pages})', bool(first) and int(first.group(3)) >= len(best))
     # A bot whose older versions are rated says how many (user, 1/1): as many as ranks.json rates for it, each bot once.
     counted = dict((x.rsplit(' ', 1)[0], int(x.rsplit(' ', 1)[1])) for x in first.group(4).split(', ') if x) if first else {}
@@ -854,12 +854,12 @@ def league(args, work, end):
     sheets = [m for m in said if m.startswith('bot sheet: ')]
     opened = [m for m in sheets if m.startswith('bot sheet: ') and ' by ' in m]
     require(f'CONFIRM opens the sheet of a bot: who made it, its versions with their ratings, the matches against it ({sheets})', len(opened) >= 2 and sheets.count('bot sheet: back') == 2
-            and all(re.match(r'bot sheet: \S+ by .+?; cpu(?: \d+k/s|: no search); version \S+ installed: \d+ frames \d+\.\d(  \d+ frames \d+\.\d)*(; version \S+: [^;]+)*; margins \d+\.\d( \d+\.\d)*; you \d+ - \d+ against it; fight at \d+ ms$', m) for m in opened)
+            and all(re.match(r'bot sheet: \S+ by .+?; cpu \d+k/s; version \S+ installed: \d+ frames \d+\.\d(  \d+ frames \d+\.\d)*(; version \S+: [^;]+)*; margins \d+\.\d( \d+\.\d)*; you \d+ - \d+ against it; fight at \d+ ms$', m) for m in opened)
             and opened[0].startswith(f'bot sheet: {top[0]} by lili;') and opened[1].startswith(f'bot sheet: {top[6]} by lili;'))
     # How sure the ratings are, one margin under each rating (user, 1/1: a bot rated better when slower).
     require('the sheet: a margin for each rating of the installed version', all(len(re.search(r'margins ([^;]+)', m)[1].split()) == len(re.findall(r'\d+ frames', re.search(r'installed: ([^;]+)', m)[1])) for m in opened))
-    # The CPU asked (user, 1/1): what the bot's file says, 300K when it says nothing; a bot that does not search has no number.
-    asks = {m['name'].lower(): f"cpu {m.get('rules', {}).get('nodes_per_second', 300000) // 1000}k/s" if m['brain']['kind'] == 'tfbots.search' else 'cpu: no search' for m in manifests()}
+    # The CPU asked (user, 1/1): what the bot's file says; every bot says it.
+    asks = {m['name'].lower(): f"cpu {m['rules']['nodes_per_second'] // 1000}k/s" for m in manifests()}
     require('the sheet and the next match say the CPU the bot asks', all(asks[re.match(r'bot sheet: (\S+)', m)[1]] == m.split('; ')[1] for m in opened)
             and asks[re.match(r'page: next match (\S+)', pages[0])[1]] == re.search(r'rating [\d.]+, ([^;]+);', pages[0])[1])
     require('no screen between the menu and the match', not lines(text, '[e2e] scene MapScene') and 'page Rollcall' not in text)

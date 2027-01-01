@@ -4,7 +4,7 @@ A `.tfbot` is one TowerFall bot, in three parts:
 
 1. **What it declares.** Its name and version, where it plays (Versus, Co-op), and the two things that make a match fair:
    - **its reaction time**, `reaction_ms`: how late it knows what the others do (0, 2, 4 or 6 game frames; 50 ms, 4 frames, when not given);
-   - **its CPU**, `rules.nodes_per_second`: how much computing it needs (300,000 search nodes a second when not given). The game's BOT CPU option and BOT LEAGUE only give it less, never more;
+   - **its CPU**, `rules.nodes_per_second`: how much computing it needs. **Every bot must declare it**, one that does not search too: a small number then. The game's BOT CPU option and BOT LEAGUE only give it less, never more;
    - **its memory**, `rules.memory_mib`: how much memory it needs while it plays, its data included (64 MiB when not given).
 2. **Its code**: a brain that reads the game and gives **the inputs of the next game frames**, up to 30 ahead ([commands.md](commands.md)). The game plays one each frame and never waits for the code: a brain still thinking goes on with what it gave. In this version the code is in TF.BotLoader and the file names it (`brain.kind`: a search, a neural network, ECHO, NOVA, JIMMY, KEPLER); the file brings its data (weights, networks). In [version 2](tfbot-v2.md) the file brings its own code (WebAssembly).
    A bot **never goes past** what it declares (user, 1/1). CPU: its nodes are counted, not timed; each frame brings a sixtieth of its rate, a plan is made only with the nodes there, and what a plan spends over is paid back before the next one, so over any stretch it spends at most its rate (BOT CPU, a slow device or BOT LEAGUE give it less). This holds for the search bots; the networks (TRACE, ECHO, PROTEAN) and the ported bots (NOVA, JIMMY, KEPLER) do a fixed work a decision and are not counted yet. Memory: a file whose brain data alone is more than `memory_mib` is refused when it is read.
@@ -60,7 +60,8 @@ The TF.Bots loader requires `format` and `brain`. Without `modes` it assumes Ver
 ```json
 {
   "format": "tfbot/1", "id": "example.scout", "name": "SCOUT", "version": "1",
-  "modes": ["versus"], "brain": { "kind": "tfbots.search", "version": 1 }
+  "modes": ["versus"], "brain": { "kind": "tfbots.search", "version": 1 },
+  "rules": { "nodes_per_second": 300000 }
 }
 ```
 
@@ -179,7 +180,7 @@ The kinds `tfbots.*` were written `hyperfold.*` before TF.Bots 0.3.0. A reader t
 
 | Field | Meaning |
 |---|---|
-| `nodes_per_second` | Optional, 1,000 to 100,000,000, default 300,000. **Its CPU**: the search nodes a second it needs to play as it was rated. The game gives it at most this: the option BOT CPU, a slow device or BOT LEAGUE only lower it. A bot that needs more than the option gives is not offered, except on a seat it already holds. |
+| `nodes_per_second` | **Required**, 1,000 to 100,000,000. **Its CPU**, in search nodes a second, what it needs to play as it was rated. A bot that does not search gives what its decisions cost, in the same unit: about 4,600 nodes are a millisecond of a PC, so 0.1 ms a decision, 60 times a second, is 28,000 (ECHO says 30,000, JIMMY 5,000). BOT LEAGUE refuses a file without it; the game still reads such a file made before (1/1), as if it said 300,000. The game gives it at most this: the option BOT CPU, a slow device or BOT LEAGUE only lower it. A bot that needs more than the option gives is not offered, except on a seat it already holds. |
 | `memory_mib` | Optional, 1 to 4,096, default 64. **Its memory**: the MiB it needs while it plays, its networks and tables included. TF.BotLoader 0.4.19 reads it and tells the host (`BotHost`); a device or a page short of memory can leave the bot out rather than run out in a match. Measured for our bots; a bot that needs more than it says may be refused later. |
 | `tick_hz`, `decide_hz` | Optional, informative: the rate it was trained at (60, the game's). |
 | `tfex` | Historical, read and ignored. |

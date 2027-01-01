@@ -6,8 +6,8 @@
   "description": "Everything about bots, without any code of its own: it asks for the mods below, and holds the formats (protocols, schema) and an SDK for those who make bots.",
   "dependencies": [
     { "name": "FortRise", "version": "5.5.0-beta.4" },
-    { "name": "TF.BotLoader", "version": "0.4.24" },
-    { "name": "TF.HyperfoldBots", "version": "0.1.16" }
+    { "name": "TF.BotLoader", "version": "0.4.25" },
+    { "name": "TF.HyperfoldBots", "version": "0.1.17" }
   ],
   "optionalDependencies": [
     { "name": "TF.HyperfoldBotLeague", "version": "0.1.37" },

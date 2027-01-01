@@ -5,7 +5,8 @@
  "type": "object",
  "required": [
   "format",
-  "brain"
+  "brain",
+  "rules"
  ],
  "properties": {
   "format": {
@@ -228,6 +229,9 @@
   },
   "rules": {
    "type": "object",
+   "required": [
+    "nodes_per_second"
+   ],
    "properties": {
     "tick_hz": {
      "type": "integer",

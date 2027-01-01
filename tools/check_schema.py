@@ -48,7 +48,7 @@ if __name__ == '__main__':
             failed += 1
             print(f'{f.name}{e}')
     for what, change in (('no brain', lambda b: b.pop('brain')), ('another format', lambda b: b.update(format='tfbot/2')), ('a name in small letters', lambda b: b.update(name='oracle')),
-                         ('an unknown mode', lambda b: b.update(modes=['duel'])), ('a weight as a text', lambda b: b['brain'].setdefault('params', {}).update(Kill='x')),
+                         ('an unknown mode', lambda b: b.update(modes=['duel'])), ('no CPU', lambda b: b['rules'].pop('nodes_per_second')), ('a weight as a text', lambda b: b['brain'].setdefault('params', {}).update(Kill='x')),
                          ('a colour of five digits', lambda b: b['character'].update(color='FFFFF')), ('four shades', lambda b: b['character'].update(sheets=b['character']['sheets'] * 4))):
         broken = copy.deepcopy(m)
         change(broken)

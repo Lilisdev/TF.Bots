@@ -23,9 +23,9 @@ sealed class LeagueBot
     /// <summary>The player won a match against it.</summary>
     internal readonly bool Beaten;
     readonly int? nodes;
-    /// <summary>The CPU it asks (user, 1/1: « Cpu asked by bots should be seen in bot league »), or a variant's; "" when the loader does not say. A network
-    /// or a ported bot counts no search: no number would be true.</summary>
-    internal string Cpu(int? variant = null) => (nodes == 0 ? null : variant ?? nodes) is int n ? $"CPU {n / 1000}K/S" : nodes == 0 ? "CPU: NO SEARCH" : "";
+    /// <summary>The CPU it asks (user, 1/1: « Cpu asked by bots should be seen in bot league »; « CPU is something a tfbot must declare »), or a
+    /// variant's; "" when the loader does not say (before TF.BotLoader 0.4.25).</summary>
+    internal string Cpu(int? variant = null) => (variant ?? nodes) is int n and > 0 ? $"CPU {Math.Max(1, n / 1000)}K/S" : "";
     internal string Installed => Versions[0].Version;
     /// <summary>How many of its versions (and variants) the league rates (user, 1/1: "in the Roster we should see how many versions of the bot there is in the league").</summary>
     /// <summary>What the league rates of this bot: each version at each reaction time is one (user, 1/1: « reaction IS a version »).</summary>

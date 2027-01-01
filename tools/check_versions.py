@@ -39,7 +39,12 @@ def history():
                 continue
             z = zipfile.ZipFile(io.BytesIO(git('show', f'{commit}:{path}')))
             m, names = json.loads(z.read('bot.json')), sorted(z.namelist())
-            plays = digest(json.dumps({k: m.get(k) for k in ('brain', 'rules', 'reaction_ms', 'modes')}, sort_keys=True).encode(), *(z.read(n) for n in names if n.endswith('.hfnn')))
+            # Saying the CPU it had all along changes nothing to how a bot plays (1/1): 300000 is what a search bot had without a word, and the others are not limited by it.
+            # The server's histoire.py does the same.
+            rules = m.get('rules')
+            if rules and (rules.get('nodes_per_second') == 300000 or not m['brain']['kind'].endswith('.search')):
+                rules = {k: v for k, v in rules.items() if k != 'nodes_per_second'} or None
+            plays = digest(json.dumps({**{k: m.get(k) for k in ('brain', 'reaction_ms', 'modes')}, 'rules': rules}, sort_keys=True).encode(), *(z.read(n) for n in names if n.endswith('.hfnn')))
             entry = {'version': m['version'], 'name': m['name'], 'plays': plays, 'content': digest(*(z.read(n) for n in names)), 'since': day, 'commit': commit}
             seen = bots.setdefault(m['id'], [])
             if not seen or seen[-1]['content'] != entry['content']:
