@@ -2,6 +2,11 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## 079: TF.Bots 0.4.37, TF.HyperfoldBotLeague 0.1.37
+
+- BOT LEAGUE: the sheet of a bot lets the player choose its reaction time (LEFT/RIGHT), with its rating there: the best bots can be met at their best.
+- TOP 100 HUMANS: a name cut in its column is said whole under the page.
+
 ## 078: TF.Bots 0.4.36, TF.HyperfoldBotLeague 0.1.36
 
 - BOT LEAGUE: the crown of a bot beaten is under the number of versions, not behind it.

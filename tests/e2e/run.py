@@ -852,7 +852,7 @@ def league(args, work, end):
     walk = [f'page: on top bots {top[0]}', 'page: on next match', f'page: on roster {top[0]}', f'page: on roster {top[1]}', f'page: on roster {top[6]}', 'page: back']
     require(f'the D-pad goes over the panels, BACK leaves the page ({pages})', [p for p in pages[1:] if not p.startswith('page: next match')][:6] == walk)
     sheets = [m for m in said if m.startswith('bot sheet: ')]
-    opened = [m for m in sheets if m != 'bot sheet: back']
+    opened = [m for m in sheets if m.startswith('bot sheet: ') and ' by ' in m]
     require(f'CONFIRM opens the sheet of a bot: who made it, its versions with their ratings, the matches against it ({sheets})', len(opened) >= 2 and sheets.count('bot sheet: back') == 2
             and all(re.match(r'bot sheet: \S+ by .+?; cpu(?: \d+k/s|: no search); version \S+ installed: \d+ frames \d+\.\d(  \d+ frames \d+\.\d)*(; version \S+: [^;]+)*; margins \d+\.\d( \d+\.\d)*; you \d+ - \d+ against it; fight at \d+ ms$', m) for m in opened)
             and opened[0].startswith(f'bot sheet: {top[0]} by lili;') and opened[1].startswith(f'bot sheet: {top[6]} by lili;'))
@@ -880,13 +880,15 @@ def bot_league(args, work):
 
 def bot_league_next(args, work):
     text, starts, end = league(args, work, 'next')
-    sheet = [m for m in mod_messages(text, 'TF.HyperfoldBotLeague') if m.startswith('bot sheet: ')][-1]
+    sheets = [m for m in mod_messages(text, 'TF.HyperfoldBotLeague') if m.startswith('bot sheet: ')]
+    sheet, chosen = sheets[-2:]
     # The two ladders (user, 1/1: « it should be top100 »): past the ten rows seen at once; of 120 people, a hundred.
     pages = [m for m in mod_messages(text, 'TF.HyperfoldBotLeague') if m.startswith('page: ')]
     best = [b.rsplit(' ', 1)[0] for b in re.search(r'; top bots (.+?); top humans 100;', pages[0])[1].split(', ')]
     require('the eleventh bot of the ladder is reached with the pad', len(best) > 10 and f'page: on top bots {best[10]}' in pages)
     require('the hundredth person too, and none after', 'page: on top humans 100' in pages and 'page: on top humans 101' not in pages)
-    require(f'CONFIRM on a sheet fights its bot ({sheet})', sheet.startswith(f'bot sheet: {starts[0].group(2).lower()} by ') and sheet.endswith(f'fight at {starts[0].group(3)} ms'))
+    require(f'CONFIRM on a sheet fights its bot ({sheet})', sheet.startswith(f'bot sheet: {starts[0].group(2).lower()} by ') and chosen.startswith(f'bot sheet: fight at {starts[0].group(3)} ms, rating {starts[0].group(4)}'))
+    require(f'at the reaction time chosen on it, not the one offered first ({chosen})', not sheet.endswith(f'fight at {starts[0].group(3)} ms'))
     # The next bot is named before it is chosen (critique 1/1).
     menu = re.search(r'end menu: NEXT: (\S+) ([\d.]+), QUIT', text)
     require(f'the end of the match names the next bot ({menu and menu.group(0)})', bool(menu) and len(starts) == 2 and (menu.group(1), menu.group(2)) == (starts[1].group(2), starts[1].group(4)) and menu.group(1) != starts[0].group(2))

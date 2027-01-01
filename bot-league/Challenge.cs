@@ -169,7 +169,8 @@ sealed class Challenge : Entity
         DrawTop();
         DrawHumans();
         DrawRoster();
-        Panels.Help("D-PAD: MOVE   " + (place == Place.Humans ? "" : $"CONFIRM: {(place == Place.Play ? "PLAY" : "BOT INFO")}   ") + "BACK: MENU");
+        // A long name is cut in its column: the one selected is said whole here.
+        Panels.Help((place == Place.Humans ? $"{humanAt + 1}: {Panels.Fit(humans![humanAt].Name, 150f)}   " : "") + "D-PAD: MOVE   " + (place == Place.Humans ? "" : $"CONFIRM: {(place == Place.Play ? "PLAY" : "BOT INFO")}   ") + "BACK: MENU");
     }
 
     void DrawYou()

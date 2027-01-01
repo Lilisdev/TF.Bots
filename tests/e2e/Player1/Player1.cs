@@ -238,7 +238,7 @@ internal static class Script
         .. League == "next" ? ((Pad.Button, string, string)[])[(Pad.Button.Right, "Challenge", "league-page-2"),
             // Down the two ladders, past the ten rows seen at once, then back to the roster.
             .. Enumerable.Repeat((Pad.Button.Down, "Challenge", "league-top"), 10), (Pad.Button.Right, "Challenge", "league-top-11"), .. Enumerable.Repeat((Pad.Button.Down, "Challenge", "league-humans"), 99),
-            (Pad.Button.Left, "Challenge", "league-humans-100"), (Pad.Button.Left, "Challenge", "league-top-again"), (Pad.Button.Down, "Challenge", "league-page-play-2"), (Pad.Button.Confirm, "Challenge", "league-page-3"), (Pad.Button.Confirm, "BotSheet", "league-sheet-fight")]
+            (Pad.Button.Left, "Challenge", "league-humans-100"), (Pad.Button.Left, "Challenge", "league-top-again"), (Pad.Button.Down, "Challenge", "league-page-play-2"), (Pad.Button.Confirm, "Challenge", "league-page-3"), (Pad.Button.Left, "BotSheet", "league-sheet-fight"), (Pad.Button.Confirm, "BotSheet", "league-sheet-other")]
             : [(Pad.Button.Confirm, "Challenge", "league-page-2")],
     ];
 
