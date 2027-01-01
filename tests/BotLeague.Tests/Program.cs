@@ -16,7 +16,9 @@ var shipped = Directory.GetFiles(At("hyperfold-bots", "bots"), "*.tfbot").Select
 Check(ranks.Count > 0 && ranks.All(r => shipped.Contains(r.Id)), "every rated bot is one of ours, and plays Versus: " + string.Join(", ", ranks.Select(r => r.Id).Except(shipped)));
 // The reference reaction time: 4 frames, 67 ms, since the ratings were measured again with even frames (1/1).
 const int Mid = 67;
-Check(shipped.All(id => ranks.Any(r => r.Id == id && r.ReactionMs == Mid)), "every bot of ours that plays Versus has a rating: " + string.Join(", ", shipped.Where(id => !ranks.Any(r => r.Id == id && r.ReactionMs == Mid))));
+// ebe1kenobi's bots read the game as it is, with no reaction time (1/1): rated at 0 frames only, never met by a person, shown in the roster.
+var own = Directory.GetFiles(At("hyperfold-bots", "bots"), "*.tfbot").Select(f => TfBotReader.Read(File.ReadAllBytes(f))).Where(b => b.Brain.Kind.StartsWith("ebe1kenobi.", StringComparison.Ordinal)).Select(b => b.Id).ToHashSet();
+Check(shipped.All(id => ranks.Any(r => r.Id == id && r.ReactionMs == (own.Contains(id) ? 0 : Mid))), "every bot of ours that plays Versus has a rating: " + string.Join(", ", shipped.Where(id => !ranks.Any(r => r.Id == id && r.ReactionMs == (own.Contains(id) ? 0 : Mid)))));
 Check(ranks.All(r => r.ReactionMs is >= 0 and <= 500 && r.Rating is >= 0 and <= 3000) && ranks.Select(r => (r.Id, r.ReactionMs, r.Version)).Distinct().Count() == ranks.Count, "each rating is read once and makes sense");
 
 var three = new List<Rung> { new("a", 50, 1000), new("b", 50, 1050), new("c", 100, 1600) }; var all = new HashSet<string> { "a", "b", "c" };
@@ -108,7 +110,7 @@ Check(installed.Count == 5 && installed.All(r => r.Version == null) && installed
 Check(Ladder.Installed([new("a", 50, 900), new("a", 50, 950, "1.1")], here) is [{ Rating: 950 }], "the number of the installed version says more than no number");
 Check(Ladder.Pick(700, read, all, null) is { Rating: 900, Version: null }, "a person never meets the rating of another version");
 Check(Ladder.Top(installed).SequenceEqual([("b", 1100), ("a", 900)]), "the best bots: each once, by its best rating at 50 ms or slower");
-Check(Ladder.Top(Ladder.Installed(ranks, shipped.ToDictionary(id => id, _ => "x"))) is var best && best.Count == shipped.Count && best.Zip(best.Skip(1)).All(p => p.First.Rating >= p.Second.Rating), "our bots are all in the table, best first");
+Check(Ladder.Top(Ladder.Installed(ranks, shipped.ToDictionary(id => id, _ => "x"))) is var best && best.Count == shipped.Count - own.Count && best.Zip(best.Skip(1)).All(p => p.First.Rating >= p.Second.Rating), "our bots are all in the table, best first");
 var versions = Ladder.Versions(read, "a", "1.1");
 Check(versions.Count == 2 && versions[0] is { Version: "1.1", Here: true, Ratings: [{ ReactionMs: 0 }, { ReactionMs: 50, Rating: 900 }] } && versions[1] is { Version: "1.0", Here: false, Ratings: [{ Rating: 700 }] }, "every version of a bot, the installed one first, its ratings by reaction time");
 Check(Ladder.Versions(read, "z", "3") is [{ Version: "3", Here: true, Ratings: [] }], "a bot without a rating has its installed version");
