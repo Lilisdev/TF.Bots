@@ -66,7 +66,7 @@ static class EchoChecks
         var head = new EchoHabits { HeadDodge = 8f }; var above = At(100, 196); above.Speed = new Vector2(0f, 2.8f);
         var out_ = Ask(head, me, above, null);
         check(out_[4] == 1, $"habits: an enemy about to land on its head is dodged ({string.Join(" ", out_)})");
-        check(Ask(head, me, above, null, likes: 5)[5] == 5, "habits: that dodge goes the way the network likes");
+        check(Ask(head, me, above, null, aim: 3, likes: 5) is var way && way[4] == 1 && way[5] == 5, "habits: its aim does not escape, that dodge goes the way the network likes");
         above.Pos.X = 130; check(Same(Ask(head, me, above, null), 1, 1, 0, 0, 0, 0), "habits: an enemy that lands beside it is not dodged");
         var true_ = new EchoHabits { TrueAim = 15f }; var foe = At(145, 222);
         check(Ask(true_, me, foe, null, aim: 7, shoots: true)[5] == 1, "habits: a shot that misses goes the way that hits");
