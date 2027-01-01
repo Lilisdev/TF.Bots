@@ -50,7 +50,7 @@ sealed class Challenge : Entity
             $"WON {me.Wins} OF {me.Matches}",
         ];
         LeagueMod.Say($"page: next match {next.Name} at {foe.ReactionMs} ms, rating {Ladder.Text(foe.Rating)}; ".ToLowerInvariant() + string.Join("; ", mine).ToLowerInvariant()
-            + $"; top bots {string.Join(", ", top.Select(b => $"{b.Bot.Name} {Ladder.Text(b.Rating)}"))}; top humans {(humans == null ? "not connected" : humans.Count)}; roster {roster.Count}".ToLowerInvariant());
+            + $"; top bots {string.Join(", ", top.Select(b => $"{b.Bot.Name} {Ladder.Text(b.Rating)}"))}; top humans {(humans == null ? "not connected" : humans.Count)}; roster {roster.Count}; versions {string.Join(", ", roster.Where(b => b.Rated > 1).Select(b => $"{b.Name} {b.Rated}"))}".ToLowerInvariant());
     }
 
     static T? Safe<T>(Func<T?> f) where T : class { try { return f(); } catch (Exception e) { LeagueMod.Say("the people's ranks: " + e.Message); return null; } }
@@ -169,7 +169,8 @@ sealed class Challenge : Entity
         Panels.Head(next.Card, 9, 74, 42, 43);
         Panels.Text("NEXT MATCH", 55f, 77f, Panels.Grey);
         Panels.Text(Panels.Fit(next.Name, 74f), 55f, 86f, next.Tint);
-        Panels.Text($"{Ladder.Text(foe.Rating)}  {Ladder.ReactionText(foe.ReactionMs)}", 55f, 95f, Color.White);
+        string rating = Ladder.Text(foe.Rating) + "  "; Panels.Text(rating, 55f, 95f, Color.White);
+        Panels.Reaction(foe.ReactionMs, 55f + (int)TFGame.Font.MeasureString(rating).X, 95f, Color.White);
         Panels.Text("CONFIRM: PLAY", 55f, 107f, on ? Panels.Selected(ticks) : Panels.Grey);
         Panels.Frame(8, 73, 124, 45, on ? Panels.Selected(ticks) : new Color(70, 64, 90), on);
     }
@@ -213,6 +214,7 @@ sealed class Challenge : Entity
             Panels.Head(bot.Card, x, y, 58, 39);
             Panels.Centred(Panels.Fit(bot.Name, 54f), x + 29f, y + 31f, on ? Color.White : bot.Tint);
             Panels.Frame(x, y, 58, 39, on ? Panels.Selected(ticks) : new Color(70, 64, 90), on);
+            if (bot.Rated > 1) Panels.Right($"{bot.Rated}V", x + 56f, y + 2f, on ? Color.White : Panels.Gold);
         }
     }
 }

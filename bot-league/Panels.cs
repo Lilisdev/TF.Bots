@@ -96,6 +96,31 @@ static class Panels
         return ((int)(sum / n), (top + end) / 2);
     }
 
+    /// <summary>A small stopwatch, the sign of a reaction time (user, 1/1: "find a small icon for reaction time and place the number of frames in front of it").</summary>
+    static readonly string[] Watch = ["..###..", "...#...", ".#####.", "#..#..#", "#..##.#", "#.....#", "#.....#", ".#####."];
+    internal const int WatchWidth = 7;
+    internal static void Stopwatch(float x, float y, Color color)
+    {
+        int left = (int)x, top = (int)y;
+        for (int pass = 0; pass < 2; pass++)
+            for (int r = 0; r < Watch.Length; r++)
+                for (int c = 0; c < WatchWidth; c++)
+                    if (Watch[r][c] == '#')
+                    {
+                        if (pass == 0) Draw.Rect(left + c - 1, top + r - 1, 3, 3, Color.Black);
+                        else Draw.Rect(left + c, top + r, 1, 1, color);
+                    }
+    }
+    /// <summary>A reaction time: its number of frames, then the stopwatch. Its width.</summary>
+    internal static float ReactionWidth(int ms) => TFGame.Font.MeasureString(Ladder.FramesOf(ms).ToString()).X + 2 + WatchWidth;
+    internal static void Reaction(int ms, float x, float y, Color color)
+    {
+        string n = Ladder.FramesOf(ms).ToString();
+        Text(n, x, y, color);
+        Stopwatch(x + (int)TFGame.Font.MeasureString(n).X + 2, y - 1, color);
+    }
+    internal static void ReactionRight(int ms, float right, float y, Color color) => Reaction(ms, right - ReactionWidth(ms), y, color);
+
     internal static void Frame(int x, int y, int width, int height, Color color, bool thick = false)
     {
         Draw.HollowRect(x, y, width, height, color);

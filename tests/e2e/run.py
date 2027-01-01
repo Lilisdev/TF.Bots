@@ -649,8 +649,11 @@ def league(args, work, end):
     for r in ranks:
         if r['reactionMs'] >= 50 and 'version' not in r:
             best[r['id']] = max(r['rating'], best.get(r['id'], 0))
-    first = re.match(r'page: next match \S+ at \d+ ms, rating (\S+); placement 0/10; bot rank -; human rank -; win streak 0  best 0; won 0 of 0; top bots (.+); top humans not connected; roster (\d+)$', pages[0]) if pages else None
+    first = re.match(r'page: next match \S+ at \d+ ms, rating (\S+); placement 0/10; bot rank -; human rank -; win streak 0  best 0; won 0 of 0; top bots (.+); top humans not connected; roster (\d+); versions (.*)$', pages[0]) if pages else None
     require(f'the page: the player, its next match, the best bots, the roster ({pages})', bool(first) and int(first.group(3)) >= len(best))
+    # A bot whose older versions are rated says how many (user, 1/1): as many as ranks.json rates for it, each bot once.
+    said = dict((x.rsplit(' ', 1)[0], int(x.rsplit(' ', 1)[1])) for x in first.group(4).split(', ') if x) if first else {}
+    require(f'the roster: how many versions the league rates ({said})', bool(said) and all(n > 1 for n in said.values()))
     middle = [r['rating'] for r in ranks if r['reactionMs'] >= 50 and 'version' not in r]
     require('the next match of a new player is a bot of the middle of the league', abs(float(first.group(1)) * 100 - 1000) <= min(abs(r - 1000) for r in middle) + 6)   # the log shows the rating to a tenth: 992 is 9.9
     shown = [float(b.rsplit(' ', 1)[1]) for b in first.group(2).split(', ')]

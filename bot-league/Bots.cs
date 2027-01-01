@@ -32,15 +32,24 @@ static class Bots
         if (mod.GetType("TF.Bots.BotHost")?.GetMethod("SetNodes") is { } nodes) setNodes = nodes.CreateDelegate<Action<PlayerInput?, int>>();
     }
 
+    /// <summary>The bots of this device that play Versus. TF.Bots' own bots ("hyperfold.") only where no file brings one of the same name,
+    /// as the lists of the game show them (user, 1/1: "in the roster I see bots in double").</summary>
+    static IEnumerable<string[]> Versus()
+    {
+        var fit = list().Where(b => (int.Parse(b[4]) & 1) != 0).ToArray();
+        return fit.Where(b => !Own(b) || !fit.Any(o => !Own(o) && o[1] == b[1]));
+        static bool Own(string[] bot) => bot[0].StartsWith("hyperfold.", StringComparison.Ordinal);
+    }
+
     /// <summary>The names of the bots of this device that play Versus, by id.</summary>
-    internal static Dictionary<string, string> About() => list().Where(b => (int.Parse(b[4]) & 1) != 0).GroupBy(b => b[0]).ToDictionary(g => g.Key, g => g.First().Length > 7 ? g.First()[7] : "");
-    internal static Dictionary<string, string> Authors() => list().Where(b => (int.Parse(b[4]) & 1) != 0).GroupBy(b => b[0]).ToDictionary(g => g.Key, g => g.First().Length > 8 ? g.First()[8] : "");
+    internal static Dictionary<string, string> About() => Versus().GroupBy(b => b[0]).ToDictionary(g => g.Key, g => g.First().Length > 7 ? g.First()[7] : "");
+    internal static Dictionary<string, string> Authors() => Versus().GroupBy(b => b[0]).ToDictionary(g => g.Key, g => g.First().Length > 8 ? g.First()[8] : "");
     /// <summary>Its name as in the lists: with * or **, or its number.</summary>
-    internal static Dictionary<string, string> Labels() => list().Where(b => (int.Parse(b[4]) & 1) != 0).GroupBy(b => b[0]).ToDictionary(g => g.Key, g => g.First().Length > 6 ? g.First()[6] : g.First()[1]);
+    internal static Dictionary<string, string> Labels() => Versus().GroupBy(b => b[0]).ToDictionary(g => g.Key, g => g.First().Length > 6 ? g.First()[6] : g.First()[1]);
 
-    internal static Dictionary<string, string> Names() => list().Where(b => (int.Parse(b[4]) & 1) != 0).GroupBy(b => b[0]).ToDictionary(g => g.Key, g => g.First()[1]);
+    internal static Dictionary<string, string> Names() => Versus().GroupBy(b => b[0]).ToDictionary(g => g.Key, g => g.First()[1]);
 
-    internal static Dictionary<string, string> Versions() => list().Where(b => (int.Parse(b[4]) & 1) != 0).GroupBy(b => b[0]).ToDictionary(g => g.Key, g => g.First()[2]);
+    internal static Dictionary<string, string> Versions() => Versus().GroupBy(b => b[0]).ToDictionary(g => g.Key, g => g.First()[2]);
 
     static Action<PlayerInput?, int>? setCpu, setNodes;
     /// <summary>A bot as the league plays it: at a reaction time, and its own computing or a variant's (<paramref name="nodes"/>), under the league's upper limit (300K).</summary>

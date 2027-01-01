@@ -95,6 +95,7 @@ public static class Ladder
     /// <summary>Said as a reaction time, short (user, 1/1: « You say a number of frames in bot detail, without telling it is reaction time, instead write
     /// 4F reaction for instanxe »).</summary>
     public static string ReactionText(int ms) => FramesText(ms).Split(' ')[0] + "F REACTION";
+    public static int FramesOf(int ms) => int.Parse(FramesText(ms).Split(' ')[0]);
     public static string FramesText(int ms) => (int)Math.Round(ms * 60 / 1000.0, MidpointRounding.AwayFromZero) is var f && f > 0 ? $"{f + (f & 1)} FRAMES" : "0 FRAMES";   // always even, as the bots play it
 
     public static string Text(double rating) => (rating / 100).ToString("0.0", CultureInfo.InvariantCulture);

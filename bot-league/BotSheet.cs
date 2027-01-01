@@ -19,6 +19,8 @@ sealed class LeagueBot
     internal readonly Ladder.Rung? Foe;
     internal readonly string Record;
     internal string Installed => Versions[0].Version;
+    /// <summary>How many of its versions (and variants) the league rates (user, 1/1: "in the Roster we should see how many versions of the bot there is in the league").</summary>
+    internal int Rated => Versions.Count(v => v.Ratings.Count > 0);
 
     internal LeagueBot(string id, string name, string author, string about, string version)
     {
@@ -94,9 +96,9 @@ sealed class BotSheet : Entity
         Panels.Text(bot.Record, Left, 83f, Panels.Gold);
         Draw.Rect(Left, 94f, RightEdge - Left, 1f, new Color(70, 64, 90));
         Panels.Text("VERSIONS", Left, 98f, Panels.Gold);
-        // Over the columns, what they are: the rating at each reaction time (4F REACTION: 4 frames).
+        // Over the columns, what they are: the rating at each reaction time (a number of frames and a stopwatch).
         if (reactions.Count > 0) Panels.Right("RATING BY REACTION", RightEdge, 98f, Panels.Grey);
-        for (int c = 0; c < reactions.Count; c++) Panels.Right(Ladder.FramesText(reactions[c]).Split(' ')[0] + "F", Column(c), 107f, Panels.Grey);
+        for (int c = 0; c < reactions.Count; c++) Panels.ReactionRight(reactions[c], Column(c), 107f, Panels.Grey);
         for (int i = 0; i < Rows && first + i < bot.Versions.Count; i++)
         {
             var (version, here, ratings) = bot.Versions[first + i]; float y = 117f + 10f * i; var color = here ? Panels.Gold : Color.White;
@@ -110,8 +112,12 @@ sealed class BotSheet : Entity
         if (bot.Foe is { } foe)
         {
             Draw.Rect(Left, 202f, RightEdge - Left, 12f, Panels.Selected(ticks));
-            string fight = $"FIGHT IT AT {Ladder.ReactionText(foe.ReactionMs)}";
-            Draw.TextJustify(TFGame.Font, fight, new Vector2((int)((Left + RightEdge - TFGame.Font.MeasureString(fight).X) / 2f), 205f), Color.Black, Vector2.Zero);
+            const string fight = "FIGHT IT AT ";
+            float width = TFGame.Font.MeasureString(fight).X + Panels.ReactionWidth(foe.ReactionMs), at = (int)((Left + RightEdge - width) / 2f);
+            Draw.TextJustify(TFGame.Font, fight, new Vector2(at, 205f), Color.Black, Vector2.Zero);
+            string n = Ladder.FramesOf(foe.ReactionMs).ToString(); float nx = at + (int)TFGame.Font.MeasureString(fight).X;
+            Draw.TextJustify(TFGame.Font, n, new Vector2(nx, 205f), Color.Black, Vector2.Zero);
+            Panels.Stopwatch(nx + (int)TFGame.Font.MeasureString(n).X + 2, 204f, Panels.Behind);
         }
         else Panels.Centred("NOT RATED: NO MATCH AGAINST IT", (Left + RightEdge) / 2f, 205f, Panels.Grey);
         Panels.Help((bot.Foe != null ? "CONFIRM: FIGHT   " : "") + (bot.Versions.Count > Rows ? "UP/DOWN: VERSIONS   " : "") + "BACK: BOT LEAGUE");
