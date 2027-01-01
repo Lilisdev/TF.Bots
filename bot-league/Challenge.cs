@@ -213,7 +213,7 @@ sealed class Challenge : Entity
             Panels.Head(bot.Card, x, y, 58, 39);
             Panels.Centred(Panels.Fit(bot.Name, 54f), x + 29f, y + 31f, on ? Color.White : bot.Tint);
             Panels.Frame(x, y, 58, 39, on ? Panels.Selected(ticks) : new Color(70, 64, 90), on);
-            if (bot.Rated > 1) Panels.Right($"{bot.Rated} VER.", x + 56f, y + 2f, on ? Color.White : Panels.Gold);   // versions rated (critique 1/1: « 4V » said nothing)
+            if (bot.Rated > 1) Panels.Right($"{bot.Rated} RATED", x + 56f, y + 2f, on ? Color.White : Panels.Gold);   // each version at each reaction time (user, 1/1: « reaction IS a version »)
         }
         // More bots below or above: a small arrow says so, not only « 1-10 OF 11 » (critique 1/1).
         // Inside the panel, under the cards and above them: on its corner the frame hid it (seen in the game, 1/1).

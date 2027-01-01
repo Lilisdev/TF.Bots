@@ -20,7 +20,8 @@ sealed class LeagueBot
     internal readonly string Record;
     internal string Installed => Versions[0].Version;
     /// <summary>How many of its versions (and variants) the league rates (user, 1/1: "in the Roster we should see how many versions of the bot there is in the league").</summary>
-    internal int Rated => Versions.Count(v => v.Ratings.Count > 0);
+    /// <summary>What the league rates of this bot: each version at each reaction time is one (user, 1/1: « reaction IS a version »).</summary>
+    internal int Rated => Versions.Sum(v => v.Ratings.Count);
 
     internal LeagueBot(string id, string name, string author, string about, string version)
     {
