@@ -91,7 +91,7 @@ internal static class Duel
     {
         bool swapped = round % 2 == 1;
         for (int i = 0; i < 4; i++) { TFGame.Players[i] = i < 2; TFGame.Characters[i] = i; }
-        TFGame.PlayerInputs[0] = Bot(swapped ? b : a, swapped ? reactionB : reactionA); TFGame.PlayerInputs[1] = Bot(swapped ? a : b, swapped ? reactionA : reactionB);
+        TFGame.PlayerInputs[0] = Bot(swapped ? b : a, swapped ? reactionB : reactionA, 0); TFGame.PlayerInputs[1] = Bot(swapped ? a : b, swapped ? reactionA : reactionB, 1);
         var settings = MatchSettings.GetDefaultVersus();
         settings.Mode = Modes.LastManStanding; settings.MatchLength = goal > 0 ? MatchSettings.MatchLengths.Standard : MatchSettings.MatchLengths.Instant; settings.LevelSystem = tower.GetLevelSystem(); settings.Variants.DisableAll();
         if (goal > 0) settings.Variants.TournamentRules();
@@ -161,8 +161,21 @@ internal static class Duel
     internal static Random Fixed() => running ? new Random(unchecked(drawOf * 31 + ++drawn)) : new Random();
 
     static readonly Type host = AppDomain.CurrentDomain.GetAssemblies().First(x => x.GetName().Name is "TF.BotLoader" or "TF.Bots").GetType("TF.Bots.BotHost")!;
-    static PlayerInput Bot(string id, int reaction)
+    /// <summary>"ebe1kenobi.TYPE": an AI of another author's loader (LoaderAI by ebe1kenobi, with his AINova, AIJimmy or AIKepler installed as he publishes
+    /// them), put on the seat by that loader's own public API. It has no reaction time of its own: it reads the level as it is.</summary>
+    const string Other = "ebe1kenobi.";
+    static PlayerInput Loaded(string type, int seat)
     {
+        var api = AppDomain.CurrentDomain.GetAssemblies().Select(x => x.GetType("TFModFortRiseLoaderAI.ApiImplementation")).FirstOrDefault(t => t != null)
+            ?? throw new InvalidOperationException("LoaderAI is not installed, no bot " + Other + type);
+        var it = Activator.CreateInstance(api)!;
+        if (!(bool)api.GetMethod("SetPlayerType")!.Invoke(it, [seat, type])!) throw new InvalidOperationException("LoaderAI has no agent " + type + " (" + string.Join(" ", (string[])api.GetMethod("GetAgentTypes")!.Invoke(it, null)!) + ")");
+        return TFGame.PlayerInputs[seat];
+    }
+
+    static PlayerInput Bot(string id, int reaction, int seat)
+    {
+        if (id.StartsWith(Other, StringComparison.Ordinal)) return Loaded(id[Other.Length..], seat);
         var bot = (PlayerInput)host.GetMethod("Create")!.Invoke(null, [id])!;
         host.GetMethod("SetReaction")!.Invoke(null, [bot, reaction]);
         // An id nobody registered would silently be played by another bot.

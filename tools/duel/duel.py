@@ -127,12 +127,18 @@ def play(args, first, pairs, number):
         before, live = args.keep and args.keep / f'{first - args.part}.live', work / 'game/Bots/.live'
         if args.learn and first:
             shutil.copytree(before, live)
-        renamed(args.b, work / 'game/Bots/b.tfbot', 'duel.b', params(args.params_b))
+        if args.b_other:
+            # Another author's AI, played by his own loader: his published mods go in the game as they are (never in our packages).
+            for z in sorted(Path(args.b_mods).glob('*.zip')):
+                with zipfile.ZipFile(z) as zz:
+                    zz.extractall(work / 'game/Mods' / z.stem)
+        else:
+            renamed(args.b, work / 'game/Bots/b.tfbot', 'duel.b', params(args.params_b))
         shutil.copytree(Path(args.launcher).resolve().parent, work / 'launcher', ignore=shutil.ignore_patterns('Saves', 'Mods'))
         if args.send:
             # As a player who said yes: the game sends each match itself.
             run.settings(work, {'SendMatches': True, 'LookForUpdates': False})
-        order = f'duel.a,duel.b,{first},{pairs},{args.seed},{args.reaction_a},{args.reaction_b}' + (f',{args.matches}' if args.matches else '')
+        order = f'duel.a,{("ebe1kenobi." + args.b_other) if args.b_other else "duel.b"},{first},{pairs},{args.seed},{args.reaction_a},{args.reaction_b}' + (f',{args.matches}' if args.matches else '')
         text = run.run_game(args, work / 'game', work / 'launcher', work / 'game.log', args.seconds,
                             {**({'TFBOTS_RECORD': str(args.record.resolve())} if args.record else {}), **({'TFBOTS_SERVER': f'http://127.0.0.1:{PORT}'} if args.send else {}), 'TFBOTS_DUEL': order, 'TFBOTS_PREVIEW': ','.join(filter(None, ['botsync', args.preview]))}, end='[duel] done', display=100 + number, silence=600)
         if args.log:
@@ -174,7 +180,7 @@ def order(args):
     """What the rounds depend on. A part kept from another duel, or from another build, is never mixed in."""
     def sha(path):
         return hashlib.sha256(Path(path).read_bytes()).hexdigest()
-    return {'a': sha(args.a), 'b': sha(args.b), 'params': [args.params_a, args.params_b], 'reaction': [args.reaction_a, args.reaction_b], 'preview': args.preview, 'learn': args.learn, **({'matches': args.matches} if args.matches else {}),
+    return {'a': sha(args.a), 'b': ('ebe1kenobi.' + args.b_other + ' ' + ' '.join(sha(z)[:12] for z in sorted(Path(args.b_mods).glob('*.zip')))) if args.b_other else sha(args.b), 'params': [args.params_a, args.params_b], 'reaction': [args.reaction_a, args.reaction_b], 'preview': args.preview, 'learn': args.learn, **({'matches': args.matches} if args.matches else {}),
             'pairs': args.pairs, 'part': args.part, 'seed': args.seed, 'mod': sha(run.RELEASE / 'TF.BotLoader.dll'), 'tool': sha(DUEL / 'TfBotsDuel.dll')}
 
 
@@ -201,6 +207,8 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--a', type=Path, required=True)
     p.add_argument('--b', type=Path, required=True)
+    p.add_argument('--b-other', default='', help="B is an AI of ebe1kenobi's LoaderAI (Nova, Jimmy, Kepler): --b is then not read")
+    p.add_argument('--b-mods', default='', help='with --b-other: a folder of his published zips (LoaderAI and the AI), put in the game as they are')
     p.add_argument('--params-a', default='', help='weights changed in A: Name=value,Name=value')
     p.add_argument('--params-b', default='')
     p.add_argument('--reaction-a', type=int, default=50, help="milliseconds; -1: the bot's own")
