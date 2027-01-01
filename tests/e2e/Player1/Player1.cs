@@ -235,12 +235,27 @@ internal static class Script
         (Pad.Button.Left, "Challenge", "league-page-again"), (Pad.Button.Down, "Challenge", "league-page-play"), (Pad.Button.Right, "Challenge", "league-page-roster"),
         (Pad.Button.Down, "Challenge", "league-page-roster-2"), (Pad.Button.Confirm, "Challenge", "league-page-roster-3"), (Pad.Button.Back, "BotSheet", "league-sheet-roster"),
         (Pad.Button.Back, "Challenge", "league-page-leaving"),
-        .. League == "next" ? new[] { (Pad.Button.Down, "Challenge", "league-page-2"), (Pad.Button.Confirm, "Challenge", "league-page-3"), (Pad.Button.Confirm, "BotSheet", "league-sheet-fight") }
+        .. League == "next" ? ((Pad.Button, string, string)[])[(Pad.Button.Right, "Challenge", "league-page-2"),
+            // Down the two ladders, past the ten rows seen at once, then back to the roster.
+            .. Enumerable.Repeat((Pad.Button.Down, "Challenge", "league-top"), 10), (Pad.Button.Right, "Challenge", "league-top-11"), .. Enumerable.Repeat((Pad.Button.Down, "Challenge", "league-humans"), 99),
+            (Pad.Button.Left, "Challenge", "league-humans-100"), (Pad.Button.Left, "Challenge", "league-top-again"), (Pad.Button.Down, "Challenge", "league-page-play-2"), (Pad.Button.Confirm, "Challenge", "league-page-3"), (Pad.Button.Confirm, "BotSheet", "league-sheet-fight")]
             : [(Pad.Button.Confirm, "Challenge", "league-page-2")],
     ];
 
+    /// <summary>E2E_LEAGUE=next: as a mod that knows the people's ratings does, through the public name League.HumanTop: 120 people, best first.</summary>
+    static bool peopleGiven;
+    static void GivePeople()
+    {
+        if (peopleGiven || League != "next") return;
+        peopleGiven = true;
+        IReadOnlyList<(string Name, int Rating)> people = Enumerable.Range(1, 120).Select(n => ($"ARCHER{n}", 2000 - 10 * n)).ToList();
+        var top = AppDomain.CurrentDomain.GetAssemblies().First(a => a.GetName().Name == "TF.HyperfoldBotLeague").GetType("TF.HyperfoldBotLeague.League")!.GetProperty("HumanTop")!;
+        top.SetValue(null, (Func<IReadOnlyList<(string Name, int Rating)>>)(() => people));
+    }
+
     static void LeagueMenu(MainMenu menu)
     {
+        GivePeople();
         if (menu.State != MainMenu.MenuState.Main || menu.Transitioning) return;
         string? shown = menu.Layers.Values.SelectMany(l => l.Entities).Select(e => e.GetType().Name).FirstOrDefault(n => n == "BotSheet") ?? menu.Layers.Values.SelectMany(l => l.Entities).Select(e => e.GetType().Name).FirstOrDefault(n => n == "Challenge");
         if (shown != null)

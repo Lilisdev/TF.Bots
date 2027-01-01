@@ -823,7 +823,7 @@ def league(args, work, end):
     for r in ranks:
         if r['reactionMs'] >= 50 and 'version' not in r:
             best[r['id']] = max(r['rating'], best.get(r['id'], 0))
-    first = re.match(r'page: next match \S+ at \d+ ms, rating ([\d.]+), cpu(?: \d+k/s|: no search); placement 0/10; human rank -; win streak 0  best 0; won 0 of 0; top bots (.+); top humans not connected; roster (\d+); versions (.*)$', pages[0]) if pages else None
+    first = re.match(r'page: next match \S+ at \d+ ms, rating ([\d.]+), cpu(?: \d+k/s|: no search); placement 0/10; human rank -; win streak 0  best 0; won 0 of 0; top bots (.+); top humans (?:not connected|100); roster (\d+); versions (.*)$', pages[0]) if pages else None
     require(f'the page: the player, its next match, the best bots, the roster ({pages})', bool(first) and int(first.group(3)) >= len(best))
     # A bot whose older versions are rated says how many (user, 1/1): as many as ranks.json rates for it, each bot once.
     counted = dict((x.rsplit(' ', 1)[0], int(x.rsplit(' ', 1)[1])) for x in first.group(4).split(', ') if x) if first else {}
@@ -831,7 +831,7 @@ def league(args, work, end):
     middle = [r['rating'] for r in ranks if r['reactionMs'] >= 50 and 'version' not in r]
     require('the next match of a new player is a bot of the middle of the league', abs(float(first.group(1)) * 100 - 1000) <= min(abs(r - 1000) for r in middle) + 6)   # the log shows the rating to a tenth: 992 is 9.9
     shown = [float(b.rsplit(' ', 1)[1]) for b in first.group(2).split(', ')]
-    require(f'the ten best bots, best first ({shown})', len(shown) == min(10, len(best)) and shown == sorted(shown, reverse=True) and abs(shown[0] * 100 - max(best.values())) <= 6)
+    require(f'the best bots, a hundred at most, best first ({shown})', len(shown) == min(100, len(best)) and shown == sorted(shown, reverse=True) and abs(shown[0] * 100 - max(best.values())) <= 6)
     top = [b.rsplit(' ', 1)[0] for b in first.group(2).split(', ')]
     walk = [f'page: on top bots {top[0]}', 'page: on next match', f'page: on roster {top[0]}', f'page: on roster {top[1]}', f'page: on roster {top[6]}', 'page: back']
     require(f'the D-pad goes over the panels, BACK leaves the page ({pages})', [p for p in pages[1:] if not p.startswith('page: next match')][:6] == walk)
@@ -865,6 +865,11 @@ def bot_league(args, work):
 def bot_league_next(args, work):
     text, starts, end = league(args, work, 'next')
     sheet = [m for m in mod_messages(text, 'TF.HyperfoldBotLeague') if m.startswith('bot sheet: ')][-1]
+    # The two ladders (user, 1/1: « it should be top100 »): past the ten rows seen at once; of 120 people, a hundred.
+    pages = [m for m in mod_messages(text, 'TF.HyperfoldBotLeague') if m.startswith('page: ')]
+    best = [b.rsplit(' ', 1)[0] for b in re.search(r'; top bots (.+?); top humans 100;', pages[0])[1].split(', ')]
+    require('the eleventh bot of the ladder is reached with the pad', len(best) > 10 and f'page: on top bots {best[10]}' in pages)
+    require('the hundredth person too, and none after', 'page: on top humans 100' in pages and 'page: on top humans 101' not in pages)
     require(f'CONFIRM on a sheet fights its bot ({sheet})', sheet.startswith(f'bot sheet: {starts[0].group(2).lower()} by ') and sheet.endswith(f'fight at {starts[0].group(3)} ms'))
     require('NEXT BOT starts another match at once, at the new level', len(starts) == 2 and starts[1].group(1) == end.group(3) and bool(lines(text, '[e2e] league: next match')))
 

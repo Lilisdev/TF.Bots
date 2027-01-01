@@ -8,13 +8,14 @@ using TowerFall;
 
 namespace TF.HyperfoldBotLeague;
 
-/// <summary>The page of BOT LEAGUE (user, 31/12: "you need a page with multiple panels. Bot roster. top 10 bots, top 10 humans"): the player and its next
+/// <summary>The page of BOT LEAGUE (user, 31/12: "you need a page with multiple panels. Bot roster. top 10 bots, top 10 humans"; 1/1: "it should be top100"): the player and its next
 /// match, the best bots, the best people, every bot of this device. The D-pad goes from one to the other; CONFIRM starts the next match, or opens the
 /// sheet of a bot; BACK comes back to the menu.</summary>
 sealed class Challenge : Entity
 {
-    enum Place { Play, Top, Roster }
-    const int Best = 10, Across = 5, Down = 2;
+    enum Place { Play, Top, Humans, Roster }
+    /// <summary>Ranks listed, and the rows of them seen at once.</summary>
+    const int Best = 100, Lines = 10, Across = 5, Down = 2;
     readonly MainMenu menu;
     readonly MenuItem? from;
     readonly Ladder.Rung foe;
@@ -26,7 +27,7 @@ sealed class Challenge : Entity
     readonly LeagueBot next;
     readonly string[] mine;
     Place place = Place.Play;
-    int topAt, rosterAt, wait = 12, ticks;
+    int topAt, humanAt, rosterAt, topFrom, humanFrom, wait = 12, ticks;
     internal static bool Shown { get; private set; }
 
     Challenge(MainMenu menu, MenuItem? from, Ladder.Rung foe)
@@ -76,7 +77,7 @@ sealed class Challenge : Entity
         base.Update();
         ticks++;
         if (wait > 0) { wait--; return; }
-        var was = (place, topAt, rosterAt);
+        var was = (place, topAt, humanAt, rosterAt);
         if (MenuInput.Left) GoLeft();
         else if (MenuInput.Right) GoRight();
         else if (MenuInput.Up) GoUp();
@@ -84,27 +85,34 @@ sealed class Challenge : Entity
         else if (MenuInput.Confirm)
         {
             if (place == Place.Play) { Match.Choose(foe); Fight(); return; }
+            if (place == Place.Humans) { Sounds.ui_invalid.Play(); return; }   // a person has no sheet
             Sounds.ui_click.Play();
             Active = false;   // still drawn, under the sheet: that one comes an update later
             menu.Add(new BotSheet(this, On));
         }
         else if (MenuInput.Back) { Sounds.ui_clickBack.Play(); menu.Remove(this); Back(true); }
-        if (was == (place, topAt, rosterAt)) return;
+        if (was == (place, topAt, humanAt, rosterAt)) return;
+        topFrom = From(topAt, topFrom); humanFrom = From(humanAt, humanFrom);
         Sounds.ui_move1.Play();
-        LeagueMod.Say("page: on " + (place == Place.Play ? "next match" : (place == Place.Top ? "top bots " : "roster ") + On.Name.ToLowerInvariant()));
+        LeagueMod.Say("page: on " + (place == Place.Play ? "next match" : place == Place.Humans ? $"top humans {humanAt + 1}" : (place == Place.Top ? "top bots " : "roster ") + On.Name.ToLowerInvariant()));
     }
+
+    /// <summary>The first row seen of a list: it moves only as far as the one selected needs.</summary>
+    static int From(int at, int from) => Math.Clamp(from, Math.Max(0, at - Lines + 1), at);
 
     LeagueBot On => place == Place.Top ? top[topAt].Bot : roster[rosterAt];
 
     void GoLeft()
     {
-        if (place == Place.Top) place = Place.Play;
+        if (place == Place.Humans) place = top.Count > 0 ? Place.Top : Place.Play;
+        else if (place == Place.Top) place = Place.Play;
         else if (place == Place.Roster && rosterAt > 0) rosterAt--;
     }
 
     void GoRight()
     {
         if (place == Place.Play && top.Count > 0) place = Place.Top;
+        else if (place is Place.Play or Place.Top && humans is { Count: > 0 }) place = Place.Humans;
         else if (place == Place.Roster && rosterAt < roster.Count - 1) rosterAt++;
     }
 
@@ -112,15 +120,17 @@ sealed class Challenge : Entity
     void GoUp()
     {
         if (place == Place.Top) topAt = Math.Max(0, topAt - 1);
+        else if (place == Place.Humans) humanAt = Math.Max(0, humanAt - 1);
         else if (place == Place.Roster && rosterAt >= Across) rosterAt -= Across;
-        else if (place == Place.Roster) { place = rosterAt < 2 || top.Count == 0 ? Place.Play : Place.Top; topAt = Math.Max(0, top.Count - 1); }
+        else if (place == Place.Roster) { place = rosterAt < 2 || top.Count == 0 ? Place.Play : Place.Top; topAt = Math.Clamp(topFrom + Lines - 1, 0, Math.Max(0, top.Count - 1)); }
     }
 
     void GoDown()
     {
         if (place == Place.Play) { place = Place.Roster; rosterAt = 0; }
         else if (place == Place.Top && topAt < top.Count - 1) topAt++;
-        else if (place == Place.Top) { place = Place.Roster; rosterAt = Math.Min(Across / 2, roster.Count - 1); }
+        else if (place == Place.Humans && humanAt < humans!.Count - 1) humanAt++;
+        else if (place is Place.Top or Place.Humans) { place = Place.Roster; rosterAt = Math.Min(Across / 2, roster.Count - 1); }
         else if (rosterAt / Across < (roster.Count - 1) / Across) rosterAt = Math.Min(rosterAt + Across, roster.Count - 1);
     }
 
@@ -157,7 +167,7 @@ sealed class Challenge : Entity
         DrawTop();
         DrawHumans();
         DrawRoster();
-        Panels.Help($"D-PAD: MOVE   CONFIRM: {(place == Place.Play ? "PLAY" : "BOT INFO")}   BACK: MENU");
+        Panels.Help("D-PAD: MOVE   " + (place == Place.Humans ? "" : $"CONFIRM: {(place == Place.Play ? "PLAY" : "BOT INFO")}   ") + "BACK: MENU");
     }
 
     void DrawYou()
@@ -178,28 +188,45 @@ sealed class Challenge : Entity
 
     void DrawTop()
     {
-        Panels.Panel(140, 16, 90, 110, "TOP 10 BOTS");
-        for (int i = 0; i < top.Count; i++)
+        Panels.Panel(140, 16, 90, 110, $"TOP {Best} BOTS");
+        for (int i = topFrom; i < Math.Min(top.Count, topFrom + Lines); i++)
         {
             bool on = place == Place.Top && topAt == i;
-            Row(147, i, top[i].Bot.Name, Ladder.Text(top[i].Rating), on ? Panels.Selected(ticks) : Color.White, on);   // no bot colours in the ladder, only in the roster (user, 1/1)
+            Row(147, i - topFrom, i, top[i].Bot.Name, Ladder.Text(top[i].Rating), on ? Panels.Selected(ticks) : Color.White, on);   // no bot colours in the ladder, only in the roster (user, 1/1)
         }
+        More(185f, topFrom, top.Count);
     }
 
     void DrawHumans()
     {
-        Panels.Panel(230, 16, 90, 110, "TOP 10 HUMANS", atLeft: true);
-        if (humans != null) { for (int i = 0; i < humans.Count; i++) Row(237, i, humans[i].Name, Ladder.Text(humans[i].Rating), Color.White, false); return; }
-        Row(237, 0, "YOU", LeagueMod.Level.Placing ? "-" : Ladder.Text(LeagueMod.Level.Skill.Rating), Panels.Gold, false);
+        Panels.Panel(230, 16, 90, 110, $"TOP {Best} HUMANS", atLeft: true);
+        if (humans != null)
+        {
+            for (int i = humanFrom; i < Math.Min(humans.Count, humanFrom + Lines); i++)
+            {
+                bool on = place == Place.Humans && humanAt == i;
+                Row(237, i - humanFrom, i, humans[i].Name, Ladder.Text(humans[i].Rating), on ? Panels.Selected(ticks) : Color.White, on);
+            }
+            More(275f, humanFrom, humans.Count);
+            return;
+        }
+        Row(237, 0, 0, "YOU", LeagueMod.Level.Placing ? "-" : Ladder.Text(LeagueMod.Level.Skill.Rating), Panels.Gold, false);
         Panels.Centred("ONLINE RANKS:", 275f, 66f, Panels.Grey);
         Panels.Centred("NOT CONNECTED", 275f, 75f, Panels.Grey);
     }
 
-    static void Row(int x, int i, string name, string rating, Color color, bool on)
+    /// <summary>Under a list, whether it goes on above and below.</summary>
+    void More(float x, int from, int count)
     {
-        float y = 27f + 9f * i;
+        if (from > 0) Arrow(x - 6f, 118f, down: false);
+        if (from + Lines < count) Arrow(x + 6f, 120f, down: true);
+    }
+
+    static void Row(int x, int line, int i, string name, string rating, Color color, bool on)
+    {
+        float y = 27f + 9f * line;
         if (on) Draw.Rect(x, y - 1f, 76f, 9f, new Color(60, 48, 20));
-        Panels.Right($"{i + 1}", x + 13f, y, Panels.Grey);
+        Panels.Right($"{i + 1}", x + (i < 99 ? 13f : 16f), y, Panels.Grey);
         Panels.Text(Panels.Fit(name, 38f), x + 17f, y, color);
         Panels.Right(rating, x + 75f, y, Color.White);
     }

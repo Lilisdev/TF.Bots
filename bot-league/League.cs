@@ -22,7 +22,7 @@ public static class League
     /// Without it the page says the rank among people is not known on this device.</summary>
     public static Func<double, string?>? HumanRank { get; set; }
 
-    /// <summary>Set by a mod that knows the people's ratings: the best people, best first, their rating as in ranks.json (1260 is shown "12.6").
+    /// <summary>Set by a mod that knows the people's ratings: the best people (the first hundred are shown), best first, their rating as in ranks.json (1260 is shown "12.6").
     /// Without it the page shows the player alone.</summary>
     public static Func<IReadOnlyList<(string Name, int Rating)>>? HumanTop { get; set; }
 
