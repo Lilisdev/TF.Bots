@@ -773,6 +773,21 @@ def bot_learns(args, work):
     require('with the option off nothing changes', current.read_bytes() == was)
 
 
+def learns_in_teams(args, work):
+    """PROTEAN and a strong mate against player 1, who does nothing: their points are PROTEAN's own, not the other side's (1/1)."""
+    settings(work, {'Kind': PROTEAN, 'Seat3': ORACLE})
+    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900, {'E2E_TEAMS': '1'})
+    in_menu(text)
+    require('a match in teams', bool(lines(text, '[e2e] starts a match in teams')))
+    over = lines(text, '[e2e] match over: ')
+    scores = re.search(r'scores (\d+)/(\d+)', over[0]) if over else None
+    require(f'the two bots won it ({over})', bool(scores) and int(scores[2]) > int(scores[1]))
+    with zipfile.ZipFile(work / 'game/Bots/.live' / PROTEAN / 'current.tfbot') as z:
+        state = json.loads(z.read('learn.json'))
+    share = int(scores[2]) / (int(scores[1]) + int(scores[2]))
+    require(f"its share of the points is its team's ({state['with']}, {share:.2f})", state['with']['games'] == 1 and abs(state['with']['score'] - share) < 0.001)
+
+
 def former_options(args, work):
     """What the player chose when the loader was TF.Bots: still there, and the former file untouched."""
     settings(work, {'Kind': 'lili.ricochet', 'ReactionMs': 50}, mod='TF.Bots')
@@ -921,7 +936,7 @@ def league_comes_back(args, work):
     require(f'the next bot is of its level, not of a new player ({near and near.group(1)})', near is not None and abs(float(near.group(1)) - 6.4) < 3)
 
 
-SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, own_look, shipped_looks, same_bot, quest_look, wrong_look, look_off, options, removed_bot, slow_device, bot_updates, former_bot, bot_learns, server_yes, server_no, trained_bot, former_options, style_rules, bot_league, bot_league_next, league_left, league_as_given, league_comes_back)}
+SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, own_look, shipped_looks, same_bot, quest_look, wrong_look, look_off, options, removed_bot, slow_device, bot_updates, former_bot, bot_learns, learns_in_teams, server_yes, server_no, trained_bot, former_options, style_rules, bot_league, bot_league_next, league_left, league_as_given, league_comes_back)}
 
 
 def main():

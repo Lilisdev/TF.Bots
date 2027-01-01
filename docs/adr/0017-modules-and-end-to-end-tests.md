@@ -4,7 +4,7 @@
 
 ## Where we are
 
-- `tests/e2e` plays the real game: 22 scenarios. Nothing there depends on how the code is written.
+- `tests/e2e` plays the real game: 29 scenarios. They still read the mods' log lines word for word, and player 1 knows four of their classes by name: a renamed class or a reworded line breaks a scenario while the player sees the same (critique, 1/1).
 - `BotCore.Tests` and `BotAhead.Tests` compile hand-picked source files of `mod/Core`, internals included, and `mutate.py` edits that source. `TfBot.Tests`, `BotLeague.Tests`, `Server.Tests` and `TfBotWasm.Tests` also compile files of the mods. Renaming a method breaks them while the game plays the same.
 - `mod/Core` is one block of 27,000 lines: the search, the networks, three ported bots, the seat and the menus. About 10,400 lines already need nothing of the game, but only the file name says so (`X.cs` and `X.Game.cs`, two halves of one class).
 - `training` compiles 17 files of `mod/Core` and the XNA stand-in of a test project.
@@ -42,6 +42,8 @@ Small steps; the game plays the same after each (same decisions on the same reco
 2. `BotRating`: done (1/1): ratings, choice of the next bot, a player's progress. `bot-league` keeps the pages, the match and the save file.
 3. `TfBotEngine`: pure files first, then one `X.Game.cs` at a time. `training` and the duels use it.
    Begun (1/1): the 45 files without the game are in `src/TfBotEngine`, which builds alone. Still cut in two with the mod: `ArrowPath`, `BotBrain`, `BotHazards`, `BotPaths`, `BotPlatform`, `BotSearch`, `BotWorld`.
+   Revised (critique, 1/1), before those seven: the public door of the engine, a world as plain values in and frames of buttons out, and worlds recorded from matches played through it. `internal` hides nothing today, since the mod and `training` compile the engine's sources. `training` is the door's first user, by project reference; then `BotWorld`, which the others read, and `BotSearch` and `BotBrain` last.
+   The scenarios then read one state line, versioned and written only in tests, instead of the log.
 4. Turn the tests of point 2 into contract tests.
 5. Remove `BotCore.Tests`, `BotAhead.Tests` and the `mutate.py` of sources, one group at a time, only once a scenario or a contract test covers what the group protected.
 

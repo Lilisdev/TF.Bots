@@ -381,9 +381,21 @@ internal static class Script
         return string.Join('/', px.Where(c => c.A > 0).GroupBy(Hex).OrderByDescending(g => g.Count()).Select(g => g.Key));
     }
 
-    static bool questStarted;
+    /// <summary>E2E_TEAMS=1: Team Deathmatch, seat 1 alone against the others.</summary>
+    static readonly bool TeamMatch = Environment.GetEnvironmentVariable("E2E_TEAMS") == "1";
+    static bool questStarted, teamsStarted;
     internal static void Map(MapScene map)
     {
+        if (TeamMatch)
+        {
+            if (teamsStarted || sceneTicks <= 90) return;
+            teamsStarted = true; Say("starts a match in teams");
+            var teams = new MatchSettings(GameData.VersusTowers[0].GetLevelSystem(), Modes.TeamDeathmatch, MatchSettings.MatchLengths.Quick);
+            for (int i = 0; i < 4; i++) teams.Teams[i] = !TFGame.Players[i] ? Allegiance.Neutral : i == 0 ? Allegiance.Blue : Allegiance.Red;
+            MainMenu.CurrentMatchSettings = teams;
+            new Session(teams).StartGame();
+            return;
+        }
         if (Quest)
         {
             // The archers are those of the selection; the tower is the first one, without walking the map to it.
