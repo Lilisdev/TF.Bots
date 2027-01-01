@@ -216,8 +216,9 @@ sealed class Challenge : Entity
             if (bot.Rated > 1) Panels.Right($"{bot.Rated} VER.", x + 56f, y + 2f, on ? Color.White : Panels.Gold);   // versions rated (critique 1/1: « 4V » said nothing)
         }
         // More bots below or above: a small arrow says so, not only « 1-10 OF 11 » (critique 1/1).
-        if (above + Down < rows) Arrow(313f, 221f, down: true);
-        if (above > 0) Arrow(313f, 131f, down: false);
+        // Inside the panel, under the cards and above them: on its corner the frame hid it (seen in the game, 1/1).
+        if (above + Down < rows) Arrow(160f, 219f, down: true);
+        if (above > 0) Arrow(160f, 133f, down: false);
     }
 
     void Arrow(float x, float y, bool down)
