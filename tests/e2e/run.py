@@ -839,7 +839,7 @@ def league(args, work, end):
     for r in ranks:
         if r['reactionMs'] >= 50 and 'version' not in r:
             best[r['id']] = max(r['rating'], best.get(r['id'], 0))
-    first = re.match(r'page: next match \S+ at \d+ ms, rating ([\d.]+), cpu \d+k/s; placement 0/10; to find your level; win streak 0  best 0; won 0 of 0; top bots (.+); top humans (?:not connected|100); roster (\d+); versions (.*)$', pages[0]) if pages else None
+    first = re.match(r'page: next match \S+ at \d+ ms, rating ([\d.]+), cpu \d[\d.]*[mg]/s; placement 0/10; to find your level; win streak 0  best 0; won 0 of 0; top bots (.+); top humans (?:not connected|100); roster (\d+); versions (.*)$', pages[0]) if pages else None
     require(f'the page: the player, its next match, the best bots, the roster ({pages})', bool(first) and int(first.group(3)) >= len(best))
     # A bot whose older versions are rated says how many (user, 1/1): as many as ranks.json rates for it, each bot once.
     counted = dict((x.rsplit(' ', 1)[0], int(x.rsplit(' ', 1)[1])) for x in first.group(4).split(', ') if x) if first else {}
@@ -854,14 +854,18 @@ def league(args, work, end):
     sheets = [m for m in said if m.startswith('bot sheet: ')]
     opened = [m for m in sheets if m.startswith('bot sheet: ') and ' by ' in m]
     require(f'CONFIRM opens the sheet of a bot: who made it, its versions with their ratings, the matches against it ({sheets})', len(opened) >= 2 and sheets.count('bot sheet: back') == 2
-            and all(re.match(r'bot sheet: \S+ by [^;]+(; version \S+( installed)?, reaction [0246], cpu \d+k/s, rating \d+\.\d)+; you \d+ - \d+ against it; on version \S+ installed, reaction [46], cpu \d+k/s, rating \d+\.\d$', m) for m in opened)
+            and all(re.match(r'bot sheet: \S+ by [^;]+(; version \S+( installed)?, reaction [0246], cpu (?:\d[\d.]*[mg]/s|-), rating \d+\.\d)+; you \d+ - \d+ against it; on version \S+ installed, reaction [46], cpu \d[\d.]*[mg]/s, rating \d+\.\d$', m) for m in opened)
             and opened[0].startswith(f'bot sheet: {top[0]} by lili;') and opened[1].startswith(f'bot sheet: {top[6]} by lili;'))
     # A version has one reaction time (user, 1/1: « there should not be a version with multiple reaction times in an array »): a line each, none twice.
     require('a line for each version: a number, one reaction time, one CPU, one rating', all(len(set(v)) == len(v) >= 2 for v in (re.findall(r'; version (\S+(?: installed)?, reaction \d, cpu \S+),', m) for m in opened)))
-    # The CPU asked (user, 1/1): what the bot's file says; every bot says it.
-    asks = {m['name'].lower(): f"cpu {m['rules']['nodes_per_second'] // 1000}k/s" for m in manifests()}
-    require('the sheet and the next match say the CPU the bot asks', all(asks[re.match(r'bot sheet: (\S+)', m)[1]] == re.search(r'installed, reaction \d, ([^,]+),', m)[1] for m in opened)
-            and asks[re.match(r'page: next match (\S+)', pages[0])[1]] == re.search(r'rating [\d.]+, ([^;]+);', pages[0])[1])
+    # The CPU (user, 1/1: « I want raw CPU measure »): the instructions measured for the installed version, at the reaction time shown.
+    names = {m['name'].lower(): m['id'] for m in manifests()}
+    said_cpu = lambda n: f'{round(n / 1e6)}m/s' if n < 999_500_000 else f'{n / 1e9:.1f}g/s'
+    asks = {(r['id'], round(r['reactionMs'] * 60 / 1000)): said_cpu(r['instructions']) for r in ranks if 'version' not in r and 'instructions' in r}
+    seen_cpu = [(names[re.match(r'bot sheet: (\S+)', m)[1]], int(f), c) for m in opened for f, c in re.findall(r'installed, reaction (\d), cpu ([^,]+),', m)]
+    near = re.match(r'page: next match (\S+) at (\d+) ms, rating [\d.]+, cpu ([^;]+);', pages[0])
+    seen_cpu.append((names[near[1]], round(int(near[2]) * 60 / 1000), near[3]))
+    require(f'the sheet and the next match say the CPU measured ({seen_cpu})', all(asks.get((i, f)) == c for i, f, c in seen_cpu))
     require('no screen between the menu and the match', not lines(text, '[e2e] scene MapScene') and 'page Rollcall' not in text)
     ends = [m for m in (re.match(r'(won|lost) against \S+: rating (\S+) to (\S+), (\d) won of 1, streak (\d), placement 1 of 10$', s) for s in said) if m]
     require(f'the level changed once ({said})', len(ends) == 1 and (float(ends[0].group(3)) > float(ends[0].group(2))) == (ends[0].group(1) == 'won'))
@@ -887,7 +891,7 @@ def bot_league_next(args, work):
     best = [b.rsplit(' ', 1)[0] for b in re.search(r'; top bots (.+?); top humans 100;', pages[0])[1].split(', ')]
     require('the eleventh bot of the ladder is reached with the pad', len(best) > 10 and f'page: on top bots {best[10]}' in pages)
     require('the hundredth person too, and none after', 'page: on top humans 100' in pages and 'page: on top humans 101' not in pages)
-    require(f'CONFIRM on a sheet fights its bot ({sheet})', sheet.startswith(f'bot sheet: {starts[0].group(2).lower()} by ') and bool(re.fullmatch(rf'bot sheet: on version \S+ installed, reaction {round(int(starts[0].group(3)) * 60 / 1000)}, cpu \d+k/s, rating {re.escape(starts[0].group(4))}', chosen)))
+    require(f'CONFIRM on a sheet fights its bot ({sheet})', sheet.startswith(f'bot sheet: {starts[0].group(2).lower()} by ') and bool(re.fullmatch(rf'bot sheet: on version \S+ installed, reaction {round(int(starts[0].group(3)) * 60 / 1000)}, cpu \d[\d.]*[mg]/s, rating {re.escape(starts[0].group(4))}', chosen)))
     require(f'the version chosen on it, not the one offered first ({chosen})', not sheet.endswith(chosen.removeprefix('bot sheet: ')))
     # The next bot is named before it is chosen (critique 1/1).
     menu = re.search(r'end menu: NEXT: (\S+) ([\d.]+), QUIT', text)

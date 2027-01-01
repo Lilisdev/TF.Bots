@@ -13,7 +13,12 @@ public static class Ladder
     /// <param name="Version">Of the bot; null: the version installed on this device.</param>
     /// <param name="Nodes">A variant's search nodes a second (ranks.json "nodesPerSecond"); null: what the bot's file asks (user, 1/1: « Une variante d'un bot
     /// peut changer donc le reaction time et le CPU (pour changer le score) »).</param>
-    public sealed record Rung(string Id, int ReactionMs, int Rating, string? Version = null, int? Nodes = null);
+    /// <param name="Instructions">What it asks of the processor, counted by the processor in a match: instructions a second of the game, all its work (user, 1/1:
+    /// « I want raw CPU measure »); null: not measured, never an estimate.</param>
+    public sealed record Rung(string Id, int ReactionMs, int Rating, string? Version = null, int? Nodes = null, long? Instructions = null);
+
+    /// <summary>What the player reads of it: 950M/S, 1.2G/S; - when it was not measured.</summary>
+    public static string Cpu(long? instructions) => instructions is not (> 0 and var n) ? "-" : n < 999_500_000 ? $"{Math.Max(1, (n + 500_000) / 1_000_000)}M/S" : FormattableString.Invariant($"{n / 1e9:0.0}G/S");
 
     public const double Start = Glicko.StartRating, Least = 0, Most = 3000;
     /// <summary>The shortest reaction time of a bot put against a person, in milliseconds.</summary>
@@ -33,7 +38,8 @@ public static class Ladder
     {
         using var all = JsonDocument.Parse(json);
         return all.RootElement.EnumerateArray().Select(r => new Rung(r.GetProperty("id").GetString()!, r.GetProperty("reactionMs").GetInt32(), r.GetProperty("rating").GetInt32(),
-            r.TryGetProperty("version", out var v) ? v.GetString() : null, r.TryGetProperty("nodesPerSecond", out var n) && n.TryGetInt32(out int nodes) && nodes > 0 ? nodes : null)).ToList();
+            r.TryGetProperty("version", out var v) ? v.GetString() : null, r.TryGetProperty("nodesPerSecond", out var n) && n.TryGetInt32(out int nodes) && nodes > 0 ? nodes : null,
+            r.TryGetProperty("instructions", out var c) && c.TryGetInt64(out long asked) && asked > 0 ? asked : null)).ToList();
     }
 
     /// <summary>The ratings of the bots that are here (their version, by id), in the version that is here: said by its number, else by none. All without a number.</summary>

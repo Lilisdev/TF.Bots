@@ -35,9 +35,9 @@ sealed class Challenge : Entity
         this.menu = menu; this.from = from; this.foe = foe;
         Depth = -1000000;
         var me = LeagueMod.Level;
-        var names = Bots.Names(); var about = Bots.About(); var authors = Bots.Authors(); var versions = Bots.Versions(); var heads = Bots.Heads(); var cpus = Bots.Cpus();
+        var names = Bots.Names(); var about = Bots.About(); var authors = Bots.Authors(); var versions = Bots.Versions(); var heads = Bots.Heads();
         var best = Ladder.Top(Ladder.Installed(LeagueMod.Ranks, versions));
-        var bots = names.ToDictionary(n => n.Key, n => new LeagueBot(n.Key, n.Value, authors[n.Key], about[n.Key], versions[n.Key], heads.GetValueOrDefault(n.Key, (30, 27)), cpus.TryGetValue(n.Key, out int cpu) ? cpu : null));
+        var bots = names.ToDictionary(n => n.Key, n => new LeagueBot(n.Key, n.Value, authors[n.Key], about[n.Key], versions[n.Key], heads.GetValueOrDefault(n.Key, (30, 27))));
         top = best.Take(Best).Select(b => (bots[b.Id], b.Rating)).ToList();
         roster = best.Select(b => bots[b.Id]).Concat(bots.Values.Where(b => best.All(x => x.Id != b.Id)).OrderBy(b => b.Name, StringComparer.Ordinal)).ToList();
         next = bots[foe.Id];
@@ -50,7 +50,7 @@ sealed class Challenge : Entity
             $"WIN STREAK {me.Streak}  BEST {me.BestStreak}",
             $"WON {me.Wins} OF {me.Matches}",
         ];
-        LeagueMod.Say($"page: next match {next.Name} at {foe.ReactionMs} ms, rating {Ladder.Text(foe.Rating)}, {next.Cpu(foe.Nodes)}; ".ToLowerInvariant() + string.Join("; ", mine).ToLowerInvariant()
+        LeagueMod.Say($"page: next match {next.Name} at {foe.ReactionMs} ms, rating {Ladder.Text(foe.Rating)}, cpu {Ladder.Cpu(foe.Instructions)}; ".ToLowerInvariant() + string.Join("; ", mine).ToLowerInvariant()
             + $"; top bots {string.Join(", ", top.Select(b => $"{b.Bot.Name} {Ladder.Text(b.Rating)}"))}; top humans {(humans == null ? "not connected" : humans.Count)}; roster {roster.Count}; versions {string.Join(", ", roster.Where(b => b.Rated > 1).Select(b => $"{b.Name} {b.Rated}"))}".ToLowerInvariant());
     }
 
@@ -181,7 +181,7 @@ sealed class Challenge : Entity
         // The bot on the first line, its version under it: one reaction time, one CPU, one rating (user, 1/1: « just put next: echo, to save a line to put reaction time »).
         Panels.Text(Panels.Fit("NEXT: " + next.Name, 76f), 55f, 76f, Color.White);
         Panels.Text("REACTION", 55f, 84f, Panels.Grey); Panels.ReactionRight(foe.ReactionMs, 129f, 84f, Color.White);
-        Panels.Text("CPU", 55f, 92f, Panels.Grey); Panels.Right(next.Cpu(foe.Nodes).Replace("CPU ", "").Replace("/S", ""), 129f, 92f, Color.White);
+        Panels.Text("CPU", 55f, 92f, Panels.Grey); Panels.Right(Ladder.Cpu(foe.Instructions), 129f, 92f, Color.White);
         Panels.Text("RATING", 55f, 100f, Panels.Grey); Panels.Right(Ladder.Text(foe.Rating), 129f, 100f, Color.White);
         Panels.Text("CONFIRM: PLAY", 55f, 109f, on ? Panels.Selected(ticks) : Panels.Grey);
         Panels.Frame(8, 73, 124, 45, on ? Panels.Selected(ticks) : new Color(70, 64, 90), on);

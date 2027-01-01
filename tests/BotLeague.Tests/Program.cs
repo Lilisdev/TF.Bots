@@ -99,6 +99,8 @@ foreach (int rating in new[] { 50, 700, 1000, 1240, 2200 })
 }
 var variants = Ladder.Read("""[{"id":"a","reactionMs":67,"rating":1000},{"id":"a","reactionMs":67,"rating":700,"nodesPerSecond":75000},{"id":"a","reactionMs":67,"rating":600,"version":"0.9","nodesPerSecond":75000}]""");
 Check(variants[1].Nodes == 75000 && variants[0].Nodes == null, "ranks.json: a variant says its nodes a second");
+Check(Ladder.Read("""[{"id":"a","reactionMs":67,"rating":1,"instructions":1234567890}]""")[0].Instructions == 1234567890 && variants[0].Instructions == null, "ranks.json: the instructions measured; none: not measured");
+Check(Ladder.Cpu(null) == "-" && Ladder.Cpu(400_000) == "1M/S" && Ladder.Cpu(949_600_000) == "950M/S" && Ladder.Cpu(999_700_000) == "1.0G/S" && Ladder.Cpu(1_234_567_890) == "1.2G/S", "the CPU the player reads: 950M/S, 1.2G/S, - when not measured");
 var vrows = Ladder.Versions(variants, "a", "1.0");
 Check(vrows.Count == 3 && vrows[0] is { Number: "1.0", Here: true, Rated: { Rating: 1000, Nodes: null } } && vrows[1] is { Number: "1.0", Fightable: true, Rated: { Rating: 700, Nodes: 75000 } } && vrows[2] is { Number: "0.9", Here: false, Fightable: false },
     "a variant at another computing is a row of its own, and a foe of its own (user, 1/1)");

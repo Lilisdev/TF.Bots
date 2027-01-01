@@ -1,7 +1,7 @@
 {
   "name": "TF.HyperfoldBotLeague",
   "displayName": "TF.HyperfoldBotLeague",
-  "version": "0.1.42",
+  "version": "0.1.43",
   "author": "Lilisdev",
   "description": "BOT LEAGUE in the main menu, between VERSUS and CO-OP: your rating, the best bots, a sheet for every bot, and local matches against a bot of your rating.",
   "dll": "TF.HyperfoldBotLeague.dll",

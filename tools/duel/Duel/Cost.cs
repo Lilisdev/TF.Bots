@@ -31,7 +31,8 @@ internal static class Cost
     internal static void Enter() { if (depth++ == 0) { from = Read(); began = System.Diagnostics.Stopwatch.GetTimestamp(); } }
     internal static void Leave() { if (--depth == 0) { second += Read() - from; ms += System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds; } }
 
-    internal static void Update() { if (++updates % 60 == 0) { seconds.Add(second); second = 0; } }
+    /// <summary>Only once the round has started: what is made ready before is not counted.</summary>
+    internal static void Update(Level level) { if (!(level.Session.RoundLogic?.RoundStarted ?? false)) { second = 0; ms = 0; return; } if (++updates % 60 == 0) { seconds.Add(second); second = 0; } }
     internal static void Round()
     {
         if (seconds.Count > 0) Duel.Say(FormattableString.Invariant($"cost {seconds.Count} s, {ms:0} ms, instructions {string.Join(' ', seconds)}"));
@@ -55,6 +56,6 @@ static class CostPatch
     static void Finalizer() => Cost.Leave();
 }
 [HarmonyPatch(typeof(Level), nameof(Level.Update))]
-static class CostUpdatePatch { static bool Prepare() => Cost.On; static void Postfix() => Cost.Update(); }
+static class CostUpdatePatch { static bool Prepare() => Cost.On; static void Postfix(Level __instance) => Cost.Update(__instance); }
 [HarmonyPatch(typeof(Session), nameof(Session.EndRound))]
 static class CostRoundPatch { static bool Prepare() => Cost.On; [HarmonyPriority(Priority.First)] static void Prefix() => Cost.Round(); }
