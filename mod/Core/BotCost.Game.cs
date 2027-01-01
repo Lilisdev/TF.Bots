@@ -39,7 +39,7 @@ internal static class BotCosts
     /// <see cref="Together"/> in a row.</summary>
     internal static void Played(BotKind kind, IBotBrain brain, double ms)
     {
-        if (brain is NovaBot) return;
+        // NOVA is timed as the others: it thinks on the game thread (critique 1/1).
         if (!longest.TryGetValue(kind.Id, out var l)) l = (0, 0);
         l = (l.N + 1, Math.Max(l.Ms, ms));
         if (l.N >= Together) { Add(kind.Id, l.Ms); l = (0, 0); }
