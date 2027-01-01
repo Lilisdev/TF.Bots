@@ -2,7 +2,9 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
-## TF.Bots 0.4.28, TF.BotLoader 0.4.17, TF.HyperfoldBots 0.1.10, TF.HyperfoldBotLeague 0.1.29
+## TF.Bots 0.4.29, TF.BotLoader 0.4.18, TF.HyperfoldBots 0.1.11, TF.HyperfoldBotLeague 0.1.30
+
+(TF.Bots 0.4.28, TF.BotLoader 0.4.17, TF.HyperfoldBots 0.1.10, TF.HyperfoldBotLeague 0.1.29: made, never delivered.)
 
 - DRIFT 1.1.2 holds a bow, not the twin pistols its delivered sheets had; RUMBLE 3.1.1 gets the clearer, curved bow. Their play is unchanged.
 - NOVA, by ebe1kenobi (github.com/ebe1kenobi/tf-mod-fortrise-ai-nova), ported to TF.BotLoader as a .tfbot (kind `ebe1kenobi.nova`) and shipped in TF.HyperfoldBots, credited on its sheet.
