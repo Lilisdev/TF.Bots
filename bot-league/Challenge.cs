@@ -169,7 +169,7 @@ sealed class Challenge : Entity
         Panels.Head(next.Card, 9, 74, 42, 43);
         Panels.Text("NEXT MATCH: BO5", 55f, 77f, Panels.Grey);   // first to 3 rounds (user, 1/1: « bot league is supposed to be bo5 »)
         Panels.Text(Panels.Fit(next.Name, 74f), 55f, 86f, Color.White);
-        string rating = Ladder.Text(foe.Rating) + "  "; Panels.Text(rating, 55f, 95f, Color.White);
+        string rating = "RATING " + Ladder.Text(foe.Rating) + "  "; Panels.Text(rating, 55f, 95f, Color.White);
         Panels.Reaction(foe.ReactionMs, 55f + (int)TFGame.Font.MeasureString(rating).X, 95f, Color.White);
         Panels.Text("CONFIRM: PLAY", 55f, 107f, on ? Panels.Selected(ticks) : Panels.Grey);
         Panels.Frame(8, 73, 124, 45, on ? Panels.Selected(ticks) : new Color(70, 64, 90), on);
@@ -214,7 +214,7 @@ sealed class Challenge : Entity
             Panels.Head(bot.Card, x, y, 58, 39);
             Panels.Centred(Panels.Fit(bot.Name, 54f), x + 29f, y + 31f, on ? Color.White : bot.Tint);
             Panels.Frame(x, y, 58, 39, on ? Panels.Selected(ticks) : new Color(70, 64, 90), on);
-            if (bot.Rated > 1) Panels.Right($"{bot.Rated}V", x + 56f, y + 2f, on ? Color.White : Panels.Gold);
+            if (bot.Rated > 1) Panels.Right($"{bot.Rated} VER.", x + 56f, y + 2f, on ? Color.White : Panels.Gold);   // versions rated (critique 1/1: « 4V » said nothing)
         }
     }
 }
