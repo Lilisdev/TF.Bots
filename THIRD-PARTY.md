@@ -4,7 +4,7 @@ Some bots shipped here were written by someone else and ported to TF.BotLoader. 
 
 | Bot | Author | Source | Ported from | Files here |
 |---|---|---|---|---|
-| NOVA | ebe1kenobi | https://github.com/ebe1kenobi/tf-mod-fortrise-ai-nova | 03a3847 | `mod/Core/Nova.cs`, `mod/Core/NovaBot.Game.cs`, `hyperfold-bots/bots/nova.tfbot`, `rust/nova/` (in Rust), `tests/TfBotWasm.Tests/nova/` (in C) |
+| NOVA | ebe1kenobi | https://github.com/ebe1kenobi/tf-mod-fortrise-ai-nova | 03a3847 | `src/TfBotEngine/Nova.cs`, `mod/Core/NovaBot.Game.cs`, `hyperfold-bots/bots/nova.tfbot`, `rust/nova/` (in Rust), `tests/TfBotWasm.Tests/nova/` (in C) |
 | JIMMY | ebe1kenobi | https://github.com/ebe1kenobi/tf-mod-fortrise-ai-jimmy | 648a027c62a1 | `mod/Core/Jimmy/`, `mod/Core/AgentBot.Game.cs`, `hyperfold-bots/bots/jimmy.tfbot` |
 | KEPLER | ebe1kenobi | https://github.com/ebe1kenobi/tf-mod-fortrise-ai-kepler | 2b7a30439cea | `mod/Core/Kepler/`, `hyperfold-bots/bots/kepler.tfbot` |
 

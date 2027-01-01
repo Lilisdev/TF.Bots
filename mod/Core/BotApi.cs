@@ -125,7 +125,7 @@ public static class BotRegistry
     /// <summary>PEBBLE, the bot of Quest and Dark World (named by the user, 28/12): the only one there, so nothing else is offered.</summary>
     internal static readonly BotKind Coop = new(TF.Bots.Core.CoopBrain.Id, "PEBBLE", () => new TF.Bots.Core.CoopBrain()) { Modes = BotModes.Coop };
 
-    /// <summary>User 13/12: bots with a play style the player can pick (TF.Bots/mod/Core/BotStyles.cs).</summary>
+    /// <summary>User 13/12: bots with a play style the player can pick (TF.Bots/src/TfBotEngine/BotStyles.cs).</summary>
     internal static (string Id, string Name, TF.Bots.Core.BotParams Params)[] Styles => TF.Bots.Core.BotStyles.All;
 
     static BotRegistry()

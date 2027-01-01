@@ -5,7 +5,6 @@
   <ItemGroup>
     <ProjectReference Include="../src/TfMatch/TfMatch.csproj" />
     <InternalsVisibleTo Include="Training.Tests" />
-    <Compile Include="../tests/BotCore.Tests/Xna.cs" Link="Core/Xna.cs" />
-    <Compile Include="../mod/Core/ArrowPath.cs;../mod/Core/BotBlast.cs;../mod/Core/BotBoxes.cs;../mod/Core/BotChests.cs;../mod/Core/BotEval.cs;../mod/Core/BotHazards.cs;../mod/Core/BotMacro.cs;../mod/Core/BotMotion.cs;../mod/Core/BotParams.cs;../mod/Core/BotPaths.cs;../mod/Core/BotSearch.cs;../mod/Core/BotSim.cs;../mod/Core/BotSpecials.cs;../mod/Core/BotStrategy.cs;../mod/Core/BotValue.cs;../mod/Core/BotWorld.cs;../mod/Core/NeuralNet.cs" LinkBase="Core" />
+    <Compile Include="../src/TfBotEngine/*.cs;../src/TfBotEngine/Standalone/Xna.cs" LinkBase="Engine" />
   </ItemGroup>
 </Project>

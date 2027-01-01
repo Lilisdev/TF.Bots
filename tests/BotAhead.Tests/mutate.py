@@ -39,10 +39,10 @@ def main():
     survivors = 0
     with tempfile.TemporaryDirectory(prefix='botahead-mutants-') as tmp:
         copy = Path(tmp) / 'repo'
-        for part in ('mod/Core', 'tests/BotAhead.Tests'):
+        for part in ('src/TfBotEngine', 'tests/BotAhead.Tests'):
             shutil.copytree(REPO / part, copy / part, ignore=shutil.ignore_patterns('bin', 'obj'))
         for name, before, after, check in [(A, '', '', None)] + MUTANTS:
-            target = copy / 'mod/Core' / name
+            target = copy / 'src/TfBotEngine' / name
             code = target.read_text()
             if before and code.count(before) != 1:
                 print(f'MISSING {name}: {before} ({code.count(before)} times)', flush=True); survivors += 1; continue

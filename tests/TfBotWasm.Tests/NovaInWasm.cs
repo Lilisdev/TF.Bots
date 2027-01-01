@@ -84,7 +84,7 @@ static class NovaInWasm
                     if (round == 0 && hr == hc) rustSame[k - 1]++;
                 }
             }
-        check(net == Matches, $"NOVA in C# (mod/Core/Nova.cs, the one the mod plays) decides {net} of {Matches} matches as the leaderboard's Nova");
+        check(net == Matches, $"NOVA in C# (src/TfBotEngine/Nova.cs, the one the mod plays) decides {net} of {Matches} matches as the leaderboard's Nova");
         check(c == Matches, $"NOVA in C decides {c} of {Matches} matches as the leaderboard's Nova");
         for (int k = 0; k < Hosts.Length; k++) check(rustSame[k] == Matches && over == null, $"NOVA in Rust ({Hosts[k].Name}) decides {rustSame[k]} of {Matches} matches as NOVA in C ({over ?? "never stopped"})");
         double Frame(int k) { double sum = 0; for (int m = 0; m < Matches; m++) { var l = ms[k, m]; l.Sort(); sum += l[l.Count / 2]; } return sum / Matches; }

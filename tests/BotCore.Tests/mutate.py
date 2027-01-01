@@ -13,7 +13,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 ONLY = os.environ.get('MUTANTS', '')
 DOTNET = sys.argv[1:] or ['dotnet']
-C = 'mod/Core/'
+C = 'src/TfBotEngine/'
 # file, line, replacement, the check that must fail (part of its text)
 MUTANTS = [
     ('BotBoxes.cs', 'if (Count == source.Length) {', 'if (Count == 16) return; if (Count == source.Length) {', '40 blocks'),
@@ -242,7 +242,7 @@ def main():
     survivors = 0
     with tempfile.TemporaryDirectory(prefix='botcore-mutants-') as tmp:
         copy = Path(tmp) / 'repo'
-        for part in ('mod/Core', 'hyperfold-bots/bots', 'src/TfBot', 'tests/BotCore.Tests'):
+        for part in ('src/TfBotEngine', 'hyperfold-bots/bots', 'src/TfBot', 'tests/BotCore.Tests'):
             shutil.copytree(REPO / part, copy / part, ignore=shutil.ignore_patterns('bin', 'obj'))
         project = copy / 'tests/BotCore.Tests'
         if any(m[3] not in KNOWN for m in MUTANTS):

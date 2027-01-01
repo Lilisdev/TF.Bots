@@ -27,9 +27,9 @@ A bot with code of its own is written in the language you prefer (user, 1/1: « 
 
 State on 1/1/2027: the C# way works today. The WebAssembly host is written and checked beside the mod (NOVA in Rust decides as NOVA in C# and is 1.26 times as fast), not in TF.BotLoader yet.
 
-**Search.** Start with no weight at all: it already plays. Then change a few. Their names, meanings and ranges are in [BotParams.cs](../mod/Core/BotParams.cs): `Kill` is what a kill is worth, `KeepAway` how much it stays away from an armed enemy while it has no arrow. `NoShoot`, `NoJump` and `NoPlainDodge` at 1 are rules the bot never breaks. They are never learned: a bot that trains at home keeps them as your file says.
+**Search.** Start with no weight at all: it already plays. Then change a few. Their names, meanings and ranges are in [BotParams.cs](../src/TfBotEngine/BotParams.cs): `Kill` is what a kill is worth, `KeepAway` how much it stays away from an armed enemy while it has no arrow. `NoShoot`, `NoJump` and `NoPlainDodge` at 1 are rules the bot never breaks. They are never learned: a bot that trains at home keeps them as your file says.
 
-**Neural.** An `HFNN` file, written as [NeuralNet.cs](../mod/Core/NeuralNet.cs) does. What the network is shown, number by number, is `NeuralObservation` in [NeuralBrain.cs](../mod/Core/NeuralBrain.cs): 334 inputs, or more with its optional blocks. It has 12 outputs, or 16 with the hold head. How ours are trained: [training.md](training.md).
+**Neural.** An `HFNN` file, written as [NeuralNet.cs](../src/TfBotEngine/NeuralNet.cs) does. What the network is shown, number by number, is `NeuralObservation` in [NeuralBrain.cs](../src/TfBotEngine/NeuralBrain.cs): 334 inputs, or more with its optional blocks. It has 12 outputs, or 16 with the hold head. How ours are trained: [training.md](training.md).
 
 ## Make the file
 

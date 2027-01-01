@@ -2,7 +2,7 @@ using System;
 
 namespace TF.Bots.Core;
 
-/// <summary>What mod/Core/Nova.cs takes from the game and from BotSpecials, so that these checks need neither.
+/// <summary>What src/TfBotEngine/Nova.cs takes from the game and from BotSpecials, so that these checks need neither.
 /// The same float arithmetic as FNA's Vector2.</summary>
 internal struct Vector2
 {

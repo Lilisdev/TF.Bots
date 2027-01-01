@@ -41,6 +41,7 @@ Small steps; the game plays the same after each (same decisions on the same reco
 1. Write the scenarios that are missing, so that the next steps are protected.
 2. `BotRating`: done (1/1): ratings, choice of the next bot, a player's progress. `bot-league` keeps the pages, the match and the save file.
 3. `TfBotEngine`: pure files first, then one `X.Game.cs` at a time. `training` and the duels use it.
+   Begun (1/1): the 45 files without the game are in `src/TfBotEngine`, which builds alone. Still cut in two with the mod: `ArrowPath`, `BotBrain`, `BotHazards`, `BotPaths`, `BotPlatform`, `BotSearch`, `BotWorld`.
 4. Turn the tests of point 2 into contract tests.
 5. Remove `BotCore.Tests`, `BotAhead.Tests` and the `mutate.py` of sources, one group at a time, only once a scenario or a contract test covers what the group protected.
 

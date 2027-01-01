@@ -21,7 +21,9 @@ flowchart LR
 |---|---|
 | Format, reader, learning | `docs/tfbot.md`, `src/TfBot/` |
 | Files found and chosen, registration, match results | `mod/BotFiles.cs`, `mod/TfBotsMod.cs` |
-| Public surface for other mods | `mod/Core/BotApi.cs`, `mod/Core/BotSpec.cs`, `mod/BotHost.cs` |
+| Public surface for other mods | `mod/Core/BotApi.cs`, `src/TfBotEngine/BotSpec.cs`, `mod/BotHost.cs` |
+| What the bots think with, without the game | `src/TfBotEngine/` ([ADR 0017](adr/0017-modules-and-end-to-end-tests.md)): the search, the networks, ECHO, NOVA |
+| The level read for it | `mod/Core/*.Game.cs` |
 | A seat's controller | `mod/Core/BotInput.cs` |
 | Search | `BotSearch*.cs`, `BotSim.cs`, `BotWorld*.cs`, `BotHazards*.cs`, `BotEval.cs`, `BotValue.cs` |
 | When and where plans are made | `BotBrain*.cs`, `BotWork.cs` ([ADR 0009](adr/0009-bots-plan-ahead.md)) |

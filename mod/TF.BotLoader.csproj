@@ -16,11 +16,13 @@
     <TowerFallRefs Condition="'$(TowerFallRefs)' == ''">$(MSBuildThisFileDirectory)../.refs/towerfall</TowerFallRefs>
   </PropertyGroup>
   <ItemGroup>
-    <EmbeddedResource Include="Core/BotValue.bin" LogicalName="TF.Bots.Core.BotValue.bin" />
-    <EmbeddedResource Include="Core/NeuralPolicy.bin" LogicalName="TF.Bots.Core.NeuralPolicy.bin" />
+    <EmbeddedResource Include="../src/TfBotEngine/BotValue.bin" LogicalName="TF.Bots.Core.BotValue.bin" />
+    <EmbeddedResource Include="../src/TfBotEngine/NeuralPolicy.bin" LogicalName="TF.Bots.Core.NeuralPolicy.bin" />
     <!-- PEBBLE's look alone: the brain it names is this mod's own code. -->
     <EmbeddedResource Include="Core/Pebble.tfbot" LogicalName="TF.Bots.Core.Pebble.tfbot" />
     <Reference Include="0Harmony"><HintPath>$(TowerFallRefs)/0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <!-- One DLL: these modules are built in. Each compiles alone in its own project, which keeps the game out of them (docs/adr/0017). -->
+    <Compile Include="../src/TfBotEngine/*.cs" Link="TfBotEngine/%(Filename)%(Extension)" />
     <Compile Include="../src/TfBot/*.cs" Link="TfBot/%(Filename)%(Extension)" />
     <Compile Include="../src/TfMatch/*.cs" Link="TfMatch/%(Filename)%(Extension)" />
     <Reference Include="TowerFall"><HintPath>$(TowerFallRefs)/TowerFall.Patch.dll</HintPath><Private>false</Private></Reference>
