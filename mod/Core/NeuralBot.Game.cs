@@ -143,7 +143,7 @@ internal sealed class NeuralBot : TF.Bots.IBotBrain, IPreparesAhead
         scene.Hazards = dangers; scene.Seat = me.PlayerIndex; if (!flat) scene.Body = BotSearch.SnapshotFull(me);
         scene.RoundTime = Math.Min(1f, frame / (float)RoundFrames);
         Span<int> foeIndex = stackalloc int[NeuralScene.MaxFoes];
-        if (late > 0) { FillSeen(level, me, foeIndex); return Pending(tm); }
+        if (late > 0) { FillSeen(level, me, foeIndex); return Pending(tm, me.PlayerIndex); }
         foreach (var e in level[GameTags.Player])
         {
             if (e is not Player p || p == me || p.Dead || !me.IsEnemy(p) || scene.FoeCount >= NeuralScene.MaxFoes) continue;
@@ -166,7 +166,7 @@ internal sealed class NeuralBot : TF.Bots.IBotBrain, IPreparesAhead
                     if (arrow.CannotHit is not Player owner || owner.PlayerIndex != foeIndex[f]) a.HurtsFoes |= 1u << f;
             scene.Arrows.Add(a);
         }
-        return Pending(tm);
+        return Pending(tm, me.PlayerIndex);
     }
 
     /// <summary>The others and the arrows as a bot with a reaction time knows them (BotSight).</summary>
@@ -188,11 +188,11 @@ internal sealed class NeuralBot : TF.Bots.IBotBrain, IPreparesAhead
         }
     }
 
-    NeuralScene Pending(float tm)
+    NeuralScene Pending(float tm, int seat)
     {
         // The level as it is now; the buttons reach the archer after the bot ping (BotInput.Late), in 60 Hz frames:
         // the last `ping` frames' buttons still reach it, oldest first.
-        int ping = (int)Math.Round((BotInput.Carried ? BotInput.CarriedDelay(view.Index) : BotHost.Delay()) * tm);
+        int ping = (int)Math.Round((BotInput.Carried ? BotInput.CarriedDelay(seat) : BotHost.Delay()) * tm);
         // Before the archer's first frames: no buttons (Bot.Arena's empty ping ring).
         ping = Math.Min(ping, sent.Length - 1);
         for (int k = ping; k >= 1; k--) scene.Pending.Add(sentCount >= k ? sent[(sentCount - k) % sent.Length] : default);
