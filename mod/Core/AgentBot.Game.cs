@@ -47,11 +47,11 @@ internal sealed class AgentBot : TF.Bots.IBotBrain, IPressesItself
         if (!ready) { logic.Initialize(view.Index); ready = true; }
         if (!ReferenceEquals(level, view.Level)) { level = view.Level; logic.SetLevel(level); started = false; }
         float mult = view.TimeMult > 0f ? view.TimeMult : 1f;
-        accum += mult;
         Presses = default;
-        if (started && accum < 1f - BotInput.FrameSlack) return held;
-        var a = logic.Update(started ? accum : mult);
-        accum = 0f; started = true;
+        // One decision a frame, the rest of a frame counted for the next (BotFrames.Over, critique 1/1); his logic is told one frame went by.
+        if (!BotFrames.Over(ref accum, mult) && started) return held;
+        var a = logic.Update(started ? 1f : mult);
+        started = true;
         Presses = new BotPresses
         {
             Jump = a[IAgentLogic.JUMP_PRESSED] == 1, Dodge = a[IAgentLogic.DODGE_PRESSED] == 1, Shoot = a[IAgentLogic.SHOOT_PRESSED] == 1,
