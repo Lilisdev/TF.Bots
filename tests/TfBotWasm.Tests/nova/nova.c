@@ -1,4 +1,4 @@
-// NOVA, by ebe1kenobi, as a tfbot/2 brain (docs/tfbot-v2.md). The same port as mod/Core/Nova.cs, line for line, in C:
+// NOVA, by ebe1kenobi, as a tfbot/2 brain (docs/tfbot-v2.md). The same port as src/TfBotEngine/Nova.cs, line for line, in C:
 // https://github.com/ebe1kenobi/tf-mod-fortrise-ai-nova @ 03a384738194daea86f719e532eec9db9e05ba0c
 // Its author published it without a licence: this file and nova.wasm are not covered by this repository's MIT licence.
 // A check of the host, not a bot that ships: it must decide as Nova.cs does, bit for bit. Built by build.sh.

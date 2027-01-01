@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Plans asked for in advance (mod/Core/BotBrain.Ahead.cs), without the game: Xna.cs stands in for its two types.
+  <!-- Plans asked for in advance (src/TfBotEngine/BotBrain.Ahead.cs), without the game: Xna.cs stands in for its two types.
        dotnet run, exit code 0 when every check passes; mutate.py breaks the code and wants a failure each time. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -8,7 +8,7 @@
     <LangVersion>latest</LangVersion>
     <InvariantGlobalization>true</InvariantGlobalization>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-    <Core>../../mod/Core</Core>
+    <Core>../../src/TfBotEngine</Core>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Xna.cs;Program.cs" />

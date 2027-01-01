@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- The search's core as the mod builds it (no HF_ARENA), without the game: Xna.cs stands in for its two types.
-       dotnet run, exit code 0 when every check passes. Cost: "bench", see Bench.cs; -p:Core=DIR takes another mod/Core
+       dotnet run, exit code 0 when every check passes. Cost: "bench", see Bench.cs; -p:Core=DIR takes another src/TfBotEngine
        (-p:Before=true: one without BotHazards, to compare with; -p:Alone=bench: the bench without the checks, for a core they
        do not know; -p:Alone=draws: with the drawn plans too, see Draws.cs). -->
   <PropertyGroup>
@@ -10,13 +10,13 @@
     <LangVersion>latest</LangVersion>
     <InvariantGlobalization>true</InvariantGlobalization>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-    <Core Condition="'$(Core)' == ''">../../mod/Core</Core>
+    <Core Condition="'$(Core)' == ''">../../src/TfBotEngine</Core>
     <DefineConstants Condition="'$(Before)' == 'true'">$(DefineConstants);BEFORE</DefineConstants>
     <DefineConstants Condition="'$(Alone)' != ''">$(DefineConstants);ALONE</DefineConstants>
     <DefineConstants Condition="'$(Alone)' == 'draws'">$(DefineConstants);DRAWS</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Xna.cs;Bench.cs" />
+    <Compile Include="../../src/TfBotEngine/Standalone/Xna.cs;Bench.cs" />
     <Compile Include="Program.cs;AnyMap.cs;AnyMapOthers.cs;Guard.cs;TriggerDuel.cs;DangerChecks.cs;RouteChecks.cs;TourChecks.cs;EchoChecks.cs;Things.cs;CheapChecks.cs;CostChecks.cs;EyesChecks.cs;NavCost.cs;Measure.cs;$(Core)/BotPlatform.cs" Condition="'$(Before)' != 'true' and '$(Alone)' == ''" />
     <Compile Include="Counter.cs" />
     <Compile Include="Draws.cs" Condition="'$(Before)' != 'true' and '$(Alone)' != 'bench'" />

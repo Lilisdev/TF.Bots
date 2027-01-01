@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- What the bots think with: a level as plain values in, buttons out. It never reads the game: it builds here without TowerFall, Monocle, FNA or
+       FortRise, Standalone/Xna.cs standing in for two small types (docs/adr/0017). TF.BotLoader builds the same sources in, with FNA's own types. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>TF.Bots.Core</RootNamespace>
+    <!-- Fields of the classes still cut in two (ArrowPath, BotBrain, BotHazards, BotPaths, BotPlatform, BotSearch, BotWorld) that the mod's half fills. -->
+    <NoWarn>CS0649;CS0169;CS0414</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../TfBot/TfBot.csproj" />
+    <EmbeddedResource Include="BotValue.bin" LogicalName="TF.Bots.Core.BotValue.bin" />
+    <EmbeddedResource Include="NeuralPolicy.bin" LogicalName="TF.Bots.Core.NeuralPolicy.bin" />
+  </ItemGroup>
+</Project>

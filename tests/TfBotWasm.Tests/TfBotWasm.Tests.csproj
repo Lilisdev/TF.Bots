@@ -9,7 +9,7 @@
     <DefineConstants>$(DefineConstants);HF_ARENA</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../mod/Core/Nova.cs" Link="Nova/Nova.cs" />
+    <Compile Include="../../src/TfBotEngine/Nova.cs" Link="Nova/Nova.cs" />
     <EmbeddedResource Include="nova/nova.wasm" LogicalName="nova.wasm" />
     <EmbeddedResource Include="nova/nova-rust.wasm" LogicalName="nova-rust.wasm" />
   </ItemGroup>
