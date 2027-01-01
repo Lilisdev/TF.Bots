@@ -216,7 +216,7 @@ def shipped_names(mode):
     for f in sorted((REPO / 'hyperfold-bots/bots').glob('*.tfbot')):
         with zipfile.ZipFile(f) as z:
             m = json.loads(z.read('bot.json'))
-            names += [m['name'] + '*'] if mode in m.get('modes', ['versus']) else []
+            names += [m['name'] + ('**' if m.get('learning', {}).get('mode') == 'online' else '*')] if mode in m.get('modes', ['versus']) else []
     return names
 
 
