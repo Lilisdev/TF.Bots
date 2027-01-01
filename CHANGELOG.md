@@ -2,6 +2,10 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## TF.Bots 0.4.26, TF.HyperfoldBotLeague 0.1.27
+
+- BOT LEAGUE rates older versions of the bots too, measured under today's rules (4 frames, 20 rounds against each of five bots, in the real game): DRIFT 1.0.8, ORACLE 2025b8, RUMBLE 2025b6, SWIRL 2025b6, 3.0 and 3.1.9, WARDEN 2025b8, ZEALOT 2025b6 and 3.0.6. They show on each bot's sheet, under its versions.
+
 ## TF.Bots 0.4.25, TF.BotLoader 0.4.15, TF.HyperfoldBotLeague 0.1.26, TF.HyperfoldBots 0.1.8
 
 - (TF.Bots 0.4.24 and TF.HyperfoldBotLeague 0.1.25 made, never delivered: the small pictures showed only the hair.)
