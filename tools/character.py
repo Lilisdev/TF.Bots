@@ -8,6 +8,9 @@ gem_menu.png and gem.png, and if you like corpse.png and other shades of some of
 
 Usage: character.py --archers BOT.tfbot OUT.tfbot GRAY [DARK [LIGHT]]
 Each of the last ones is an ArcherLoader folder (archerData.xml, atlas.xml, atlas.png, menuAtlas.xml, menuAtlas.png) laid out as docs/tfbot.md says.
+
+Usage: character.py --large BOT.tfbot OUT.tfbot CARD.png [CARD_FREE.png]
+Adds the bot drawn in 100 x 200, chosen and not chosen yet, for its page in BOT LEAGUE. The rest of its look stays.
 """
 import hashlib
 import json
@@ -59,13 +62,24 @@ def pack_archers(bot, folders, out, names=()):
                 **({'name_colors': list(names)} if names else {}), 'sheets': sheets}, written, out)
 
 
+def pack_large(bot, out, pictures):
+    written = dict(zip(('large.png', 'large_free.png'), (Path(p).read_bytes() for p in pictures)))
+    with zipfile.ZipFile(bot) as z:
+        look = json.loads(z.read('bot.json')).get('character')
+        if not look:
+            raise SystemExit(f'{bot} has no look of its own to add them to')
+        kept = {f for f in (*look.get('pictures', {}).values(), *(f for pair in look.get('sheets', []) for f in pair.values()))}
+        written = {**{f: z.read(f) for f in kept}, **written}
+    write(bot, {**look, 'large': dict(zip(('card', 'card_free'), ('large.png', 'large_free.png')[:len(pictures)]))}, written, out)
+
+
 def write(bot, look, written, out):
     with zipfile.ZipFile(bot) as z:
         entries = {n: z.read(n) for n in z.namelist()}
     manifest = json.loads(entries.pop('bot.json'))
     # The former look goes whole: a shade left from it would not match.
     before = manifest.get('character', {})
-    old = set(before.get('pictures', {}).values()) | {f for pair in before.get('sheets', []) for f in pair.values()}
+    old = set(before.get('pictures', {}).values()) | {f for pair in before.get('sheets', []) for f in pair.values()} | set(before.get('large', {}).values())
     entries = {n: b for n, b in entries.items() if n not in old}
     entries.update(written)
     manifest['character'] = look
@@ -82,6 +96,11 @@ if __name__ == '__main__':
         if not 5 <= len(sys.argv) <= 7:
             raise SystemExit(__doc__)
         pack_archers(sys.argv[2], sys.argv[4:], sys.argv[3])
+        raise SystemExit(0)
+    if sys.argv[1:2] == ['--large']:
+        if not 5 <= len(sys.argv) <= 6:
+            raise SystemExit(__doc__)
+        pack_large(sys.argv[2], sys.argv[3], sys.argv[4:])
         raise SystemExit(0)
     if not 5 <= len(sys.argv) <= 8:
         raise SystemExit(__doc__)

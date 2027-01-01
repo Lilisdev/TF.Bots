@@ -2,6 +2,11 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## 081: TF.Bots 0.4.39, TF.BotLoader 0.4.26, TF.HyperfoldBots 0.1.18, TF.HyperfoldBotLeague 0.1.39
+
+- ECHO's page in BOT LEAGUE shows the drawings made for it, 100 x 200 (user, 1/1): one when the page opens, the other a moment before the match.
+- A `.tfbot` may bring such drawings, `character.large` (docs/tfbot.md); `BotLooks.Large` gives them to another mod; `tools/character.py --large` puts them in a file.
+
 ## 080: TF.Bots 0.4.38, TF.HyperfoldBotLeague 0.1.38
 
 - A bot's sheet shows its ratings alone, no more `MARGIN` line (user, 1/1).

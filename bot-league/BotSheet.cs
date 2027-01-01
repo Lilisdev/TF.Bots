@@ -67,6 +67,10 @@ sealed class BotSheet : Entity
     int foeAt;
     Ladder.Rung? Foe => foes.Count > 0 ? foes[foeAt] : null;
     int wait = 10, ticks, first;
+    /// <summary>The bot drawn for this place, not chosen yet and chosen (its file's <c>large</c>; user, 1/1: ECHO's). Confirmed, the second one is seen a moment before the match, as in the choice of the archers.</summary>
+    readonly Subtexture? free, chosen;
+    const int Moment = 45;
+    int going;
 
     internal BotSheet(Challenge page, LeagueBot bot)
     {
@@ -76,6 +80,8 @@ sealed class BotSheet : Entity
         reactions = bot.Versions.SelectMany(v => v.Ratings).Select(r => r.ReactionMs).Distinct().OrderBy(ms => ms).Take(Columns).ToList();
         foes = bot.Foe == null ? [] : bot.Versions[0].Ratings.Where(r => r.ReactionMs >= Ladder.LeastReaction).ToList();
         foeAt = Math.Max(0, foes.IndexOf(bot.Foe!));
+        chosen = Bots.Large(bot.Id, true); free = Bots.Large(bot.Id, false) ?? chosen;
+        if (chosen != null) LeagueMod.Say($"bot sheet: {bot.Name} drawn large".ToLowerInvariant());
         LeagueMod.Say($"bot sheet: {bot.Name} by {bot.Author}; {bot.Cpu()}; ".ToLowerInvariant() + string.Join("; ", bot.Versions.Select(v => $"version {v.Version}{(v.Here ? " installed" : "")}: {LeagueBot.Ratings(v.Ratings)}")).ToLowerInvariant()
             + $"; {bot.Record}; ".ToLowerInvariant() + (bot.Foe is { } foe ? $"fight at {foe.ReactionMs} ms" : "no fight"));
     }
@@ -84,6 +90,7 @@ sealed class BotSheet : Entity
     {
         base.Update();
         ticks++;
+        if (going > 0) { if (--going == 0) Fight(); return; }
         if (wait > 0) { wait--; return; }
         if (MenuInput.Down && first + Shown < bot.Versions.Count) { first++; Sounds.ui_move1.Play(); }
         else if (MenuInput.Up && first > 0) { first--; Sounds.ui_move1.Play(); }
@@ -94,8 +101,9 @@ sealed class BotSheet : Entity
         }
         else if (MenuInput.Confirm)
         {
-            if (Foe is { } foe) { Scene.Remove(this); Match.Choose(foe); page.Fight(); }
-            else Sounds.ui_invalid.Play();
+            if (Foe == null) Sounds.ui_invalid.Play();
+            else if (chosen != free) { going = Moment; Sounds.ui_click.Play(); LeagueMod.Say($"bot sheet: {bot.Name} chosen".ToLowerInvariant()); }
+            else Fight();
         }
         else if (MenuInput.Back)
         {
@@ -103,6 +111,8 @@ sealed class BotSheet : Entity
             LeagueMod.Say("bot sheet: back");
         }
     }
+
+    void Fight() { Scene.Remove(this); Match.Choose(Foe!); page.Fight(); }
 
     public override void Render()
     {
@@ -162,7 +172,7 @@ sealed class BotSheet : Entity
     void DrawArt()
     {
         Draw.Rect(ArtX, ArtY, ArtWidth, ArtHeight, new Color(38, 34, 52));
-        if ((bot.Armed ?? bot.Card) is { } art)
+        if (((going > 0 ? chosen : free) ?? bot.Armed ?? bot.Card) is { } art)
         {
             if (art.Width == ArtWidth && art.Height == ArtHeight) Draw.Texture(art, new Vector2(ArtX, ArtY), Color.White);
             else

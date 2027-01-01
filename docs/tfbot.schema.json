@@ -111,6 +111,22 @@
       "pattern": "^[a-z0-9._-]+\\.png$"
      }
     },
+    "large": {
+     "type": "object",
+     "required": [
+      "card"
+     ],
+     "properties": {
+      "card": {
+       "type": "string",
+       "pattern": "^[a-z0-9._-]+\\.png$"
+      },
+      "card_free": {
+       "type": "string",
+       "pattern": "^[a-z0-9._-]+\\.png$"
+      }
+     }
+    },
     "sheets": {
      "type": "array",
      "minItems": 1,

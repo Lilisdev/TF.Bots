@@ -138,6 +138,8 @@ The look the bot brings with it. Without it, or when the reader finds anything w
 
 `body`'s frames, facing right: 0 standing, 1 to 3 running, 4 on a ledge, 5 and 6 jumping, 7 and 8 falling, 9 and 10 dodging, 11 ducking. The animations are the same for every bot. A pixel is fully opaque or fully clear. The arrow shown while aiming is drawn by the mod in the bot's `color` and its lighter shade. The statue, the sounds and the victory music stay the game's.
 
+**Drawn large.** `"large": { "card": "large.png", "card_free": "large_free.png" }`, optional: the bot in 100 x 200 pixels, for its page in BOT LEAGUE. `card_free` is shown first, `card` when the player chooses to fight it; alone, `card` is always shown. Without `large`, the 60 x 120 card is enlarged. Read since TF.BotLoader 0.4.26, ignored before. `python3 tools/character.py --large BOT.tfbot OUT.tfbot CARD.png [CARD_FREE.png]` puts them in.
+
 **Whole sheets.** A look made for ArcherLoader goes in as it is, with more of its own: team colours, statue, aimer, flash of the corpse, and rolling with the hat, without it and crowned.
 
 ```json

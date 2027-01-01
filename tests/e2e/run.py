@@ -920,6 +920,23 @@ def league_as_given(args, work):
     require(f'it learned nothing ({line})', line['generation'] == line['games'] == 0)
 
 
+def league_drawn_large(args, work):
+    """ECHO's page shows the drawings its file brings for it (user, 1/1), the second one once chosen, then the match starts."""
+    install(LEAGUE, work / 'game/Mods')
+    settings(work, {'Kind': None})
+    best = {}
+    for r in json.loads((REPO / 'bot-league/ranks.json').read_text()):
+        if r['reactionMs'] >= 50 and 'version' not in r:
+            best[r['id']] = max(r['rating'], best.get(r['id'], 0))
+    down = sorted(best, key=lambda i: -best[i]).index('lili.echo')
+    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 300, {'E2E_LEAGUE': 'sheet', 'E2E_DOWN': str(down), **({'E2E_SHOTS': str(args.shots)} if args.shots else {})}, end='player 1, rating')
+    in_menu(text)
+    require('no failure from player 1', not lines(text, '[e2e] FAIL'))
+    said = [m for m in mod_messages(text, 'TF.HyperfoldBotLeague') if m.startswith(('bot sheet: ', 'player 1, '))]
+    require(f'the page of ECHO is drawn large, then ECHO is chosen and met ({said})', len(said) == 4 and said[0] == 'bot sheet: echo drawn large' and said[1].startswith('bot sheet: echo by ')
+            and said[2] == 'bot sheet: echo chosen' and bool(re.match(r'player 1, rating \S+, against ECHO ', said[3])))
+
+
 def league_comes_back(args, work):
     """A player who quit the game finds its progress again: the save of an earlier version, read as it was written."""
     install(LEAGUE, work / 'game/Mods')
@@ -936,7 +953,7 @@ def league_comes_back(args, work):
     require(f'the next bot is of its level, not of a new player ({near and near.group(1)})', near is not None and abs(float(near.group(1)) - 6.4) < 3)
 
 
-SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, own_look, shipped_looks, same_bot, quest_look, wrong_look, look_off, options, removed_bot, slow_device, bot_updates, former_bot, bot_learns, learns_in_teams, server_yes, server_no, trained_bot, former_options, style_rules, bot_league, bot_league_next, league_left, league_as_given, league_comes_back)}
+SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, own_look, shipped_looks, same_bot, quest_look, wrong_look, look_off, options, removed_bot, slow_device, bot_updates, former_bot, bot_learns, learns_in_teams, server_yes, server_no, trained_bot, former_options, style_rules, bot_league, bot_league_next, league_left, league_as_given, league_drawn_large, league_comes_back)}
 
 
 def main():
