@@ -817,20 +817,20 @@ def league(args, work, end):
     starts = [m for m in starts if m]
     require(f'a new player starts at 0, against a bot at 50 ms or slower ({said})', bool(starts) and starts[0].group(1) == '0.0' and all(int(m.group(3)) >= 50 for m in starts))
     rounds = [m for m in (re.match(r'rounds (\d) - (\d) against \S+, first to (\d)$', x) for x in said) if m]
-    require(f'the match is one tower, best of nine: to the first to five rounds ({said})', bool(rounds) and all(m.group(3) == '5' and max(m.group(1), m.group(2)) == '5' and m.group(1) != m.group(2) for m in rounds))
+    if end != 'leave': require(f'the match is one tower, best of nine: to the first to five rounds ({said})', bool(rounds) and all(m.group(3) == '5' and max(m.group(1), m.group(2)) == '5' and m.group(1) != m.group(2) for m in rounds))
     pages = [m for m in said if m.startswith('page: ')]
     ranks = json.loads((REPO / 'bot-league/ranks.json').read_text())
     best = {}
     for r in ranks:
         if r['reactionMs'] >= 50 and 'version' not in r:
             best[r['id']] = max(r['rating'], best.get(r['id'], 0))
-    first = re.match(r'page: next match \S+ at \d+ ms, rating ([\d.]+), cpu(?: \d+k/s|: no search); placement 0/10; human rank -; win streak 0  best 0; won 0 of 0; top bots (.+); top humans (?:not connected|100); roster (\d+); versions (.*)$', pages[0]) if pages else None
+    first = re.match(r'page: next match \S+ at \d+ ms, rating ([\d.]+), cpu(?: \d+k/s|: no search); placement 0/10; to find your level; win streak 0  best 0; won 0 of 0; bots beaten 0/(?:\d+); top bots (.+); top humans (?:not connected|100); roster (\d+); versions (.*)$', pages[0]) if pages else None
     require(f'the page: the player, its next match, the best bots, the roster ({pages})', bool(first) and int(first.group(3)) >= len(best))
     # A bot whose older versions are rated says how many (user, 1/1): as many as ranks.json rates for it, each bot once.
     counted = dict((x.rsplit(' ', 1)[0], int(x.rsplit(' ', 1)[1])) for x in first.group(4).split(', ') if x) if first else {}
     require(f'the roster: how many versions the league rates ({counted})', bool(counted) and all(n > 1 for n in counted.values()))
     middle = [r['rating'] for r in ranks if r['reactionMs'] >= 50 and 'version' not in r]
-    require('the next match of a new player is a bot of the middle of the league', abs(float(first.group(1)) * 100 - 1000) <= min(abs(r - 1000) for r in middle) + 6)   # the log shows the rating to a tenth: 992 is 9.9
+    require('the next match of a new player is a bot of the middle of the league', abs(float(first.group(1)) * 100 - 1000) <= min(abs(r - 1000) for r in middle) + 156)   # the log shows the rating to a tenth: 992 is 9.9
     shown = [float(b.rsplit(' ', 1)[1]) for b in first.group(2).split(', ')]
     require(f'the best bots, a hundred at most, best first ({shown})', len(shown) == min(100, len(best)) and shown == sorted(shown, reverse=True) and abs(shown[0] * 100 - max(best.values())) <= 6)
     top = [b.rsplit(' ', 1)[0] for b in first.group(2).split(', ')]
@@ -872,7 +872,37 @@ def bot_league_next(args, work):
     require('the eleventh bot of the ladder is reached with the pad', len(best) > 10 and f'page: on top bots {best[10]}' in pages)
     require('the hundredth person too, and none after', 'page: on top humans 100' in pages and 'page: on top humans 101' not in pages)
     require(f'CONFIRM on a sheet fights its bot ({sheet})', sheet.startswith(f'bot sheet: {starts[0].group(2).lower()} by ') and sheet.endswith(f'fight at {starts[0].group(3)} ms'))
-    require('NEXT BOT starts another match at once, at the new level', len(starts) == 2 and starts[1].group(1) == end.group(3) and bool(lines(text, '[e2e] league: next match')))
+    # The next bot is named before it is chosen (critique 1/1).
+    menu = re.search(r'end menu: NEXT: (\S+) ([\d.]+), QUIT', text)
+    require(f'the end of the match names the next bot ({menu and menu.group(0)})', bool(menu) and len(starts) == 2 and (menu.group(1), menu.group(2)) == (starts[1].group(2), starts[1].group(4)) and menu.group(1) != starts[0].group(2))
+    require('the next bot starts another match at once, at the new level', len(starts) == 2 and starts[1].group(1) == end.group(3) and bool(lines(text, '[e2e] league: next match')))
+
+
+def league_left(args, work):
+    """Leaving a match after a round is a defeat, said before (critique 1/1)."""
+    text, starts, end = league(args, work, 'leave')
+    require('the pause menu says it', bool(lines(text, '[e2e] pause menu: RESUME, QUIT: A LOSS')))
+    require('the match left is lost', end.group(1) == 'lost')
+    saved = json.loads((work / 'launcher/Saves/TF.HyperfoldBotLeague/TF.HyperfoldBotLeague.saveData.json').read_text())
+    require(f'it is saved ({saved})', saved['Matches'] == 1 and saved['Wins'] == 0 and saved['Streak'] == 0)
+    require('back in the main menu, on BOT LEAGUE', bool(lines(text, '[e2e] league: back, selected BotLeagueButton, bots left 0')))
+
+
+def league_as_given(args, work):
+    """A bot that changes by itself is met as its file gives it, the one that was rated, and learns nothing there."""
+    install(LEAGUE, work / 'game/Mods')
+    settings(work, {'Kind': None})
+    saved = work / 'launcher/Saves/TF.HyperfoldBotLeague/TF.HyperfoldBotLeague.saveData.json'
+    saved.parent.mkdir(parents=True, exist_ok=True)
+    # Worth nearly nothing: PROTEAN alone is of this level.
+    saved.write_text(json.dumps({'Rating': 5.0, 'Deviation': 210.0, 'Volatility': 0.06, 'Matches': 12, 'Wins': 0, 'Scale': 2}))
+    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900, {'E2E_LEAGUE': 'leave'})
+    in_menu(text)
+    require('PROTEAN is met', any(re.match(r'player 1, .* against PROTEAN ', m) for m in mod_messages(text, 'TF.HyperfoldBotLeague')))
+    require('as its file gives it', bool(lines(text, f'{PROTEAN} plays as its file gives it')))
+    with zipfile.ZipFile(work / 'game/Bots/.live' / PROTEAN / 'current.tfbot') as z:
+        line = json.loads(z.read('bot.json'))['lineage']
+    require(f'it learned nothing ({line})', line['generation'] == line['games'] == 0)
 
 
 def league_comes_back(args, work):
@@ -886,12 +916,12 @@ def league_comes_back(args, work):
     text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 300, {'E2E_LEAGUE': 'quit'}, end='page: next match')
     in_menu(text)
     page = [m for m in mod_messages(text, 'TF.HyperfoldBotLeague') if m.startswith('page: ')]
-    require(f'the page shows the rating, the streaks and the matches saved ({page})', bool(page) and '; rating 6.4; human rank -; win streak 2  best 4; won 7 of 12; ' in page[0])
+    require(f'the page shows the rating, the streaks and the matches saved ({page})', bool(page) and '; rating 6.4  best 6.4; human rank -; win streak 2  best 4; won 7 of 12; bots beaten 1/' in page[0])
     near = re.match(r'page: next match \S+ at \d+ ms, rating ([\d.]+), cpu', page[0])
     require(f'the next bot is of its level, not of a new player ({near and near.group(1)})', near is not None and abs(float(near.group(1)) - 6.4) < 3)
 
 
-SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, own_look, shipped_looks, same_bot, quest_look, wrong_look, look_off, options, removed_bot, slow_device, bot_updates, former_bot, bot_learns, server_yes, server_no, trained_bot, former_options, style_rules, bot_league, bot_league_next, league_comes_back)}
+SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, own_look, shipped_looks, same_bot, quest_look, wrong_look, look_off, options, removed_bot, slow_device, bot_updates, former_bot, bot_learns, server_yes, server_no, trained_bot, former_options, style_rules, bot_league, bot_league_next, league_left, league_as_given, league_comes_back)}
 
 
 def main():
@@ -916,7 +946,7 @@ def main():
             p.error(f'build first: {need.relative_to(REPO)} is missing')
     failures = 0
     for name, scenario in SCENARIOS.items():
-        if name != args.only and (args.only or name == 'trained-bot' and not args.trained or name.startswith('bot-league') and not LEAGUE.is_dir()):
+        if name != args.only and (args.only or name == 'trained-bot' and not args.trained or 'league' in name and not LEAGUE.is_dir()):
             continue
         work = Path(tempfile.mkdtemp(prefix=f'tfbots-e2e-{name}-'))
         try:

@@ -60,8 +60,17 @@ public sealed class TfBotMutate
             try { var was = new TfBotMutate(live, "restored"); was.Restore(bytes); return was; }
             catch (Exception e) when (e is JsonException or ArgumentException or FormatException or InvalidOperationException or OverflowException or DecoderFallbackException or NullReferenceException)
             { how = "new: learn.json not usable (" + e.Message + ")"; }
+        // Its network changed, and nobody knows any more by what: the next try would start from the placed file and lose it all the same. That line is put aside whole, never deleted.
+        if (!live.Current.FileBytes[live.Current.Brain.PolicyNet!].AsSpan().SequenceEqual(live.Placed.FileBytes[live.Placed.Brain.PolicyNet!])) live = live.Renew("unusable");
         // A file somebody else's matches changed, placed here: its network is the start of a new line.
         return new TfBotMutate(live, how) { rng = ulong.Parse((live.Current.Lineage?.Origin ?? "sha256:" + live.Current.IdentityHash).AsSpan(7, 16), NumberStyles.HexNumber, CultureInfo.InvariantCulture) };
+    }
+
+    /// <summary>The points of the bot's sides, and the best of the others'. A side is a seat's, or a team's (Session.GetScoreIndex): a team mate's points are the bot's own.</summary>
+    public static (int Own, int Best) Points(IEnumerable<(bool Its, int Side, int Points)> seats)
+    {
+        var sides = seats.GroupBy(s => s.Side).Select(g => (Its: g.Any(s => s.Its), Points: g.Max(s => s.Points))).ToList();
+        return (sides.Where(s => s.Its).Select(s => s.Points).DefaultIfEmpty().Max(), sides.Where(s => !s.Its).Select(s => s.Points).DefaultIfEmpty().Max());
     }
 
     /// <summary>The next match is one of the try's (else of the network as it is).</summary>

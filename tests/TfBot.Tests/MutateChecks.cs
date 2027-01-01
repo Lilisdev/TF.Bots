@@ -39,6 +39,26 @@ static class MutateChecks
             check(great.Carried is [{ Great: true }], "mutate: seen twice, it is great");
             for (int i = 0; i < 600; i++) great.Report(great.NextIsTrial ? 0.5 : 0.5);
             check(great.Carried[0].Great && great.Step > 90 && great.Forgotten.Count > 20 && Open("great").How == "restored", "mutate: a hundred tries later the great one is still there, others were forgotten, and the file reads back");
+
+            // Its points against the others' (1/1): a team mate's are its own.
+            check(TfBotMutate.Points([(true, 0, 5), (false, 0, 5), (false, 1, 0), (false, 1, 0)]) == (5, 0) && TfBotMutate.Points([(true, 0, 3), (false, 1, 5), (false, 2, 1)]) == (3, 5), "mutate: in teams, a side's points count once");
+            // The same bot in a new file: with the same network it goes on, with another it starts again; the former line is kept in both.
+            string went = Path.Combine(root, "good"); var learned = good.Live.Current;
+            TfBotFile Another(Action<System.Text.Json.Nodes.JsonObject> change, byte[]? net = null)
+            {
+                var m = TfBotWriter.ManifestOf(placed); change(m); var files = placed.FileBytes.ToDictionary(f => f.Key, f => f.Value); if (net != null) files[placed.Brain.PolicyNet!] = net;
+                return TfBotReader.Read(TfBotWriter.Pack(m, files));
+            }
+            var redrawn = Another(m => m["version"] = "p99"); var next = TfBotMutate.Open(TfBotLive.Open(redrawn, went));
+            check(next.How == "restored" && next.Live.Current.Version == "p99" && next.Carried.SequenceEqual(good.Carried) && Net(next.Live.Current).AsSpan().SequenceEqual(Net(learned)) && Directory.GetDirectories(Path.Combine(went, placed.Id), "retired-*").Length == 1, "mutate: a new file of the same network keeps what was learned");
+            check(TfBotMutate.Open(TfBotLive.Open(redrawn, went)).How == "restored" && TfBotLive.Open(redrawn, went).How == "live", "mutate: and goes on the next time");
+            byte[] other = (byte[])first.Clone(); TfBotMutate.Apply(other, 5);
+            check(TfBotMutate.Open(TfBotLive.Open(Another(m => m["version"] = "p98", other), went)) is { How: "new", Step: 0 }, "mutate: a file of another network starts again");
+            // What it learned is there but its list is not: set aside, never built upon.
+            var lost = Open("lost"); for (int i = 0; i < 6; i++) lost.Report(lost.NextIsTrial ? 0.55 : 0.5);
+            lost.Live.Save(new System.Collections.Generic.Dictionary<string, byte[]> { [TfBotLearn.StateEntry] = "{}"u8.ToArray() }, 0);
+            var again = Open("lost");
+            check(again.Carried.Count == 0 && Net(again.Live.Current).AsSpan().SequenceEqual(first) && Directory.GetDirectories(Path.Combine(root, "lost", placed.Id), "unusable-*").Length == 1, "mutate: a network nobody can make again is set aside");
         }
         finally { try { Directory.Delete(root, true); } catch { } }
     }

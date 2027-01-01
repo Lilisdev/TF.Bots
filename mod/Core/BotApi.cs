@@ -75,6 +75,8 @@ public sealed class BotKind
     internal (int X, int Y) Head { get; set; } = (30, 27);
     /// <summary>Search nodes a second the bot asks (its file's rules.nodes_per_second; 0: <see cref="TF.Bots.Core.BotBrain.DefaultNodesPerSecond"/>).</summary>
     internal int NodesPerSecond { get; set; }
+    /// <summary>A bot that learns, as its file gives it: what is rated, and what a seat that does not learn plays (BotHost.SetLearns). Null: it is this one.</summary>
+    internal BotKind? AsGiven { get; set; }
     readonly Func<string>? versionOf;
     string? version;
     internal BotKind(string id, string name, Func<IBotBrain> create, Func<string>? versionOf = null) { Id = id; Name = name; Create = create; this.versionOf = versionOf; }

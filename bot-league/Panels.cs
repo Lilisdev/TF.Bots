@@ -10,6 +10,15 @@ namespace TF.HyperfoldBotLeague;
 /// <summary>What the page of the league and the sheet of a bot are drawn with: the game's stone panels, its font, the bots' cards.</summary>
 static class Panels
 {
+    /// <summary>A small crown: this bot was beaten.</summary>
+    internal static void Crown(int x, int y)
+    {
+        Draw.Rect(x - 1, y - 1, 9f, 7f, Color.Black);
+        foreach (int k in new[] { 0, 3, 6 }) Draw.Rect(x + k, y, 1f, 3f, Gold);
+        Draw.Rect(x + 1, y + 1, 1f, 2f, Gold); Draw.Rect(x + 5, y + 1, 1f, 2f, Gold);
+        Draw.Rect(x, y + 3, 7f, 2f, Gold);
+    }
+
     internal static readonly Color Gold = Calc.HexToColor("FFDC6B"), Grey = Calc.HexToColor("A8A8B8"), Behind = new(12, 10, 20);
 
     /// <summary>The colour of what is selected: it blinks, slowly.</summary>

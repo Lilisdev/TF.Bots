@@ -175,7 +175,8 @@ public sealed class TfBotsMod : Mod
             // An update replaces a bot we ship, or a file that says where its updates are; any other file the player placed is the player's choice.
             var file = chosen[id];
             bool ours = ourFolder != null && Path.GetDirectoryName(file.Source) == ourFolder;
-            if (!ours && (file.UpdateCheckUrl == null || file.Learns)) continue;
+            // A bot that learns is never updated: it would lose what it learned (docs/tfbot.md).
+            if (file.Learns || !ours && file.UpdateCheckUrl == null) continue;
             (ours ? shipped : followed)[id] = file;
             if (updates.For(file) is { } newer)
                 try { chosen[id] = TfBotReader.Read(newer); }
@@ -214,7 +215,7 @@ public sealed class TfBotsMod : Mod
             {
                 l = TfBotLive.Open(placed, LiveFolder);
                 live[placed.Id] = l; learners.Remove(placed.Id); mutating.Remove(placed.Id);
-                if (l.Current.Brain.Kind == TfBotReader.NeuralKind) mutating[placed.Id] = TfBotMutate.Open(l);
+                if (l.Current.Brain.Kind == TfBotReader.NeuralKind) live[placed.Id] = l = (mutating[placed.Id] = TfBotMutate.Open(l)).Live;
                 if (l.Current.Brain.Kind == TfBotReader.SearchKind)
                 {
                     try { learners[placed.Id] = TfBotLearn.Open(l); }
@@ -241,36 +242,41 @@ public sealed class TfBotsMod : Mod
 
         var modes = (plays.Modes.HasFlag(TfBotModes.Versus) ? BotModes.Versus : 0) | (plays.Modes.HasFlag(TfBotModes.Coop) ? BotModes.Coop : 0);
         string modeNames = modes.ToString();
-        if (plays.Brain.Kind == TfBotReader.SearchKind)
-        {
-            var vn = plays.Brain.ValueNet;
-            BotRegistry.RegisterSearch(plays.Id, plays.Name, plays.Version, new SearchBotSpec {
-                Params = weights, ValueNet = vn != null ? plays.FileBytes[vn.File] : null,
-                ValueWeight = vn?.Weight ?? 0f, ValueScale = vn?.Scale ?? 1f, ValueTopK = vn?.TopK ?? 0,
-                ValueIncremental = vn?.Incremental ?? false, Walls = plays.Brain.Models?.Walls,
-                Blasts = plays.Brain.Models?.Blasts, Specials = plays.Brain.Models?.Specials,
-                ReactionMs = plays.ReactionMs
-            }, modes);
-        }
-        else if (plays.Brain.Kind == TfBotReader.NeuralKind)
-            BotRegistry.RegisterNeural(plays.Id, plays.Name, plays.Version, net!, modes, plays.ReactionMs);
-        else if (plays.Brain.Kind == TfBotReader.EchoKind)
-            BotRegistry.RegisterEcho(plays.Id, plays.Name, plays.Version, plays.FileBytes[plays.Brain.PolicyNet!], plays.Brain.Params, modes, plays.ReactionMs);
-        else if (plays.Brain.Kind == TfBotReader.NovaKind)
-            BotRegistry.Register(plays.Id, plays.Name, () => new TF.Bots.Core.NovaBot(), plays.Version, modes);
-        else if (plays.Brain.Kind == TfBotReader.JimmyKind)
-            BotRegistry.Register(plays.Id, plays.Name, () => new TF.Bots.Core.AgentBot(new TF.Bots.Core.Jimmy.AILogic()), plays.Version, modes);
-        else if (plays.Brain.Kind == TfBotReader.KeplerKind)
-            BotRegistry.Register(plays.Id, plays.Name, () => new TF.Bots.Core.AgentBot(new TF.Bots.Core.Kepler.KeplerLogic()), plays.Version, modes);
-        else return;
+        // First as its file gives it, for the seats that do not learn; then what it has become, or tries.
+        var given = placed.Learns ? Add(placed, placed.Brain.Params, placed.Brain.PolicyNet is { } own ? placed.FileBytes[own] : null, modes) : null;
+        if (Add(plays, weights, net, modes) is not { } kind) return;
+        kind.AsGiven = given;
         registered[placed.Id] = signature; List(placed, plays);
         log.LogInformation("{id}: {name} {version} ({kind}, {modes}, identity {hash}) from {file}{how}",
             plays.Id, plays.Name, plays.Version, plays.Brain.Kind, modeNames, plays.ShortHash, placed.Source, how);
     }
 
+    /// <summary>Registers a file's bot with these weights, or this network; null: a brain not known here.</summary>
+    static BotKind? Add(TfBotFile file, IReadOnlyDictionary<string, float> weights, byte[]? net, BotModes modes)
+    {
+        switch (file.Brain.Kind)
+        {
+            case TfBotReader.SearchKind:
+                var vn = file.Brain.ValueNet;
+                return BotRegistry.RegisterSearch(file.Id, file.Name, file.Version, new SearchBotSpec {
+                    Params = weights, ValueNet = vn != null ? file.FileBytes[vn.File] : null,
+                    ValueWeight = vn?.Weight ?? 0f, ValueScale = vn?.Scale ?? 1f, ValueTopK = vn?.TopK ?? 0,
+                    ValueIncremental = vn?.Incremental ?? false, Walls = file.Brain.Models?.Walls,
+                    Blasts = file.Brain.Models?.Blasts, Specials = file.Brain.Models?.Specials,
+                    ReactionMs = file.ReactionMs
+                }, modes);
+            case TfBotReader.NeuralKind: return BotRegistry.RegisterNeural(file.Id, file.Name, file.Version, net!, modes, file.ReactionMs);
+            case TfBotReader.EchoKind: return BotRegistry.RegisterEcho(file.Id, file.Name, file.Version, file.FileBytes[file.Brain.PolicyNet!], file.Brain.Params, modes, file.ReactionMs);
+            case TfBotReader.NovaKind: return BotRegistry.Register(file.Id, file.Name, () => new TF.Bots.Core.NovaBot(), file.Version, modes);
+            case TfBotReader.JimmyKind: return BotRegistry.Register(file.Id, file.Name, () => new TF.Bots.Core.AgentBot(new TF.Bots.Core.Jimmy.AILogic()), file.Version, modes);
+            case TfBotReader.KeplerKind: return BotRegistry.Register(file.Id, file.Name, () => new TF.Bots.Core.AgentBot(new TF.Bots.Core.Kepler.KeplerLogic()), file.Version, modes);
+            default: return null;
+        }
+    }
+
     void List(TfBotFile placed, TfBotFile plays)
     {
-        if (BotRegistry.Find(placed.Id) is { } kind) { kind.Listed = BotOptions.Label(plays.Name, plays.Version, placed.Learns && Learning, Replaceable(placed.Id) != null); kind.About = plays.Description ?? ""; kind.Author = plays.Author ?? ""; kind.NodesPerSecond = plays.Rules?.NodesPerSecond ?? 0; kind.From = FromOf(placed.Source); kind.MemoryMib = plays.Rules?.MemoryMib ?? 64; kind.Head = placed.Character?.Head ?? kind.Head; }
+        foreach (var kind in new[] { BotRegistry.Find(placed.Id), BotRegistry.Find(placed.Id)?.AsGiven }.OfType<BotKind>()) { kind.Listed = BotOptions.Label(plays.Name, plays.Version, placed.Learns && Learning, Replaceable(placed.Id) != null); kind.About = plays.Description ?? ""; kind.Author = plays.Author ?? ""; kind.NodesPerSecond = plays.Rules?.NodesPerSecond ?? 0; kind.From = FromOf(placed.Source); kind.MemoryMib = plays.Rules?.MemoryMib ?? 64; kind.Head = placed.Character?.Head ?? kind.Head; }
     }
 
     string FromOf(string? source)
@@ -306,13 +312,8 @@ public sealed class TfBotsMod : Mod
             foreach (var (id, result) in results)
             {
                 if (result is not TfBotGameResult r) { log.LogInformation("{id}: played on both sides of the match: no result", id); continue; }
-                if (mutating.TryGetValue(id, out var mutant)) { Mutated(id, mutant, session); continue; }
-                var learn = learners[id];
-                var saved = learn.Report(r);
-                log.LogInformation("{id}: {result} reported (step {step}{saved})", id, r, learn.Spsa.Step,
-                    saved != null ? $", generation {saved.Lineage!.Generation} saved, identity {saved.ShortHash}" : "");
-                var l = learn.Live;
-                RegisterKind(l.Placed, l.Current, $", live copy generation {l.Generation}, next point of step {learn.Spsa.Step}");
+                try { Learn(id, r, session); }
+                catch (Exception e) when (e is TfBotException or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException) { ReadAgain(id, e.Message); }
             }
         }
         catch (Exception e) when (e is TfBotException or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
@@ -321,18 +322,34 @@ public sealed class TfBotsMod : Mod
         }
     }
 
+    void Learn(string id, TfBotGameResult r, Session session)
+    {
+        if (mutating.TryGetValue(id, out var mutant)) { Mutated(id, mutant, session); return; }
+        var learn = learners[id];
+        var saved = learn.Report(r);
+        log.LogInformation("{id}: {result} reported (step {step}{saved})", id, r, learn.Spsa.Step,
+            saved != null ? $", generation {saved.Lineage!.Generation} saved, identity {saved.ShortHash}" : "");
+        var l = learn.Live;
+        RegisterKind(l.Placed, l.Current, $", live copy generation {l.Generation}, next point of step {learn.Spsa.Step}");
+    }
+
+    /// <summary>A result that could not be saved (a full disk, a locked file): only this match is lost. What the bot knows is read again from its file, so that
+    /// what it plays, what it counts and what is on the disk are the same again (critique 1/1).</summary>
+    void ReadAgain(string id, string why)
+    {
+        log.LogWarning("{id}: the match result was not saved: {why}", id, why);
+        if (!live.Remove(id, out var l)) return;
+        learners.Remove(id); mutating.Remove(id); registered.Remove(id);
+        try { Register(l.Placed); }
+        catch (Exception e) when (e is ArgumentException or TfBotException or IOException or UnauthorizedAccessException or InvalidOperationException) { log.LogWarning("{id}: its file is not readable: {why}", id, e.Message); }
+    }
+
     static string Told(TfBotMutate m) => $"{m.Step} mutation(s) tried, {m.Carried.Count} carried, next match {(m.NextIsTrial ? "with a new one" : "without it")}";
 
     /// <summary>A network's share of the points, out of its own and the best of the others': finer than won or lost.</summary>
     void Mutated(string id, TfBotMutate mutant, Session session)
     {
-        int own = 0, best = 0;
-        for (int seat = 0; seat < seatKinds.Length; seat++)
-        {
-            if (!seatTaken[seat]) continue;
-            int points = session.Scores[session.GetScoreIndex(seat)];
-            if (seatKinds[seat] == id) own = Math.Max(own, points); else best = Math.Max(best, points);
-        }
+        var (own, best) = TfBotMutate.Points(Enumerable.Range(0, seatKinds.Length).Where(seat => seatTaken[seat]).Select(seat => (seatKinds[seat] == id, session.GetScoreIndex(seat), session.Scores[session.GetScoreIndex(seat)])));
         if (own + best == 0) return;
         bool tried = mutant.NextIsTrial;
         var saved = mutant.Report(own / (double)(own + best));

@@ -61,10 +61,17 @@ public sealed class TfBotLive
             catch (Exception e) when (e is TfBotException or IOException or UnauthorizedAccessException) { error = e.Message; }
             if (live != null && live.Id == placed.Id && live.Lineage?.Origin == origin && live.Learns)
                 return new TfBotLive(placed, live, dir, "live") { Now = now ?? (() => DateTimeOffset.UtcNow) };
+            byte[]? kept = live is { Lineage: not null } && live.Id == placed.Id ? Carried(placed, live, origin, now ?? (() => DateTimeOffset.UtcNow)) : null;
             string to = live?.Lineage != null
                 ? "retired-" + live.Lineage.Origin.Substring(7, 12)
                 : "unreadable-" + TfBotReader.Sha256(File.ReadAllBytes(current)).Substring(7, 12);
             to = Retire(dir, to);
+            if (kept != null)
+            {
+                var goesOn = new TfBotLive(placed, TfBotReader.Read(kept, current), dir, $"another file of the same network: it keeps what it learned, a copy is in {to}/") { Now = now ?? (() => DateTimeOffset.UtcNow) };
+                goesOn.Write(kept);
+                return goesOn;
+            }
             how = $"new line, former line moved to {to}/" + (error != null ? $" (live file unreadable: {error})" : "");
         }
         System.IO.Directory.CreateDirectory(dir);
@@ -78,6 +85,34 @@ public sealed class TfBotLive
         var live0 = new TfBotLive(placed, TfBotReader.Read(bytes, current), dir, how) { Now = clock };
         live0.Write(bytes);
         return live0;
+    }
+
+    /// <summary>A new file of a bot whose network, before it learned, is the same (new drawings, another description): the file, with what the live copy learned.
+    /// Null: another network, or another way to learn.</summary>
+    static byte[]? Carried(TfBotFile placed, TfBotFile live, string origin, Func<DateTimeOffset> now)
+    {
+        if (placed.Brain.Kind != TfBotReader.NeuralKind || live.Brain.Kind != placed.Brain.Kind || !live.FileBytes.TryGetValue(TfBotLearn.StateEntry, out var state)) return null;
+        try
+        {
+            var o = JsonNode.Parse(state);
+            if ((string?)o?["algorithm"] != TfBotMutate.Algorithm || (string?)o["base"] != TfBotReader.Sha256(placed.FileBytes[placed.Brain.PolicyNet!])) return null;
+            var files = new Dictionary<string, byte[]>(placed.FileBytes, StringComparer.Ordinal) { [placed.Brain.PolicyNet!] = live.FileBytes[live.Brain.PolicyNet!], [TfBotLearn.StateEntry] = state };
+            var m = TfBotWriter.ManifestOf(placed);
+            m["lineage"] = new JsonObject
+            {
+                ["origin"] = origin, ["generation"] = live.Lineage!.Generation + 1, ["parent"] = "sha256:" + live.IdentityHash, ["games"] = live.Lineage.Games, ["updated"] = Stamp(now()),
+            };
+            return TfBotWriter.Pack(m, files);
+        }
+        catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException or FormatException or TfBotException) { return null; }
+    }
+
+    /// <summary>Puts the whole line aside and starts a new one from the placed file.</summary>
+    internal TfBotLive Renew(string why)
+    {
+        string to = Retire(Directory!, why + "-" + Current.IdentityHash[..12]);
+        var fresh = Open(Placed, Path.GetDirectoryName(Directory!)!, Now);
+        return new TfBotLive(fresh.Placed, fresh.Current, fresh.Directory, $"new line, former line moved to {to}/") { Now = Now };
     }
 
     /// <summary>Moves every file and snapshot of the former line (not the retired folders) to DIR/<paramref name="name"/>

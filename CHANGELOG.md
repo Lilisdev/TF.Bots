@@ -9,6 +9,11 @@ From 0.3.1 on (made, never delivered), a number is never used again for another 
 - BOT LEAGUE shows the CPU each bot asks, on its sheet and for the next match (user, 1/1): `CPU 300K/S`, search nodes a second; `CPU: NO SEARCH` for a network or a ported bot. `BotHost.List`: one more value, the nodes a second (0: no search).
 - PROTEAN** really changes by itself (user, 1/1: « it updates by itself (directly in the .tfbot file) »): after each Local Play Versus match its network tries a mutation, keeps it or not, remembers it, in its live `.tfbot` (docs/tfbot.md, "Mutating a network"). Before, it had the two stars and a live copy that nothing changed. `BotHost.SetLearns`: BOT LEAGUE matches teach it nothing. End-to-end test `bot-learns`.
 - The sheet of a bot says how sure its ratings are: MARGIN, under those of the installed version. Two ratings that differ by less may be the same (user, 1/1). `ranks.json`: `margin`, optional.
+- BOT LEAGUE: leaving a match after its first round is a defeat; the pause menu says so. The next bot is named, with its rating, at the end of a match, and drawn among those of the player's level, not always the closest.
+- BOT LEAGUE page: bots beaten (a crown on their card), best rating, what the placement matches are for, `7 VERSIONS` (user, 1/1) instead of `7 RATED`, FIRST TO 5. A win against a bot 3 points weaker, chosen on its sheet, does not lengthen the streak.
+- PROTEAN** in BOT LEAGUE is the bot of its file, the one that was rated, not the mutation it was trying. In teams its mate's points are its own. A result that cannot be saved loses that match only. A new file of the same network keeps what it learned; a bot that learns is never updated. (critique 1/1)
+- An author's server that stops in the middle of a file is left after five minutes.
+- Options: BOT CPU says that a bot that asks for more is not listed.
 
 ## 076: TF.Bots 0.4.34, TF.BotLoader 0.4.23, TF.HyperfoldBots 0.1.15, TF.HyperfoldBotLeague 0.1.34
 

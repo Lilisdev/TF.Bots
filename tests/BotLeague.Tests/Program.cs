@@ -74,6 +74,23 @@ foreach (int strength in new[] { 900, 1200, 1450 }.Select(x => (int)W(x - Ladder
     Check(Math.Abs(met.Average() - aim) < 150 * Glicko.Spread, $"a player worth {strength} meets bots worth {met.Average():0} on average (the weakest {weakest})");
 }
 
+// The next bot is drawn among those of the level, and none of the three met last comes back while another is as near (critique 1/1).
+foreach (int rating in new[] { 50, 700, 1000, 1240, 2200 })
+{
+    var met = new List<string>(); var seen = new HashSet<string>(); var luck = new Random(5); string? before = null; double closest = Math.Abs(Ladder.Pick(rating, ranks, shipped, null)!.Rating - rating);
+    for (int n = 0; n < 40; n++)
+    {
+        var foe = Ladder.Draw(rating, ranks, shipped, met, luck)!; seen.Add(foe.Id);
+        Check(foe.Id != before && foe.ReactionMs >= Ladder.LeastReaction && Math.Abs(foe.Rating - rating) <= closest + Ladder.Apart, $"drawn for {rating}: another bot of the level ({foe.Id} {foe.Rating})");
+        before = foe.Id; met.Remove(foe.Id); met.Add(foe.Id); if (met.Count > 3) met.RemoveAt(0);
+    }
+    Check(seen.Count >= (rating is 1000 or 1240 ? 4 : 2), $"a player worth {rating} meets {seen.Count} bots");
+}
+{
+    var easy = new Progress { Streak = 4, BestStreak = 4, Matches = 20, Wins = 9 }; easy.Played("a", 0, true, easy: true);
+    Check(easy is { Streak: 4, Wins: 10 } && easy.BestRating == easy.Skill.Rating, "a win too easy leaves the streak"); easy.Played("a", 0, false, easy: true); Check(easy.Streak == 0, "a defeat ends it");
+}
+
 // Under the weakest bot, a player still meets more than one (1/1).
 {
     string? last = null; var seen = new HashSet<string>();
@@ -93,7 +110,7 @@ Check(Ladder.FramesOf(0) == 0 && Ladder.FramesOf(33) == 2 && Ladder.FramesOf(50)
 // A bot rated at 0 frames only (NOVA): its sheet lists that rating, and nobody meets it in the league (the sheet then says so).
 var zeroOnly = new List<Ladder.Rung> { new("n", 0, 288) };
 Check(Ladder.Versions(zeroOnly, "n", "1") is [{ Here: true, Ratings: [{ ReactionMs: 0 }] }] && Ladder.Pick(300, zeroOnly, new HashSet<string> { "n" }, null) == null, "a bot rated at 0 frames only shows it, and is never met");
-// What the league rates of a bot, each version at each reaction time (the card's « 7 RATED », user 1/1: « reaction IS a version »).
+// What the league rates of a bot, each version at each reaction time (the card's « 7 VERSIONS », user 1/1: « reaction IS a version »).
 var many = new List<Ladder.Rung> { new("s", 67, 1100), new("s", 0, 1000), new("s", 67, 900, "2"), new("s", 67, 800, "3"), new("t", 67, 700) };
 Check(Ladder.Versions(many, "s", "4").Sum(v => v.Ratings.Count) == 4 && Ladder.Versions(many, "t", "1").Sum(v => v.Ratings.Count) == 1, "rated: 4 for s (3 versions, one at two reaction times), 1 for t");
 Check(Ladder.ReactionText(67) == "4F REACTION" && Ladder.ReactionText(0) == "0F REACTION" && Ladder.ReactionText(100) == "6F REACTION", "a reaction time says it is one: 4F REACTION");

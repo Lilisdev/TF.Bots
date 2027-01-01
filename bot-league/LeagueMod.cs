@@ -24,6 +24,7 @@ public sealed class LeagueSave : ModuleSaveData
     public double ProbeDeviation { get => Progress.Probe.Deviation; set => Progress.Probe = Progress.Probe with { Deviation = value }; }
     public double ProbeVolatility { get => Progress.Probe.Volatility; set => Progress.Probe = Progress.Probe with { Volatility = value }; }
     public int BestStreak { get => Progress.BestStreak; set => Progress.BestStreak = value; }
+    public double BestRating { get => Progress.BestRating; set => Progress.BestRating = value; }
     public Dictionary<string, int[]> Against { get => Progress.Against; set => Progress.Against = value; }
     /// <summary>The scale the ratings are written on (<see cref="Progress.Mend"/>).</summary>
     public int Scale { get; set; }

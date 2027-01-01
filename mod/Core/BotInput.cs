@@ -45,7 +45,7 @@ public sealed class BotInput : PlayerInput
     /// <summary>The reaction time this seat plays with, in milliseconds; played in whole frames (BotEyes.Frames).</summary>
     public int ReactionMs => Math.Clamp(ReactionChoice ?? Kind.ReactionMs, 0, BotEyes.MaxMs);
     /// <summary>This seat's BOT CPU (BotHost.SetCpu) as the option saves it (BotOptions.Cpus); null: the option.</summary>
-    /// <summary>A bot that learns does so from the matches this seat plays (BotHost.SetLearns).</summary>
+    /// <summary>A bot that learns does so from the matches this seat plays (BotHost.SetLearns). If not, the seat plays the bot its file gives, not what it has become nor what it tries.</summary>
     public bool Learns { get; set; } = true;
     public int? CpuChoice { get; set; }
     public int CpuMs => Math.Max(0, CpuChoice ?? TF.Bots.TfBotsMod.Instance?.GetSettings<TF.Bots.BotSettings>()?.CpuMs ?? 0);
@@ -54,7 +54,7 @@ public sealed class BotInput : PlayerInput
     public int? NodesChoice { get; set; }
 
     /// <summary>The kind this seat plays.</summary>
-    public TF.Bots.BotKind Kind => TF.Bots.BotRegistry.Find(KindId) ?? TF.Bots.BotRegistry.Selected;
+    public TF.Bots.BotKind Kind => (TF.Bots.BotRegistry.Find(KindId) ?? TF.Bots.BotRegistry.Selected) is var kind && !Learns && kind.AsGiven is { } given ? given : kind;
 
     /// <summary>The bot kind of seat <paramref name="index"/> on this device, or null for a human or an empty seat.</summary>
     public static TF.Bots.BotKind? KindOf(int index) =>

@@ -43,8 +43,8 @@ public static class BotHost
     /// <summary>The search nodes a second a seat's bot asks, instead of what its file says (0 or below: its file's): a variant of the bot (TF.BotLoader 0.4.15).
     /// The bot declares what it needs; SetCpu, or the option, is only the upper limit.</summary>
     public static void SetNodes(PlayerInput? input, int nodesPerSecond) { if (input is BotInput bot) bot.NodesChoice = nodesPerSecond > 0 ? nodesPerSecond : null; }
-    /// <summary>Whether a bot that learns does so from the match this seat plays (TF.BotLoader 0.4.24; yes unless told). BOT LEAGUE says no: its matches rate the bot as it is.</summary>
-    public static void SetLearns(PlayerInput? input, bool learns) { if (input is BotInput bot) bot.Learns = learns; }
+    /// <summary>Whether a bot that learns does so from the match this seat plays (TF.BotLoader 0.4.24; yes unless told). BOT LEAGUE says no: the seat then plays the bot as its file gives it, the one its rating was measured on.</summary>
+    public static void SetLearns(PlayerInput? input, bool learns) { if (input is BotInput bot) bot.Learns = learns; if (!learns && bot.Kind is { } kind && BotRegistry.Find(kind.Id)?.AsGiven == kind) Console.WriteLine($"[TF.Bots] {kind.Id} plays as its file gives it"); }
     public static string? KindId(PlayerInput? input) => (input as BotInput)?.Kind.Id;
     public static bool IsBot(PlayerInput? input) => input is BotInput;
     /// <summary>How much this bot struggled to compute since it took its seat, 0 to 1 (docs/commands.md).</summary>

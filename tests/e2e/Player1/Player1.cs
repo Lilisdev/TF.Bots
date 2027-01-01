@@ -292,7 +292,7 @@ internal static class Script
         if (Answered(menu) || Options(menu)) return;
         if (wasSeated && wish >= wishes.Length && !matchDone && menu.State == MainMenu.MenuState.Main) { Say("seat 2 left with: " + Seat2); Say("other seats show: " + string.Join("/", TFGame.Characters.Where((_, i) => i != 1))); Say("seat 2 shows: " + TFGame.Characters[1]); matchDone = true; return; }
         if (!matchDone && menu.State == MainMenu.MenuState.Main && patient++ < Patience) return;
-        if (matchDone && League == "quit" && !exiting && menu.State == MainMenu.MenuState.Main)
+        if (matchDone && (League is "quit" or "leave") && !exiting && menu.State == MainMenu.MenuState.Main)
         {
             if (++leagueEnd < 150) return;
             var on = menu.Layers.Values.SelectMany(l => l.Entities).OfType<MenuItem>().FirstOrDefault(i => i.Selected);
@@ -437,6 +437,8 @@ internal static class Script
             for (int i = 1; i < 4; i++) if (TFGame.Players[i]) Say($"seat {i + 1} so far: places {places[i].Count}, arrows {shots[i]}");
             Say("the archers were seen");
         }
+        // E2E_LEAGUE=leave: pause once a round has been won, and QUIT.
+        if (League == "leave" && !matchDone && s.Scores.Any(x => x > 0) && !level.Layers.Values.SelectMany(l => l.Entities).OfType<PauseMenu>().Any()) Press(Pad.Button.Start, 60);
         int winner = s.GetWinner();
         // E2E_ROUNDS=N: enough after N rounds, whoever leads.
         bool enough = Rounds > 0 && s.RoundIndex >= Rounds && !matchDone;
@@ -455,6 +457,15 @@ internal static class Script
             var type = t.Field<PauseMenu.MenuType>("menuType").Value;
             var names = t.Field<List<string>>("optionNames").Value;
             int index = t.Field<int>("optionIndex").Value;
+            if (League == "leave" && type == PauseMenu.MenuType.VersusPause)
+            {
+                if (++leagueEnd == 1) Say("pause menu: " + string.Join(", ", names));
+                if (leagueEnd == 30) Shot("league-pause");
+                if (leagueEnd < 40) return;
+                if (index < names.Count - 1) { Press(Pad.Button.Down, 20); return; }
+                Press(Pad.Button.Confirm, 40); if (lastPress == Tick) { matchDone = true; leagueEnd = 0; Say("quit"); }
+                return;
+            }
             if (type == PauseMenu.MenuType.VersusMatchEnd)
             {
                 if (League != "" && ++leagueEnd == 30) Shot("league-end");

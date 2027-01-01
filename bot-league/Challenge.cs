@@ -42,13 +42,15 @@ sealed class Challenge : Entity
         roster = best.Select(b => bots[b.Id]).Concat(bots.Values.Where(b => best.All(x => x.Id != b.Id)).OrderBy(b => b.Name, StringComparer.Ordinal)).ToList();
         next = bots[foe.Id];
         humans = Safe(() => League.HumanTop?.Invoke())?.Take(Best).Select(h => (Panels.Printable(h.Name ?? "").ToUpperInvariant(), h.Rating)).ToList();
+        int beaten = top.Count(b => b.Bot.Beaten);
         string human = me.Placing ? "-" : Panels.Printable(Safe(() => League.HumanRank?.Invoke(me.Skill.Rating)) ?? "-");
         mine =
         [
-            me.Placing ? $"PLACEMENT {me.Matches}/{Ladder.Placements}" : $"RATING {Ladder.Text(me.Skill.Rating)}",
-            $"HUMAN RANK {human}",
+            me.Placing ? $"PLACEMENT {me.Matches}/{Ladder.Placements}" : $"RATING {Ladder.Text(me.Skill.Rating)}  BEST {Ladder.Text(me.BestRating)}",
+            me.Placing ? "TO FIND YOUR LEVEL" : $"HUMAN RANK {human}",
             $"WIN STREAK {me.Streak}  BEST {me.BestStreak}",
             $"WON {me.Wins} OF {me.Matches}",
+            $"BOTS BEATEN {beaten}/{top.Count}",
         ];
         LeagueMod.Say($"page: next match {next.Name} at {foe.ReactionMs} ms, rating {Ladder.Text(foe.Rating)}, {next.Cpu(foe.Nodes)}; ".ToLowerInvariant() + string.Join("; ", mine).ToLowerInvariant()
             + $"; top bots {string.Join(", ", top.Select(b => $"{b.Bot.Name} {Ladder.Text(b.Rating)}"))}; top humans {(humans == null ? "not connected" : humans.Count)}; roster {roster.Count}; versions {string.Join(", ", roster.Where(b => b.Rated > 1).Select(b => $"{b.Name} {b.Rated}"))}".ToLowerInvariant());
@@ -177,7 +179,7 @@ sealed class Challenge : Entity
         bool on = place == Place.Play;
         Draw.Rect(8f, 73f, 124f, 45f, on ? new Color(60, 48, 20) : new Color(28, 22, 44));
         Panels.Head(next.Card, next.Head, 9, 74, 42, 43);
-        Panels.Text("NEXT MATCH: BO9", 55f, 76f, Panels.Grey);   // first to 5 rounds (user, 1/1: « the bot league is best of 9 »; before, « bo5 »)
+        Panels.Text("NEXT: FIRST TO 5", 55f, 76f, Panels.Grey);   // first to 5 rounds (user, 1/1: « the bot league is best of 9 »; before, « bo5 »)
         Panels.Text(Panels.Fit(next.Name, 74f), 55f, 84f, Color.White);
         string rating = "RATING " + Ladder.Text(foe.Rating) + "  "; Panels.Text(rating, 55f, 92f, Color.White);
         Panels.Reaction(foe.ReactionMs, 55f + (int)TFGame.Font.MeasureString(rating).X, 92f, Color.White);
@@ -210,7 +212,7 @@ sealed class Challenge : Entity
             More(275f, humanFrom, humans.Count);
             return;
         }
-        Row(237, 0, 0, "YOU", LeagueMod.Level.Placing ? "-" : Ladder.Text(LeagueMod.Level.Skill.Rating), Panels.Gold, false);
+        Row(237, 0, -1, "YOU", LeagueMod.Level.Placing ? "-" : Ladder.Text(LeagueMod.Level.Skill.Rating), Panels.Gold, false);
         Panels.Centred("ONLINE RANKS:", 275f, 66f, Panels.Grey);
         Panels.Centred("NOT CONNECTED", 275f, 75f, Panels.Grey);
     }
@@ -226,7 +228,7 @@ sealed class Challenge : Entity
     {
         float y = 27f + 9f * line;
         if (on) Draw.Rect(x, y - 1f, 76f, 9f, new Color(60, 48, 20));
-        Panels.Right($"{i + 1}", x + (i < 99 ? 13f : 16f), y, Panels.Grey);
+        if (i >= 0) Panels.Right($"{i + 1}", x + (i < 99 ? 13f : 16f), y, Panels.Grey);
         Panels.Text(Panels.Fit(name, 38f), x + 17f, y, color);
         Panels.Right(rating, x + 75f, y, Color.White);
     }
@@ -242,7 +244,8 @@ sealed class Challenge : Entity
             Panels.Head(bot.Card, bot.Head, x, y, 58, 39, covered: 9);
             Panels.Centred(Panels.Fit(bot.Name, 54f), x + 29f, y + 31f, on ? Color.White : bot.Tint);
             Panels.Frame(x, y, 58, 39, on ? Panels.Selected(ticks) : new Color(70, 64, 90), on);
-            if (bot.Rated > 1) Panels.Right($"{bot.Rated} RATED", x + 56f, y + 2f, on ? Color.White : Panels.Gold);   // each version at each reaction time (user, 1/1: « reaction IS a version »)
+            if (bot.Rated > 1) Panels.Right($"{bot.Rated} VERSIONS", x + 56f, y + 2f, on ? Color.White : Panels.Gold);   // each version at each reaction time (user, 1/1: « reaction IS a version »; « why not say 7 VERSIONS ? »)
+            if (bot.Beaten) Panels.Crown(x + 3, y + 3);
         }
         // More bots below or above: a small arrow says so, not only « 1-10 OF 11 » (critique 1/1).
         // Inside the panel, under the cards and above them: on its corner the frame hid it (seen in the game, 1/1).

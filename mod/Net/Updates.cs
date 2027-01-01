@@ -58,6 +58,7 @@ internal sealed class Updates(string root, Version mod)
         TfBotFile bot; try { bot = TfBotReader.Read(bytes); } catch (TfBotException e) { throw new TfMatchException("the file is refused: " + e.Message); }
         if (bot.Id != offer.Id || shipped.Id != offer.Id) throw new TfMatchException("the file is another bot's");
         if (!bot.Brain.Known) throw new TfMatchException("the file cannot play here: " + bot.Brain.WhyUnknown);
+        if (bot.Learns) throw new TfMatchException("a bot that learns is not updated");
         var s = Of(offer.Id);
         if (offer.Release <= s.Seen) throw new TfMatchException("an older release");
         Directory.CreateDirectory(Dir(offer.Id));
@@ -96,6 +97,8 @@ internal sealed class Updates(string root, Version mod)
     /// <summary>Never more than <paramref name="most"/> bytes, whatever the answer claims.</summary>
     internal static async Task<byte[]> Get(HttpClient http, Uri url, long most, CancellationToken stop = default)
     {
+        // The client's own delay ends with the headers: a server that stops in the middle of a file must not be waited for without end.
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop); limit.CancelAfter(TimeSpan.FromMinutes(5)); stop = limit.Token;
         using var answer = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, stop);
         answer.EnsureSuccessStatusCode();
         await using var from = await answer.Content.ReadAsStreamAsync(stop); using var to = new MemoryStream(); var buffer = new byte[1 << 16];

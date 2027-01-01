@@ -85,7 +85,7 @@ Changing even just a link changes the identity hash, as with any edit to `bot.js
 | Shown as | The bot |
 |---|---|
 | `NAME*` | keeps itself up to date: its file gives an `updateCheckUrl`, or a mod ships it and brings its new versions |
-| `NAME**` | changes by itself from match to match (`learning`). It is not updated: that would lose what it learned |
+| `NAME**` | changes by itself from match to match (`learning`). It is not updated: that would lose what it learned. BOT LEAGUE plays it as its file gives it, the one its rating was measured on |
 | `NAME 1.2` | never changes |
 
 From TF.BotLoader 0.4.23, unless the option UPDATE BOTS is off, the game asks `updateCheckUrl` once a start (a plain GET, without cookies), in the main menu. The answer, at most 16 KiB:
@@ -232,6 +232,7 @@ Some bots keep learning while they play: their networks or weights change after 
 3. If not, the placed file is new or was replaced:
    - start a new line from it (`origin = H`, `generation = 0`);
    - if a live file of another origin exists, move it to `.live/ID/retired-<old origin, 12 hex>/` first. Training is never thrown away.
+   - except a network that mutates whose new file holds the same first network (new drawings, another description): it goes on with what it learned, and the former line is still copied to `retired-…/`.
    - if the live file cannot be read (damaged, or not valid), move it to `.live/ID/unreadable-<its SHA-256, 12 hex>/` instead. Either way the live folder's files (`current.tfbot` and the snapshots) move together, and a folder name already taken gets `-2`, `-3`, … appended.
 4. Fixed bots (no `learning`) are always loaded from the placed file, and no live copy is made.
 

@@ -72,6 +72,21 @@ public static class Ladder
         return near.FirstOrDefault(r => r.Id != last && Far(r) <= Far(near[0]) + Near) ?? near.FirstOrDefault(r => r.Id != last && Far(r) <= Far(near[0]) + Apart) ?? near[0];
     }
 
+    /// <summary>The next bot of a player: drawn among those of its level (within <see cref="Near"/> of the closest), another than the last ones it met; else as
+    /// <see cref="Pick"/>. Always the closest one made two bots take turns without end (critique 1/1).</summary>
+    public static Rung? Draw(double rating, IEnumerable<Rung> rungs, IReadOnlySet<string> here, IReadOnlyList<string> met, Random random)
+    {
+        var all = rungs as IReadOnlyCollection<Rung> ?? rungs.ToList();
+        if (Pick(rating, all, here, null) is not { } closest) return null;
+        double most = Math.Abs(closest.Rating - rating) + Near;
+        // Each bot once, at its rating closest to the player's: one with many reaction times does not come more often.
+        var level = here.Except(met).Select(id => Pick(rating, all, new HashSet<string> { id }, null)).OfType<Rung>().Where(r => Math.Abs(r.Rating - rating) <= most).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
+        return level.Count > 0 ? level[random.Next(level.Count)] : Pick(rating, all, here, met.Count > 0 ? met[^1] : null);
+    }
+
+    /// <summary>A win against a bot further below than this does not lengthen the streak, unless the league chose that bot: 3 points as shown.</summary>
+    public const double Easy = 300;
+
     /// <summary>The player's rating after a match against a bot of that rating.</summary>
     public static Glicko After(Glicko player, double foe, bool won) => Clean(Clean(player).After((foe, Glicko.BotDeviation, won ? 1 : 0)));
 

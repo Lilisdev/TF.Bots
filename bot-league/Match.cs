@@ -21,7 +21,12 @@ static class Match
     static int seat, botSeat;
     /// <summary>What the bot's seat held before, given back at the end.</summary>
     static (PlayerInput? Input, int Archer, ArcherData.ArcherTypes Type) before;
-    static string? last;
+    /// <summary>The bots met last, the newest at the end: the next one is another.</summary>
+    static readonly List<string> met = new();
+    /// <summary>The bot of the next match, drawn once: it is named at the end of a match, and leaving the page does not draw another.</summary>
+    static Ladder.Rung? upcoming;
+    /// <summary>Against this bot a win does not lengthen the streak.</summary>
+    static bool easy;
     /// <summary>This match has changed the rating already.</summary>
     static bool counted;
     static int tower = -1;
@@ -38,7 +43,9 @@ static class Match
     /// <summary>The bot the page shows: the one the match is then played against.</summary>
     internal static Ladder.Rung? Chosen { get; private set; }
     /// <summary>Another bot than the page's next match, from its sheet.</summary>
-    internal static void Choose(Ladder.Rung rung) { Chosen = rung; foeName = Bots.Names()[rung.Id]; }
+    internal static void Choose(Ladder.Rung rung) => Chosen = rung;
+    /// <summary>Much weaker than the player, and not the league's choice: no win streak from it.</summary>
+    internal static bool Easy(Ladder.Rung rung) => rung != upcoming && rung.Rating < LeagueMod.Level.Target - Ladder.Easy;
     static bool Person(PlayerInput? p) => p != null && !Bots.IsBot(p);
 
     /// <summary>At the press: keeps who pressed, and whether there is somebody to play and a bot to meet.</summary>
@@ -47,7 +54,7 @@ static class Match
         var inputs = TFGame.PlayerInputs;
         asked = Array.FindIndex(inputs, p => Person(p) && p!.MenuConfirm);
         if (asked < 0) asked = Array.FindIndex(inputs, Person);
-        return asked >= 0 && (Chosen = Pick()) != null;
+        return asked >= 0 && (Chosen = Upcoming()) != null;
     }
 
     internal static bool Start(MainMenu menu)
@@ -55,7 +62,7 @@ static class Match
         var inputs = TFGame.PlayerInputs;
         // Its controller may have gone since.
         int who = asked >= 0 && asked < inputs.Length && Person(inputs[asked]) ? asked : Array.FindIndex(inputs, Person);
-        if (who < 0 || (Chosen ?? Pick()) is not { } rung) return false;
+        if (who < 0 || (Chosen ?? Upcoming()) is not { } rung) return false;
         seat = who;
         // A free seat, else the last one whose controller does not play: it comes back afterwards.
         botSeat = Array.FindIndex(inputs, p => !Person(p));
@@ -74,18 +81,23 @@ static class Match
         return true;
     }
 
-    static Ladder.Rung? Pick()
+    /// <summary>The bot of the next match. Drawn again only when it is gone from this device, or after a match.</summary>
+    static Ladder.Rung? Upcoming()
     {
-        var names = Bots.Names();
-        var rung = Ladder.Pick(LeagueMod.Level.Target, Ladder.Installed(LeagueMod.Ranks, Bots.Versions()), names.Keys.ToHashSet(), last);
-        if (rung == null) LeagueMod.Say("no rated bot on this device");
-        else foeName = names[rung.Id];
-        return rung;
+        var here = Bots.Names().Keys.ToHashSet(); var installed = Ladder.Installed(LeagueMod.Ranks, Bots.Versions());
+        if (upcoming != null && here.Contains(upcoming.Id) && installed.Contains(upcoming)) return upcoming;
+        upcoming = Ladder.Draw(LeagueMod.Level.Target, installed, here, met, random);
+        if (upcoming == null) LeagueMod.Say("no rated bot on this device");
+        return upcoming;
     }
+
+    /// <summary>The line of the end menu that starts the next match: who it is against.</summary>
+    internal static string NextLine => Upcoming() is { } rung ? $"NEXT: {Panels.Printable(Bots.Names()[rung.Id])} {Ladder.Text(rung.Rating)}" : "NEXT BOT";
 
     static void Seat(Ladder.Rung rung)
     {
-        foe = rung; last = rung.Id; result = null; counted = false;
+        foe = rung; foeName = Bots.Names()[rung.Id]; easy = Easy(rung); result = null; counted = false; upcoming = null;
+        met.Remove(rung.Id); met.Add(rung.Id); if (met.Count > 3) met.RemoveAt(0);
         for (int i = 0; i < TFGame.Players.Length; i++) TFGame.Players[i] = i == seat || i == botSeat;
         int own = TFGame.Characters[seat];
         if (own < 0 || own >= ArcherData.Archers.Length || !SaveData.Instance.Unlocks.GetArcherUnlocked(own) || Bots.IsLook(own))
@@ -112,12 +124,20 @@ static class Match
     internal static void Ended()
     {
         if (counted || session is not { } s || s.GetWinner() is not (>= 0 and var winner)) return;
-        counted = true;
+        Count(winner == s.GetScoreIndex(seat));
+    }
+
+    /// <summary>A round was finished: leaving now is a defeat (critique 1/1: a lost match left with QUIT cost nothing).</summary>
+    internal static bool LeavingLoses => !counted && session is { } s && s.Scores.Any(x => x != 0);
+
+    static void Count(bool won)
+    {
+        var s = session!; counted = true;
         LeagueMod.Say($"rounds {s.Scores[s.GetScoreIndex(seat)]} - {s.Scores[s.GetScoreIndex(botSeat)]} against {foeName}, first to {s.MatchSettings.GoalScore}");
-        var level = LeagueMod.Level; bool won = winner == s.GetScoreIndex(seat); double was = level.Skill.Rating;
+        var level = LeagueMod.Level; double was = level.Skill.Rating;
         float late = Bots.LateShare(TFGame.PlayerInputs[botSeat]); double counts = Ladder.Counted(foe.Rating, late);
         LeagueMod.Say(FormattableString.Invariant($"{foeName} late in {100 * late:0.0} % of its frames, counts as {Ladder.Text(counts)}"));
-        level.Played(foe.Id, counts, won);
+        level.Played(foe.Id, counts, won, easy);
         result = (was, level.Skill.Rating);
         LeagueMod.Say($"{(won ? "won" : "lost")} against {foeName}: rating {Ladder.Text(was)} to {Ladder.Text(level.Skill.Rating)}, {level.Wins} won of {level.Matches}, streak {level.Streak}" + (level.Matches <= Ladder.Placements ? $", placement {level.Matches} of {Ladder.Placements}" : ""));
     }
@@ -138,7 +158,7 @@ static class Match
     /// <summary>Another match at once, against the bot of the new level.</summary>
     internal static void Next()
     {
-        if (Pick() is not { } rung) { Quit(); return; }
+        if (Upcoming() is not { } rung) { Quit(); return; }
         Sounds.ui_click.Play();
         Seat(rung);
         Play();
@@ -147,6 +167,7 @@ static class Match
     internal static void Quit()
     {
         Sounds.ui_clickBack.Play();
+        if (LeavingLoses) { LeagueMod.Say("left before the end: a defeat"); Count(false); }
         var played = session?.MatchSettings.LevelSystem;
         Finish();
         Engine.Instance.Scene = new MainMenu(MainMenu.MenuState.Main) { SaveOnTransition = true };
@@ -171,7 +192,7 @@ static class MatchResult
     static void Postfix(Session session) { if (Match.Is(session)) Match.Ended(); }
 }
 
-/// <summary>At the match's end: NEXT BOT or QUIT. In the pause menu QUIT leads to the main menu, not to the settings of VERSUS.</summary>
+/// <summary>At the match's end: the next bot by its name, or QUIT. In the pause menu QUIT leads to the main menu, not to the settings of VERSUS.</summary>
 [HarmonyPatch(typeof(PauseMenu), MethodType.Constructor, [typeof(Level), typeof(Vector2), typeof(PauseMenu.MenuType), typeof(int)])]
 static class MatchMenu
 {
@@ -180,15 +201,15 @@ static class MatchMenu
         if (!Match.Is(level.Session)) return;
         var menu = Traverse.Create(__instance);
         var names = menu.Field<List<string>>("optionNames").Value; var picked = menu.Field<List<string>>("selectedOptionNames").Value; var actions = menu.Field<List<Action>>("optionActions").Value;
-        if (menuType == PauseMenu.MenuType.VersusPause) { actions[^1] = Match.Quit; return; }
+        if (menuType == PauseMenu.MenuType.VersusPause) { actions[^1] = Match.Quit; if (Match.LeavingLoses) { names[^1] = "QUIT: A LOSS"; picked[^1] = "> QUIT: A LOSS"; } return; }
         if (menuType != PauseMenu.MenuType.VersusMatchEnd) return;
         names.Clear(); picked.Clear(); actions.Clear();
-        foreach (var (name, action) in new (string, Action)[] { ("NEXT BOT", Match.Next), ("QUIT", Match.Quit) }) { names.Add(name); picked.Add("> " + name); actions.Add(action); }
+        foreach (var (name, action) in new (string, Action)[] { (Match.NextLine, Match.Next), ("QUIT", Match.Quit) }) { names.Add(name); picked.Add("> " + name); actions.Add(action); }
         menu.Field("optionIndex").SetValue(0);
         if (menu.Field<MenuPanel>("panel").Value is { } panel)
         {
             __instance.Remove(panel);
-            var smaller = new MenuPanel(120, names.Count * 10 + 30);
+            var smaller = new MenuPanel(140, names.Count * 10 + 30);
             menu.Field("panel").SetValue(smaller); __instance.Add(smaller);
         }
     }

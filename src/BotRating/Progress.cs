@@ -17,6 +17,8 @@ public sealed class Progress
     /// <summary>Matches won in a row now, and the most ever (user, 31/12: "it should show win streak in bot league").</summary>
     public int Streak { get; set; }
     public int BestStreak { get; set; }
+    /// <summary>The highest rating shown, once placed.</summary>
+    public double BestRating { get; set; }
     /// <summary>Won and lost against each bot, by id.</summary>
     public Dictionary<string, int[]> Against { get; set; } = new();
 
@@ -26,13 +28,14 @@ public sealed class Progress
     public double Target => Placing ? Probe.Rating : Skill.Rating;
     public (int Won, int Lost) Record(string id) => Against.TryGetValue(id, out var r) ? (r[0], r[1]) : (0, 0);
 
-    /// <summary>A match ended against this bot, worth <paramref name="foe"/>.</summary>
-    public void Played(string id, double foe, bool won)
+    /// <summary>A match ended against this bot, worth <paramref name="foe"/>. A win too easy (<see cref="Ladder.Easy"/>) leaves the streak as it was.</summary>
+    public void Played(string id, double foe, bool won, bool easy = false)
     {
         if (Placing) Probe = Ladder.After(Probe, foe, won);
         Skill = Ladder.After(Skill, foe, won);
         Matches++; if (won) Wins++;
-        Streak = won ? Streak + 1 : 0; BestStreak = Math.Max(BestStreak, Streak);
+        if (!Placing) BestRating = Math.Max(BestRating, Skill.Rating);
+        Streak = !won ? 0 : easy ? Streak : Streak + 1; BestStreak = Math.Max(BestStreak, Streak);
         var (w, l) = Record(id); Against[id] = won ? [w + 1, l] : [w, l + 1];
     }
 
@@ -48,6 +51,7 @@ public sealed class Progress
             if (scale < 2) Skill = Ladder.Clean(Ladder.Widen(Skill));
             Probe = Ladder.Clean(Probe);
         }
+        BestRating = Placing ? 0 : Math.Max(Ladder.Clean(BestRating), Skill.Rating);
         Wins = Math.Clamp(Wins, 0, Matches); Streak = Math.Clamp(Streak, 0, Wins); BestStreak = Math.Clamp(BestStreak, Streak, Wins);
         Against = (Against ?? new()).Where(p => p.Key != null && p.Value is { Length: 2 } && p.Value[0] >= 0 && p.Value[1] >= 0).ToDictionary(p => p.Key, p => p.Value);
     }

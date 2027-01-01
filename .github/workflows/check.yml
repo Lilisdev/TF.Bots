@@ -25,3 +25,7 @@ jobs:
       - run: python3 -I tests/League.Tests/queue_test.py
       - run: dotnet run --project tests/BotLeague.Tests -c Release
       - run: dotnet run --project tests/BotAhead.Tests -c Release
+      - run: dotnet run --project tests/TfBot.Tests -c Release
+      - run: dotnet run --project tests/Server.Tests -c Release
+      # Each module builds alone (docs/adr/0017): the engine without the game.
+      - run: for p in src/*/*.csproj; do dotnet build "$p" -c Release || exit 1; done

@@ -20,6 +20,8 @@ sealed class LeagueBot
     /// <summary>What a person meets it at: the reaction time whose rating is the closest to theirs. Null: not rated.</summary>
     internal readonly Ladder.Rung? Foe;
     internal readonly string Record;
+    /// <summary>The player won a match against it.</summary>
+    internal readonly bool Beaten;
     readonly int? nodes;
     /// <summary>The CPU it asks (user, 1/1: « Cpu asked by bots should be seen in bot league »), or a variant's; "" when the loader does not say. A network
     /// or a ported bot counts no search: no number would be true.</summary>
@@ -38,6 +40,7 @@ sealed class LeagueBot
         Versions = Ladder.Versions(LeagueMod.Ranks, id, version);
         Foe = Ladder.Pick(LeagueMod.Level.Target, Versions[0].Ratings, new HashSet<string> { id }, null);
         var (won, lost) = LeagueMod.Level.Record(id);
+        Beaten = won > 0;
         Record = $"YOU {won} - {lost} AGAINST IT";
     }
 
@@ -107,6 +110,7 @@ sealed class BotSheet : Entity
         Panels.Right(cpu, RightEdge, 29f, Color.White);
         for (int i = 0; i < about.Length; i++) Panels.Text(about[i], Left, 42f + 9f * i, Color.White);
         Panels.Text(bot.Record, Left, 83f, Panels.Gold);
+        if (bot.Foe is { } weak && Match.Easy(weak)) Panels.Right("NO WIN STREAK", RightEdge, 83f, Panels.Grey);
         Draw.Rect(Left, 94f, RightEdge - Left, 1f, new Color(70, 64, 90));
         Panels.Text("VERSIONS", Left, 98f, Panels.Gold);
         // Over the columns, what they are: the rating at each reaction time (a number of frames and a stopwatch).
@@ -126,6 +130,7 @@ sealed class BotSheet : Entity
             Panels.Text("MARGIN", Left, 127f, Panels.Grey);
             for (int c = 0; c < reactions.Count; c++) if (bot.Versions[0].Ratings.Find(r => r.ReactionMs == reactions[c])?.Margin is int m) Panels.Right("+-" + Ladder.Text(m), Column(c), 127f, Panels.Grey);
         }
+        if (reactions.Count > 0 && shown + under < Rows) Panels.Text("FEWER FRAMES: IT REACTS FASTER", Left, 181f, Panels.Grey);
         Panels.Text(Panels.Fit("INSTALLED: " + Panels.Printable(bot.Installed).ToUpperInvariant(), RightEdge - Left), Left, 191f, Panels.Gold);
         if (Scrolls) Panels.Right($"{first + 1}-{first + shown} OF {bot.Versions.Count}", RightEdge, 191f, Panels.Grey);
         if (bot.Foe is { } foe)
