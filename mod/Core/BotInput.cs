@@ -57,10 +57,33 @@ public sealed class BotInput : PlayerInput
     public TF.Bots.BotKind Kind => (TF.Bots.BotRegistry.Find(KindId) ?? TF.Bots.BotRegistry.Selected) is var kind && !Learns && kind.AsGiven is { } given ? given : kind;
 
     /// <summary>The bot kind of seat <paramref name="index"/> on this device, or null for a human or an empty seat.</summary>
-    public static TF.Bots.BotKind? KindOf(int index) =>
-        TFGame.PlayerInputs != null && index >= 0 && index < TFGame.PlayerInputs.Length && TFGame.PlayerInputs[index] is BotInput b ? b.Kind : null;
+    public static TF.Bots.BotKind? KindOf(int index) => At(index)?.Kind;
 
-    int Index => Array.IndexOf(TFGame.PlayerInputs, this);
+    // A host mod's match where TFGame.PlayerInputs holds the host's own controllers: it says each bot's seat (BotHost.Sit).
+    static readonly BotInput?[] sat = new BotInput?[4];
+    int satAt = -1, satDelay;
+
+    internal bool Sit(int seat, int delay)
+    {
+        if (seat >= sat.Length) return false;
+        if (satAt >= 0 && ReferenceEquals(sat[satAt], this)) sat[satAt] = null;
+        satAt = Math.Max(-1, seat); satDelay = Math.Max(0, delay);
+        if (satAt < 0) return true;
+        if (sat[satAt] is { } other) other.satAt = -1;
+        sat[satAt] = this;
+        return true;
+    }
+
+    /// <summary>The bot that plays this seat on this device, or null.</summary>
+    internal static BotInput? At(int seat) => seat < 0 || seat >= sat.Length ? null
+        : sat[seat] ?? (TFGame.PlayerInputs is { } inputs && seat < inputs.Length && inputs[seat] is BotInput { satAt: < 0 } bot ? bot : null);
+
+    /// <summary>A host mod carries the match: the buttons reach the archers later, and nothing is learned or recorded from it.</summary>
+    internal static bool Carried => BotHost.InMatch() || Array.Exists(sat, b => b != null);
+    /// <summary>By how many frames, for the bot of a seat.</summary>
+    internal static int CarriedDelay(int seat) => At(seat) is { satAt: >= 0 } bot ? bot.satDelay : BotHost.InputDelay();
+
+    int Index => satAt >= 0 ? satAt : Array.IndexOf(TFGame.PlayerInputs, this);
 
     // Menus: join the rollcall once (TowerFall's join is CONFIRM on the not-joined portrait).
     bool JoinPulse()
@@ -169,7 +192,7 @@ public sealed class BotInput : PlayerInput
     public override InputState GetState()
     {
         // A host mod carries this match (BotHost.Configure): it takes the bot's buttons and gives the ones to play.
-        if (BotHost.InMatch())
+        if (satAt < 0 && BotHost.InMatch())
         {
             // Frames it plays again have their buttons already: the bot does not think then.
             if (BotHost.Replaying()) return BotHost.Synced(this, cachedState);
@@ -253,7 +276,7 @@ public sealed class BotInput : PlayerInput
     InputState Late(InputState now, bool newScene)
     {
         // Off by default: a bot plays at once. A host mod's match has its own delay.
-        int frames = BotHost.InMatch() ? 0 : BotHost.Delay();
+        int frames = Carried ? 0 : BotHost.Delay();
         if (frames <= 0) { lateCount = 0; lastDue = now; return now; }
         if (late.Length != frames || newScene) { late = new InputState[frames]; lateAt = 0; lastDue = default; }
         var due = late[lateAt];
@@ -356,7 +379,7 @@ public sealed class BotInput : PlayerInput
             return buttons;
         }
         // Buttons that reach the archer later (a host's match, the bot ping) would go off at the wrong time: without it there.
-        if (!BotHost.InMatch() && BotHost.Delay() <= 0 && TFGame.Instance?.Scene is Level l && l.GetPlayer(Index) is { Dead: false, AmountOfTriggerArrowsActive: > 0 }) detonator.Press(ref buttons, Index, DetonatorSight());
+        if (!Carried && BotHost.Delay() <= 0 && TFGame.Instance?.Scene is Level l && l.GetPlayer(Index) is { Dead: false, AmountOfTriggerArrowsActive: > 0 }) detonator.Press(ref buttons, Index, DetonatorSight());
         return buttons;
     }
 
@@ -509,11 +532,11 @@ public sealed class BotInput : PlayerInput
             if (BotFrames.Over(ref frameAccum, tm) || held == null)
             {
                 // The buttons' delay in 60 Hz frames (as Late and NeuralBot): the search leads its teammates by it.
-                int delay = (int)Math.Round((BotHost.InMatch() ? BotHost.InputDelay() : BotHost.Delay()) * tm);
+                int delay = (int)Math.Round((Carried ? CarriedDelay(Index) : BotHost.Delay()) * tm);
                 if (brain.Lead >= 0)
                 {
                     // A host mod plays them at the next update: one frame more under way.
-                    if (BotHost.InMatch()) delay = (int)Math.Round((BotHost.InputDelay() + 1) * tm);
+                    if (Carried) delay = (int)Math.Round((CarriedDelay(Index) + 1) * tm);
                     brain.StartAhead(level, me, Index, delay, goToStep);
                     if (starting) waiting = true; else Hold(brain.Take());
                     return;
@@ -624,8 +647,7 @@ public sealed class BotInput : PlayerInput
     /// on this device (BotSearch.AllyPlan), null for anyone else (a human, a remote seat, a registered bot).</summary>
     internal static (BotMacro, int)? RunningOf(int index)
     {
-        var inputs = TFGame.PlayerInputs;
-        if (inputs == null || index < 0 || index >= inputs.Length || inputs[index] is not BotInput b || !b.brainUsed) return null;
+        if (At(index) is not { brainUsed: true } b) return null;
         if (b.brain.Lead < 0) b.Complete();   // a teammate's plan is read whole, as when both think in turn
         return (b.brain.Current, b.brain.Clock - b.brain.Promised);
     }
@@ -937,8 +959,7 @@ internal static class BotDeaths
         UpdateTick++;
         try { BotSight.Note(__instance); }
         catch (Exception e) { if (!noteFailed) Console.WriteLine("[TF.Bots] bot sight: " + e); noteFailed = true; }
-        if (TFGame.PlayerInputs is { } seats)
-            foreach (var input in seats) (input as BotInput)?.Ahead(__instance);
+        for (int seat = 0; seat < 4; seat++) BotInput.At(seat)?.Ahead(__instance);
         if (!AssignBotInput.On) return;
         // TFBOTS_BOT_FIRE=1 (tests): every 4 s of play, P1 "shoots" an arrow at the bot from 80 px
         // away, alternating sides, to measure the parry and the dodge.

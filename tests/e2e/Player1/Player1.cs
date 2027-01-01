@@ -30,12 +30,15 @@ public sealed class Player1Mod : Mod
 }
 
 /// <summary>Player 1's controller: one-update button pulses in menus, a simple play script in levels.</summary>
-internal sealed class Pad : PlayerInput
+internal class Pad : PlayerInput
 {
     internal static readonly Pad Instance = new();
     internal enum Button { Confirm, Back, Start, Up, Down, Left, Right }
     readonly Dictionary<Button, long> pulses = new();
-    internal void Press(Button b) => pulses[b] = Script.Tick + 1;
+    /// <summary>E2E_DEVICES=KEYBOARD,TOUCH GAMEPAD,XINPUT: what the player holds, the next one at each press in the league's pages.</summary>
+    static readonly string[] devices = Environment.GetEnvironmentVariable("E2E_DEVICES") is { Length: > 0 } d ? d.Split(',') : [];
+    int held; string Held => devices.Length > 0 ? devices[held % devices.Length] : "";
+    internal void Press(Button b) { pulses[b] = Script.Tick + 1; held++; }
     bool P(Button b) => pulses.TryGetValue(b, out var t) && t == Script.Tick;
     static Subtexture Icon_ => TFGame.MenuAtlas["controls/xb360/player1"];
     static Subtexture Stick => TFGame.MenuAtlas["controls/xb360/stick"];
@@ -82,7 +85,7 @@ internal sealed class Pad : PlayerInput
     public override Subtexture LeftIcon => Stick;
     public override Subtexture RightIcon => Stick;
     public override bool Attached => true;
-    public override string Name => "E2E P1";
+    public override string Name => devices.Length > 0 ? Held : "E2E P1";
     public override string ID => "E2E-P1";
 
     long stateTick = -1;
@@ -103,6 +106,30 @@ internal sealed class Pad : PlayerInput
         };
         prevJump = jump; prevShoot = shoot; prevDodge = dodge;
         return state;
+    }
+}
+
+/// <summary>E2E_CARRIED=1: a netplay engine that puts its own controller on the bot's seat: it reads the bot once an update and plays its buttons 4 frames later,
+/// and tells the bot its seat by BotHost.Sit, as such a mod does.</summary>
+internal sealed class Carrier(PlayerInput bot) : Pad
+{
+    const int Delay = 4;
+    readonly Queue<InputState> late = new(); InputState now; long read = -1;
+    public override string Name => "CARRIER";
+    public override InputState GetState()
+    {
+        if (read == Script.Tick) return now;
+        read = Script.Tick; late.Enqueue(bot.GetState());
+        now = late.Count > Delay ? late.Dequeue() : default;
+        return now;
+    }
+
+    internal static void Take(int seat)
+    {
+        if (TFGame.PlayerInputs[seat] is not { } held || held is Pad) return;
+        var host = AppDomain.CurrentDomain.GetAssemblies().First(a => a.GetName().Name == "TF.BotLoader").GetType("TF.Bots.BotHost")!;
+        Script.Say($"seat {seat + 1} carried: {host.GetMethod("Sit")!.Invoke(null, [held, seat, Delay])}");
+        TFGame.PlayerInputs[seat] = new Carrier(held);
     }
 }
 
@@ -164,6 +191,9 @@ internal static class Script
     }
 
     /// <summary>E2E_OPTIONS="MOD|TITLE=VALUE|TITLE=VALUE": that mod's page of options, as MODS opens it, walked with the pad.</summary>
+    /// <summary>E2E_ARCHERS=N: N times right in the archer selection, before joining; the archers seen are said.</summary>
+    static int scrolls = int.TryParse(Environment.GetEnvironmentVariable("E2E_ARCHERS"), out int n) ? n : 0;
+    static readonly SortedSet<string> offered = new(StringComparer.Ordinal);
     static readonly string[] wishes = (Environment.GetEnvironmentVariable("E2E_OPTIONS") ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries);
     static void Shot(string name)
     {
@@ -206,7 +236,8 @@ internal static class Script
         if (there < 0) { Fail("no option " + title); return true; }
         if (here != there) { Press(here < there ? Pad.Button.Down : Pad.Button.Up, 20); return true; }
         if (press) { long was = lastPress; Press(Pad.Button.Confirm, 40); if (lastPress != was) { Once($"option {title} pressed"); wish++; presses = 0; } return true; }
-        if (at.State == value) { Once($"option {title} is {value}"); wish++; presses = 0; return true; }
+        // VALUE~: starts with it.
+        if (at.State == value || value.EndsWith('~') && at.State.StartsWith(value[..^1], StringComparison.Ordinal)) { Once($"option {title} is {value}"); wish++; presses = 0; return true; }
         long before = lastPress; Press(Pad.Button.Confirm, 20); if (lastPress != before && ++presses > 30) Fail($"option {title} never says {value}");
         return true;
     }
@@ -324,7 +355,11 @@ internal static class Script
             case MainMenu.MenuState.Rollcall:
                 if (++rolled == 5) Say("after 5 updates of the selection, joined: " + string.Join("", TFGame.Players.Select(p => p ? "1" : "0")));
                 if (leaving) { Press(Pad.Button.Back, 60); break; }
-                if (!TFGame.Players[0]) { Press(Pad.Button.Confirm, 60); break; }
+                if (!TFGame.Players[0])
+                {
+                    if (scrolls > 0) { offered.Add(ArcherData.Archers[TFGame.Characters[0]] is var a ? a.Name0 + " " + a.Name1 : ""); long was = lastPress; Press(Pad.Button.Right, 12); if (lastPress != was && --scrolls == 0) Say("archers offered: " + string.Join("/", offered)); break; }
+                    Press(Pad.Button.Confirm, 60); break;
+                }
                 Once("seats joined: " + string.Join("", TFGame.Players.Select(p => p ? "1" : "0")));
                 if (TFGame.Players[1] && ++joined is 1 or 10 or 45) Shot("seats");   // the last one stays: with every seat taken the game leaves at once
                 if (SeatedFirst && TFGame.Players[1] && joined > 60) { Say("seat 2 seated as: " + Seat2); leaving = true; break; }
@@ -413,8 +448,15 @@ internal static class Script
         if (sceneTicks > 90 && !map.MatchStarting) Press(Pad.Button.Confirm, 60);
     }
 
+    static string Mean(Subtexture t)
+    {
+        var px = new Color[t.Width * t.Height]; t.Texture.Texture2D.GetData(0, t.Rect, px, 0, px.Length);
+        return $"{px.Average(p => p.R):0.0}/{px.Average(p => p.G):0.0}/{px.Average(p => p.B):0.0}";
+    }
+
     internal static void Level(Level level)
     {
+        if (Environment.GetEnvironmentVariable("E2E_CARRIED") == "1") Carrier.Take(1);
         var s = level.Session;
         if (League != "")
         {
@@ -448,6 +490,8 @@ internal static class Script
         for (int i = 2; i < 4; i++) if (level.GetPlayer(i) is { } p) Once($"seat {i + 1} archer: {p.ArcherData.Name0} {p.ArcherData.Name1}");
         if (inLevel is 5 or 25) Shot("names-" + inLevel);
         if (!scoresShot && level.Layers.Values.SelectMany(l => l.Entities).OfType<VersusRoundResults>().Any() && ++scoresSeen == 40) { scoresShot = true; Shot("scores"); }
+        // The mean colour of each bot's portrait: two greys of one drawing differ by it.
+        if (inLevel == 60) for (int i = 1; i < 4; i++) if (TFGame.Players[i]) Say($"seat {i + 1} portrait: {Mean(ArcherData.Archers[TFGame.Characters[i]].Portraits.NotJoined)}");
         if (inLevel == 60) Say("archers: " + string.Join('/', TFGame.Characters.Select((c, i) => TFGame.Players[i] ? c.ToString() : "-")));
         if (++inLevel == 1300)
         {

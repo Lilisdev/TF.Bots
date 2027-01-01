@@ -24,7 +24,11 @@ ORACLE is the bot under test: it ships with TF.Bots, so the test needs no extra 
 | `refused-file` | a corrupted `.tfbot` in `Bots/` | refused with a reason, the game goes on, the other bots load |
 | `own-look` | ORACLE's file with twelve pictures drawn by the test | seat 2 wears them and plays to a winner |
 | `shipped-looks` | the shipped bots that bring a look, three a match | every one wears its own, and moves about the level; the match is not played to its end |
-| `same-bot` | ORACLE in seats 2, 3 and 4 | it wears its look in all three, each in another shade; the match is not played to its end |
+| `bots-only` | a player who scrolls through the archers | no bot's look is offered |
+| `carried-bot` | a netplay engine's own controller on the bot's seat, 4 frames late | the bot is told its seat and plays |
+| `alike-bots` | NOVA, JIMMY and KEPLER in one match | they share a drawing: each takes another grey |
+| `same-bot` | the same bot saved on three seats | it sits once; the two other seats say TAKEN and stay empty |
+| `options-rated` | the options, with BOT LEAGUE | a version says its reaction time, its CPU and its rating |
 | `wrong-look` | the same, one picture spoilt | the log says why, the bot wears the look of PEBBLE |
 | `look-off` | the same good pictures, the option off | a free archer plays |
 | `options` | the page of TF.Bots walked with the pad: another bot, 50 ms, no learning | the page shows and saves the choices, the match obeys them |
@@ -34,6 +38,7 @@ ORACLE is the bot under test: it ships with TF.Bots, so the test needs no extra 
 | `bot-updates` | a file in `Bots/` that gives its `updateCheckUrl`, its author's page on this machine | shown as `NAME*`, the new version installed without a question, a spoilt one refused, nothing asked with the option off |
 | `former-bot` | a bot its author updated, then the button FORMER NAME | the version before plays at once; the next start does not install the one left again |
 | `bot-learns` | PROTEAN in seat 2, two matches with a restart between them, then the option BOTS LEARN off | its live `.tfbot` tries a mutation in the first, judges it after the second and remembers it; its placed file never changes; off, nothing changes and it loses its stars |
+| `league-touch` | BOT LEAGUE on the touch pad, by somebody placed on the keyboard | the touch pad starts its own placements; the match changes that rating alone |
 | `league-comes-back` | the save of a player who has 12 matches of BOT LEAGUE | its page shows its rating, streaks and matches, and a bot of its level |
 | `trained-bot` | only with `--trained DIR --trained-key FILE` (and `--trained-bot ID` for another bot than ORACLE): what `training/improve.py` published after a duel won | that bot is offered, installed and played; the training reads the match |
 | `quest-look` | ORACLE chosen for seat 2, the archer selection of Quest | seat 2 is PEBBLE, in its own look, from the seats to the level; it moves and shoots there |

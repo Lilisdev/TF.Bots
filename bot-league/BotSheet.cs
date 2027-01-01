@@ -19,28 +19,19 @@ sealed class LeagueBot
     internal readonly List<Ladder.BotVersion> Versions;
     /// <summary>What a person meets it at: the reaction time whose rating is the closest to theirs. Null: not rated.</summary>
     internal readonly Ladder.Rung? Foe;
-    internal readonly string Record;
-    /// <summary>The player won a match against it.</summary>
-    internal readonly bool Beaten;
-    readonly int? nodes;
-    /// <summary>The CPU it asks (user, 1/1: « Cpu asked by bots should be seen in bot league »; « CPU is something a tfbot must declare »), or a
-    /// variant's; "" when the loader does not say (before TF.BotLoader 0.4.25).</summary>
-    internal string Cpu(int? variant = null) => (variant ?? nodes) is int n and > 0 ? $"CPU {Math.Max(1, n / 1000)}K/S" : "";
+    internal string Record { get { var (won, lost) = LeagueMod.Level.Record(Id); return $"YOU {won} - {lost} AGAINST IT"; } }
     internal readonly string Installed;
     /// <summary>How many of its versions the league rates (user, 1/1: "in the Roster we should see how many versions of the bot there is in the league"; « reaction IS a version »).</summary>
     internal int Rated => Versions.Count(v => v.Rated != null);
 
-    internal LeagueBot(string id, string name, string author, string about, string version, (int X, int Y) head, int? nodes)
+    internal LeagueBot(string id, string name, string author, string about, string version, (int X, int Y) head)
     {
-        this.nodes = nodes; Installed = version; Head = head; Id = id; Name = Panels.Printable(name); About = Panels.Printable(about).ToUpperInvariant();
+        Installed = version; Head = head; Id = id; Name = Panels.Printable(name); About = Panels.Printable(about).ToUpperInvariant();
         Author = Panels.Printable(AuthorShown(author)).ToUpperInvariant() is { Length: > 0 } by ? by : "UNKNOWN";
         if (Bots.Look(id, -1) is { } look && look >= 0 && look < ArcherData.Archers.Length)
             (Card, Armed, Tint) = (ArcherData.Archers[look].Portraits.NotJoined, ArcherData.Archers[look].Portraits.Joined, ArcherData.Archers[look].ColorA);
         Versions = Ladder.Versions(LeagueMod.Ranks, id, version);
         Foe = Ladder.Pick(LeagueMod.Level.Target, Versions.Where(v => v.Fightable).Select(v => v.Rated!), new HashSet<string> { id }, null);
-        var (won, lost) = LeagueMod.Level.Record(id);
-        Beaten = won > 0;
-        Record = $"YOU {won} - {lost} AGAINST IT";
     }
 
     /// <summary>Our bots' files name the account, Lilisdev; the page says Lili (user, 31/12: « write "By Lili" instead of by Lilisdev »).</summary>
@@ -83,7 +74,7 @@ sealed class BotSheet : Entity
     public override void Update()
     {
         base.Update();
-        ticks++;
+        ticks++; Device.Track();
         if (going > 0) { if (--going == 0) Fight(); return; }
         if (wait > 0) { wait--; return; }
         if (MenuInput.Down && at + 1 < bot.Versions.Count) Move(1);
@@ -101,14 +92,14 @@ sealed class BotSheet : Entity
         }
     }
 
-    void Fight() { Scene.Remove(this); Match.Choose(On.Rated!); page.Fight(); }
+    void Fight() { Match.Ask(); Scene.Remove(this); Match.Choose(On.Rated!); page.Fight(); }
 
     void Move(int by) { at += by; Follow(); Sounds.ui_move1.Play(); LeagueMod.Say("bot sheet: on " + Said(On).ToLowerInvariant()); }
     /// <summary>The list moves only as far as the version chosen needs.</summary>
     void Follow() => first = Math.Clamp(first, Math.Max(0, at - Rows + 1), at);
 
     /// <summary>A version in the log: its number, its reaction time, its CPU, its rating.</summary>
-    string Said(Ladder.BotVersion v) => $"version {v.Number}{(v.Here ? " installed" : "")}" + (v.Rated is { } r ? $", reaction {Ladder.FramesOf(r.ReactionMs)}, {bot.Cpu(r.Nodes)}, rating {Ladder.Text(r.Rating)}" : ", not rated");
+    string Said(Ladder.BotVersion v) => $"version {v.Number}{(v.Here ? " installed" : "")}" + (v.Rated is { } r ? $", reaction {Ladder.FramesOf(r.ReactionMs)}, cpu {Ladder.Cpu(r.Instructions)}, rating {Ladder.Text(r.Rating)}" : ", not rated");
 
     public override void Render()
     {
@@ -133,7 +124,7 @@ sealed class BotSheet : Entity
             Panels.Text(Panels.Fit(Panels.Printable(v.Number).ToUpperInvariant(), 52f), Left, y, color);
             if (v.Rated is not { } r) { Panels.Right("NOT RATED", RightEdge, y, color); continue; }
             Panels.ReactionRight(r.ReactionMs, ReactionAt, y, color);
-            Panels.Right(bot.Cpu(r.Nodes).Replace("CPU ", "").Replace("/S", ""), CpuAt, y, color);
+            Panels.Right(Ladder.Cpu(r.Instructions), CpuAt, y, color);
             Panels.Right(Ladder.Text(r.Rating), RightEdge, y, color);
         }
         if (bot.Versions.Count > Rows) Panels.Right($"{at + 1} OF {bot.Versions.Count}", RightEdge, 180f, Panels.Grey);

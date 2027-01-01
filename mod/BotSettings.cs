@@ -1,7 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using FortRise;
 using TF.Bots.Core;
+using Microsoft.Xna.Framework;
+using Monocle;
 using TowerFall;
 
 namespace TF.Bots;
@@ -13,7 +16,11 @@ public sealed class BotSettings : ModuleSettings
     public string? Kind { get; set; }
     public string? Seat3 { get; set; }
     public string? Seat4 { get; set; }
-    /// <summary>The reaction time of the bots seated here, in milliseconds.</summary>
+    /// <summary>The reaction time of each seat's bot, chosen as its version (user, 1/1: the bot, then its version); null: <see cref="ReactionMs"/>.</summary>
+    public int? KindMs { get; set; }
+    public int? Seat3Ms { get; set; }
+    public int? Seat4Ms { get; set; }
+    /// <summary>The reaction time of a seat that has none of its own: before 0.4.28 one option for all.</summary>
     public int ReactionMs { get; set; } = BotOptions.DefaultReaction;
     /// <summary>How much a bot may compute a frame, in milliseconds of search (user, 31/12: "Can we restrict CPU usage for bots ?"): 0, no limit.</summary>
     public int CpuMs { get; set; }
@@ -31,7 +38,15 @@ public sealed class BotSettings : ModuleSettings
     /// <summary>The bot chosen for a seat (0 to 3), or null.</summary>
     internal string? Seat(int index) => index switch { 1 => Kind, 2 => Seat3, 3 => Seat4, _ => null };
 
+    internal int Reaction(int index) => BotOptions.Reaction((index switch { 1 => KindMs, 2 => Seat3Ms, 3 => Seat4Ms, _ => null }) ?? ReactionMs);
+    void Sit(int index, string? id) { if (index == 1) Kind = id; else if (index == 2) Seat3 = id; else Seat4 = id; }
+    void React(int index, int ms) { if (index == 1) KindMs = ms; else if (index == 2) Seat3Ms = ms; else Seat4Ms = ms; }
+
+    internal string?[] Seats => [null, Kind, Seat3, Seat4];
+
     internal static string SeatTitle(int index) => $"Player {index + 1} bot";
+
+    static SeatLine Line(List<SeatLine> lines, SeatLine line) { lines.Add(line); return line; }
 
     public override void OnVerify() { ReactionMs = BotOptions.Reaction(ReactionMs); CpuMs = BotOptions.Cpu(CpuMs); }
 
@@ -45,12 +60,18 @@ public sealed class BotSettings : ModuleSettings
             var bots = BotOptions.Offered(BotRegistry.For(BotModes.Versus)
                 // A bot already on a seat stays listed even when it asks more than BOT CPU or the device gives: the seat never says OFF while its bot plays (critique 1/1).
                 .Where(k => k.Id == Kind || k.Id == Seat3 || k.Id == Seat4 || BotOptions.Fits(CpuMs, k.NodesPerSecond, TF.Bots.Core.BotCosts.NodesHere(k.Id))).Select(k => (k.Id, k.Label, BotRegistry.IsBuiltIn(k.Id))).ToArray(), [Kind, Seat3, Seat4]);
-            var names = BotOptions.Names(bots);
-            settings.CreateOptions(SeatTitle(1), BotOptions.NameOf(Kind, bots), names, pick => { Kind = BotOptions.IdAt(pick.Item2, bots); BotSeats.Apply(); }, BotOptions.SeatHint(Environment.ProcessorCount));
-            settings.CreateOptions(SeatTitle(2), BotOptions.NameOf(Seat3, bots), names, pick => { Seat3 = BotOptions.IdAt(pick.Item2, bots); BotSeats.Apply(); }, BotOptions.SeatHint(Environment.ProcessorCount));
-            settings.CreateOptions(SeatTitle(3), BotOptions.NameOf(Seat4, bots), names, pick => { Seat4 = BotOptions.IdAt(pick.Item2, bots); BotSeats.Apply(); }, BotOptions.SeatHint(Environment.ProcessorCount));
-            settings.CreateOptions("Reaction time", BotOptions.ReactionName(BotOptions.Reaction(ReactionMs)), BotOptions.ReactionNames,
-                pick => { ReactionMs = BotOptions.Reactions[pick.Item2]; BotSeats.Apply(); }, "HOW LATE BOTS SEE WHAT YOU DO (NOT THE BOTS OF OTHER AUTHORS)");
+            var lines = new List<SeatLine>();
+            void Changed() { BotSeats.Apply(); foreach (var line in lines) line.Say(); }
+            for (int n = 1; n <= 3; n++)
+            {
+                int seat = n;
+                // Saved twice before 0.4.28: the second one does not sit, and the line says it.
+                settings.CreateCustomOptions(() => Line(lines, new SeatLine(SeatTitle(seat).ToUpperInvariant(), false, () => BotOptions.NameOf(Seat(seat), bots) + (BotOptions.Taken(Seats, seat) ? " TAKEN" : ""),
+                    () => { Sit(seat, BotOptions.Next(Seats, seat, bots)); Changed(); })));
+                settings.CreateCustomOptions(() => Line(lines, new SeatLine($"Player {seat + 1} version".ToUpperInvariant(), true,
+                    () => Seat(seat) is { } id && BotRegistry.Find(id) is { } kind ? BotOptions.Version(kind.Reacts ? Reaction(seat) : 0, BotHost.Rated?.Invoke(id)) : "-",
+                    () => { React(seat, BotOptions.Reactions[(Array.IndexOf(BotOptions.Reactions, Reaction(seat)) + 1) % BotOptions.Reactions.Length]); Changed(); })));
+            }
             settings.CreateOptions("Bot CPU", BotOptions.CpuName(CpuMs), BotOptions.CpuNames, pick => CpuMs = BotOptions.Cpus[pick.Item2], "A BOT THAT ASKS FOR MORE IS NOT LISTED");
         }
         settings.CreateOnOff("Bots own looks", Looks, on => Looks = on, "IN VERSUS, WHEN A BOT BRINGS ONE. OFF: A FREE ARCHER");
@@ -63,6 +84,29 @@ public sealed class BotSettings : ModuleSettings
         if (Online.Server != null) settings.CreateButton("Look now", () => Online.Look(true), "THE ANSWER COMES IN THE MAIN MENU");
         foreach (var bot in TfBotsMod.Instance?.Updated() ?? [])
             settings.CreateButton("Former " + bot.Name, () => TfBotsMod.Instance?.GoBack(bot.Id), "PLAYS THE VERSION BEFORE THE LAST UPDATE");
+    }
+}
+
+/// <summary>A line of the page for a seat: CONFIRM goes to the next choice. FortRise's own lists are made once; here the bots to choose change with the other seats.</summary>
+internal sealed class SeatLine : OptionsButton
+{
+    readonly Func<string> says; readonly bool wide;
+
+    /// <param name="wide">Its text, longer than the page's others, starts after the title instead of being centred over it.</param>
+    internal SeatLine(string title, bool wide, Func<string> says, Action next) : base(title)
+    {
+        this.says = says; this.wide = wide;
+        SetCallbacks(Say, null, null, () => { next(); return true; });
+    }
+
+    internal void Say() => State = says();
+
+    public override void Render()
+    {
+        if (!wide) { base.Render(); return; }
+        string text = State; State = "";
+        try { base.Render(); } finally { State = text; }
+        Draw.OutlineTextJustify(TFGame.Font, text, Position + new Vector2(8f, 0f), Selected ? SelectedColor : NotSelectedColor, Color.Black, new Vector2(0f, 0.5f), 1f);
     }
 }
 
@@ -80,7 +124,7 @@ internal static class BotSeats
             var had = inputs[seat] as BotInput;
             if (inputs[seat] != null && had == null) continue;
             string? id = options.Seat(seat);
-            if (id == null || BotRegistry.Find(id) is not { } kind || !kind.Modes.HasFlag(BotModes.Versus) || seated >= BotHost.MostBots())
+            if (id == null || BotOptions.Taken(options.Seats, seat) || BotRegistry.Find(id) is not { } kind || !kind.Modes.HasFlag(BotModes.Versus) || seated >= BotHost.MostBots())
             {
                 if (had == null) continue;
                 inputs[seat] = null;
@@ -95,7 +139,7 @@ internal static class BotSeats
                 continue;
             }
             var bot = had ?? new BotInput(id);
-            bot.KindId = id; bot.ReactionChoice = BotOptions.Reaction(options.ReactionMs);
+            bot.KindId = id; bot.ReactionChoice = options.Reaction(seat);
             inputs[seat] = bot; seated++;
         }
     }

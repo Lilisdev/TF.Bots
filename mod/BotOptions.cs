@@ -65,6 +65,26 @@ internal static class BotOptions
         return names.ToArray();
     }
 
+    /// <summary>The bot of a seat (0 to 3) is already on a seat before it: never the same bot twice in a match (user, 1/1: « 2 same bots cannot be added in the same versus game
+    /// or lobby »). The choice is kept: the bot sits once the other seat has let it go.</summary>
+    internal static bool Taken(IReadOnlyList<string?> seats, int seat) => seats[seat] != null && seats.Take(seat).Contains(seats[seat]);
+
+    /// <summary>The next bot for a seat, after the one it has: OFF, then each bot no other seat has (a bot already in the match is passed over).</summary>
+    internal static string? Next(IReadOnlyList<string?> seats, int seat, IReadOnlyList<(string Id, string Tag)> bots)
+    {
+        int at = 0;
+        for (int i = 0; i < bots.Count; i++) if (bots[i].Id == seats[seat]) at = i + 1;
+        while (++at <= bots.Count) if (!seats.Where((_, k) => k != seat).Contains(bots[at - 1].Id)) return bots[at - 1].Id;
+        return null;
+    }
+
+    /// <summary>A version of a bot (user, 1/1: its reaction time, its CPU, its rating): the last two when BOT LEAGUE has measured them.</summary>
+    internal static string Version(int ms, IEnumerable<string[]>? rated)
+    {
+        var row = rated?.FirstOrDefault(r => r.Length > 2 && r[0] == ms.ToString());
+        return ReactionName(ms) + (row == null ? "" : (row[1].Length > 1 ? "  " + row[1] : "") + "  " + row[2]);
+    }
+
     /// <summary>The name to show for a saved id; OFF when its bot is not there (its file taken away), without forgetting it.</summary>
     internal static string NameOf(string? id, IReadOnlyList<(string Id, string Tag)> bots)
     {

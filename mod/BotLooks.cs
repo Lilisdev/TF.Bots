@@ -26,12 +26,22 @@ public static class BotLooks
     /// <summary>The archer (index in ArcherData.Archers) that is this bot's own look, or null. For a host mod that dresses the seats itself.</summary>
     public static int? ArcherOf(string? botId) => botId != null && archers.TryGetValue(botId, out var a) ? a[0] : null;
 
-    /// <summary>The first of this bot's archers that nobody wears, or null: the same bot in several seats takes another shade in each.
-    /// A bot without a look of its own wears PEBBLE's (user, 28/12: "default bot art").</summary>
+    /// <summary>By archer, what makes two bots look alike in a level: their colour and the grey. PEBBLE and the bots that wear its simple form (user, 2/1).</summary>
+    static readonly Dictionary<int, string> alike = new();
+
+    /// <summary>The first of this bot's archers that nobody wears, or null: the same bot in several seats (PEBBLE in Quest and Dark World) takes another shade in each,
+    /// and so do two bots that look alike. A bot without a look of its own wears PEBBLE's (user, 28/12: "default bot art").</summary>
     public static int? FreeArcherOf(string? botId, Func<int, bool> taken)
     {
-        if (botId != null && (archers.TryGetValue(botId, out var all) || archers.TryGetValue(CoopBrain.Id, out all))) foreach (int a in all) if (!taken(a)) return a;
-        return null;
+        if (botId == null || !archers.TryGetValue(botId, out var all) && !archers.TryGetValue(CoopBrain.Id, out all)) return null;
+        int? free = null;
+        foreach (int a in all)
+        {
+            if (taken(a)) continue;
+            if (!alike.Any(o => o.Key != a && o.Value == alike[a] && taken(o.Key))) return a;
+            free ??= a;
+        }
+        return free;
     }
 
     /// <summary>By bot, its large drawings (docs/tfbot.md, <c>large</c>): chosen, and not chosen yet.</summary>
@@ -42,8 +52,6 @@ public static class BotLooks
 
     internal static bool IsLook(int archer) => archers.Values.Any(a => a.Contains(archer));
 
-    /// <summary>One of the other shades: a player who scrolls through the archers does not meet them.</summary>
-    internal static bool IsShade(int archer) => archers.Values.Any(a => Array.IndexOf(a, archer) > 0);
 
     /// <summary>Makes the archers. Throws when the game or FortRise refuses: the caller says so, and the bot wears PEBBLE's.</summary>
     internal static void Make(IModRegistry r, TfBotFile bot)
@@ -60,13 +68,13 @@ public static class BotLooks
             for (int i = 0; i < look.Sheets.Count; i++)
             {
                 int archer = MakeFromSheets(r, bot, look, i);
-                made.Add(archer);
+                made.Add(archer); alike[archer] = look.Color + "/" + i;
                 if (i < look.NameColors.Count) names[archer] = Rgb(look.NameColors[i]);
             }
             if (look.Sheets.Count == 0) foreach (string shade in TfBotCharacter.Shades.Where(s => TfBotCharacter.Parts.Keys.Any(p => look.Pictures.ContainsKey(p + s))).Prepend(""))
             {
                 int archer = Make(r, bot, look, shade), at = shade.Length == 0 ? 0 : 1 + TfBotCharacter.Shades.ToList().IndexOf(shade);
-                made.Add(archer);
+                made.Add(archer); alike[archer] = look.Color + "/" + at;
                 if (at < look.NameColors.Count) names[archer] = Rgb(look.NameColors[at]);
             }
         }
@@ -321,11 +329,11 @@ static class BotDresses
     }
 }
 
-/// <summary>The arrows of the archer selection pass over the other shades: they are there for the same bot in several seats.</summary>
+/// <summary>The arrows of the archer selection pass over the bots' looks: a person cannot take one (user, 1/1: « non selectable archer »).</summary>
 [HarmonyPatch(typeof(UnlockData), nameof(UnlockData.GetArcherUnlocked))]
-static class BotShades
+static class BotsOnly
 {
-    static void Postfix(int archerID, ref bool __result) { if (BotLooks.IsShade(archerID)) __result = false; }
+    static void Postfix(int archerID, ref bool __result) { if (BotLooks.IsLook(archerID)) __result = false; }
 }
 
 /// <summary>The bot's name under its portrait. Once it has joined, the name is in ColorB and the frame in ColorA; before, the name is in ColorA.</summary>

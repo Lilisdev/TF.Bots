@@ -121,7 +121,7 @@ The look the bot brings with it. Without it, or when the reader finds anything w
 - Your own pictures only: nothing taken from TowerFall's files.
 - It changes nothing in how the bot plays.
 - In Versus, unless the option BOTS OWN LOOKS is off, or other seats wear all its shades already. In Quest and Dark World another bot plays, PEBBLE, in its own look. A look added or changed while the game runs is worn from the next start.
-- The look is one more archer in the game's list, so a player scrolling through the archers can pick it too, but not its other shades (read in FortRise's code, not tried in the game).
+- A player cannot take a bot's look: the archer selection passes over it. Before TF.BotLoader 0.4.28 it could be picked.
 - `tools/character.py` puts pictures in a `.tfbot`. Why it is so: [ADR 0012](adr/0012-character-in-the-file.md). A part or a field a reader does not know is ignored.
 
 | Part | Whole picture | Frames | Origin of a frame |

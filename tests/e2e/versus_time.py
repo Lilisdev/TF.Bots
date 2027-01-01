@@ -29,7 +29,7 @@ def play(args, bot):
         for file in args.file:
             (work / 'game/Bots').mkdir(exist_ok=True)
             shutil.copy2(file, work / 'game/Bots' / file.name)
-        run.settings(work, {'Kind': bot, 'Seat3': args.foe or bot, 'Learn': False, 'SendMatches': False, 'LookForUpdates': False})
+        run.settings(work, {'Kind': bot, 'Seat3': args.foe or (run.ORACLE if bot != run.ORACLE else 'lili.warden'), 'Learn': False, 'SendMatches': False, 'LookForUpdates': False})
         text = run.run_game(args, work / 'game', work / 'launcher', work / 'game.log', args.limit, {'E2E_COOP': str(args.seconds), 'E2E_VERSUS': '1', 'TFBOTS_PREVIEW': args.preview}, silence=150)
         shutil.copy2(work / 'game.log', f'versus-{bot}.log')
     finally:

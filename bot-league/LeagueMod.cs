@@ -11,7 +11,19 @@ namespace TF.HyperfoldBotLeague;
 /// <summary>The player's progress, kept in FortRise's save of this mod. The names are those of the file: they do not change.</summary>
 public sealed class LeagueSave : ModuleSaveData
 {
-    internal Progress Progress { get; } = new();
+    /// <summary>On keyboard or controller. Until <see cref="Split"/>, all there is.</summary>
+    internal Progress Progress { get; private set; } = new();
+    /// <summary>On the touch pad: a rating of its own (user, 1/1: « touchpad is a separate rating »).</summary>
+    public Progress Touch { get; set; } = new();
+    /// <summary>A match was played since the two ratings are apart. Before, the one rating there was is shown on every device, and goes to the device of the next match.</summary>
+    public bool Split { get; set; }
+
+    internal Progress On(bool touch) => touch && (Split || Progress.Matches == 0) ? Touch : Progress;
+    internal void Separate(bool touch)
+    {
+        if (!Split && touch && Progress.Matches > 0) (Touch, Progress) = (Progress, new());
+        Split = true;
+    }
 
     public double Rating { get => Progress.Skill.Rating; set => Progress.Skill = Progress.Skill with { Rating = value }; }
     /// <summary>Not in a save from before 0.1.3: that rating is kept, as unsure as a new one.</summary>
@@ -28,7 +40,7 @@ public sealed class LeagueSave : ModuleSaveData
     public Dictionary<string, int[]> Against { get => Progress.Against; set => Progress.Against = value; }
     /// <summary>The scale the ratings are written on (<see cref="Progress.Mend"/>).</summary>
     public int Scale { get; set; }
-    public override void OnVerify() { Progress.Mend(Scale); Scale = 2; }
+    public override void OnVerify() { Progress.Mend(Scale); Touch ??= new(); Touch.Mend(2); Scale = 2; }
 }
 
 /// <summary>TF.HyperfoldBotLeague: BOT LEAGUE in the main menu, a local match at once against a bot of the player's level.</summary>
@@ -36,9 +48,20 @@ public sealed class LeagueMod : Mod
 {
     static LeagueMod mod = null!;
     static readonly LeagueSave none = new();
-    internal static Progress Level => (mod.GetSaveData<LeagueSave>() ?? none).Progress;
+    static LeagueSave Save => mod.GetSaveData<LeagueSave>() ?? none;
+    /// <summary>The player's, on the device used last.</summary>
+    internal static Progress Level => Save.On(Device.Touch);
+    internal static Progress On(bool touch) => Save.On(touch);
+    internal static void Separate() => Save.Separate(Device.Touch);
     internal static IReadOnlyList<Ladder.Rung> Ranks { get; private set; } = [];
     internal static void Say(string line) => mod.Logger.LogInformation("{line}", line);
+
+    static string[][] Rated(string id)
+    {
+        Bots.Bind();
+        return !Bots.Versions().TryGetValue(id, out var version) ? [] : Ladder.Installed(Ranks, new Dictionary<string, string> { [id] = version }).Where(r => r.Nodes == null)
+            .Select(r => new[] { r.ReactionMs.ToString(), Ladder.Cpu(r.Instructions), Ladder.Text(r.Rating) }).ToArray();
+    }
 
     public override ModuleSaveData CreateSaveData() => new LeagueSave { Scale = 2 };
 
@@ -47,6 +70,8 @@ public sealed class LeagueMod : Mod
         mod = this;
         using var ranks = new StreamReader(typeof(LeagueMod).Assembly.GetManifestResourceStream("ranks.json")!);
         Ranks = Ladder.Read(ranks.ReadToEnd());
+        // TF.BotLoader 0.4.28: its options say the CPU and the rating of each version.
+        AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => a.GetName().Name == "TF.BotLoader")?.GetType("TF.Bots.BotHost")?.GetProperty("Rated")?.SetValue(null, (Func<string, string[][]>)Rated);
         NetplayDeclaration.Declare(this, m => logger.LogInformation("{m}", m));
         context.Harmony.PatchAll(typeof(LeagueMod).Assembly);
     }

@@ -32,7 +32,7 @@ def play(args, preview, label):
         mod.mkdir()
         for name in ('TfBotsE2E.Coop.dll', 'meta.json'):
             shutil.copy2(COOP / name, mod / name)
-        run.settings(work, {'Kind': run.ORACLE, 'Seat3': run.ORACLE, 'SendMatches': False, 'LookForUpdates': False})
+        run.settings(work, {'Kind': run.ORACLE, 'Seat3': 'lili.warden', 'SendMatches': False, 'LookForUpdates': False})
         text = run.run_game(args, work / 'game', work / 'launcher', work / 'game.log', args.limit, {**{k: v for k, v in os.environ.items() if k.startswith('E2E_')}, 'E2E_COOP': str(args.seconds), 'TFBOTS_PREVIEW': preview})
         shutil.copy2(work / 'game.log', f'coop-{label}.log')
         for error in [*(work / 'launcher').glob('*rror*'), *(work / 'game').glob('*rror*')] if '[coop] updates' not in text else []:

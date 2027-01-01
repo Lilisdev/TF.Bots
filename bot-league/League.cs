@@ -26,6 +26,20 @@ public static class League
     /// Without it the page shows the player alone.</summary>
     public static Func<IReadOnlyList<(string Name, int Rating)>>? HumanTop { get; set; }
 
+    /// <summary>"touch", "keyboard" or "controller": what the player used last. The touch pad has a rating of its own, keyboard and controller one together
+    /// (user, 1/1). <see cref="Rating"/>, <see cref="PlacementsLeft"/> and <see cref="Streak"/> are those of this device.</summary>
+    public static string DeviceKind => Device.Kind;
+
+    /// <summary>The player's two ratings: on the touch pad, or on keyboard and controller. As in ranks.json (1260 is shown "12.6").</summary>
+    public static (double Rating, int Matches, int Streak) On(bool touch) { var p = LeagueMod.On(touch); return (p.Skill.Rating, p.Matches, p.Streak); }
+
+    /// <summary>As <see cref="HumanTop"/>, and read before it: a line for each rating, a person's touch pad and the rest being two; the device used last with it
+    /// ("touch", "keyboard", "controller"), shown by a small picture.</summary>
+    public static Func<IReadOnlyList<(string Name, int Rating, string Device)>>? HumanBoard { get; set; }
+
+    /// <summary>As <see cref="HumanRank"/>, and asked before it: from a rating and whether it is the touch pad's, its rank.</summary>
+    public static Func<double, bool, string?>? HumanRankOn { get; set; }
+
     /// <summary>As BOT LEAGUE does, from the main menu: the page of the league, whose CONFIRM starts the match and BACK comes back to the menu.
     /// The player is who holds CONFIRM, else the first controller. Leave the lobby or the search first.
     /// False: nothing changed (no controller, no rated bot on this device, or a match is starting).</summary>

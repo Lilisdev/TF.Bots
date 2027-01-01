@@ -29,6 +29,7 @@ public sealed class BotLeagueButton : MainModeButton
     const float Up = 14f;   // 60 pixels high since 1/1 (was 46, raised by 6): its bottom stays where it was
     // TF.Matchmaking slides the buttons out in 12 updates, then the others in (MainTitleTransition).
     const float Slide = 12f;
+    string said = "";
 
     public override float BaseScale => 1f;
     public override float ImageScale { get => bot.Scale.X; set => bot.Scale = Vector2.One * value; }
@@ -55,14 +56,16 @@ public sealed class BotLeagueButton : MainModeButton
         base.Added();
         league = Traverse.Create(this).Field<OutlineText>("title").Value; level = Traverse.Create(this).Field<OutlineText>("players").Value;
         Add(word = new OutlineText(TFGame.Font, "BOT", Vector2.Zero, Color.White));
-        // Its rating and win streak under its name.
-        if (level != null && LeagueMod.Level.Streak > 0) level.DrawText = $"{Ladder.Shown(LeagueMod.Level.Skill.Rating, LeagueMod.Level.Matches)} STREAK {LeagueMod.Level.Streak}";
         Place();
     }
 
     public override void Update()
     {
         base.Update();
+        Device.Track();   // the page opens on the device that chose it
+        // Its rating and win streak under its name: the touch pad has its own.
+        var me = LeagueMod.Level; string shown = Ladder.Shown(me.Skill.Rating, me.Matches) + (me.Streak > 0 ? $" STREAK {me.Streak}" : "");
+        if (level != null && shown != said) level.DrawText = said = shown;
         Place();
         bool netplay = Netplay.Selected;
         // Only the links that are this button's: on NETPLAY, TF.Matchmaking may put its own there.

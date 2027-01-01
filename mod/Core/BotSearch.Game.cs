@@ -62,7 +62,7 @@ internal sealed partial class BotSearch
         return a;
     }
     static readonly System.Reflection.FieldInfo? airJumpField = AccessTools.Field(typeof(Player), "canDoubleJump");
-    internal static bool NoDodge(MatchVariants v, int seat) => v.NoDodging[seat] || v.CursedDodges[seat] && TFGame.PlayerInputs[seat] is BotInput;
+    internal static bool NoDodge(MatchVariants v, int seat) => v.NoDodging[seat] || v.CursedDodges[seat] && BotInput.At(seat) != null;
 
     static SimArcher AsItIs(Player p) => new()
     {

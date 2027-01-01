@@ -363,6 +363,18 @@ def doings(text, seat):
     return int(m[1]), int(m[2])
 
 
+def carried_bot(args, work):
+    """A netplay engine holds the bot's seat with a controller of its own, 4 frames late: the bot, told its seat (BotHost.Sit), plays."""
+    settings(work, {'Kind': ORACLE})
+    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 400, {'E2E_CARRIED': '1'}, end='[e2e] the archers were seen')
+    in_menu(text)
+    require('the seat is given', bool(lines(text, '[e2e] seat 2 carried: True')))
+    held = [l.split(' controller: ', 1)[1] for l in lines(text, '[e2e] seat 2 controller: ')]
+    require(f'the seat is the one of the engine ({held})', held == ['Carrier CARRIER'])
+    places, arrows = doings(text, 2)
+    require(f'the bot plays: {places} places, {arrows} arrows', places >= 20 and arrows >= 1)
+
+
 def own_look(args, work):
     text, worn = dressed(args, work)
     require(f'the bot wears its own look ({worn})', worn == [(looked(args)['name'] if args.look else 'ORACLE') + ' BOT'])
@@ -400,16 +412,41 @@ def shipped_looks(args, work):
     require('some bots were seen aiming', aimed > 0)
 
 
-def same_bot(args, work):
-    """The same bot in seats 2, 3 and 4: its look in three shades, one a seat."""
-    settings(work, {'Kind': ORACLE, 'Seat3': ORACLE, 'Seat4': ORACLE})
+def alike_bots(args, work):
+    """Three bots that wear PEBBLE's simple form in one match: three greys, and each its own name."""
+    table = [('ebe1kenobi.nova', 'NOVA'), ('ebe1kenobi.jimmy', 'JIMMY'), ('ebe1kenobi.kepler', 'KEPLER')]
+    settings(work, dict(zip(('Kind', 'Seat3', 'Seat4'), (i for i, _ in table))))
     text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 280, {'E2E_SHOTS': str(args.shots)} if args.shots else {}, end='[e2e] the archers were seen')
     in_menu(text)
-    for seat in (2, 3, 4):
+    for seat, (_, name) in enumerate(table, 2):
         worn = [l.split(' archer: ', 1)[1] for l in lines(text, f'[e2e] seat {seat} archer: ')]
-        require(f'seat {seat} wears the look of ORACLE ({worn})', worn == ['ORACLE BOT'])
-    archers = lines(text, '[e2e] archers: ')[0].split('archers: ', 1)[1].strip().split('/')
-    require(f'four archers, all different ({archers})', len(archers) == 4 and len(set(archers)) == 4 and '-' not in archers)
+        require(f'seat {seat} wears the look of {name} ({worn})', worn == [name + ' BOT'])
+    greys = [l.split(' portrait: ', 1)[1] for l in lines(text, ' portrait: ')]
+    require(f'three portraits, all different ({greys})', len(greys) == 3 and len(set(greys)) == 3)
+
+
+def same_bot(args, work):
+    """The same bot saved on seats 2, 3 and 4 sits once (user, 1/1: « 2 same bots cannot be added in the same versus game »); the others say TAKEN and stay empty."""
+    settings(work, {'Kind': ORACLE, 'Seat3': ORACLE, 'Seat4': ORACLE})
+    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900, {'E2E_OPTIONS': 'TF.BotLoader|WAIT=4', **({'E2E_SHOTS': str(args.shots)} if args.shots else {})})
+    in_menu(text)
+    require('no failure from player 1', not lines(text, '[e2e] FAIL'))
+    shown = lines(text, '[e2e] options shown: ')[0]
+    for title in ('PLAYER 2 BOT = ORACLE* |', 'PLAYER 3 BOT = ORACLE* TAKEN', 'PLAYER 4 BOT = ORACLE* TAKEN'):
+        require(f'the page shows {title}', title in shown)
+    require('two seats only', bool(lines(text, '[e2e] seats joined: 1100')))
+    require('the match reached a winner', bool(lines(text, '[e2e] match over: ')))
+
+
+def bots_only(args, work):
+    """A player scrolls through every archer: no bot's look is offered (user, 1/1), and the bot still wears its own."""
+    settings(work, {'Kind': ORACLE})
+    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 400, {'E2E_ARCHERS': '40'}, end='[e2e] the archers were seen')
+    in_menu(text)
+    offered = lines(text, '[e2e] archers offered: ')[0].split('offered: ', 1)[1].split('/')
+    require(f'the game archers are offered, none of a bot ({offered})', len(offered) >= 4 and not any(o.endswith(' BOT') for o in offered))
+    worn = [l.split(' archer: ', 1)[1] for l in lines(text, '[e2e] seat 2 archer: ')]
+    require(f'the bot wears its own look ({worn})', worn == ['ORACLE BOT'])
 
 
 def quest_look(args, work):
@@ -578,21 +615,38 @@ def options(args, work):
     settings(work, {'Kind': ORACLE})
     swirl = 'SWIRL*'
     text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900,
-                    {'E2E_OPTIONS': f'TF.BotLoader|WAIT=4|PLAYER 2 BOT={swirl}|REACTION TIME=6 FRAMES|BOTS LEARN=OFF|PLAYER 3 BOT={swirl}|PLAYER 3 BOT=OFF'})
+                    {'E2E_OPTIONS': f'TF.BotLoader|WAIT=4|PLAYER 2 BOT={swirl}|PLAYER 2 VERSION=6 FRAMES~|BOTS LEARN=OFF|PLAYER 3 BOT=ORACLE*|PLAYER 3 BOT=OFF'})
     in_menu(text)
     require('an ordinary computer sees no warning', bool(lines(text, '[TF.Bots] ORACLE is fast enough')) and 'may be slow' not in text and '[TF.Bots] shown: MAY BE' not in text)
     shown = lines(text, '[e2e] options shown: ')
     require('the page opens', bool(shown))
-    for title in ('PLAYER 2 BOT = ORACLE* |', 'PLAYER 3 BOT = OFF', 'PLAYER 4 BOT = OFF', 'REACTION TIME = 4 FRAMES', 'BOT CPU = 300K A SECOND', 'BOTS OWN LOOKS = ON', 'BOTS LEARN = ON', 'SEND MY MATCHES = ON', 'UPDATE BOTS = ON'):
+    for title in ('PLAYER 2 BOT = ORACLE* |', 'PLAYER 3 BOT = OFF', 'PLAYER 4 BOT = OFF', 'PLAYER 2 VERSION = 4 FRAMES', 'PLAYER 3 VERSION = -', 'BOT CPU = 300K A SECOND', 'BOTS OWN LOOKS = ON', 'BOTS LEARN = ON', 'SEND MY MATCHES = ON', 'UPDATE BOTS = ON'):
         require(f'it shows {title}', title in shown[0])
     require('no failure from player 1', not lines(text, '[e2e] FAIL'))
     offered = [m for m in re.findall(r'PLAYER 3 BOT = ([^|]*) \|', '\n'.join(shown))]
-    require(f'every bot is offered once, by its name ({offered})', sorted(set(offered)) == sorted(['OFF', *shipped_names('versus')]) and not re.search(r'\(2\)', ' '.join(offered)))
+    # The bot of seat 2 is passed over (user, 1/1: never the same bot twice).
+    require(f'every bot is offered once, by its name, but the one of seat 2 ({offered})', sorted(set(offered)) == sorted({'OFF', *shipped_names('versus')} - {swirl}))
     saved = json.loads((work / 'launcher/Saves/TF.BotLoader/TF.BotLoader.settings.json').read_text())
-    require(f'the choices are saved ({saved})', (saved['Kind'], saved['ReactionMs'], saved['Learn'], saved['Seat3'], saved['SendMatches']) == ('lili.ricochet', 100, False, None, None))
+    require(f'the choices are saved ({saved})', (saved['Kind'], saved['KindMs'], saved['Learn'], saved['Seat3'], saved['SendMatches']) == ('lili.ricochet', 100, False, None, None))
     require('SWIRL plays, 6 frames late, without a restart', bool(lines(text, 'bot P2 SWIRL plays with a reaction time of 100 ms, 6 frames')))
     require('two seats only', bool(lines(text, '[e2e] seats joined: 1100')))
     require('the match reached a winner', bool(lines(text, '[e2e] match over: ')))
+
+
+def options_rated(args, work):
+    """With BOT LEAGUE installed the options say the CPU and the rating of a bot's version (user, 1/1)."""
+    install(LEAGUE, work / 'game/Mods')
+    settings(work, {'Kind': ORACLE})
+    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 300, {'E2E_OPTIONS': 'TF.BotLoader|WAIT=4|PLAYER 2 VERSION=6 FRAMES~|WAIT=4', **({'E2E_SHOTS': str(args.shots)} if args.shots else {})}, end='[e2e] seats joined')
+    in_menu(text)
+    require('no failure from player 1', not lines(text, '[e2e] FAIL'))
+    shown = lines(text, '[e2e] options shown: ')
+    for r in json.loads((REPO / 'bot-league/ranks.json').read_text()):
+        if r['id'] == ORACLE and 'version' not in r and r['reactionMs'] in (67, 100):
+            n = r.get('instructions')
+            cpu = '' if not n else f'{round(n / 1e6)}M/S  ' if n < 999_500_000 else f'{n / 1e9:.1f}G/S  '
+            said = f"PLAYER 2 VERSION = {round(r['reactionMs'] * 60 / 1000)} FRAMES  {cpu}{r['rating'] / 100:.1f} |"
+            require(f'it shows {said} ({shown})', any(said in s for s in shown))
 
 
 def removed_bot(args, work):
@@ -820,11 +874,15 @@ def style_rules(args, work):
 LEAGUE = REPO / 'bot-league/bin/Release/net10.0'
 
 
-def league(args, work, end):
+def league(args, work, end, saved=None, env=()):
     """BOT LEAGUE: chosen in the main menu, a match at once; the level of the player changes at its end."""
     install(LEAGUE, work / 'game/Mods')
     settings(work, {'Kind': None})
-    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900, {'E2E_LEAGUE': end, **({'E2E_SHOTS': str(args.shots)} if args.shots else {})})
+    if saved:
+        f = work / 'launcher/Saves/TF.HyperfoldBotLeague/TF.HyperfoldBotLeague.saveData.json'
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(saved))
+    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900, {'E2E_LEAGUE': end, **dict(env), **({'E2E_SHOTS': str(args.shots)} if args.shots else {})})
     in_menu(text)
     require('no failure from player 1', not lines(text, '[e2e] FAIL'))
     said = mod_messages(text, 'TF.HyperfoldBotLeague')
@@ -839,7 +897,7 @@ def league(args, work, end):
     for r in ranks:
         if r['reactionMs'] >= 50 and 'version' not in r:
             best[r['id']] = max(r['rating'], best.get(r['id'], 0))
-    first = re.match(r'page: next match \S+ at \d+ ms, rating ([\d.]+), cpu \d+k/s; placement 0/10; to find your level; win streak 0  best 0; won 0 of 0; bots beaten 0/(?:\d+); top bots (.+); top humans (?:not connected|100); roster (\d+); versions (.*)$', pages[0]) if pages else None
+    first = re.match(r'page: next match \S+ at \d+ ms, rating ([\d.]+), cpu \d[\d.]*[mg]/s; placement 0/10; to find your level; win streak 0  best 0; won 0 of 0; top bots (.+); top humans (?:not connected|100); roster (\d+); versions (.*)$', pages[0]) if pages else None
     require(f'the page: the player, its next match, the best bots, the roster ({pages})', bool(first) and int(first.group(3)) >= len(best))
     # A bot whose older versions are rated says how many (user, 1/1): as many as ranks.json rates for it, each bot once.
     counted = dict((x.rsplit(' ', 1)[0], int(x.rsplit(' ', 1)[1])) for x in first.group(4).split(', ') if x) if first else {}
@@ -854,14 +912,18 @@ def league(args, work, end):
     sheets = [m for m in said if m.startswith('bot sheet: ')]
     opened = [m for m in sheets if m.startswith('bot sheet: ') and ' by ' in m]
     require(f'CONFIRM opens the sheet of a bot: who made it, its versions with their ratings, the matches against it ({sheets})', len(opened) >= 2 and sheets.count('bot sheet: back') == 2
-            and all(re.match(r'bot sheet: \S+ by [^;]+(; version \S+( installed)?, reaction [0246], cpu \d+k/s, rating \d+\.\d)+; you \d+ - \d+ against it; on version \S+ installed, reaction [46], cpu \d+k/s, rating \d+\.\d$', m) for m in opened)
+            and all(re.match(r'bot sheet: \S+ by [^;]+(; version \S+( installed)?, reaction [0246], cpu (?:\d[\d.]*[mg]/s|-), rating \d+\.\d)+; you \d+ - \d+ against it; on version \S+ installed, reaction [46], cpu \d[\d.]*[mg]/s, rating \d+\.\d$', m) for m in opened)
             and opened[0].startswith(f'bot sheet: {top[0]} by lili;') and opened[1].startswith(f'bot sheet: {top[6]} by lili;'))
     # A version has one reaction time (user, 1/1: « there should not be a version with multiple reaction times in an array »): a line each, none twice.
     require('a line for each version: a number, one reaction time, one CPU, one rating', all(len(set(v)) == len(v) >= 2 for v in (re.findall(r'; version (\S+(?: installed)?, reaction \d, cpu \S+),', m) for m in opened)))
-    # The CPU asked (user, 1/1): what the bot's file says; every bot says it.
-    asks = {m['name'].lower(): f"cpu {m['rules']['nodes_per_second'] // 1000}k/s" for m in manifests()}
-    require('the sheet and the next match say the CPU the bot asks', all(asks[re.match(r'bot sheet: (\S+)', m)[1]] == re.search(r'installed, reaction \d, ([^,]+),', m)[1] for m in opened)
-            and asks[re.match(r'page: next match (\S+)', pages[0])[1]] == re.search(r'rating [\d.]+, ([^;]+);', pages[0])[1])
+    # The CPU (user, 1/1: « I want raw CPU measure »): the instructions measured for the installed version, at the reaction time shown.
+    names = {m['name'].lower(): m['id'] for m in manifests()}
+    said_cpu = lambda n: f'{round(n / 1e6)}m/s' if n < 999_500_000 else f'{n / 1e9:.1f}g/s'
+    asks = {(r['id'], round(r['reactionMs'] * 60 / 1000)): said_cpu(r['instructions']) for r in ranks if 'version' not in r and 'instructions' in r}
+    seen_cpu = [(names[re.match(r'bot sheet: (\S+)', m)[1]], int(f), c) for m in opened for f, c in re.findall(r'installed, reaction (\d), cpu ([^,]+),', m)]
+    near = re.match(r'page: next match (\S+) at (\d+) ms, rating [\d.]+, cpu ([^;]+);', pages[0])
+    seen_cpu.append((names[near[1]], round(int(near[2]) * 60 / 1000), near[3]))
+    require(f'the sheet and the next match say the CPU measured ({seen_cpu})', all(asks.get((i, f)) == c for i, f, c in seen_cpu))
     require('no screen between the menu and the match', not lines(text, '[e2e] scene MapScene') and 'page Rollcall' not in text)
     ends = [m for m in (re.match(r'(won|lost) against \S+: rating (\S+) to (\S+), (\d) won of 1, streak (\d), placement 1 of 10$', s) for s in said) if m]
     require(f'the level changed once ({said})', len(ends) == 1 and (float(ends[0].group(3)) > float(ends[0].group(2))) == (ends[0].group(1) == 'won'))
@@ -878,6 +940,15 @@ def bot_league(args, work):
     require(f'the level is saved ({saved})', saved['Matches'] == 1 and f"{saved['Rating'] / 100:.1f}" == end.group(3))
 
 
+def league_touch(args, work):
+    """The touch pad has a rating of its own (user, 1/1): somebody placed on the keyboard starts again there, and a match on it leaves the other rating alone."""
+    keys = {'Rating': 643.0, 'Deviation': 210.0, 'Volatility': 0.06, 'Matches': 12, 'Wins': 7, 'Streak': 2, 'BestStreak': 4, 'BestRating': 700.0, 'Against': {ORACLE: [1, 2]}, 'Scale': 2, 'Split': True}
+    text, starts, end = league(args, work, 'quit', keys, {'E2E_DEVICES': 'TOUCH GAMEPAD'})
+    now = json.loads((work / 'launcher/Saves/TF.HyperfoldBotLeague/TF.HyperfoldBotLeague.saveData.json').read_text())
+    require(f'the keyboard keeps its rating and matches ({now})', all(now[k] == keys[k] for k in ('Rating', 'Matches', 'Wins', 'Streak', 'BestRating')))
+    require('the match counts on the touch pad', now['Touch']['Matches'] == 1 and f"{now['Touch']['Skill']['Rating'] / 100:.1f}" == end.group(3))
+
+
 def bot_league_next(args, work):
     text, starts, end = league(args, work, 'next')
     sheets = [m for m in mod_messages(text, 'TF.HyperfoldBotLeague') if m.startswith('bot sheet: ')]
@@ -887,7 +958,7 @@ def bot_league_next(args, work):
     best = [b.rsplit(' ', 1)[0] for b in re.search(r'; top bots (.+?); top humans 100;', pages[0])[1].split(', ')]
     require('the eleventh bot of the ladder is reached with the pad', len(best) > 10 and f'page: on top bots {best[10]}' in pages)
     require('the hundredth person too, and none after', 'page: on top humans 100' in pages and 'page: on top humans 101' not in pages)
-    require(f'CONFIRM on a sheet fights its bot ({sheet})', sheet.startswith(f'bot sheet: {starts[0].group(2).lower()} by ') and bool(re.fullmatch(rf'bot sheet: on version \S+ installed, reaction {round(int(starts[0].group(3)) * 60 / 1000)}, cpu \d+k/s, rating {re.escape(starts[0].group(4))}', chosen)))
+    require(f'CONFIRM on a sheet fights its bot ({sheet})', sheet.startswith(f'bot sheet: {starts[0].group(2).lower()} by ') and bool(re.fullmatch(rf'bot sheet: on version \S+ installed, reaction {round(int(starts[0].group(3)) * 60 / 1000)}, cpu \d[\d.]*[mg]/s, rating {re.escape(starts[0].group(4))}', chosen)))
     require(f'the version chosen on it, not the one offered first ({chosen})', not sheet.endswith(chosen.removeprefix('bot sheet: ')))
     # The next bot is named before it is chosen (critique 1/1).
     menu = re.search(r'end menu: NEXT: (\S+) ([\d.]+), QUIT', text)
@@ -947,15 +1018,18 @@ def league_comes_back(args, work):
     saved.parent.mkdir(parents=True, exist_ok=True)
     saved.write_text(json.dumps({'Rating': 643.0, 'Deviation': 210.0, 'Volatility': 0.06, 'Matches': 12, 'Wins': 7, 'Streak': 2, 'ProbeRating': 700.0, 'ProbeDeviation': 220.0,
                                  'ProbeVolatility': 0.06, 'BestStreak': 4, 'Against': {ORACLE: [1, 2]}, 'Scale': 2}))
-    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 300, {'E2E_LEAGUE': 'quit', **({'E2E_SHOTS': str(args.shots)} if args.shots else {})}, end='[e2e] league: Challenge, Right')
+    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 300, {'E2E_LEAGUE': 'quit', 'E2E_DEVICES': 'KEYBOARD,TOUCH GAMEPAD,XINPUT', **({'E2E_SHOTS': str(args.shots)} if args.shots else {})}, end='[e2e] league: Challenge, Back')
     in_menu(text)
     page = [m for m in mod_messages(text, 'TF.HyperfoldBotLeague') if m.startswith('page: ')]
-    require(f'the page shows the rating, the streaks and the matches saved ({page})', bool(page) and '; rating 6.4  best 6.4; human rank -; win streak 2  best 4; won 7 of 12; bots beaten 1/' in page[0])
+    require(f'the page shows the rating, the streaks and the matches saved ({page})', bool(page) and '; rating 6.4  best 6.4; human rank -; win streak 2  best 4; won 7 of 12; top bots ' in page[0])
+    # The device used last is shown (user, 1/1): this player takes another at each press. A save from before the touch pad had its own rating shows the same on each.
+    shown = [re.match(r'you on (\S+): (.*)', m).groups() for m in mod_messages(text, 'TF.HyperfoldBotLeague') if m.startswith('you on ')]
+    require(f'the device used last: touch pad, keyboard, controller ({shown})', {d for d, _ in shown} == {'touch', 'keyboard', 'controller'} and all(a[0] != b[0] for a, b in zip(shown, shown[1:])) and len({w for _, w in shown}) == 1)
     near = re.match(r'page: next match \S+ at \d+ ms, rating ([\d.]+), cpu', page[0])
     require(f'the next bot is of its level, not of a new player ({near and near.group(1)})', near is not None and abs(float(near.group(1)) - 6.4) < 3)
 
 
-SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, own_look, shipped_looks, same_bot, quest_look, wrong_look, look_off, options, removed_bot, slow_device, bot_updates, former_bot, bot_learns, learns_in_teams, server_yes, server_no, trained_bot, former_options, style_rules, bot_league, bot_league_next, league_left, league_as_given, league_drawn_large, league_comes_back)}
+SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, carried_bot, own_look, shipped_looks, alike_bots, same_bot, bots_only, quest_look, wrong_look, look_off, options, removed_bot, slow_device, bot_updates, former_bot, options_rated, bot_learns, learns_in_teams, server_yes, server_no, trained_bot, former_options, style_rules, bot_league, bot_league_next, league_left, league_as_given, league_drawn_large, league_comes_back, league_touch)}
 
 
 def main():
