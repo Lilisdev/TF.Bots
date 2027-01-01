@@ -1,6 +1,6 @@
 # How strong the shipped bots are
 
-NOVA, by ebe1kenobi, was the yardstick of this measure. TF.Bots no longer has it since 0.3.2: the figures stay as they were measured.
+NOVA, by ebe1kenobi, was the yardstick of this measure (it was out of TF.Bots from 0.3.2 to 0.4.28, and is back as a ported .tfbot since then). The figures here stay as they were measured; BOT LEAGUE's ratings are in bot-league/ranks.json.
 
 Elo in the real game, NOVA held at 1000. Last Man Standing, one against one, 27/12/2026, TF.Bots at commit `691332b`; TRACE at `d72a0fe`.
 

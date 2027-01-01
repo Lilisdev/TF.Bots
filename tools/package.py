@@ -33,6 +33,9 @@ def package(built, out):
     files = {f.relative_to(built).as_posix(): f for f in (built / 'meta.json', *([built / meta['dll']] if meta.get('dll') else []), *sorted((built / 'bots').glob('*.tfbot')))}
     if name == 'TF.Bots':
         files.update(shared(built))
+    # The credit of other authors' bots goes with the mods that hold them (critique 1/1).
+    if name in ('TF.BotLoader', 'TF.HyperfoldBots'):
+        files['THIRD-PARTY.md'] = Path(__file__).resolve().parents[1] / 'THIRD-PARTY.md'
     made = io.BytesIO()
     with zipfile.ZipFile(made, 'w') as z:
         for at, f in files.items():

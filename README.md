@@ -33,4 +33,4 @@ Playing online is out of scope.
 
 `BotRegistry` (add a kind of bot), `BotHost` (the controller of a seat) and the `.tfbot` format are the public surface. What changes in it is in [CHANGELOG.md](CHANGELOG.md). How strong each shipped bot is: [docs/elo.md](docs/elo.md).
 
-Licence: MIT ([LICENSE](LICENSE)). No TowerFall code or asset is in this repository.
+Licence: MIT ([LICENSE](LICENSE)), except the bots of other authors listed in [THIRD-PARTY.md](THIRD-PARTY.md) (NOVA, by ebe1kenobi). No TowerFall code or asset is in this repository.

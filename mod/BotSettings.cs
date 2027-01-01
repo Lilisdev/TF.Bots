@@ -50,7 +50,7 @@ public sealed class BotSettings : ModuleSettings
             settings.CreateOptions(SeatTitle(2), BotOptions.NameOf(Seat3, bots), names, pick => { Seat3 = BotOptions.IdAt(pick.Item2, bots); BotSeats.Apply(); }, BotOptions.SeatHint(Environment.ProcessorCount));
             settings.CreateOptions(SeatTitle(3), BotOptions.NameOf(Seat4, bots), names, pick => { Seat4 = BotOptions.IdAt(pick.Item2, bots); BotSeats.Apply(); }, BotOptions.SeatHint(Environment.ProcessorCount));
             settings.CreateOptions("Reaction time", BotOptions.ReactionName(BotOptions.Reaction(ReactionMs)), BotOptions.ReactionNames,
-                pick => { ReactionMs = BotOptions.Reactions[pick.Item2]; BotSeats.Apply(); }, "HOW LATE BOTS SEE WHAT YOU DO");
+                pick => { ReactionMs = BotOptions.Reactions[pick.Item2]; BotSeats.Apply(); }, "HOW LATE BOTS SEE WHAT YOU DO (NOT THE BOTS OF OTHER AUTHORS)");
             settings.CreateOptions("Bot CPU", BotOptions.CpuName(CpuMs), BotOptions.CpuNames, pick => CpuMs = BotOptions.Cpus[pick.Item2], "SEARCH GIVEN TO A BOT, ALIKE ON ANY DEVICE");
         }
         settings.CreateOnOff("Bots own looks", Looks, on => Looks = on, "IN VERSUS, WHEN A BOT BRINGS ONE. OFF: A FREE ARCHER");

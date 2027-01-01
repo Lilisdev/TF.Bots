@@ -1,0 +1,9 @@
+# Other authors' bots
+
+Some bots shipped here were written by someone else and ported to TF.BotLoader. Their author published them without a licence: **the files named below are not covered by this repository's MIT licence.** They are credited on their sheet in BOT LEAGUE and in their `.tfbot` (author and link).
+
+| Bot | Author | Source | Ported from | Files here |
+|---|---|---|---|---|
+| NOVA | ebe1kenobi | https://github.com/ebe1kenobi/tf-mod-fortrise-ai-nova | 03a3847 | `mod/Core/Nova.cs`, `mod/Core/NovaBot.Game.cs`, `hyperfold-bots/bots/nova.tfbot` |
+
+Everything else in this repository is MIT ([LICENSE](LICENSE)).

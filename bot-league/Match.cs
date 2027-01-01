@@ -59,11 +59,13 @@ static class Match
         botSeat = Array.FindIndex(inputs, p => !Person(p));
         if (botSeat < 0) botSeat = seat == 3 ? 2 : 3;
         before = (inputs[botSeat], TFGame.Characters[botSeat], TFGame.AltSelect[botSeat]);
+        // The settings first: if they fail, nobody has been seated yet (critique 1/1).
+        var settings = Settings();
         Seat(rung);
         MainMenu.RollcallMode = MainMenu.RollcallModes.Versus;
-        var settings = Settings();
         MainMenu.CurrentMatchSettings = settings;
-        session = new Session(settings);
+        try { session = new Session(settings); }
+        catch { TFGame.PlayerInputs[botSeat] = before.Input; (TFGame.Characters[botSeat], TFGame.AltSelect[botSeat]) = (before.Archer, before.Type); throw; }
         menu.CanAct = false;
         menu.FadeAction = () => session?.StartGame();
         menu.State = MainMenu.MenuState.Fade;

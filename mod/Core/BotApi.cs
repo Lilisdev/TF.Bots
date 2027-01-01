@@ -26,7 +26,7 @@ public readonly struct BotView
     public readonly int Index;
     /// <summary>Engine.TimeMult: 1 at 60 updates a second (the game's own rate), 0.25 at 240.</summary>
     public readonly float TimeMult;
-    /// <summary>This seat has a reaction time: the bot is meant to know what the others do late, by a delay that changes and that it is not
+    /// <summary>This seat has a reaction time: the bot is meant to know what the others do late, by a delay that it is not
     /// told. It may anticipate. Nothing in <see cref="Level"/> can be hidden: a brain that reads it is the one to respect this.</summary>
     public readonly bool SeesLate;
     public BotView(Level level, Player me, int index, float timeMult) : this(level, me, index, timeMult, false) { }
@@ -74,7 +74,7 @@ public sealed class BotKind
     /// <summary>A search kind other than TF.Bots' own (a style, a registered <see cref="SearchBotSpec"/>):
     /// what its search plays with (null: Oracle as the mod plays it, or not a search bot).</summary>
     internal TF.Bots.Core.BotSearchSetup? Search { get; init; }
-    /// <summary>Its reaction time in milliseconds, on average (drawn within 5 of it): what another player does is known to it only that long after it
+    /// <summary>Its reaction time in milliseconds, always an even number of frames: what another player does is known to it only that long after it
     /// was applied in the game (BotEyes). 0: at once. Applied to search and neural bots; a brain of another mod
     /// reads the level itself, so nothing can be hidden from it.</summary>
     public int ReactionMs { get; init; }
