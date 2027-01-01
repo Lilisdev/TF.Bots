@@ -67,9 +67,7 @@ public static class Ladder
         double Far(Rung r) => Math.Abs(r.Rating - rating);
         var near = rungs.Where(r => r.Version == null && r.ReactionMs >= LeastReaction && here.Contains(r.Id)).OrderBy(Far).ThenBy(r => r.ReactionMs).ThenBy(r => r.Id, StringComparer.Ordinal).ToList();
         if (near.Count == 0) return null;
-        return near.FirstOrDefault(r => r.Id != last && Far(r) <= Far(near[0]) + Near) ?? near.FirstOrDefault(r => r.Id != last && Far(r) <= Far(near[0]) + Apart)
-            // Below every bot, another one all the same (1/1: PROTEAN at 6 is some 580 points under ECHO; a beginner met PROTEAN alone, match after match).
-            ?? (near.All(r => r.Rating > rating) ? near.FirstOrDefault(r => r.Id != last) : null) ?? near[0];
+        return near.FirstOrDefault(r => r.Id != last && Far(r) <= Far(near[0]) + Near) ?? near.FirstOrDefault(r => r.Id != last && Far(r) <= Far(near[0]) + Apart) ?? near[0];
     }
 
     /// <summary>The player's rating after a match against a bot of that rating.</summary>
