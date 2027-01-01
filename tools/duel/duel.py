@@ -140,7 +140,7 @@ def play(args, first, pairs, number):
             run.settings(work, {'SendMatches': True, 'LookForUpdates': False})
         order = f'duel.a,{("ebe1kenobi." + args.b_other) if args.b_other else "duel.b"},{first},{pairs},{args.seed},{args.reaction_a},{args.reaction_b}' + (f',{args.matches}' if args.matches else '')
         text = run.run_game(args, work / 'game', work / 'launcher', work / 'game.log', args.seconds,
-                            {**({'TFBOTS_RECORD': str(args.record.resolve())} if args.record else {}), **({'TFBOTS_SERVER': f'http://127.0.0.1:{PORT}'} if args.send else {}), 'TFBOTS_DUEL': order, 'TFBOTS_PREVIEW': ','.join(filter(None, ['botsync', args.preview]))}, end='[duel] done', display=100 + number, silence=600)
+                            {**({'TFBOTS_RECORD': str(args.record.resolve())} if args.record else {}), **({'TFBOTS_SERVER': f'http://127.0.0.1:{PORT}'} if args.send else {}), 'TFBOTS_DUEL': order, 'TFBOTS_COUNT': os.environ.get('TFBOTS_COUNT', ''), 'TFBOTS_PREVIEW': ','.join(filter(None, ['botsync', args.preview]))}, end='[duel] done', display=100 + number, silence=600)
         if args.log:
             shutil.copy2(work / 'game.log', f'{args.log}.{number}')
         if args.learn and '[duel] done' in text and (live / 'duel.a/current.tfbot').is_file():
