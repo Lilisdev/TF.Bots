@@ -20,8 +20,6 @@ sealed class LeagueBot
     /// <summary>What a person meets it at: the reaction time whose rating is the closest to theirs. Null: not rated.</summary>
     internal readonly Ladder.Rung? Foe;
     internal readonly string Record;
-    /// <summary>The player won a match against it.</summary>
-    internal readonly bool Beaten;
     readonly int? nodes;
     /// <summary>The CPU it asks (user, 1/1: « Cpu asked by bots should be seen in bot league »; « CPU is something a tfbot must declare »), or a
     /// variant's; "" when the loader does not say (before TF.BotLoader 0.4.25).</summary>
@@ -39,7 +37,6 @@ sealed class LeagueBot
         Versions = Ladder.Versions(LeagueMod.Ranks, id, version);
         Foe = Ladder.Pick(LeagueMod.Level.Target, Versions.Where(v => v.Fightable).Select(v => v.Rated!), new HashSet<string> { id }, null);
         var (won, lost) = LeagueMod.Level.Record(id);
-        Beaten = won > 0;
         Record = $"YOU {won} - {lost} AGAINST IT";
     }
 
