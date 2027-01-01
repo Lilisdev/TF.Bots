@@ -65,7 +65,9 @@ foreach (int strength in new[] { 900, 1200, 1450 }.Select(x => (int)W(x - Ladder
         var foe = Ladder.Pick(level.Rating, ranks, shipped, last)!; last = foe.Id; if (n >= 20) met.Add(foe.Rating);
         level = Ladder.After(level, foe.Rating, luck.NextDouble() < 1 / (1 + Math.Pow(10, (foe.Rating - strength) / (400.0 * Glicko.Spread))));
     }
-    Check(Math.Abs(met.Average() - strength) < 150 * Glicko.Spread, $"a player worth {strength} meets bots worth {met.Average():0} on average");
+    // Under every bot a person meets, the weakest ones are met: nearest to them, not to the player (1/1: ECHO dc153c leaves no bot near 164).
+    int weakest = ranks.Where(r => r.Version == null && r.ReactionMs >= Ladder.LeastReaction).Min(r => r.Rating), aim = Math.Max(strength, weakest);
+    Check(Math.Abs(met.Average() - aim) < 150 * Glicko.Spread, $"a player worth {strength} meets bots worth {met.Average():0} on average (the weakest {weakest})");
 }
 
 // Under the weakest bot, a player still meets more than one (1/1).
