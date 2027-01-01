@@ -349,7 +349,7 @@ public sealed class TfBotsMod : Mod
         {
             seatTaken[seat] = seat < TFGame.PlayerInputs.Length && seat < TFGame.Players.Length && TFGame.Players[seat];
             // A seat told not to learn counts as anybody's.
-            seatKinds[seat] = seatTaken[seat] && TFGame.PlayerInputs[seat] is not BotInput { Learns: false } ? KindIdOf(TFGame.PlayerInputs[seat]) : null;
+            seatKinds[seat] = seatTaken[seat] && TFGame.PlayerInputs[seat] is not TF.Bots.Core.BotInput { Learns: false } ? KindIdOf(TFGame.PlayerInputs[seat]) : null;
         }
     }
 
