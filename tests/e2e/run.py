@@ -748,8 +748,10 @@ def league(args, work, end):
     sheets = [m for m in said if m.startswith('bot sheet: ')]
     opened = [m for m in sheets if m != 'bot sheet: back']
     require(f'CONFIRM opens the sheet of a bot: who made it, its versions with their ratings, the matches against it ({sheets})', len(opened) >= 2 and sheets.count('bot sheet: back') == 2
-            and all(re.match(r'bot sheet: \S+ by .+?; version \S+ installed: \d+ frames \d+\.\d(  \d+ frames \d+\.\d)*(; version \S+: [^;]+)*; you \d+ - \d+ against it; fight at \d+ ms$', m) for m in opened)
+            and all(re.match(r'bot sheet: \S+ by .+?; version \S+ installed: \d+ frames \d+\.\d(  \d+ frames \d+\.\d)*(; version \S+: [^;]+)*; margins \d+\.\d( \d+\.\d)*; you \d+ - \d+ against it; fight at \d+ ms$', m) for m in opened)
             and opened[0].startswith(f'bot sheet: {top[0]} by lili;') and opened[1].startswith(f'bot sheet: {top[6]} by lili;'))
+    # How sure the ratings are, one margin under each rating (user, 1/1: a bot rated better when slower).
+    require('the sheet: a margin for each rating of the installed version', all(len(re.search(r'margins ([^;]+)', m)[1].split()) == len(re.findall(r'\d+ frames', re.search(r'installed: ([^;]+)', m)[1])) for m in opened))
     require('no screen between the menu and the match', not lines(text, '[e2e] scene MapScene') and 'page Rollcall' not in text)
     ends = [m for m in (re.match(r'(won|lost) against \S+: rating (\S+) to (\S+), (\d) won of 1, streak (\d), placement 1 of 10$', s) for s in said) if m]
     require(f'the level changed once ({said})', len(ends) == 1 and (float(ends[0].group(3)) > float(ends[0].group(2))) == (ends[0].group(1) == 'won'))

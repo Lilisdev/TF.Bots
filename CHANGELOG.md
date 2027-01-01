@@ -2,6 +2,10 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## 077 (being made)
+
+- The sheet of a bot says how sure its ratings are: MARGIN, under those of the installed version. Two ratings that differ by less may be the same (user, 1/1). `ranks.json`: `margin`, optional.
+
 ## 076: TF.Bots 0.4.34, TF.BotLoader 0.4.23, TF.HyperfoldBots 0.1.15, TF.HyperfoldBotLeague 0.1.34
 
 - A `.tfbot` may keep itself up to date (user, 1/1): when its file gives an `updateCheckUrl`, the game asks that address once a start and installs the newer version by itself, after checking it. Shown `NAME*`; `NAME**` changes by itself while it plays; no star, it never changes. The option UPDATE BOTS turns it off, FORMER NAME goes back. The mod uses the network, never the bot (docs/tfbot.md, "Updates").

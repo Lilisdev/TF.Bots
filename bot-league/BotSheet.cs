@@ -55,6 +55,8 @@ sealed class BotSheet : Entity
     readonly string[] about;
     /// <summary>The reaction times of the table: all four rated, 0 to 6 frames (1/1: the 6 frames one was cut off).</summary>
     readonly List<int> reactions;
+    /// <summary>Under the installed version, how sure its ratings are: two that differ by less may be the same (user, 1/1: « how come swirl wirh more reaction time is better ? »).</summary>
+    readonly bool margins;
     int wait = 10, ticks, first;
 
     internal BotSheet(Challenge page, LeagueBot bot)
@@ -63,7 +65,9 @@ sealed class BotSheet : Entity
         Depth = -1000001;
         about = bot.About.Length == 0 ? [] : Calc.SplitLines(bot.About, TFGame.Font, RightEdge - Left).Take(4).ToArray();
         reactions = bot.Versions.SelectMany(v => v.Ratings).Select(r => r.ReactionMs).Distinct().OrderBy(ms => ms).Take(Columns).ToList();
+        margins = bot.Versions[0].Ratings.Any(r => r.Margin != null);
         LeagueMod.Say($"bot sheet: {bot.Name} by {bot.Author}; ".ToLowerInvariant() + string.Join("; ", bot.Versions.Select(v => $"version {v.Version}{(v.Here ? " installed" : "")}: {LeagueBot.Ratings(v.Ratings)}")).ToLowerInvariant()
+            + (margins ? "; margins " + string.Join(" ", bot.Versions[0].Ratings.Select(r => r.Margin is int m ? Ladder.Text(m) : "-")) : "")
             + $"; {bot.Record}; ".ToLowerInvariant() + (bot.Foe is { } foe ? $"fight at {foe.ReactionMs} ms" : "no fight"));
     }
 
@@ -72,7 +76,7 @@ sealed class BotSheet : Entity
         base.Update();
         ticks++;
         if (wait > 0) { wait--; return; }
-        if (MenuInput.Down && first + Rows < bot.Versions.Count) { first++; Sounds.ui_move1.Play(); }
+        if (MenuInput.Down && first + Shown < bot.Versions.Count) { first++; Sounds.ui_move1.Play(); }
         else if (MenuInput.Up && first > 0) { first--; Sounds.ui_move1.Play(); }
         else if (MenuInput.Confirm)
         {
@@ -102,16 +106,22 @@ sealed class BotSheet : Entity
         // Over the columns, what they are: the rating at each reaction time (a number of frames and a stopwatch).
         if (reactions.Count > 0) Panels.Right("RATING BY REACTION", RightEdge, 98f, Panels.Grey);
         for (int c = 0; c < reactions.Count; c++) Panels.ReactionRight(reactions[c], Column(c), 107f, Panels.Grey);
-        for (int i = 0; i < Rows && first + i < bot.Versions.Count; i++)
+        int under = Under, shown = Shown;
+        for (int i = 0; i < shown; i++)
         {
-            var (version, here, ratings) = bot.Versions[first + i]; float y = 117f + 10f * i; var color = here ? Panels.Gold : Color.White;
+            var (version, here, ratings) = bot.Versions[first + i]; float y = 117f + 10f * (i + (i > 0 ? under : 0)); var color = here ? Panels.Gold : Color.White;
             if (here) Draw.Rect(Left - 2, y - 1f, RightEdge - Left + 4, 9f, new Color(60, 48, 20));
             Panels.Text(Panels.Fit(Panels.Printable(version).ToUpperInvariant(), 52f), Left, y, color);
             if (ratings.Count == 0) Panels.Right("NOT RATED", RightEdge, y, Panels.Grey);
             else for (int c = 0; c < reactions.Count; c++) Panels.Right(ratings.Find(r => r.ReactionMs == reactions[c]) is { } r ? Ladder.Text(r.Rating) : "-", Column(c), y, color);
         }
+        if (under > 0)
+        {
+            Panels.Text("MARGIN", Left, 127f, Panels.Grey);
+            for (int c = 0; c < reactions.Count; c++) if (bot.Versions[0].Ratings.Find(r => r.ReactionMs == reactions[c])?.Margin is int m) Panels.Right("+-" + Ladder.Text(m), Column(c), 127f, Panels.Grey);
+        }
         Panels.Text(Panels.Fit("INSTALLED: " + Panels.Printable(bot.Installed).ToUpperInvariant(), RightEdge - Left), Left, 191f, Panels.Gold);
-        if (bot.Versions.Count > Rows) Panels.Right($"{first + 1}-{Math.Min(first + Rows, bot.Versions.Count)} OF {bot.Versions.Count}", RightEdge, 191f, Panels.Grey);
+        if (Scrolls) Panels.Right($"{first + 1}-{first + shown} OF {bot.Versions.Count}", RightEdge, 191f, Panels.Grey);
         if (bot.Foe is { } foe)
         {
             Draw.Rect(Left, 202f, RightEdge - Left, 12f, Panels.Selected(ticks));
@@ -125,8 +135,13 @@ sealed class BotSheet : Entity
         // Rated at 0 frames only (a bot that reads the game as it is, as NOVA): people never meet it in the league, but VERSUS has it (critique 1/1).
         else if (bot.Versions[0].Ratings.Count > 0) Panels.Centred("0 FRAMES ONLY: PLAY IT IN VERSUS", (Left + RightEdge) / 2f, 205f, Panels.Grey);
         else Panels.Centred("NOT RATED: NO MATCH AGAINST IT", (Left + RightEdge) / 2f, 205f, Panels.Grey);
-        Panels.Help((bot.Foe != null ? "CONFIRM: FIGHT   " : "") + (bot.Versions.Count > Rows ? "UP/DOWN: VERSIONS   " : "") + "BACK: BOT LEAGUE");
+        Panels.Help((bot.Foe != null ? "CONFIRM: FIGHT   " : "") + (Scrolls ? "UP/DOWN: VERSIONS   " : "") + "BACK: BOT LEAGUE");
     }
+
+    /// <summary>The line of the margins, under the installed version: one version less is shown with it.</summary>
+    int Under => margins && first == 0 ? 1 : 0;
+    int Shown => Math.Min(Rows - Under, bot.Versions.Count - first);
+    bool Scrolls => bot.Versions.Count + (margins ? 1 : 0) > Rows;
 
     float Column(int c) => RightEdge - 32f * (reactions.Count - 1 - c);
 
