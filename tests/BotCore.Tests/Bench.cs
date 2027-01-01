@@ -199,7 +199,7 @@ internal static class Bench
     {
         var all = new List<TfBot.TfBotFile>(); var a = typeof(Bench).Assembly;
         foreach (var n in a.GetManifestResourceNames()) if (n.EndsWith(".tfbot")) { using var from = a.GetManifestResourceStream(n)!; using var to = new System.IO.MemoryStream(); from.CopyTo(to); all.Add(TfBot.TfBotReader.Read(to.ToArray())); }
-        var bot = all.Find(b => b.Brain.Kind == TfBot.TfBotReader.NeuralKind)!;
+        var bot = all.Find(b => b.Id == "lili.nn-shaper")!;
         var brain = new NeuralBrain(NeuralNet.Read(new System.IO.MemoryStream(bot.FileBytes[bot.Brain.PolicyNet!]))); var s = new NeuralScene(); ulong sum = 1469598103934665603UL;
         var worlds = Worlds("plain");
         for (int p = 0; p < positions; p++)

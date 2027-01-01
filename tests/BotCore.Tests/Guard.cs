@@ -21,7 +21,7 @@ static class Guard
     /// <summary>Balls crossing the room, a hanging one, lava on the floor of some draws; <paramref name="far"/>: a danger nobody can reach.</summary>
     internal static Result Play(int games, int seed, bool guard, bool far = false, int pending = 0)
     {
-        var bot = AnyMap.Shipped().Single(b => b.Brain.Kind == TfBot.TfBotReader.NeuralKind);
+        var bot = AnyMap.Shipped().Single(b => b.Id == "lili.nn-shaper");
         var net = NeuralNet.Read(new System.IO.MemoryStream(bot.FileBytes[bot.Brain.PolicyNet!]));
         int most = 0, deaths = 0, guarded = 0; long frames = 0; double worst = 0; var buttons = new System.Text.StringBuilder(); var p = new Vector2[BotBoxes.Horizon];
         for (int g = 0; g < games; g++)

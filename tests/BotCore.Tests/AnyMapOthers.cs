@@ -48,7 +48,7 @@ static partial class AnyMap
 
     internal static List<string> Neural(int each, int seed)
     {
-        var bot = Shipped().Single(b => b.Brain.Kind == TfBot.TfBotReader.NeuralKind);
+        var bot = Shipped().Single(b => b.Id == "lili.nn-shaper");
         var brain = new NeuralBrain(NeuralNet.Read(new System.IO.MemoryStream(bot.FileBytes[bot.Brain.PolicyNet!]))); var s = new NeuralScene();
         return Each("network", each, seed, (shape, rng, crowded) =>
         {
