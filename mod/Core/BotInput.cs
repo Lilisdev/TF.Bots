@@ -45,6 +45,8 @@ public sealed class BotInput : PlayerInput
     /// <summary>The reaction time this seat plays with, in milliseconds; played in whole frames (BotEyes.Frames).</summary>
     public int ReactionMs => Math.Clamp(ReactionChoice ?? Kind.ReactionMs, 0, BotEyes.MaxMs);
     /// <summary>This seat's BOT CPU (BotHost.SetCpu) as the option saves it (BotOptions.Cpus); null: the option.</summary>
+    /// <summary>A bot that learns does so from the matches this seat plays (BotHost.SetLearns).</summary>
+    public bool Learns { get; set; } = true;
     public int? CpuChoice { get; set; }
     public int CpuMs => Math.Max(0, CpuChoice ?? TF.Bots.TfBotsMod.Instance?.GetSettings<TF.Bots.BotSettings>()?.CpuMs ?? 0);
     /// <summary>Search nodes a second this seat's bot asks instead of its file's (BotHost.SetNodes: a variant, user 1/1: « Une variante d'un bot peut changer

@@ -85,7 +85,7 @@ Changing even just a link changes the identity hash, as with any edit to `bot.js
 | Shown as | The bot |
 |---|---|
 | `NAME*` | keeps itself up to date: its file gives an `updateCheckUrl`, or a mod ships it and brings its new versions |
-| `NAME**` | changes by itself while it plays (`learning`). It is not updated: that would lose what it learned |
+| `NAME**` | changes by itself from match to match (`learning`). It is not updated: that would lose what it learned |
 | `NAME 1.2` | never changes |
 
 From TF.BotLoader 0.4.23, unless the option UPDATE BOTS is off, the game asks `updateCheckUrl` once a start (a plain GET, without cookies), in the main menu. The answer, at most 16 KiB:
@@ -262,7 +262,18 @@ A learning `tfbots.search` bot (`learning.mode` `"online"`) tunes the weights it
 - **Saving:** every `save_every_games` games the reader saves the next generation (`lineage.games` counts the games), with the new `learn.json` and `brain.params` together. The placed file is never written. A crash leaves the last saved generation and its state.
 - **A state that does not fit:** if `learn.json` is missing or unreadable, or `brain.params` differs from its `theta` (the file was edited), the reader keeps the generation and starts a new learner from `brain.params`.
 - **Local Play:** the mod plays the next point of a learning bot in Local Play Versus matches and reports each match's result. Co-op matches do not change it.
-- **Not in v1:** training the networks (`value_net`, `policy_net`) while playing. A later brain version or learner format may add it; the networks stay as they are in the placed file.
+### Mutating a network
+
+A learning `tfbots.neural` bot (PROTEAN) is the placed file's network plus the mutations it carries (`TfBotMutate` in the reference reader, TF.BotLoader 0.4.24).
+
+- **A mutation** is drawn from one 64-bit number: some neurons moved at random, a whole layer moved a little, a neuron that counts more or less, or a button liked more or less.
+- **A try** is the network with one new mutation, and without some of those it carries (each has a 12 % chance of being left out). One try in five brings back a forgotten mutation that had done well. The try and the network as it is play `games_per_side` matches each (3 by default; `learning.games_per_side` in the manifest), in turn. At least as large a share of the points: the try is the network from now on. Else it is as before.
+- **Great:** 15 % of the points more, then 8 % more in as many matches again. Such a mutation is never forgotten.
+- **What the live file holds:** `policy_net` is the network as it is, not the try; `learn.json` holds the rest (`algorithm` `"mutations"`): every mutation carried, the last 500 forgotten ones with what they brought, the try under way.
+- **Which matches:** Local Play Versus played to a winner, whoever the others are. Not BOT LEAGUE (its matches rate the bot), Co-op, online matches, nor a match where the bot played itself. The option BOTS LEARN turns it off: the bot then plays its live file as it is.
+- **No progress is promised:** a few matches tell a small gain from luck badly.
+
+`value_net` is never learned while playing.
 
 ## Safety
 

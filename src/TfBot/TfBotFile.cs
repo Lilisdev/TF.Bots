@@ -72,6 +72,8 @@ public sealed class TfBotLearning
     public string Mode { get; init; } = "none";
     public int SaveEveryGames { get; init; } = 1;
     public int KeepEvery { get; init; } = 1;
+    /// <summary>For a network that mutates: the matches each side of a try plays (null: <see cref="TfBotMutate.GamesPerSide"/>).</summary>
+    public int? GamesPerSide { get; init; }
     /// <summary>The bot learns (mode "online"): it plays from a live copy.</summary>
     public bool Online => Mode == "online";
 }

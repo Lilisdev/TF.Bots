@@ -31,4 +31,6 @@ Checks: `python3 tests/Training.Tests/protean_test.py`.
 
 ## Its file learns (1/1/2027)
 
-User, 1/1: « protean should have two ** it updates by itself (directly in the .tfbot file) ». From p33 its `.tfbot` has `learning` (`mode` `online`): it is listed as PROTEAN** in the game and on the site, as a bot whose file changes by itself. The mod keeps its live copy (docs/tfbot.md, "Learning bots"); it learns weights only for `tfbots.search`, so the network is still changed by the evolution above, in new versions.
+User, 1/1: « protean should have two ** it updates by itself (directly in the .tfbot file) ». From p33 its `.tfbot` has `learning` (`mode` `online`): it is listed as PROTEAN** in the game and on the site, as a bot whose file changes by itself. The mod keeps its live copy (docs/tfbot.md, "Learning bots").
+
+Until TF.BotLoader 0.4.24 nothing changed in that copy on a player's device: the mod learned only search weights. Since then the network mutates from the matches played there (docs/tfbot.md, "Mutating a network"): the same idea as above, without the lessons, judged on a few matches. What a device learns stays on it. The evolution above still makes the versions we ship; a new one starts a new line, the former is kept beside it.

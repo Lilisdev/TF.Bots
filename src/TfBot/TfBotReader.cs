@@ -362,6 +362,7 @@ public static class TfBotReader
             Mode = mode,
             SaveEveryGames = Int(l, "save_every_games", false, 1, int.MaxValue) ?? 1,
             KeepEvery = Int(l, "keep_every", false, 1, int.MaxValue) ?? 1,
+            GamesPerSide = Int(l, "games_per_side", false, 1, 1000),
         };
     }
 

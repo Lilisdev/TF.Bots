@@ -29,6 +29,8 @@ static class Bots
         create = Method<Func<string?, PlayerInput>>("BotHost", "Create");
         // TF.BotLoader 0.4.14 and later: the league plays without a CPU limit, as its ratings were measured.
         if (mod.GetType("TF.Bots.BotHost")?.GetMethod("SetCpu") is { } cpu) setCpu = cpu.CreateDelegate<Action<PlayerInput?, int>>();
+        // TF.BotLoader 0.4.24 and later: a league match rates the bot as it is, it learns nothing from it.
+        if (mod.GetType("TF.Bots.BotHost")?.GetMethod("SetLearns") is { } learns) setLearns = learns.CreateDelegate<Action<PlayerInput?, bool>>();
         // TF.BotLoader 0.4.15 and later: a variant of a bot asks its own computing; the league's limit stays the upper one.
         if (mod.GetType("TF.Bots.BotHost")?.GetMethod("SetNodes") is { } nodes) setNodes = nodes.CreateDelegate<Action<PlayerInput?, int>>();
     }
@@ -54,9 +56,9 @@ static class Bots
 
     internal static Dictionary<string, string> Versions() => Versus().GroupBy(b => b[0]).ToDictionary(g => g.Key, g => g.First()[2]);
 
-    static Action<PlayerInput?, int>? setCpu, setNodes;
+    static Action<PlayerInput?, int>? setCpu, setNodes; static Action<PlayerInput?, bool>? setLearns;
     /// <summary>A bot as the league plays it: at a reaction time, and its own computing or a variant's (<paramref name="nodes"/>), under the league's upper limit (300K).</summary>
-    internal static PlayerInput Create(string? id, int reactionMs, int? nodes = null) { var bot = create(id); setReaction(bot, reactionMs); setCpu?.Invoke(bot, 0); setNodes?.Invoke(bot, nodes ?? 0); return bot; }
+    internal static PlayerInput Create(string? id, int reactionMs, int? nodes = null) { var bot = create(id); setReaction(bot, reactionMs); setCpu?.Invoke(bot, 0); setNodes?.Invoke(bot, nodes ?? 0); setLearns?.Invoke(bot, false); return bot; }
     internal static int? Look(string id, int butNot) => freeArcher(id, a => a == butNot);
 
     /// <summary>An archer made for a bot: the player is not given it.</summary>

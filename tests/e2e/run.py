@@ -38,6 +38,7 @@ REPO = Path(__file__).resolve().parents[2]
 RELEASE = REPO / 'mod/bin/Release/net10.0'
 PLAYER1 = REPO / 'tests/e2e/Player1/bin/Release/net10.0'
 ORACLE = 'lili.oracle'
+PROTEAN = 'lili.protean'
 
 
 class Failed(AssertionError):
@@ -682,6 +683,47 @@ def bot_updates(args, work):
         require(f'with the option off nothing is asked ({author.asked})', not author.asked and installed.read_bytes() == second)
 
 
+def bot_learns(args, work):
+    """PROTEAN changes by itself from match to match, in its own file, and goes on where it was after a restart."""
+    with zipfile.ZipFile(REPO / 'hyperfold-bots/bots/protean.tfbot') as z:
+        entries = {n: z.read(n) for n in z.namelist()}
+    manifest = json.loads(entries['bot.json'])
+    # One match a side, not three: a try is judged after two matches.
+    entries['bot.json'] = json.dumps({**manifest, 'learning': {**manifest['learning'], 'games_per_side': 1}}).encode()
+    made = io.BytesIO()
+    with zipfile.ZipFile(made, 'w', zipfile.ZIP_DEFLATED) as z:
+        for n, b in entries.items():
+            z.writestr(n, b)
+    bots = work / 'game/Bots'
+    bots.mkdir()
+    (bots / 'protean.tfbot').write_bytes(made.getvalue())
+    current = bots / '.live' / PROTEAN / 'current.tfbot'
+
+    def match(name, **options):
+        settings(work, {'Kind': PROTEAN, **options})
+        text = run_game(args, work / 'game', work / 'launcher', work / f'{name}.log', 900)
+        in_menu(text)
+        require(f'{name}: the match reached a winner', bool(lines(text, '[e2e] match over: ')))
+        with zipfile.ZipFile(current) as z:
+            return text, json.loads(z.read('bot.json'))['lineage'], json.loads(z.read('learn.json')) if 'learn.json' in z.namelist() else None, z.read('policy.hfnn')
+
+    _, line, state, net = match('first')
+    require(f'after one match: one generation, a mutation under try ({line})', line['generation'] == line['games'] == 1 and state['step'] == 0 and len(state['trial']) == 1 and state['with']['games'] == 1)
+    require('the network in the file is still the one it was: the try is not judged', net == entries['policy.hfnn'])
+    tried = state['trial'][0]['seed']
+    text, line, state, net = match('second')
+    require(f'after a restart it goes on ({line})', line['generation'] == line['games'] == 2 and bool(lines(text, '(restored)')))
+    if state['again']:
+        require('a great gain is tried again before it is believed', state['trial'][-1]['seed'] == tried)
+    else:
+        require(f"the mutation is judged, and remembered ({state['step']})", state['step'] == 1 and tried in [m['seed'] for m in state['carried'] + state['forgotten']])
+        require('kept, the network in the file changed; not kept, it did not', (net != entries['policy.hfnn']) == bool(state['carried']))
+    require("the player's own file is untouched", (bots / 'protean.tfbot').read_bytes() == made.getvalue())
+    was = current.read_bytes()
+    match('off', Learn=False)
+    require('with the option off nothing changes', current.read_bytes() == was)
+
+
 def former_options(args, work):
     """What the player chose when the loader was TF.Bots: still there, and the former file untouched."""
     settings(work, {'Kind': 'lili.ricochet', 'ReactionMs': 50}, mod='TF.Bots')
@@ -791,7 +833,7 @@ def league_comes_back(args, work):
     require(f'the next bot is of its level, not of a new player ({near and near.group(1)})', near is not None and abs(float(near.group(1)) - 6.4) < 3)
 
 
-SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, own_look, shipped_looks, same_bot, quest_look, wrong_look, look_off, options, removed_bot, slow_device, bot_updates, server_yes, server_no, trained_bot, former_options, style_rules, bot_league, bot_league_next, league_comes_back)}
+SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, own_look, shipped_looks, same_bot, quest_look, wrong_look, look_off, options, removed_bot, slow_device, bot_updates, bot_learns, server_yes, server_no, trained_bot, former_options, style_rules, bot_league, bot_league_next, league_comes_back)}
 
 
 def main():

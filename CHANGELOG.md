@@ -4,6 +4,7 @@ From 0.3.1 on (made, never delivered), a number is never used again for another 
 
 ## 077 (being made)
 
+- PROTEAN** really changes by itself (user, 1/1: « it updates by itself (directly in the .tfbot file) »): after each Local Play Versus match its network tries a mutation, keeps it or not, remembers it, in its live `.tfbot` (docs/tfbot.md, "Mutating a network"). Before, it had the two stars and a live copy that nothing changed. `BotHost.SetLearns`: BOT LEAGUE matches teach it nothing. End-to-end test `bot-learns`.
 - The sheet of a bot says how sure its ratings are: MARGIN, under those of the installed version. Two ratings that differ by less may be the same (user, 1/1). `ranks.json`: `margin`, optional.
 
 ## 076: TF.Bots 0.4.34, TF.BotLoader 0.4.23, TF.HyperfoldBots 0.1.15, TF.HyperfoldBotLeague 0.1.34
