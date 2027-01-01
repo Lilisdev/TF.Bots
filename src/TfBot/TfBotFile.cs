@@ -42,7 +42,7 @@ public sealed class TfBotBrain
     /// <see cref="TfBotReader.NeuralKind"/>, <see cref="TfBotReader.NovaKind"/>). An unknown kind is listed, never seated; its brain fields are not read.</summary>
     public bool Known { get; init; }
     /// <summary>For a kind not <see cref="Known"/>: why it cannot play here.</summary>
-    public string WhyUnknown => Kind == "ebe1kenobi.nova" ? "NOVA was taken out in TF.Bots 0.3.2" : "needs a newer TF.Bots";
+    public string WhyUnknown => "needs a newer TF.Bots";
     /// <summary><c>tfbots.search</c>: the weights given (the others keep the brain's defaults); <c>tfbots.echo</c>: the habits given.</summary>
     public IReadOnlyDictionary<string, float> Params { get; init; } = new Dictionary<string, float>();
     public TfBotValueNet? ValueNet { get; init; }
