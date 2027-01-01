@@ -5,6 +5,7 @@ From 0.3.1 on (made, never delivered), a number is never used again for another 
 ## TF.Bots 0.4.27, TF.BotLoader 0.4.16, TF.HyperfoldBots 0.1.9, TF.HyperfoldBotLeague 0.1.28
 
 - ECHO dc153c (BOT LEAGUE 5.9 at 4 frames, the previous one 1.5): on top of its network, three habits of the player it imitates, all measured in human-against-human matches only: a dodge at the last moment when an arrow is about to hit, getting out from under an enemy about to land, and a shot corrected when it would miss (`brain.params`: `LastDodge`, `HeadDodge`, `TrueAim`; off when absent). Judged before it was kept: 73.9 % (69.3 to 78.0) of 200 pairs against ECHO a9c3f9, and as close to the player's way of moving.
+- BOT LEAGUE: its menu icon drawn again 60 pixels high, as large as VERSUS's arrows, pixels the same size as theirs.
 - BOT LEAGUE: each bot once in the roster (a bot brought by a file hides TF.Bots' own bot of the same name, as in the game's lists); a bot's card says how many of its versions the league rates ("4V"); reaction times are a number of frames before a small stopwatch.
 
 ## TF.Bots 0.4.26, TF.HyperfoldBotLeague 0.1.27

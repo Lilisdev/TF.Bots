@@ -25,7 +25,7 @@ public sealed class BotLeagueButton : MainModeButton
     float moving;
 
     // Above the two lines of its name.
-    const float Up = 6f;
+    const float Up = 14f;   // 60 pixels high since 1/1 (was 46, raised by 6): its bottom stays where it was
     // TF.Matchmaking slides the buttons out in 12 updates, then the others in (MainTitleTransition).
     const float Slide = 12f;
 
