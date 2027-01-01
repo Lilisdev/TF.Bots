@@ -4,6 +4,7 @@ From 0.3.1 on (made, never delivered), a number is never used again for another 
 
 ## Next
 
+- QUIVER 7ff7a5: its aiming crossbow is a bit smaller (user, 1/1): one pixel shorter at the front and at each end of its arms, in its three shades. Same play.
 - BOT LEAGUE: a match is best of nine, to the first to five rounds on one random tower (user, 1/1: « the bot league is best of 9 »; it was best of five). The page says « NEXT MATCH: BO9 ».
 - BOT LEAGUE roster: a card counts each version at each reaction time, « 7 RATED » (user, 1/1: « reaction IS a version »).
 - PROTEAN p33 is a learning file (`learning`, docs/tfbot.md): the game lists it as PROTEAN** (user, 1/1: « protean should have two ** it updates by itself (directly in the .tfbot file) »). Same network as p32. What changes its network is still its own evolution, off the game (ADR 0016), shipped as new versions; the game keeps its live copy, it does not train a network.
