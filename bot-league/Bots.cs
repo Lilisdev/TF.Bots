@@ -54,6 +54,9 @@ static class Bots
     /// <summary>The middle of the head on each bot's card (TF.BotLoader 0.4.22).</summary>
     internal static Dictionary<string, (int X, int Y)> Heads() => Versus().Where(b => b.Length > 11).GroupBy(b => b[0]).ToDictionary(g => g.Key, g => { var at = g.First()[11].Split(','); return (int.Parse(at[0]), int.Parse(at[1])); });
 
+    /// <summary>The CPU each bot asks, in search nodes a second, 0 for one that does not search (TF.BotLoader 0.4.24; nothing before).</summary>
+    internal static Dictionary<string, int> Cpus() => Versus().Where(b => b.Length > 12).GroupBy(b => b[0]).ToDictionary(g => g.Key, g => int.Parse(g.First()[12]));
+
     internal static Dictionary<string, string> Versions() => Versus().GroupBy(b => b[0]).ToDictionary(g => g.Key, g => g.First()[2]);
 
     static Action<PlayerInput?, int>? setCpu, setNodes; static Action<PlayerInput?, bool>? setLearns;

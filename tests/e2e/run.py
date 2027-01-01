@@ -204,6 +204,14 @@ def lines(text, prefix):
     return [l for l in text.splitlines() if prefix in l]
 
 
+def manifests():
+    out = []
+    for f in sorted((REPO / 'hyperfold-bots/bots').glob('*.tfbot')):
+        with zipfile.ZipFile(f) as z:
+            out.append(json.loads(z.read('bot.json')))
+    return out
+
+
 def shipped_ids():
     ids = []
     for f in sorted((REPO / 'hyperfold-bots/bots').glob('*.tfbot')):
@@ -815,7 +823,7 @@ def league(args, work, end):
     for r in ranks:
         if r['reactionMs'] >= 50 and 'version' not in r:
             best[r['id']] = max(r['rating'], best.get(r['id'], 0))
-    first = re.match(r'page: next match \S+ at \d+ ms, rating (\S+); placement 0/10; human rank -; win streak 0  best 0; won 0 of 0; top bots (.+); top humans not connected; roster (\d+); versions (.*)$', pages[0]) if pages else None
+    first = re.match(r'page: next match \S+ at \d+ ms, rating ([\d.]+), cpu(?: \d+k/s|: no search); placement 0/10; human rank -; win streak 0  best 0; won 0 of 0; top bots (.+); top humans not connected; roster (\d+); versions (.*)$', pages[0]) if pages else None
     require(f'the page: the player, its next match, the best bots, the roster ({pages})', bool(first) and int(first.group(3)) >= len(best))
     # A bot whose older versions are rated says how many (user, 1/1): as many as ranks.json rates for it, each bot once.
     counted = dict((x.rsplit(' ', 1)[0], int(x.rsplit(' ', 1)[1])) for x in first.group(4).split(', ') if x) if first else {}
@@ -830,10 +838,14 @@ def league(args, work, end):
     sheets = [m for m in said if m.startswith('bot sheet: ')]
     opened = [m for m in sheets if m != 'bot sheet: back']
     require(f'CONFIRM opens the sheet of a bot: who made it, its versions with their ratings, the matches against it ({sheets})', len(opened) >= 2 and sheets.count('bot sheet: back') == 2
-            and all(re.match(r'bot sheet: \S+ by .+?; version \S+ installed: \d+ frames \d+\.\d(  \d+ frames \d+\.\d)*(; version \S+: [^;]+)*; margins \d+\.\d( \d+\.\d)*; you \d+ - \d+ against it; fight at \d+ ms$', m) for m in opened)
+            and all(re.match(r'bot sheet: \S+ by .+?; cpu(?: \d+k/s|: no search); version \S+ installed: \d+ frames \d+\.\d(  \d+ frames \d+\.\d)*(; version \S+: [^;]+)*; margins \d+\.\d( \d+\.\d)*; you \d+ - \d+ against it; fight at \d+ ms$', m) for m in opened)
             and opened[0].startswith(f'bot sheet: {top[0]} by lili;') and opened[1].startswith(f'bot sheet: {top[6]} by lili;'))
     # How sure the ratings are, one margin under each rating (user, 1/1: a bot rated better when slower).
     require('the sheet: a margin for each rating of the installed version', all(len(re.search(r'margins ([^;]+)', m)[1].split()) == len(re.findall(r'\d+ frames', re.search(r'installed: ([^;]+)', m)[1])) for m in opened))
+    # The CPU asked (user, 1/1): what the bot's file says, 300K when it says nothing; a bot that does not search has no number.
+    asks = {m['name'].lower(): f"cpu {m.get('rules', {}).get('nodes_per_second', 300000) // 1000}k/s" if m['brain']['kind'] == 'tfbots.search' else 'cpu: no search' for m in manifests()}
+    require('the sheet and the next match say the CPU the bot asks', all(asks[re.match(r'bot sheet: (\S+)', m)[1]] == m.split('; ')[1] for m in opened)
+            and asks[re.match(r'page: next match (\S+)', pages[0])[1]] == re.search(r'rating [\d.]+, ([^;]+);', pages[0])[1])
     require('no screen between the menu and the match', not lines(text, '[e2e] scene MapScene') and 'page Rollcall' not in text)
     ends = [m for m in (re.match(r'(won|lost) against \S+: rating (\S+) to (\S+), (\d) won of 1, streak (\d), placement 1 of 10$', s) for s in said) if m]
     require(f'the level changed once ({said})', len(ends) == 1 and (float(ends[0].group(3)) > float(ends[0].group(2))) == (ends[0].group(1) == 'won'))
@@ -869,7 +881,7 @@ def league_comes_back(args, work):
     in_menu(text)
     page = [m for m in mod_messages(text, 'TF.HyperfoldBotLeague') if m.startswith('page: ')]
     require(f'the page shows the rating, the streaks and the matches saved ({page})', bool(page) and '; rating 6.4; human rank -; win streak 2  best 4; won 7 of 12; ' in page[0])
-    near = re.match(r'page: next match \S+ at \d+ ms, rating (\S+);', page[0])
+    near = re.match(r'page: next match \S+ at \d+ ms, rating ([\d.]+), cpu', page[0])
     require(f'the next bot is of its level, not of a new player ({near and near.group(1)})', near is not None and abs(float(near.group(1)) - 6.4) < 3)
 
 

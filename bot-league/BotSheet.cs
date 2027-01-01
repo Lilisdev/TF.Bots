@@ -20,14 +20,18 @@ sealed class LeagueBot
     /// <summary>What a person meets it at: the reaction time whose rating is the closest to theirs. Null: not rated.</summary>
     internal readonly Ladder.Rung? Foe;
     internal readonly string Record;
+    readonly int? nodes;
+    /// <summary>The CPU it asks (user, 1/1: « Cpu asked by bots should be seen in bot league »), or a variant's; "" when the loader does not say. A network
+    /// or a ported bot counts no search: no number would be true.</summary>
+    internal string Cpu(int? variant = null) => (nodes == 0 ? null : variant ?? nodes) is int n ? $"CPU {n / 1000}K/S" : nodes == 0 ? "CPU: NO SEARCH" : "";
     internal string Installed => Versions[0].Version;
     /// <summary>How many of its versions (and variants) the league rates (user, 1/1: "in the Roster we should see how many versions of the bot there is in the league").</summary>
     /// <summary>What the league rates of this bot: each version at each reaction time is one (user, 1/1: « reaction IS a version »).</summary>
     internal int Rated => Versions.Sum(v => v.Ratings.Count);
 
-    internal LeagueBot(string id, string name, string author, string about, string version, (int X, int Y) head)
+    internal LeagueBot(string id, string name, string author, string about, string version, (int X, int Y) head, int? nodes)
     {
-        Head = head; Id = id; Name = Panels.Printable(name); About = Panels.Printable(about).ToUpperInvariant();
+        this.nodes = nodes; Head = head; Id = id; Name = Panels.Printable(name); About = Panels.Printable(about).ToUpperInvariant();
         Author = Panels.Printable(AuthorShown(author)).ToUpperInvariant() is { Length: > 0 } by ? by : "UNKNOWN";
         if (Bots.Look(id, -1) is { } look && look >= 0 && look < ArcherData.Archers.Length)
             (Card, Armed, Tint) = (ArcherData.Archers[look].Portraits.NotJoined, ArcherData.Archers[look].Portraits.Joined, ArcherData.Archers[look].ColorA);
@@ -66,7 +70,7 @@ sealed class BotSheet : Entity
         about = bot.About.Length == 0 ? [] : Calc.SplitLines(bot.About, TFGame.Font, RightEdge - Left).Take(4).ToArray();
         reactions = bot.Versions.SelectMany(v => v.Ratings).Select(r => r.ReactionMs).Distinct().OrderBy(ms => ms).Take(Columns).ToList();
         margins = bot.Versions[0].Ratings.Any(r => r.Margin != null);
-        LeagueMod.Say($"bot sheet: {bot.Name} by {bot.Author}; ".ToLowerInvariant() + string.Join("; ", bot.Versions.Select(v => $"version {v.Version}{(v.Here ? " installed" : "")}: {LeagueBot.Ratings(v.Ratings)}")).ToLowerInvariant()
+        LeagueMod.Say($"bot sheet: {bot.Name} by {bot.Author}; {bot.Cpu()}; ".ToLowerInvariant() + string.Join("; ", bot.Versions.Select(v => $"version {v.Version}{(v.Here ? " installed" : "")}: {LeagueBot.Ratings(v.Ratings)}")).ToLowerInvariant()
             + (margins ? "; margins " + string.Join(" ", bot.Versions[0].Ratings.Select(r => r.Margin is int m ? Ladder.Text(m) : "-")) : "")
             + $"; {bot.Record}; ".ToLowerInvariant() + (bot.Foe is { } foe ? $"fight at {foe.ReactionMs} ms" : "no fight"));
     }
@@ -98,7 +102,9 @@ sealed class BotSheet : Entity
         Panels.Panel(120, 3, 200, 220);
         DrawArt();
         Panels.Text(Panels.Fit(bot.Name, RightEdge - Left, 2f), Left, 13f, bot.Tint, 2f);
-        Panels.Text(Panels.Fit("BY " + bot.Author, RightEdge - Left), Left, 29f, Panels.Grey);
+        string cpu = bot.Cpu(); float cpuWidth = cpu == "" ? 0f : TFGame.Font.MeasureString(cpu).X + 6f;
+        Panels.Text(Panels.Fit("BY " + bot.Author, RightEdge - Left - cpuWidth), Left, 29f, Panels.Grey);
+        Panels.Right(cpu, RightEdge, 29f, Color.White);
         for (int i = 0; i < about.Length; i++) Panels.Text(about[i], Left, 42f + 9f * i, Color.White);
         Panels.Text(bot.Record, Left, 83f, Panels.Gold);
         Draw.Rect(Left, 94f, RightEdge - Left, 1f, new Color(70, 64, 90));

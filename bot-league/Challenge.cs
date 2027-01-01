@@ -34,9 +34,9 @@ sealed class Challenge : Entity
         this.menu = menu; this.from = from; this.foe = foe;
         Depth = -1000000;
         var me = LeagueMod.Level;
-        var names = Bots.Names(); var about = Bots.About(); var authors = Bots.Authors(); var versions = Bots.Versions(); var heads = Bots.Heads();
+        var names = Bots.Names(); var about = Bots.About(); var authors = Bots.Authors(); var versions = Bots.Versions(); var heads = Bots.Heads(); var cpus = Bots.Cpus();
         var best = Ladder.Top(Ladder.Installed(LeagueMod.Ranks, versions));
-        var bots = names.ToDictionary(n => n.Key, n => new LeagueBot(n.Key, n.Value, authors[n.Key], about[n.Key], versions[n.Key], heads.GetValueOrDefault(n.Key, (30, 27))));
+        var bots = names.ToDictionary(n => n.Key, n => new LeagueBot(n.Key, n.Value, authors[n.Key], about[n.Key], versions[n.Key], heads.GetValueOrDefault(n.Key, (30, 27)), cpus.TryGetValue(n.Key, out int cpu) ? cpu : null));
         top = best.Take(Best).Select(b => (bots[b.Id], b.Rating)).ToList();
         roster = best.Select(b => bots[b.Id]).Concat(bots.Values.Where(b => best.All(x => x.Id != b.Id)).OrderBy(b => b.Name, StringComparer.Ordinal)).ToList();
         next = bots[foe.Id];
@@ -49,7 +49,7 @@ sealed class Challenge : Entity
             $"WIN STREAK {me.Streak}  BEST {me.BestStreak}",
             $"WON {me.Wins} OF {me.Matches}",
         ];
-        LeagueMod.Say($"page: next match {next.Name} at {foe.ReactionMs} ms, rating {Ladder.Text(foe.Rating)}; ".ToLowerInvariant() + string.Join("; ", mine).ToLowerInvariant()
+        LeagueMod.Say($"page: next match {next.Name} at {foe.ReactionMs} ms, rating {Ladder.Text(foe.Rating)}, {next.Cpu(foe.Nodes)}; ".ToLowerInvariant() + string.Join("; ", mine).ToLowerInvariant()
             + $"; top bots {string.Join(", ", top.Select(b => $"{b.Bot.Name} {Ladder.Text(b.Rating)}"))}; top humans {(humans == null ? "not connected" : humans.Count)}; roster {roster.Count}; versions {string.Join(", ", roster.Where(b => b.Rated > 1).Select(b => $"{b.Name} {b.Rated}"))}".ToLowerInvariant());
     }
 
@@ -167,11 +167,12 @@ sealed class Challenge : Entity
         bool on = place == Place.Play;
         Draw.Rect(8f, 73f, 124f, 45f, on ? new Color(60, 48, 20) : new Color(28, 22, 44));
         Panels.Head(next.Card, next.Head, 9, 74, 42, 43);
-        Panels.Text("NEXT MATCH: BO9", 55f, 77f, Panels.Grey);   // first to 5 rounds (user, 1/1: « the bot league is best of 9 »; before, « bo5 »)
-        Panels.Text(Panels.Fit(next.Name, 74f), 55f, 86f, Color.White);
-        string rating = "RATING " + Ladder.Text(foe.Rating) + "  "; Panels.Text(rating, 55f, 95f, Color.White);
-        Panels.Reaction(foe.ReactionMs, 55f + (int)TFGame.Font.MeasureString(rating).X, 95f, Color.White);
-        Panels.Text("CONFIRM: PLAY", 55f, 107f, on ? Panels.Selected(ticks) : Panels.Grey);
+        Panels.Text("NEXT MATCH: BO9", 55f, 76f, Panels.Grey);   // first to 5 rounds (user, 1/1: « the bot league is best of 9 »; before, « bo5 »)
+        Panels.Text(Panels.Fit(next.Name, 74f), 55f, 84f, Color.White);
+        string rating = "RATING " + Ladder.Text(foe.Rating) + "  "; Panels.Text(rating, 55f, 92f, Color.White);
+        Panels.Reaction(foe.ReactionMs, 55f + (int)TFGame.Font.MeasureString(rating).X, 92f, Color.White);
+        Panels.Text(next.Cpu(foe.Nodes), 55f, 100f, Color.White);
+        Panels.Text("CONFIRM: PLAY", 55f, 109f, on ? Panels.Selected(ticks) : Panels.Grey);
         Panels.Frame(8, 73, 124, 45, on ? Panels.Selected(ticks) : new Color(70, 64, 90), on);
     }
 

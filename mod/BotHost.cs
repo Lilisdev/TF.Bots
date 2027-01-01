@@ -70,6 +70,8 @@ public static class BotHost
             // The memory it needs while it plays, in MiB (0.4.30; 64 when its file does not say).
             k.MemoryMib.ToString(),
             // The middle of the head on its card, "x,y" (0.4.22).
-            $"{k.Head.X},{k.Head.Y}" }).ToArray();
+            $"{k.Head.X},{k.Head.Y}",
+            // The CPU it asks, in search nodes a second (0.4.24): what its file says, else 300000; "0" for a bot that does not search (a network, a ported bot).
+            (BotRegistry.IsSearch(k) ? k.NodesPerSecond > 0 ? k.NodesPerSecond : TF.Bots.Core.BotBrain.DefaultNodesPerSecond : 0).ToString() }).ToArray();
     }
 }
