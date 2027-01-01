@@ -13,7 +13,7 @@ namespace TF.Bots;
 /// (created at the first start) and of the <c>bots/</c> folder of every mod that depends on this one becomes a bot a Local Play
 /// seat can pick, in the modes its file allows. The files are read on load and again each time a
 /// seat menu lists the bots (BotRegistry.Listing). The built-in engines handle <c>tfbots.search</c>
-/// through BotRegistry.RegisterSearch, <c>tfbots.neural</c> through RegisterNeural. A refused file
+/// through BotRegistry.RegisterSearch, <c>tfbots.neural</c> through RegisterNeural, <c>ebe1kenobi.nova</c> through Register. A refused file
 /// is logged with the reason; a file of a brain kind this reader does not know is listed ("needs a
 /// newer TF.Bots") and never registered. Learning bots play their live copy
 /// (<c>Bots/.live/ID/current.tfbot</c>, TfBotLive). A learning <c>tfbots.search</c> bot (its file's
@@ -238,6 +238,8 @@ public sealed class TfBotsMod : Mod
             BotRegistry.RegisterNeural(plays.Id, plays.Name, plays.Version, plays.FileBytes[plays.Brain.PolicyNet!], modes, plays.ReactionMs);
         else if (plays.Brain.Kind == TfBotReader.EchoKind)
             BotRegistry.RegisterEcho(plays.Id, plays.Name, plays.Version, plays.FileBytes[plays.Brain.PolicyNet!], plays.Brain.Params, modes, plays.ReactionMs);
+        else if (plays.Brain.Kind == TfBotReader.NovaKind)
+            BotRegistry.Register(plays.Id, plays.Name, () => new TF.Bots.Core.NovaBot(), plays.Version, modes);
         else return;
         registered[placed.Id] = signature; List(placed, plays);
         log.LogInformation("{id}: {name} {version} ({kind}, {modes}, identity {hash}) from {file}{how}",
