@@ -54,6 +54,12 @@ public static class TfBotReader
         ("High", 0f, 3f), ("Hole", 0f, 3f), ("Hunt", 0f, 3f), ("HyperFar", 0f, 10f), ("Across", 0f, 600f), ("Tink", 0f, 600f),
     };
 
+    /// <summary><c>tfbots.echo</c> version 1's habits (EchoHabits): in frames, 0 (the default) turns one off.</summary>
+    public static readonly IReadOnlyList<(string Name, float Min, float Max)> EchoParams = new (string, float, float)[]
+    {
+        ("LastDodge", 0f, 20f), ("HeadDodge", 0f, 20f), ("TrueAim", 0f, 40f),
+    };
+
     /// <summary>The value network's input counts (layouts 1 and 2).</summary>
     public static readonly IReadOnlyList<int> ValueNetInputs = new[] { 130, 178 };
     /// <summary>The policy network's outputs: the 12 button logits, or 16 with the hold head (4 durations).</summary>
@@ -235,16 +241,7 @@ public static class TfBotReader
         if (search && version != SearchVersion || neural && version != NeuralVersion || echo && version != EchoVersion) throw new TfBotException($"brain: {kind} version {version} is not known");
         if (search)
         {
-            var ps = new Dictionary<string, float>(StringComparer.Ordinal);
-            if (b.TryGetValue("params", out var p))
-                foreach (var (name, v) in Members(Obj(p, "brain.params")))
-                {
-                    var range = SearchParams.FirstOrDefault(x => x.Name == name);
-                    if (range.Name == null) throw new TfBotException($"brain.params: unknown weight \"{name}\"");
-                    if (v.ValueKind != JsonValueKind.Number || !v.TryGetSingle(out float f) || !float.IsFinite(f)) throw new TfBotException($"brain.params: {name} is not a number");
-                    if (f < range.Min || f > range.Max) throw new TfBotException($"brain.params: {name} {f.ToString(CultureInfo.InvariantCulture)} outside [{range.Min.ToString(CultureInfo.InvariantCulture)}, {range.Max.ToString(CultureInfo.InvariantCulture)}]");
-                    ps[name] = f;
-                }
+            var ps = Params(b, SearchParams);
             TfBotValueNet? valueNet = null;
             if (b.TryGetValue("value_net", out var vnEl))
             {
@@ -282,11 +279,27 @@ public static class TfBotReader
         {
             CheckNetHeader(data, policy, "brain.policy_net", net => net.Sizes[0] == 184 && net.Sizes[^1] == 21 && net.Activations == 0,
                 "an Echo network (184 inputs, 21 outputs, tanh hidden layers, linear outputs)");
-            return new TfBotBrain { Kind = kind, Version = version, Known = true, PolicyNet = policy };
+            return new TfBotBrain { Kind = kind, Version = version, Known = true, PolicyNet = policy, Params = Params(b, EchoParams) };
         }
         CheckNetHeader(data, policy, "brain.policy_net", net => PolicyNetOutputs.Contains(net.Sizes[^1]) && net.Activations == 0,
             $"a policy network with {string.Join(" or ", PolicyNetOutputs)} outputs (tanh hidden layers, linear outputs)");
         return new TfBotBrain { Kind = kind, Version = version, Known = true, PolicyNet = policy };
+    }
+
+    /// <summary><c>brain.params</c>: the weights given, each one of <paramref name="known"/> and within its range.</summary>
+    static Dictionary<string, float> Params(Dictionary<string, JsonElement> b, IReadOnlyList<(string Name, float Min, float Max)> known)
+    {
+        var ps = new Dictionary<string, float>(StringComparer.Ordinal);
+        if (b.TryGetValue("params", out var p))
+            foreach (var (name, v) in Members(Obj(p, "brain.params")))
+            {
+                var range = known.FirstOrDefault(x => x.Name == name);
+                if (range.Name == null) throw new TfBotException($"brain.params: unknown weight \"{name}\"");
+                if (v.ValueKind != JsonValueKind.Number || !v.TryGetSingle(out float f) || !float.IsFinite(f)) throw new TfBotException($"brain.params: {name} is not a number");
+                if (f < range.Min || f > range.Max) throw new TfBotException($"brain.params: {name} {f.ToString(CultureInfo.InvariantCulture)} outside [{range.Min.ToString(CultureInfo.InvariantCulture)}, {range.Max.ToString(CultureInfo.InvariantCulture)}]");
+                ps[name] = f;
+            }
+        return ps;
     }
 
     /// <summary>The network entry named by <c>file</c>: listed in <c>files</c>, a <c>.hfnn</c>.</summary>
