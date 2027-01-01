@@ -81,7 +81,7 @@ To measure it against another bot, [duel.py](../tools/duel/README.md) plays many
 
 Two more reasons to be refused come from here: `crashed in game` (the same duel failed three times), and `never acts in game` (it pressed nothing at all).
 
-**4. The rating.** 1000 is the average of our ten bots at 4 frames. No bot has a fixed rating. It is worked out from all the league's duels, on the same scale as the players' Glicko ratings: twice as spread as usual, so 800 points above another bot means about ten wins to one. It goes from 0 to 3000. A hundred rounds leave much to chance: a gap of 100 points between two bots proves nothing.
+**4. The rating.** It is shown as **10.0** for the average of our ten bots at 4 frames (the game and the site show the rating divided by 100: 1000 points is 10.0). No bot has a fixed rating. It is worked out from all the league's duels, on the same scale as the players' Glicko ratings: twice as spread as usual, so 8.0 above another bot means about ten wins to one. It goes from 0.0 to 30.0. A hundred rounds leave much to chance: a gap of 1.0 between two bots proves nothing.
 
 **5. A new version.** Keep the `id`, raise the `version`: 6 characters at most, compared one character after the other. `1.9` comes after `1.10`, so prefer `1.09`, `1.10`. A version number is never used twice, even after a crash in the game. A file the game cannot read is refused with that reason; a duel that stops because of our machine never counts against your bot. The new version plays its own duels and gets its own rating. An `id` belongs to the account that first sent it: a file with the same `id` from another account is refused.
 
