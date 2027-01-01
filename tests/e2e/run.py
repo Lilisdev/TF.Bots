@@ -412,6 +412,19 @@ def shipped_looks(args, work):
     require('some bots were seen aiming', aimed > 0)
 
 
+def alike_bots(args, work):
+    """Three bots that wear PEBBLE's simple form in one match: three greys, and each its own name."""
+    table = [('ebe1kenobi.nova', 'NOVA'), ('ebe1kenobi.jimmy', 'JIMMY'), ('ebe1kenobi.kepler', 'KEPLER')]
+    settings(work, dict(zip(('Kind', 'Seat3', 'Seat4'), (i for i, _ in table))))
+    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 280, {'E2E_SHOTS': str(args.shots)} if args.shots else {}, end='[e2e] the archers were seen')
+    in_menu(text)
+    for seat, (_, name) in enumerate(table, 2):
+        worn = [l.split(' archer: ', 1)[1] for l in lines(text, f'[e2e] seat {seat} archer: ')]
+        require(f'seat {seat} wears the look of {name} ({worn})', worn == [name + ' BOT'])
+    greys = [l.split(' portrait: ', 1)[1] for l in lines(text, ' portrait: ')]
+    require(f'three portraits, all different ({greys})', len(greys) == 3 and len(set(greys)) == 3)
+
+
 def same_bot(args, work):
     """The same bot saved on seats 2, 3 and 4 sits once (user, 1/1: « 2 same bots cannot be added in the same versus game »); the others say TAKEN and stay empty."""
     settings(work, {'Kind': ORACLE, 'Seat3': ORACLE, 'Seat4': ORACLE})
@@ -1016,7 +1029,7 @@ def league_comes_back(args, work):
     require(f'the next bot is of its level, not of a new player ({near and near.group(1)})', near is not None and abs(float(near.group(1)) - 6.4) < 3)
 
 
-SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, carried_bot, own_look, shipped_looks, same_bot, bots_only, quest_look, wrong_look, look_off, options, removed_bot, slow_device, bot_updates, former_bot, options_rated, bot_learns, learns_in_teams, server_yes, server_no, trained_bot, former_options, style_rules, bot_league, bot_league_next, league_left, league_as_given, league_drawn_large, league_comes_back, league_touch)}
+SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, carried_bot, own_look, shipped_looks, alike_bots, same_bot, bots_only, quest_look, wrong_look, look_off, options, removed_bot, slow_device, bot_updates, former_bot, options_rated, bot_learns, learns_in_teams, server_yes, server_no, trained_bot, former_options, style_rules, bot_league, bot_league_next, league_left, league_as_given, league_drawn_large, league_comes_back, league_touch)}
 
 
 def main():

@@ -26,12 +26,22 @@ public static class BotLooks
     /// <summary>The archer (index in ArcherData.Archers) that is this bot's own look, or null. For a host mod that dresses the seats itself.</summary>
     public static int? ArcherOf(string? botId) => botId != null && archers.TryGetValue(botId, out var a) ? a[0] : null;
 
-    /// <summary>The first of this bot's archers that nobody wears, or null: the same bot in several seats takes another shade in each.
-    /// A bot without a look of its own wears PEBBLE's (user, 28/12: "default bot art").</summary>
+    /// <summary>By archer, what makes two bots look alike in a level: their colour and the grey. PEBBLE and the bots that wear its simple form (user, 2/1).</summary>
+    static readonly Dictionary<int, string> alike = new();
+
+    /// <summary>The first of this bot's archers that nobody wears, or null: the same bot in several seats (PEBBLE in Quest and Dark World) takes another shade in each,
+    /// and so do two bots that look alike. A bot without a look of its own wears PEBBLE's (user, 28/12: "default bot art").</summary>
     public static int? FreeArcherOf(string? botId, Func<int, bool> taken)
     {
-        if (botId != null && (archers.TryGetValue(botId, out var all) || archers.TryGetValue(CoopBrain.Id, out all))) foreach (int a in all) if (!taken(a)) return a;
-        return null;
+        if (botId == null || !archers.TryGetValue(botId, out var all) && !archers.TryGetValue(CoopBrain.Id, out all)) return null;
+        int? free = null;
+        foreach (int a in all)
+        {
+            if (taken(a)) continue;
+            if (!alike.Any(o => o.Key != a && o.Value == alike[a] && taken(o.Key))) return a;
+            free ??= a;
+        }
+        return free;
     }
 
     /// <summary>By bot, its large drawings (docs/tfbot.md, <c>large</c>): chosen, and not chosen yet.</summary>
@@ -58,13 +68,13 @@ public static class BotLooks
             for (int i = 0; i < look.Sheets.Count; i++)
             {
                 int archer = MakeFromSheets(r, bot, look, i);
-                made.Add(archer);
+                made.Add(archer); alike[archer] = look.Color + "/" + i;
                 if (i < look.NameColors.Count) names[archer] = Rgb(look.NameColors[i]);
             }
             if (look.Sheets.Count == 0) foreach (string shade in TfBotCharacter.Shades.Where(s => TfBotCharacter.Parts.Keys.Any(p => look.Pictures.ContainsKey(p + s))).Prepend(""))
             {
                 int archer = Make(r, bot, look, shade), at = shade.Length == 0 ? 0 : 1 + TfBotCharacter.Shades.ToList().IndexOf(shade);
-                made.Add(archer);
+                made.Add(archer); alike[archer] = look.Color + "/" + at;
                 if (at < look.NameColors.Count) names[archer] = Rgb(look.NameColors[at]);
             }
         }

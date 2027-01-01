@@ -2,9 +2,10 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
-## 084: TF.Bots 0.4.42, TF.BotLoader 0.4.28, TF.HyperfoldBotLeague 0.1.43
+## 084: TF.Bots 0.4.42, TF.BotLoader 0.4.28, TF.HyperfoldBots 0.1.20, TF.HyperfoldBotLeague 0.1.43
 
 - A player cannot take a bot's look in the archer selection (user, 1/1).
+- One grey for each bot that has drawings of its own, as it is never twice in a match; PEBBLE keeps three, for Quest and Dark World (user, 2/1). Two bots that look alike (PEBBLE, NOVA, JIMMY, KEPLER, PROTEAN) take different greys.
 - Never the same bot twice in a local Versus match (user, 1/1): the options pass over a bot another seat has.
 - Options: each seat has its bot, then its version: the reaction time, and with BOT LEAGUE its CPU and its rating (user, 1/1). It replaces `REACTION TIME`, one for all; a saved one is kept until a version is chosen. For other mods: `BotHost.Rated`.
 - BOT LEAGUE: the CPU shown is the raw one (user, 1/1: « I want raw CPU measure »): the processor's instructions a bot takes for a second of the game, all its work, counted in matches (`950M/S`, `1.2G/S`; `-`: not measured). `rules.nodes_per_second` stays the limit of a search bot and is no longer shown.

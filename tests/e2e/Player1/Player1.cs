@@ -448,6 +448,12 @@ internal static class Script
         if (sceneTicks > 90 && !map.MatchStarting) Press(Pad.Button.Confirm, 60);
     }
 
+    static string Mean(Subtexture t)
+    {
+        var px = new Color[t.Width * t.Height]; t.Texture.Texture2D.GetData(0, t.Rect, px, 0, px.Length);
+        return $"{px.Average(p => p.R):0.0}/{px.Average(p => p.G):0.0}/{px.Average(p => p.B):0.0}";
+    }
+
     internal static void Level(Level level)
     {
         if (Environment.GetEnvironmentVariable("E2E_CARRIED") == "1") Carrier.Take(1);
@@ -484,6 +490,8 @@ internal static class Script
         for (int i = 2; i < 4; i++) if (level.GetPlayer(i) is { } p) Once($"seat {i + 1} archer: {p.ArcherData.Name0} {p.ArcherData.Name1}");
         if (inLevel is 5 or 25) Shot("names-" + inLevel);
         if (!scoresShot && level.Layers.Values.SelectMany(l => l.Entities).OfType<VersusRoundResults>().Any() && ++scoresSeen == 40) { scoresShot = true; Shot("scores"); }
+        // The mean colour of each bot's portrait: two greys of one drawing differ by it.
+        if (inLevel == 60) for (int i = 1; i < 4; i++) if (TFGame.Players[i]) Say($"seat {i + 1} portrait: {Mean(ArcherData.Archers[TFGame.Characters[i]].Portraits.NotJoined)}");
         if (inLevel == 60) Say("archers: " + string.Join('/', TFGame.Characters.Select((c, i) => TFGame.Players[i] ? c.ToString() : "-")));
         if (++inLevel == 1300)
         {
