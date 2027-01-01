@@ -12,7 +12,7 @@ using TfMatch;
 
 namespace TF.Bots;
 
-/// <summary>The updates of the shipped bots: <c>Bots/.updates/ID/current.tfbot</c>, the one before it in <c>previous.tfbot</c>, and
+/// <summary>The updates of the shipped bots, and of the files that say where theirs are: <c>Bots/.updates/ID/current.tfbot</c>, the one before it in <c>previous.tfbot</c>, and
 /// <c>state.json</c>. The player's own files and the shipped ones are never written.</summary>
 internal sealed class Updates(string root, Version mod)
 {
@@ -94,7 +94,7 @@ internal sealed class Updates(string root, Version mod)
         Get(http, new Uri(server.Url, $"/v1/bots/{offer.Id}/{offer.Release}"), offer.Size, stop);
 
     /// <summary>Never more than <paramref name="most"/> bytes, whatever the answer claims.</summary>
-    static async Task<byte[]> Get(HttpClient http, Uri url, long most, CancellationToken stop)
+    internal static async Task<byte[]> Get(HttpClient http, Uri url, long most, CancellationToken stop = default)
     {
         using var answer = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, stop);
         answer.EnsureSuccessStatusCode();
@@ -103,11 +103,11 @@ internal sealed class Updates(string root, Version mod)
         return to.ToArray();
     }
 
-    /// <summary>No redirection: the address and its HTTPS are the ones written in the mod. A browser refuses to be told about cookies
+    /// <summary><paramref name="redirects"/>: for the address an author gives, whose file may be kept elsewhere (never from HTTPS to HTTP). Otherwise no redirection: the address and its HTTPS are the ones written in the mod. A browser refuses to be told about cookies
     /// (PlatformNotSupportedException): there it follows its own rules, none sent to another site.</summary>
-    internal static HttpClient Client()
+    internal static HttpClient Client(bool redirects = false)
     {
-        var handler = new HttpClientHandler { AllowAutoRedirect = false };
+        var handler = new HttpClientHandler { AllowAutoRedirect = redirects };
         if (!OperatingSystem.IsBrowser()) handler.UseCookies = false;
         return new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(30) };
     }

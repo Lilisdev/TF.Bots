@@ -2,6 +2,11 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## 076: TF.Bots 0.4.34, TF.BotLoader 0.4.23
+
+- A `.tfbot` may keep itself up to date (user, 1/1): when its file gives an `updateCheckUrl`, the game asks that address once a start and installs the newer version by itself, after checking it. Shown `NAME*`; `NAME**` changes by itself while it plays; no star, it never changes. The option UPDATE BOTS turns it off, FORMER NAME goes back. The mod uses the network, never the bot (docs/tfbot.md, "Updates").
+- End-to-end test `bot-updates`.
+
 ## 075: TF.Bots 0.4.33, TF.BotLoader 0.4.22, TF.HyperfoldBots 0.1.14, TF.HyperfoldBotLeague 0.1.33
 
 - Every bot wears a crown on its picture of victory, as the game's own archers do (user, 1/1). Drawn for us.

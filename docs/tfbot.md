@@ -71,14 +71,35 @@ The TF.Bots loader requires `format` and `brain`. Without `modes` it assumes Ver
 | `name` | string | Shown in game: upper-case letters, digits and spaces, at most 12 characters. The game writes it as "NAME BOT version". |
 | `version` | string | At most 6 printable ASCII characters without spaces (may be empty), shown next to the name. |
 | `author`, `license`, `description` | strings | Optional, for people. `description` is at most 200 characters. |
-| `updateCheckUrl` | string | Optional HTTPS link to check for a new version. |
-| `downloadUrl` | string | Optional HTTPS link to a replacement `.tfbot`. |
+| `updateCheckUrl` | string | Optional HTTPS link the game asks for a new version ("Updates" below). The bot is then shown as `NAME*`. |
+| `downloadUrl` | string | Optional HTTPS link to the newest `.tfbot`, used when the answer of `updateCheckUrl` gives no `url`. Alone, it does nothing. |
 | `modes` | array | **Required**, non-empty, no duplicates: `["versus"]`, `["coop"]` or `["versus", "coop"]`. It says where the bot can be picked: a Versus seat menu (Versus, Last Man Standing, Headhunters, Team Deathmatch) lists only bots with `"versus"`, a Co-op seat menu (Quest, Dark World) only bots with `"coop"`. A file without it, empty, or with any other value is refused. |
 | `reaction_ms` | integer | Optional, 0 to 500, default 50. **Its reaction time**, played in an even number of game frames, the one at or above it: 0 is 0 frames, 17 and 33 are 2, 50 and 67 are 4, 100 is 6. Another player's dash and shots reach the bot that long after they happened; everything else (archers, flying arrows, chests) in half of it. Its own archer is known at once. The bot is told that it sees late, never how late. The game's option, and BOT LEAGUE, may play it at another of 0, 2, 4, 6 frames. Applies to `tfbots.search`, `tfbots.neural` and `tfbots.echo`; the ported bots of other authors read the game as it is (0 frames). |
 
 The two links are independent. Omit an unavailable link rather than writing `null` or an empty string. If present, each must be a well-formed absolute HTTPS URL with a host, at most 2048 UTF-16 code units, without user information, raw whitespace or control characters. An invalid link makes the manifest invalid. Older v1 readers ignore these new fields.
 
-These are **untrusted metadata only**. Neither the reader nor the mod opens the links, makes an update request or downloads anything. No response format is implied. Changing even just a link changes the identity hash, as with any edit to `bot.json`; a live copy retains the links when saved.
+Changing even just a link changes the identity hash, as with any edit to `bot.json`; a live copy retains the links when saved.
+
+### Updates
+
+| Shown as | The bot |
+|---|---|
+| `NAME*` | keeps itself up to date: its file gives an `updateCheckUrl`, or a mod ships it and brings its new versions |
+| `NAME**` | changes by itself while it plays (`learning`). It is not updated: that would lose what it learned |
+| `NAME 1.2` | never changes |
+
+From TF.BotLoader 0.4.23, unless the option UPDATE BOTS is off, the game asks `updateCheckUrl` once a start (a plain GET, without cookies), in the main menu. The answer, at most 16 KiB:
+
+```json
+{ "format": "tfbot-update/1", "id": "example.scout", "release": 7, "version": "1.3",
+  "size": 48213, "sha256": "64 lower-case hexadecimal digits", "url": "https://bots.example/scout-1.3.tfbot", "min_mod": "0.4.23" }
+```
+
+- `release`: a whole number that only grows. The game never takes one at or below a release it had. `version` is what is shown.
+- `size` and `sha256` are those of the whole file, 16 MiB at most. `url` must be HTTPS and may be left out (`downloadUrl`); it may redirect to another HTTPS address. `min_mod` is optional.
+- The new file is installed without a question, after these checks: size, fingerprint, a readable `.tfbot`, the same `id`, a brain this game knows. Otherwise nothing changes and the log says why.
+- Your file in `Bots/` is never written. The new one is in `Bots/.updates/ID/`, and the options offer FORMER NAME to go back; the release left is not taken again. Putting another file in `Bots/` starts over from it.
+- The **mod** uses the network, never the bot: a brain has no way to reach it. A static page is enough to publish updates. In a browser, the address must allow other sites (CORS).
 
 ### `character` (optional)
 

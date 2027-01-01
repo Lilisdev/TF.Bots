@@ -44,6 +44,6 @@ public static class BotIndex
         catch (Exception e) when (e is JsonException or FormatException or CryptographicException) { throw new TfMatchException("not an index"); }
     }
 
-    static bool Valid(BotOffer b) => b != null && b.Id != null && TfBot.TfBotReader.ValidId(b.Id) && b.Release > 0 && b.Name is { Length: > 0 and <= 12 } && b.Version is { Length: <= 6 }
+    internal static bool Valid(BotOffer b) => b != null && b.Id != null && TfBot.TfBotReader.ValidId(b.Id) && b.Release > 0 && b.Name is { Length: > 0 and <= 12 } && b.Version is { Length: <= 6 }
         && b.Size is > 0 and <= MaxBotBytes && b.Sha256 is { Length: 64 } && b.Sha256.All(char.IsAsciiHexDigitLower) && System.Version.TryParse(b.MinMod, out _);
 }

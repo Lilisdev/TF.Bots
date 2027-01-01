@@ -38,6 +38,9 @@ public sealed class TfBotsMod : Mod
     readonly Dictionary<string, TfBotLearn> learners = new(StringComparer.Ordinal);
     /// <summary>The shipped files chosen, by id, and what plays in their place (an update, or themselves).</summary>
     readonly Dictionary<string, TfBotFile> shipped = new(StringComparer.Ordinal), published = new(StringComparer.Ordinal);
+    /// <summary>The files that say where their own updates are (<c>updateCheckUrl</c>), by id, and what plays in their place. A bot that learns is not one
+    /// of them: it changes by itself, and an update would lose what it learned.</summary>
+    readonly Dictionary<string, TfBotFile> followed = new(StringComparer.Ordinal), following = new(StringComparer.Ordinal);
     static readonly Version version = typeof(TfBotsMod).Assembly.GetName().Version ?? new(0, 0, 0);
     internal static string VersionText => version.ToString(3);
     readonly Updates updates = new(Path.Combine(PlayerFolder, ".updates"), version);
@@ -45,11 +48,15 @@ public sealed class TfBotsMod : Mod
     /// <summary>The file TF.Bots published that plays under this id; null for a player's own bot.</summary>
     internal TfBotFile? Published(string id) => published.GetValueOrDefault(id);
     internal IReadOnlyList<TfMatch.BotOffer> Offers(IReadOnlyList<TfMatch.BotOffer> index) => updates.Offers(index, shipped);
-    internal void Install(TfMatch.BotOffer offer, byte[] bytes) { updates.Install(offer, bytes, shipped[offer.Id]); Scan(true); }
-    internal IEnumerable<TfBotFile> Updated() => shipped.Values.Where(updates.CanGoBack).ToList();
+    internal void Install(TfMatch.BotOffer offer, byte[] bytes) { updates.Install(offer, bytes, Replaceable(offer.Id) ?? throw new KeyNotFoundException(offer.Id)); Scan(true); }
+    /// <summary>What an update may play instead of: a bot we ship, or a file that asks for updates.</summary>
+    TfBotFile? Replaceable(string id) => shipped.GetValueOrDefault(id) ?? followed.GetValueOrDefault(id);
+    internal IReadOnlyList<TfBotFile> Followed() => following.Values.ToList();
+    internal bool Wants(TfMatch.BotOffer offer) => updates.Offers([offer], followed).Count == 1;
+    internal IEnumerable<TfBotFile> Updated() => shipped.Values.Concat(followed.Values).Where(updates.CanGoBack).ToList();
     internal void GoBack(string id)
     {
-        if (!shipped.TryGetValue(id, out var bot)) return;
+        if (Replaceable(id) is not { } bot) return;
         try { updates.GoBack(bot); log.LogInformation("{id}: back to the version before", id); Scan(true); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log.LogWarning("{id}: {why}", id, e.Message); }
     }
@@ -159,16 +166,18 @@ public sealed class TfBotsMod : Mod
         lastStamp = stamp;
 
         var chosen = BotFiles.Choose(files, BrowserUpdates, log.LogWarning);
-        shipped.Clear(); published.Clear();
+        shipped.Clear(); published.Clear(); followed.Clear(); following.Clear();
         foreach (var id in chosen.Keys.ToList())
         {
-            // An update replaces the shipped bot only: a file the player placed is the player's choice.
-            if (ourFolder == null || Path.GetDirectoryName(chosen[id].Source) != ourFolder) continue;
-            shipped[id] = chosen[id];
-            if (updates.For(shipped[id]) is { } newer)
+            // An update replaces a bot we ship, or a file that says where its updates are; any other file the player placed is the player's choice.
+            var file = chosen[id];
+            bool ours = ourFolder != null && Path.GetDirectoryName(file.Source) == ourFolder;
+            if (!ours && (file.UpdateCheckUrl == null || file.Learns)) continue;
+            (ours ? shipped : followed)[id] = file;
+            if (updates.For(file) is { } newer)
                 try { chosen[id] = TfBotReader.Read(newer); }
-                catch (Exception e) when (e is TfBotException or IOException or UnauthorizedAccessException) { log.LogWarning("{id}: its update is not readable, the shipped bot plays: {why}", id, e.Message); }
-            published[id] = chosen[id];
+                catch (Exception e) when (e is TfBotException or IOException or UnauthorizedAccessException) { log.LogWarning("{id}: its update is not readable, the file it replaces plays: {why}", id, e.Message); }
+            (ours ? published : following)[id] = chosen[id];
         }
         foreach (var (id, placed) in chosen)
         {
@@ -254,7 +263,7 @@ public sealed class TfBotsMod : Mod
 
     void List(TfBotFile placed, TfBotFile plays)
     {
-        if (BotRegistry.Find(placed.Id) is { } kind) { kind.Listed = BotOptions.Label(plays.Name, plays.Version, placed.Learns && Learning, shipped.ContainsKey(placed.Id)); kind.About = plays.Description ?? ""; kind.Author = plays.Author ?? ""; kind.NodesPerSecond = plays.Rules?.NodesPerSecond ?? 0; kind.From = FromOf(placed.Source); kind.MemoryMib = plays.Rules?.MemoryMib ?? 64; kind.Head = placed.Character?.Head ?? kind.Head; }
+        if (BotRegistry.Find(placed.Id) is { } kind) { kind.Listed = BotOptions.Label(plays.Name, plays.Version, placed.Learns && Learning, Replaceable(placed.Id) != null); kind.About = plays.Description ?? ""; kind.Author = plays.Author ?? ""; kind.NodesPerSecond = plays.Rules?.NodesPerSecond ?? 0; kind.From = FromOf(placed.Source); kind.MemoryMib = plays.Rules?.MemoryMib ?? 64; kind.Head = placed.Character?.Head ?? kind.Head; }
     }
 
     string FromOf(string? source)

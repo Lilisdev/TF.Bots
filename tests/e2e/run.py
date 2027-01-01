@@ -16,6 +16,8 @@ import argparse
 import ctypes
 import gzip
 import hashlib
+import http.server
+import io
 import json
 import struct
 import zlib
@@ -27,6 +29,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import zipfile
 from pathlib import Path
@@ -558,7 +561,7 @@ def options(args, work):
     require('an ordinary computer sees no warning', bool(lines(text, '[TF.Bots] ORACLE is fast enough')) and 'may be slow' not in text and '[TF.Bots] shown: MAY BE' not in text)
     shown = lines(text, '[e2e] options shown: ')
     require('the page opens', bool(shown))
-    for title in ('PLAYER 2 BOT = ORACLE* |', 'PLAYER 3 BOT = OFF', 'PLAYER 4 BOT = OFF', 'REACTION TIME = 4 FRAMES', 'BOT CPU = 300K A SECOND', 'BOTS OWN LOOKS = ON', 'BOTS LEARN = ON', 'SEND MY MATCHES = ON', 'LOOK FOR BOT UPDATES = ON'):
+    for title in ('PLAYER 2 BOT = ORACLE* |', 'PLAYER 3 BOT = OFF', 'PLAYER 4 BOT = OFF', 'REACTION TIME = 4 FRAMES', 'BOT CPU = 300K A SECOND', 'BOTS OWN LOOKS = ON', 'BOTS LEARN = ON', 'SEND MY MATCHES = ON', 'UPDATE BOTS = ON'):
         require(f'it shows {title}', title in shown[0])
     require('no failure from player 1', not lines(text, '[e2e] FAIL'))
     offered = [m for m in re.findall(r'PLAYER 3 BOT = ([^|]*) \|', '\n'.join(shown))]
@@ -596,6 +599,87 @@ def slow_device(args, work):
     require(f'the warning is drawn for ORACLE alone ({lines(text, "[TF.Bots] shown: ")})', [l for l in text.splitlines() if l.startswith('[TF.Bots] shown: MAY BE SLOW')] == ['[TF.Bots] shown: MAY BE SLOW ON THIS DEVICE for ORACLE'])
     require('TRACE was chosen after it', bool(lines(text, '[e2e] option PLAYER 2 BOT is TRACE*')))
     require('the match reached a winner', bool(lines(text, '[e2e] match over: ')))
+
+
+class Author:
+    """The web page of a bot's author, on this machine: what it serves can change, what the game asked is kept."""
+
+    def __init__(self):
+        self.pages, self.asked = {}, []
+        author = self
+
+        class Page(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                author.asked.append(self.path)
+                page = author.pages.get(self.path)
+                self.send_response(200 if page else 404)
+                self.send_header('Content-Length', str(len(page or b'')))
+                self.end_headers()
+                self.wfile.write(page or b'')
+
+            def log_message(self, *_):
+                pass
+        self.http = http.server.ThreadingHTTPServer(('127.0.0.1', 8791), Page)
+
+    def publishes(self, release, version, file, sha256=None):
+        self.asked.clear()
+        self.pages = {f'/scout-{release}.tfbot': file, '/scout.json': json.dumps({
+            'format': 'tfbot-update/1', 'id': 'e2e.scout', 'release': release, 'version': version, 'size': len(file),
+            'sha256': sha256 or hashlib.sha256(file).hexdigest(), 'url': f'https://bots.example/scout-{release}.tfbot'}).encode()}
+
+    def __enter__(self):
+        threading.Thread(target=self.http.serve_forever, daemon=True).start()
+        return self
+
+    def __exit__(self, *_):
+        self.http.shutdown()
+        self.http.server_close()
+
+
+def scout(version, **fields):
+    """SWIRL under another name, as an author's own file."""
+    with zipfile.ZipFile(REPO / 'hyperfold-bots/bots/swirl.tfbot') as z:
+        entries = {n: z.read(n) for n in z.namelist()}
+    manifest = {**json.loads(entries['bot.json']), 'id': 'e2e.scout', 'name': 'SCOUT', 'version': version, **fields}
+    entries['bot.json'] = json.dumps(manifest).encode()
+    made = io.BytesIO()
+    with zipfile.ZipFile(made, 'w', zipfile.ZIP_DEFLATED) as z:
+        for n, b in entries.items():
+            z.writestr(n, b)
+    return made.getvalue()
+
+
+def bot_updates(args, work):
+    """A bot whose file says where its updates are keeps itself up to date (NAME*); one whose file does not never changes, and has no star."""
+    link = {'updateCheckUrl': 'https://bots.example/scout.json'}
+    first, second, third = scout('1', **link), scout('2', **link), scout('3', **link)
+    bots = work / 'game/Bots'
+    bots.mkdir()
+    (bots / 'scout.tfbot').write_bytes(first)
+    (bots / 'fixed.tfbot').write_bytes(scout('7', id='e2e.fixed', name='FIXED'))
+    installed = bots / '.updates/e2e.scout/current.tfbot'
+
+    def start(name, **options):
+        settings(work, {'Kind': None, 'SendMatches': False, **options})
+        text = run_game(args, work / 'game', work / 'launcher', work / f'{name}.log', 200, {
+            'TFBOTS_UPDATES': 'http://127.0.0.1:8791', 'E2E_OPTIONS': 'TF.BotLoader|WAIT=4|PLAYER 2 BOT=FIXED 7|PLAYER 2 BOT=SCOUT*'}, end='[e2e] option PLAYER 2 BOT is SCOUT*')
+        in_menu(text)
+        require(f'{name}: the lists say SCOUT* and FIXED 7', bool(lines(text, '[e2e] option PLAYER 2 BOT is SCOUT*')) and bool(lines(text, '[e2e] option PLAYER 2 BOT is FIXED 7')))
+        return text
+
+    with Author() as author:
+        author.publishes(2, '2', second)
+        start('newer')
+        require(f'the page was asked once, then the file ({author.asked})', author.asked == ['/scout.json', '/scout-2.tfbot'])
+        require('the new version is in place, without a question', installed.is_file() and installed.read_bytes() == second)
+        require("the player's own file is untouched", (bots / 'scout.tfbot').read_bytes() == first)
+        author.publishes(3, '3', third, sha256='0' * 64)
+        text = start('spoilt')
+        require('a file that is not the one announced is refused, and the log says why', bool(lines(text, '[TF.Bots] update: e2e.scout: refused: the file is not the one announced')) and installed.read_bytes() == second)
+        require('the version installed before plays at the next start', bool(lines(text, 'e2e.scout: SCOUT 2 ')))
+        author.publishes(3, '3', third)
+        start('off', LookForUpdates=False)
+        require(f'with the option off nothing is asked ({author.asked})', not author.asked and installed.read_bytes() == second)
 
 
 def former_options(args, work):
@@ -689,7 +773,7 @@ def bot_league_next(args, work):
     require('NEXT BOT starts another match at once, at the new level', len(starts) == 2 and starts[1].group(1) == end.group(3) and bool(lines(text, '[e2e] league: next match')))
 
 
-SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, own_look, shipped_looks, same_bot, quest_look, wrong_look, look_off, options, removed_bot, slow_device, server_yes, server_no, trained_bot, former_options, style_rules, bot_league, bot_league_next)}
+SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, own_look, shipped_looks, same_bot, quest_look, wrong_look, look_off, options, removed_bot, slow_device, bot_updates, server_yes, server_no, trained_bot, former_options, style_rules, bot_league, bot_league_next)}
 
 
 def main():

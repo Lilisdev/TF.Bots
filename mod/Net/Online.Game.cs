@@ -58,7 +58,9 @@ internal static class Online
 
     internal static void Menu(MainMenu menu)
     {
-        if (Server == null || Options is not { } options || menu.State != MainMenu.MenuState.Main || menu.Transitioning || !menu.CanAct) return;
+        if (Options is not { } options || menu.State != MainMenu.MenuState.Main || menu.Transitioning || !menu.CanAct) return;
+        if (options.LookForUpdates && TfBotsMod.Instance is { } mod) AuthorUpdates.Menu(mod);
+        if (Server == null) return;
         if (options.SendMatches == null) { TellOnce(menu, options); return; }
         if (!looked) { looked = true; Task.Run(async () => { try { await SendWaiting(); } catch (Exception e) { Say(e.Message); } }); if (options.LookForUpdates) Look(false); }
         if (toDo.TryDequeue(out var next)) next(menu);

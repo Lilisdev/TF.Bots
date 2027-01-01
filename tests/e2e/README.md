@@ -31,6 +31,7 @@ ORACLE is the bot under test: it ships with TF.Bots, so the test needs no extra 
 | `slow-device` | a device pretended 40 times slower (`TFBOTS_PREVIEW=slowdevice`): ORACLE chosen, then TRACE (timed only when it plays) | the orange warning for ORACLE alone, TRACE plays |
 | `server-yes` | the real server on this machine, a newer ORACLE published; player 1 says yes | the update is installed, the match played with it is on the server |
 | `server-no` | the same; player 1 says no | nothing leaves, nothing waits, nothing is installed |
+| `bot-updates` | a file in `Bots/` that gives its `updateCheckUrl`, its author's page on this machine | shown as `NAME*`, the new version installed without a question, a spoilt one refused, nothing asked with the option off |
 | `trained-bot` | only with `--trained DIR --trained-key FILE` (and `--trained-bot ID` for another bot than ORACLE): what `training/improve.py` published after a duel won | that bot is offered, installed and played; the training reads the match |
 | `quest-look` | ORACLE chosen for seat 2, the archer selection of Quest | seat 2 is PEBBLE, in its own look, from the seats to the level |
 | `removed-file` | the player's file removed between two starts | the bot falls back to the shipped copy at the next start |

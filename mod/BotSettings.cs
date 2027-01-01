@@ -25,7 +25,7 @@ public sealed class BotSettings : ModuleSettings
 
     /// <summary>Local matches with bots go to the TF.Bots server, unless the player says no (user, 30/12: "by default"). Null: the player was not told yet, and nothing is sent before.</summary>
     public bool? SendMatches { get; set; }
-    /// <summary>Looks for newer bots once a start. Nothing is installed without a yes.</summary>
+    /// <summary>Looks for newer bots once a start: those of the TF.Bots server are offered, those whose own file says where its updates are install by themselves (user, 1/1).</summary>
     public bool LookForUpdates { get; set; } = true;
 
     /// <summary>The bot chosen for a seat (0 to 3), or null.</summary>
@@ -59,7 +59,7 @@ public sealed class BotSettings : ModuleSettings
         // Without a server the choice is shown, and says why it does nothing.
         string none = Online.Server == null ? "THERE IS NO SERVER YET" : "";
         settings.CreateOnOff("Send my matches", SendMatches != false, Online.Choose, none != "" ? none : "MOVES AND RESULTS ONLY: NO NAME, NO ACCOUNT");
-        settings.CreateOnOff("Look for bot updates", LookForUpdates, on => LookForUpdates = on, none != "" ? none : "ONCE A START. YOU CHOOSE WHAT IS INSTALLED");
+        settings.CreateOnOff("Update bots", LookForUpdates, on => LookForUpdates = on, "ONCE A START, FOR THE BOTS WITH A *");
         if (Online.Server != null) settings.CreateButton("Look now", () => Online.Look(true), "THE ANSWER COMES IN THE MAIN MENU");
         foreach (var bot in TfBotsMod.Instance?.Updated() ?? [])
             settings.CreateButton("Former " + bot.Name, () => TfBotsMod.Instance?.GoBack(bot.Id), "PLAYS THE VERSION BEFORE THE LAST UPDATE");
