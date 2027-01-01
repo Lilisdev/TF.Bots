@@ -4,6 +4,7 @@ From 0.3.1 on (made, never delivered), a number is never used again for another 
 
 ## 077 (being made)
 
+- ECHO's face is the one its artist drew again (user, 1/1: « Echo face changed too much »): 076's is gone, only a thin mouth is added on the two cards.
 - BOT LEAGUE: TOP 100 BOTS and TOP 100 HUMANS, not 10 (user, 1/1). Ten rows are seen at once, the D-pad goes down the list; the people's list can be entered too. `League.HumanTop` may give up to a hundred.
 - BOT LEAGUE shows the CPU each bot asks, on its sheet and for the next match (user, 1/1): `CPU 300K/S`, search nodes a second; `CPU: NO SEARCH` for a network or a ported bot. `BotHost.List`: one more value, the nodes a second (0: no search).
 - PROTEAN** really changes by itself (user, 1/1: « it updates by itself (directly in the .tfbot file) »): after each Local Play Versus match its network tries a mutation, keeps it or not, remembers it, in its live `.tfbot` (docs/tfbot.md, "Mutating a network"). Before, it had the two stars and a live copy that nothing changed. `BotHost.SetLearns`: BOT LEAGUE matches teach it nothing. End-to-end test `bot-learns`.
