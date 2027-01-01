@@ -642,7 +642,7 @@ def league(args, work, end):
     starts = [m for m in starts if m]
     require(f'a new player starts at 0, against a bot at 50 ms or slower ({said})', bool(starts) and starts[0].group(1) == '0.0' and all(int(m.group(3)) >= 50 for m in starts))
     rounds = [m for m in (re.match(r'rounds (\d) - (\d) against \S+, first to (\d)$', x) for x in said) if m]
-    require(f'the match is one tower, to the first to three rounds ({said})', bool(rounds) and all(m.group(3) == '3' and max(m.group(1), m.group(2)) == '3' and m.group(1) != m.group(2) for m in rounds))
+    require(f'the match is one tower, best of nine: to the first to five rounds ({said})', bool(rounds) and all(m.group(3) == '5' and max(m.group(1), m.group(2)) == '5' and m.group(1) != m.group(2) for m in rounds))
     pages = [m for m in said if m.startswith('page: ')]
     ranks = json.loads((REPO / 'bot-league/ranks.json').read_text())
     best = {}
