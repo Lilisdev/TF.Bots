@@ -2,7 +2,7 @@
 
 You make a `.tfbot` file, try it at home, then send it on the Hyperfold website. It is checked, plays rating duels in the real game, and gets a rating.
 
-A `.tfbot` is a ZIP with a `bot.json` (who the bot is, which brain plays it, how it is tuned) and, if the brain needs one, a neural network. It holds data, **never code**. This page is the way through; the exact format is in [tfbot.md](tfbot.md).
+A `.tfbot` is a ZIP with a `bot.json` (who the bot is, which brain plays it, how it is tuned) and, if the brain needs one, a neural network. For the league it holds data, never code (bots with code of their own: "Your own code" below). This page is the way through; the exact format is in [tfbot.md](tfbot.md).
 
 ## Two kinds of bots
 
@@ -12,6 +12,20 @@ A `.tfbot` is a ZIP with a `bot.json` (who the bot is, which brain plays it, how
 | `tfbots.neural` | A network looks at the game and presses the buttons | The network (`policy_net`) |
 
 The league refuses every other kind, and any code. The brains themselves are in TF.BotLoader.
+
+## Your own code: C# or Rust, your choice
+
+A bot with code of its own is written in the language you prefer (user, 1/1: « il faut juste laisser la possibilité de C# ou Rust au développeur de bot »). Both play in local Versus and Co-op; neither is sent to the league yet.
+
+| | C# | Rust (or any language that compiles to WebAssembly) |
+|---|---|---|
+| What you ship | A FortRise mod beside TF.BotLoader | A `.tfbot` version 2 holding `brain.wasm` |
+| How it plays | It implements `TF.Bots.IBotBrain` and registers with `BotRegistry.Register` ([BotApi.cs](../mod/Core/BotApi.cs)); JIMMY and KEPLER are bots of another author made so | TF.BotLoader runs the module in a sandbox and plays the inputs it plans: [tfbot-v2.md](tfbot-v2.md), the kit and an example in [rust/](../rust/README.md) |
+| What it sees | The whole game, as the mod does | The view of [tfbot-v2.md](tfbot-v2.md), late by its reaction time |
+| Its limits | Those of a mod: it runs with the game's rights | Its declared CPU (its time) and memory; it cannot read a file, the network or the clock |
+| Where it plays | Wherever the mod loads | On PC for now; the browser and phones are not done |
+
+State on 1/1/2027: the C# way works today. The WebAssembly host is written and checked beside the mod (NOVA in Rust decides as NOVA in C# and is 1.26 times as fast), not in TF.BotLoader yet.
 
 **Search.** Start with no weight at all: it already plays. Then change a few. Their names, meanings and ranges are in [BotParams.cs](../mod/Core/BotParams.cs): `Kill` is what a kill is worth, `KeepAway` how much it stays away from an armed enemy while it has no arrow. `NoShoot`, `NoJump` and `NoPlainDodge` at 1 are rules the bot never breaks. They are never learned: a bot that trains at home keeps them as your file says.
 
