@@ -10,7 +10,7 @@
     { "name": "TF.HyperfoldBots", "version": "0.1.14" }
   ],
   "optionalDependencies": [
-    { "name": "TF.HyperfoldBotLeague", "version": "0.1.33" },
+    { "name": "TF.HyperfoldBotLeague", "version": "0.1.34" },
     { "name": "TF.NetBots", "version": "0.1.2" }
   ]
 }
