@@ -2,7 +2,7 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
-## 077 (being made)
+## 077: TF.Bots 0.4.35, TF.BotLoader 0.4.24, TF.HyperfoldBots 0.1.16, TF.HyperfoldBotLeague 0.1.35
 
 - ECHO's face is the one its artist drew again (user, 1/1: « Echo face changed too much »): 076's is gone, only a thin mouth is added on the two cards.
 - BOT LEAGUE: TOP 100 BOTS and TOP 100 HUMANS, not 10 (user, 1/1). Ten rows are seen at once, the D-pad goes down the list; the people's list can be entered too. `League.HumanTop` may give up to a hundred.

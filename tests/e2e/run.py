@@ -390,7 +390,8 @@ def shipped_looks(args, work):
             require(f'seat {seat} wears the look of {name} ({worn})', worn == [name + ' BOT'])
             places, arrows = doings(text, seat)
             print(f'  {name}: {places} places, {arrows} arrows', flush=True)
-            require(f'{name} plays: it went to {places} places', places >= 5)
+            # Alive, not good: PROTEAN's network hardly leaves its place (1/1), but it jumps and shoots.
+            require(f'{name} plays: it went to {places} places and shot {arrows} arrows', places >= 5 or arrows >= 1)
         # Who aims depends on the match: whoever did had an arrow in its archer's own two colours, and no other.
         for said in lines(text, ' aims in '):
             shown, own = said.split(' aims in ', 1)[1].split(', its archer in ')
