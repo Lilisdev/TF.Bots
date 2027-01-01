@@ -997,21 +997,23 @@ namespace TF.Bots.Core.Jimmy
       if (movementLibrary == null)
         InitMovementLibrary();
 
-      var open = new List<Node>();
+      // Port (1/1, measured: up to 241 ms a decision on a fast PC): the open list was sorted again at each step and searched for each new cell.
+      // A priority queue (ties in the order nodes were added) and a set of the cells in it find the same path without that cost.
+      var open = new PriorityQueue<Node, (float F, int Seq)>();
+      var inOpen = new HashSet<Point>();
       var closed = new HashSet<Point>();
+      int seq = 0;
 
       Node startNode = new Node(start, 0, Heuristic(start, goal), null) { PhaseIndex = 0 };
-      open.Add(startNode);
+      open.Enqueue(startNode, (startNode.F, seq++)); inOpen.Add(start);
 
       int safety = 0;
       const int MAX_ITER = 8000;
 
       while (open.Count > 0 && safety++ < MAX_ITER)
       {
-        // Trier selon le coût total F = G + H
-        open.Sort((a, b) => a.F.CompareTo(b.F));
-        Node current = open[0];
-        open.RemoveAt(0);
+        // Le coût total F = G + H le plus bas
+        Node current = open.Dequeue();
 
         // Objectif atteint (y compris via wraps)
         if (IsGoalReached(current.Position, goal))
@@ -1046,13 +1048,13 @@ namespace TF.Bots.Core.Jimmy
               continue;
 
             // ===== OPTION 1 : tester la position en l'air =====
-            TryAddNode(current, d, move, open, closed, goal);
+            TryAddNode(current, d, move, open, inOpen, ref seq, closed, goal);
 
             // ===== OPTION 2 : tester la chute =====
             if (!HasGroundBelow(d.X, d.Y))
             {
               Point fallPos = SimulateFall(d);
-              TryAddNode(current, fallPos, move, open, closed, goal);
+              TryAddNode(current, fallPos, move, open, inOpen, ref seq, closed, goal);
             }
 
             // ===== OPTION 3 : tester les wraps à travers les trous =====
@@ -1064,13 +1066,13 @@ namespace TF.Bots.Core.Jimmy
               // Vérifier que c'est un trou valide
               if (IsPit(wrappedDest.X, wrappedDest.Y))
               {
-                TryAddNode(current, wrappedDest, move, open, closed, goal);
+                TryAddNode(current, wrappedDest, move, open, inOpen, ref seq, closed, goal);
 
                 // Tester aussi la chute depuis la position wrap
                 if (!HasGroundBelow(wrappedDest.X, wrappedDest.Y))
                 {
                   Point fallPosWrap = SimulateFall(wrappedDest);
-                  TryAddNode(current, fallPosWrap, move, open, closed, goal);
+                  TryAddNode(current, fallPosWrap, move, open, inOpen, ref seq, closed, goal);
                 }
               }
             }
@@ -1115,7 +1117,7 @@ namespace TF.Bots.Core.Jimmy
     }
 
     void TryAddNode(Node current, Point d, MovementAction move,
-                List<Node> open, HashSet<Point> closed, Point goal)
+                PriorityQueue<Node, (float F, int Seq)> open, HashSet<Point> inOpen, ref int seq, HashSet<Point> closed, Point goal)
     {
       if (IsSolid(d.X, d.Y)) return;
       if (IsDangerous(d.X, d.Y)) return; // Éviter les zones dangereuses
@@ -1133,14 +1135,14 @@ namespace TF.Bots.Core.Jimmy
 
       float g = current.G + adjustedCost;
 
-      Node existing = open.FirstOrDefault(n => n.Position.Equals(d));
-      if (existing == null)
+      if (inOpen.Add(d))
       {
-        open.Add(new Node(d, g, Heuristic(d, goal), current)
+        var node = new Node(d, g, Heuristic(d, goal), current)
         {
           PhaseIndex = 0,
           MoveName = move.Name
-        });
+        };
+        open.Enqueue(node, (node.F, seq++));
       }
       else
       {
