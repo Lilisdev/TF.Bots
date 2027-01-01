@@ -1,10 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Trains a bot's value network on received matches (docs/training.md). The bots' core as the mod has it, without the game. -->
+  <!-- Trains a bot's value network on received matches (docs/training.md). The engine is used by its public door alone (src/TfBotEngine/Door). -->
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><LangVersion>latest</LangVersion>
     <InvariantGlobalization>true</InvariantGlobalization><RootNamespace>TfBots.Training</RootNamespace><NoWarn>CS0649;CS0169</NoWarn></PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../src/TfMatch/TfMatch.csproj" />
     <InternalsVisibleTo Include="Training.Tests" />
-    <Compile Include="../src/TfBotEngine/*.cs;../src/TfBotEngine/Standalone/Xna.cs" LinkBase="Engine" />
+    <ProjectReference Include="../src/TfBotEngine/TfBotEngine.csproj" />
   </ItemGroup>
 </Project>

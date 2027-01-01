@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
-using TF.Bots.Core;
+using TF.Bots.Engine;
 using TfBot;
 using TfMatch;
 
@@ -27,20 +27,20 @@ internal static class Program
         float rate = float.Parse(Value("--rate") ?? "0.0001", System.Globalization.CultureInfo.InvariantCulture);
         int horizon = int.Parse(Value("--horizon") ?? $"{Examples.Horizon}");
         if (horizon < TfMatchFile.Every) { Console.Error.WriteLine($"--horizon: {TfMatchFile.Every} updates at least"); return 3; }
-        var net = NeuralNet.Read(new MemoryStream(bot.FileBytes[value.File]));
-        if (net.Outputs != 2 || ValueLayout.Of(net.Inputs) is not { } layout) { Console.Error.WriteLine("this bot's network is of another kind"); return 3; }
+        var net = ValueNetwork.Read(bot.FileBytes[value.File]);
+        if (!net.SeesPositions) { Console.Error.WriteLine("this bot's network is of another kind"); return 3; }
 
         var learn = new List<Example>(); var judge = new List<Example>(); int matches = 0, judges = 0, broken = 0;
         foreach (var f in Directory.EnumerateFiles(folder, "*.tfmatch", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
         {
             TfMatchFile m; try { m = TfMatchFile.Read(TfMatchFile.Open(File.ReadAllBytes(f))); } catch (TfMatchException) { broken++; continue; }
-            int before = learn.Count + judge.Count; bool side = Judges(m); (side ? judge : learn).AddRange(Examples.Of(m, layout, horizon));
+            int before = learn.Count + judge.Count; bool side = Judges(m); (side ? judge : learn).AddRange(Examples.Of(m, net.Sizes[0], horizon));
             if (learn.Count + judge.Count > before) { matches++; if (side) judges++; }
         }
         Console.WriteLine($"{matches} matches of two archers ({judges} only judge, {broken} unreadable): {learn.Count} examples to learn from, {judge.Count} to judge with, {horizon} updates ahead");
         if (matches < least || judges < 5) { Console.WriteLine($"not enough: {least} matches are needed, 5 of them to judge"); return 2; }
 
-        double start = Trainer.Loss(net, judge), best = start; NeuralNet? found = null; int stale = 0;
+        double start = Trainer.Loss(net, judge), best = start; ValueNetwork? found = null; int stale = 0;
         Console.WriteLine($"published network: {start:0.00000} on the judging matches");
         var trainer = new Trainer(net, rate); var rng = new Random(1);
         for (int e = 1; e <= epochs && stale < 4; e++)
@@ -51,8 +51,7 @@ internal static class Program
         }
         if (found == null || best > start * 0.995) { Console.WriteLine("nothing better: no candidate"); return 1; }
 
-        var bytes = new MemoryStream(); found.Write(bytes);
-        var files = new Dictionary<string, byte[]>(bot.FileBytes) { [value.File] = bytes.ToArray() };
+        var files = new Dictionary<string, byte[]>(bot.FileBytes) { [value.File] = found.ToFile() };
         var manifest = TfBotWriter.ManifestOf(bot); manifest["version"] = Value("--version") ?? Convert.ToHexStringLower(SHA256.HashData(files[value.File]))[..6];
         TfBotWriter.WriteAtomic(to, TfBotWriter.Pack(manifest, files));
         Console.WriteLine($"candidate written: {start:0.00000} to {best:0.00000}. It is published only if it wins its duel (training/improve.py)");

@@ -1,4 +1,4 @@
-using TF.Bots.Core;
+using TF.Bots.Engine;
 using TfBot;
 using TfMatch;
 
@@ -14,16 +14,16 @@ internal static class Look
     {
         int cut = Array.IndexOf(args, "--matches");
         if (cut < 1 || cut == args.Length - 1) { Console.Error.WriteLine("usage: Training look A.tfbot B.tfbot ... --matches DIR DIR ..."); return 3; }
-        var nets = new List<(string Name, NeuralNet Net, ValueLayout Layout)>();
+        var nets = new List<(string Name, ValueNetwork Net)>();
         foreach (var path in args[..cut])
         {
             var bot = TfBotReader.Read(path);
             if (bot.Brain.ValueNet is not { } v) { Console.Error.WriteLine($"{path} has no value network"); return 3; }
-            var net = NeuralNet.Read(new MemoryStream(bot.FileBytes[v.File]));
-            if (net.Outputs != 2 || ValueLayout.Of(net.Inputs) is not { } layout) { Console.Error.WriteLine($"{path}: a network of another kind"); return 3; }
-            nets.Add((Path.GetFileNameWithoutExtension(path), net, layout));
+            var net = ValueNetwork.Read(bot.FileBytes[v.File]);
+            if (!net.SeesPositions) { Console.Error.WriteLine($"{path}: a network of another kind"); return 3; }
+            nets.Add((Path.GetFileNameWithoutExtension(path), net));
         }
-        if (nets.Any(n => n.Layout != nets[0].Layout)) { Console.Error.WriteLine("these networks do not see the same things"); return 3; }
+        if (nets.Any(n => n.Net.Sizes[0] != nets[0].Net.Sizes[0])) { Console.Error.WriteLine("these networks do not see the same things"); return 3; }
         foreach (var folder in args[(cut + 1)..])
         {
             var matches = new List<TfMatchFile>();
@@ -31,10 +31,10 @@ internal static class Look
                 try { var m = TfMatchFile.Read(TfMatchFile.Open(File.ReadAllBytes(f))); if (Program.Judges(m)) matches.Add(m); } catch (TfMatchException) { }
             foreach (int h in Horizons)
             {
-                var data = matches.SelectMany(m => Examples.Of(m, nets[0].Layout, h)).ToList();
+                var data = matches.SelectMany(m => Examples.Of(m, nets[0].Net.Sizes[0], h)).ToList();
                 if (data.Count == 0) { Console.WriteLine($"{folder}, {h} updates: nothing to judge with"); continue; }
                 Console.WriteLine($"{folder}, {h} updates: {matches.Count} matches, {data.Count} examples, a death in {data.Average(e => Math.Max(e.EnemyDies, e.IDie)):0.0 %}");
-                foreach (var (name, net, _) in nets) Console.WriteLine($"  {name}: error {Trainer.Loss(net, data):0.00000}, tells who dies {Order(net, data):0.0000}, values spread {Spread(Values(net, data)):0.0000}");
+                foreach (var (name, net) in nets) Console.WriteLine($"  {name}: error {Trainer.Loss(net, data):0.00000}, tells who dies {Order(net, data):0.0000}, values spread {Spread(Values(net, data)):0.0000}");
             }
         }
         return 0;
@@ -42,12 +42,12 @@ internal static class Look
 
     /// <summary>The chance that a moment before the enemy's death gets a higher value (first output less the second, as the search uses it) than one before
     /// the archer's own: 0.5 is a guess, 1 is always right. Unlike the error, it does not depend on how often somebody dies.</summary>
-    internal static double Order(NeuralNet net, IReadOnlyList<Example> data) => Order(data.Where(e => e.EnemyDies != e.IDie).Select(e =>
+    internal static double Order(ValueNetwork net, IReadOnlyList<Example> data) => Order(data.Where(e => e.EnemyDies != e.IDie).Select(e =>
     {
-        var act = net.NewActivations(); e.X.CopyTo(act[0], 0); var o = net.Forward(act); return (o[0] - o[1], e.EnemyDies > 0.5f);
+        var act = net.NewLayers(); e.X.CopyTo(act[0], 0); var o = net.Forward(act); return (o[0] - o[1], e.EnemyDies > 0.5f);
     }));
 
-    static IEnumerable<float> Values(NeuralNet net, IEnumerable<Example> data) => data.Select(e => { var act = net.NewActivations(); e.X.CopyTo(act[0], 0); var o = net.Forward(act); return o[0] - o[1]; });
+    static IEnumerable<float> Values(ValueNetwork net, IEnumerable<Example> data) => data.Select(e => { var act = net.NewLayers(); e.X.CopyTo(act[0], 0); var o = net.Forward(act); return o[0] - o[1]; });
 
     /// <summary>The standard deviation of the values. The search multiplies them by a fixed scale: a network whose values lie closer together weighs less in its choices.</summary>
     internal static double Spread(IEnumerable<float> values)

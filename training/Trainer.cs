@@ -1,18 +1,18 @@
-using TF.Bots.Core;
+using TF.Bots.Engine;
 
 namespace TfBots.Training;
 
 /// <summary>Goes on training a value network (ReLU, two sigmoid outputs) from where it is: Adam on the cross-entropy, a pull back to the
 /// first weights so that a few matches cannot make it forget what it knows. The same data and seed give the same network.</summary>
-internal sealed class Trainer(NeuralNet start, float rate = 1e-4f, float pull = 1e-3f)
+internal sealed class Trainer(ValueNetwork start, float rate = 1e-4f, float pull = 1e-3f)
 {
-    readonly float[] p = (float[])start.P.Clone(), first = start.P, m1 = new float[start.P.Length], m2 = new float[start.P.Length]; int step;
-    internal NeuralNet Net => new(start.Sizes, (float[])p.Clone(), start.Repeat, null, false, start.HiddenRelu, start.OutputSigmoid);
+    readonly float[] p = start.Weights.ToArray(), first = start.Weights.ToArray(), m1 = new float[start.Weights.Length], m2 = new float[start.Weights.Length]; int step;
+    internal ValueNetwork Net => start.With((float[])p.Clone());
 
-    internal static double Loss(NeuralNet net, IReadOnlyList<Example> data)
+    internal static double Loss(ValueNetwork net, IReadOnlyList<Example> data)
     {
         double sum = 0; var gate = new object();
-        Parallel.For(0, data.Count, new ParallelOptions { MaxDegreeOfParallelism = 2 }, () => (net.NewActivations(), 0.0), (i, _, s) =>
+        Parallel.For(0, data.Count, new ParallelOptions { MaxDegreeOfParallelism = 2 }, () => (net.NewLayers(), 0.0), (i, _, s) =>
         {
             data[i].X.CopyTo(s.Item1[0], 0); var o = net.Forward(s.Item1);
             return (s.Item1, s.Item2 + Cost(o[0], data[i].EnemyDies) + Cost(o[1], data[i].IDie));
@@ -24,22 +24,22 @@ internal sealed class Trainer(NeuralNet start, float rate = 1e-4f, float pull = 
     /// <summary>The gradient of one example's cost, added into <paramref name="g"/>.</summary>
     internal void Gradient(in Example e, float[] g, float[][] act, float[][] delta)
     {
-        var net = new NeuralNet(start.Sizes, p, start.Repeat, null, false, start.HiddenRelu, start.OutputSigmoid); Gradient(net, e, g, act, delta);
+        var net = start.With(p); Gradient(net, e, g, act, delta);
     }
-    static void Gradient(NeuralNet net, in Example e, float[] g, float[][] act, float[][] delta)
+    static void Gradient(ValueNetwork net, in Example e, float[] g, float[][] act, float[][] delta)
     {
-        e.X.CopyTo(act[0], 0); var o = net.Forward(act); int last = net.Layers;
+        e.X.CopyTo(act[0], 0); var o = net.Forward(act); int last = net.Sizes.Count - 1; var weights = net.Weights;
         // Cross-entropy through a sigmoid: output less target.
         delta[last][0] = o[0] - e.EnemyDies; delta[last][1] = o[1] - e.IDie;
         for (int l = last - 1; l >= 0; l--)
         {
-            int nin = net.Sizes[l], nout = net.Sizes[l + 1], w = net.WeightOffset(l), b = net.BiasOffset(l);
+            int nin = net.Sizes[l], nout = net.Sizes[l + 1], w = net.WeightsAt(l), b = net.BiasesAt(l);
             var input = act[l]; var d = delta[l + 1]; var back = delta[l]; Array.Clear(back);
             for (int j = 0; j < nout; j++, w += nin)
             {
                 float dj = d[j]; if (dj == 0f) continue;
                 g[b + j] += dj;
-                for (int i = 0; i < nin; i++) { g[w + i] += dj * input[i]; back[i] += dj * net.P[w + i]; }
+                for (int i = 0; i < nin; i++) { g[w + i] += dj * input[i]; back[i] += dj * weights[w + i]; }
             }
             if (l > 0) for (int i = 0; i < nin; i++) if (input[i] <= 0f) back[i] = 0f;
         }
@@ -48,9 +48,9 @@ internal sealed class Trainer(NeuralNet start, float rate = 1e-4f, float pull = 
     internal void Epoch(IReadOnlyList<Example> data, Random rng, int batch = 256)
     {
         var order = Enumerable.Range(0, data.Count).ToArray(); rng.Shuffle(order);
-        var net = new NeuralNet(start.Sizes, p, start.Repeat, null, false, start.HiddenRelu, start.OutputSigmoid);
+        var net = start.With(p);
         // Two halves of each batch, always added in the same order.
-        var g = new[] { new float[p.Length], new float[p.Length] }; var act = new[] { net.NewActivations(), net.NewActivations() }; var delta = new[] { net.NewActivations(), net.NewActivations() };
+        var g = new[] { new float[p.Length], new float[p.Length] }; var act = new[] { net.NewLayers(), net.NewLayers() }; var delta = new[] { net.NewLayers(), net.NewLayers() };
         for (int at = 0; at < order.Length; at += batch)
         {
             int n = Math.Min(batch, order.Length - at), from = at;
