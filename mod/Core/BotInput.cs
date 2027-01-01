@@ -284,7 +284,7 @@ public sealed class BotInput : PlayerInput
     {
         prevJump = jump; prevShoot = shoot; prevDodge = dodge;
         jump = shoot = dodge = false; moveX = moveY = 0; aim = Vector2.Zero;
-        brainUsed = false; pressAgain = dodgeAgain = false;
+        brainUsed = false; pressAgain = dodgeAgain = false; itself = null;
         // A bot added by another mod (BotRegistry): its brain decides in a match.
         // Quest and Dark World: one bot, whatever the seat was given (user, 22/12: it "cannot be chosen").
         var kind = TFGame.Instance?.Scene is Level l && CoopBrain.Plays(l) ? TF.Bots.BotRegistry.Coop : Kind;
@@ -347,6 +347,12 @@ public sealed class BotInput : PlayerInput
             ShootCheck = shoot, ShootPressed = shoot && !prevShoot,
             DodgeCheck = dodge, DodgePressed = dodge && (!prevDodge || pressAgain || dodgeAgain),
         };
+        if (itself is { Presses: var own })
+        {
+            buttons.JumpPressed = jump && own.Jump; buttons.DodgePressed = dodge && own.Dodge; buttons.ShootPressed = shoot && own.Shoot;
+            buttons.ArrowsPressed = own.SwapArrows; buttons.AltShootCheck = buttons.AltShootPressed = own.Detonate;
+            return buttons;
+        }
         // Buttons that reach the archer later (a host's match, the bot ping) would go off at the wrong time: without it there.
         if (!BotHost.InMatch() && BotHost.Delay() <= 0 && TFGame.Instance?.Scene is Level l && l.GetPlayer(Index) is { Dead: false, AmountOfTriggerArrowsActive: > 0 }) detonator.Press(ref buttons, Index, DetonatorSight());
         return buttons;
@@ -369,6 +375,8 @@ public sealed class BotInput : PlayerInput
 
     /// <summary>JUMP and DODGE held are pressed again this update (NovaBot).</summary>
     bool pressAgain;
+    /// <summary>The brain that decided this update, when it says its own presses (JIMMY, KEPLER).</summary>
+    IPressesItself? itself;
     /// <summary>DODGE held is pressed again this update (EchoHands).</summary>
     bool dodgeAgain;
     static bool failed, failedExternal;
@@ -397,7 +405,7 @@ public sealed class BotInput : PlayerInput
         if (kind.Id != CoopBrain.Id) BotCosts.Played(kind, external, took);
         moveX = Math.Sign(b.MoveX); moveY = Math.Sign(b.MoveY); aim = b.Aim;
         jump = b.Jump; shoot = b.Shoot; dodge = b.Dodge;
-        pressAgain = external is NovaBot { NewFrame: true }; dodgeAgain = external is EchoBot { DodgeAgain: true };
+        itself = external as IPressesItself; pressAgain = external is NovaBot { NewFrame: true }; dodgeAgain = external is EchoBot { DodgeAgain: true };
         if (externalLog++ % 120 == 0) Console.WriteLine($"[TF.Bots] bot {kind.Id} P{Index + 1}: at {me.X:0},{me.Y:0} move {moveX},{moveY} jump {jump} shoot {shoot} dodge {dodge}{(prepared == null ? "" : $", {prepared.Late} frames late of {prepared.Frames}")}");
         return true;
     }

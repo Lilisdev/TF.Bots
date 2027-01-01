@@ -510,9 +510,15 @@ static class Program
             Check(read.Where(f => f.Brain.Params.TryGetValue(rule, out var n) && n >= 1f).Select(f => f.Name).SequenceEqual(new[] { name }), $"{rule}: {name} alone");
         // User, 28/12: DRIFT goes fast and round the level, by wall hyperdashes and cancelled slides.
         Check(read.Single(f => f.Name == "DRIFT").Brain.Params is var l && l.GetValueOrDefault("Skate") >= 1 && l.GetValueOrDefault("StratTour") > 0 && l.GetValueOrDefault("StratPull") > 0 && l.GetValueOrDefault("Speed") > 0, "DRIFT's own ways");
-        // NOVA is back (1/1): a file of its kind is read and seated; a kind nobody knows still asks for a newer TF.Bots.
-        var nova = SearchManifest(); nova["brain"] = new JsonObject { ["kind"] = "ebe1kenobi.nova", ["version"] = 1 };
-        Check(TfBotReader.Read(TfBotWriter.Pack(nova, new Dictionary<string, byte[]>())).Brain is { Known: true } && new TfBotBrain { Kind = "someone.else" }.WhyUnknown.Contains("newer"), "a NOVA file is read and seated; an unknown kind asks for a newer TF.Bots");
+        // ebe1kenobi's bots (1/1): a file of their kinds is read and seated, another version refused; a kind nobody knows still asks for a newer TF.Bots.
+        foreach (string kind in new[] { TfBotReader.NovaKind, TfBotReader.JimmyKind, TfBotReader.KeplerKind })
+        {
+            byte[] Theirs(int version) { var m = SearchManifest(); m["brain"] = new JsonObject { ["kind"] = kind, ["version"] = version }; return TfBotWriter.Pack(m, new Dictionary<string, byte[]>()); }
+            Check(TfBotReader.Read(Theirs(1)).Brain is { Known: true } b && b.Kind == kind, $"a file of kind {kind} is read and seated");
+            Check(Throws<TfBotException>(() => TfBotReader.Read(Theirs(2))), $"{kind} version 2 is refused");
+        }
+        Check(theirs.Select(f => f.Brain.Kind).OrderBy(k => k, StringComparer.Ordinal).SequenceEqual(new[] { TfBotReader.JimmyKind, TfBotReader.KeplerKind, TfBotReader.NovaKind }), "JIMMY, KEPLER and NOVA are shipped");
+        Check(new TfBotBrain { Kind = "someone.else" }.WhyUnknown.Contains("newer"), "an unknown kind asks for a newer TF.Bots");
         Check(files.Length == shipped && ours.Count == 10 && read.All(f => f.Brain.Known && !f.Learns) && read.Select(f => f.Id).Distinct().Count() == 10,
             $"hyperfold-bots: {read.Count} shipped bots read ({string.Join(", ", read.Select(f => $"{f.Name} {f.Version} {f.ShortHash}"))})");
     }
