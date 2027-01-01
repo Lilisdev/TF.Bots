@@ -206,7 +206,7 @@ def kept(args, first, pairs, number):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--a', type=Path, required=True)
-    p.add_argument('--b', type=Path, required=True)
+    p.add_argument('--b', type=Path, help='the .tfbot of B (not with --b-other)')
     p.add_argument('--b-other', default='', help="B is an AI of ebe1kenobi's LoaderAI (Nova, Jimmy, Kepler): --b is then not read")
     p.add_argument('--b-mods', default='', help='with --b-other: a folder of his published zips (LoaderAI and the AI), put in the game as they are')
     p.add_argument('--params-a', default='', help='weights changed in A: Name=value,Name=value')
@@ -233,6 +233,8 @@ def main():
     p.add_argument('--minutes', type=float, default=0, help='with --keep: start no part after that long; exit 4 when some are left, without telling any score')
     p.add_argument('--learn', action='store_true', help='A learns its params from round to round (docs/tfbot.md); with --keep and one job. What it learned: KEEP/LAST.live/duel.a/current.tfbot')
     args = p.parse_args()
+    if args.b_other and not args.b_mods: p.error('--b-other needs --b-mods: the folder of his published zips')
+    if not args.b_other and args.b is None: p.error('--b is needed (or --b-other with --b-mods)')
     if args.minutes and not args.keep:
         p.error('--minutes needs --keep')
     if args.learn and (not args.keep or args.jobs != 1):
