@@ -4,6 +4,7 @@ From 0.3.1 on (made, never delivered), a number is never used again for another 
 
 ## Next
 
+- BotHost.List gives where each bot comes from, last field: "mod:NAME" (a mod brings it), "player", "update" (a browser update), "" for TF.Bots' own; a host page can show the loaded bots and which mod to untick.
 - PROTEAN p32, the network that mutates itself, shipped as a .tfbot (its best version so far).
 - JIMMY and KEPLER, by ebe1kenobi, ported as .tfbot (credited in each file and in THIRD-PARTY.md); rated at 0 frames only.
 - Other authors' bots (NOVA, JIMMY, KEPLER) wear PEBBLE's look, with a plain head and two dots for eyes.

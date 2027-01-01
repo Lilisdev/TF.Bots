@@ -114,7 +114,7 @@ public sealed class TfBotsMod : Mod
             }
             string bots = Path.Combine(meta.PathDirectory, "bots");
             if (!Directory.Exists(bots)) continue;
-            modFolders.Add(bots);
+            modFolders.Add(bots); modOf[bots] = meta.Name;
             if (meta.Name == OurBots) ourFolder = bots;
         }
         looks = context.Registry;
@@ -141,6 +141,8 @@ public sealed class TfBotsMod : Mod
     const string OurBots = "TF.HyperfoldBots";
     /// <summary>The <c>bots/</c> folder of each mod that depends on this one, and ours among them (null: that mod is not there).</summary>
     readonly List<string> modFolders = new();
+    /// <summary>By folder of bots, the mod it is in.</summary>
+    readonly Dictionary<string, string> modOf = new(StringComparer.Ordinal);
     string? ourFolder;
 
     // The browser mirrors OPFS game/Saves at startup; downloads never replace shipped or player files.
@@ -252,7 +254,16 @@ public sealed class TfBotsMod : Mod
 
     void List(TfBotFile placed, TfBotFile plays)
     {
-        if (BotRegistry.Find(placed.Id) is { } kind) { kind.Listed = BotOptions.Label(plays.Name, plays.Version, placed.Learns && Learning, shipped.ContainsKey(placed.Id)); kind.About = plays.Description ?? ""; kind.Author = plays.Author ?? ""; kind.NodesPerSecond = plays.Rules?.NodesPerSecond ?? 0; }
+        if (BotRegistry.Find(placed.Id) is { } kind) { kind.Listed = BotOptions.Label(plays.Name, plays.Version, placed.Learns && Learning, shipped.ContainsKey(placed.Id)); kind.About = plays.Description ?? ""; kind.Author = plays.Author ?? ""; kind.NodesPerSecond = plays.Rules?.NodesPerSecond ?? 0; kind.From = FromOf(placed.Source); }
+    }
+
+    string FromOf(string? source)
+    {
+        string? dir = source == null ? null : Path.GetDirectoryName(source);
+        if (dir == null) return "";
+        if (modOf.TryGetValue(dir, out var mod)) return "mod:" + mod;
+        if (BrowserUpdates != null && dir == BrowserUpdates) return "update";
+        return "player";
     }
 
     /// <summary>A level ended: if it ended a Local Play Versus match (a winner), each learning bot that played
