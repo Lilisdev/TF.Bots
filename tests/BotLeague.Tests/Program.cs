@@ -84,6 +84,14 @@ var vrows = Ladder.Versions(variants, "a", "1.0");
 Check(vrows.Count == 3 && vrows[0].Version == "1.0" && vrows[0].Ratings.Single().Rating == 1000 && vrows[1].Version == "1.0 75K" && vrows[1].Here && vrows[1].Ratings.Single().Rating == 700 && vrows[2].Version == "0.9 75K" && !vrows[2].Here,
     "a variant at another computing is a row of its own, and a foe of its own (user, 1/1)");
 Check(Ladder.Installed(variants, new Dictionary<string, string> { ["a"] = "1.0" }).Count == 2, "the installed bot and its variant are two foes");
+// Frames shown before the stopwatch (1/1): always even, 0 stays 0.
+Check(Ladder.FramesOf(0) == 0 && Ladder.FramesOf(33) == 2 && Ladder.FramesOf(50) == 4 && Ladder.FramesOf(67) == 4 && Ladder.FramesOf(100) == 6, "frames of a reaction time: 0, 2, 4, 6");
+// A bot rated at 0 frames only (NOVA): its sheet lists that rating, and nobody meets it in the league (the sheet then says so).
+var zeroOnly = new List<Ladder.Rung> { new("n", 0, 288) };
+Check(Ladder.Versions(zeroOnly, "n", "1") is [{ Here: true, Ratings: [{ ReactionMs: 0 }] }] && Ladder.Pick(300, zeroOnly, new HashSet<string> { "n" }, null) == null, "a bot rated at 0 frames only shows it, and is never met");
+// How many versions the league rates for a bot: the installed one and each older one with a rating (the card's « 4 VER. »).
+var many = new List<Ladder.Rung> { new("s", 67, 1100), new("s", 67, 900, "2"), new("s", 67, 800, "3"), new("t", 67, 700) };
+Check(Ladder.Versions(many, "s", "4").Count(v => v.Ratings.Count > 0) == 3 && Ladder.Versions(many, "t", "1").Count(v => v.Ratings.Count > 0) == 1, "versions rated: 3 for s, 1 for t");
 Check(Ladder.ReactionText(67) == "4F REACTION" && Ladder.ReactionText(0) == "0F REACTION" && Ladder.ReactionText(100) == "6F REACTION", "a reaction time says it is one: 4F REACTION");
 Check(Ladder.Shown(1234, 0) == "PLACEMENT 0/10" && Ladder.Shown(1234, 9) == "PLACEMENT 9/10" && Ladder.Shown(1234, 10) == "RATING 12.3", "the rating is shown after ten placement matches");
 Check(Ladder.FirstProbe.Rating == 1000 && Ladder.Pick(Ladder.FirstProbe.Rating, ranks, shipped, null) is { } mid && ranks.Where(r => r.ReactionMs >= 50).All(r => Math.Abs(r.Rating - 1000) >= Math.Abs(mid.Rating - 1000)), "the first placement match: a bot of the middle of the league");
