@@ -27,7 +27,7 @@ A bot with code of its own is written in the language you prefer (user, 1/1: « 
 
 State on 1/1/2027: the C# way works today. The WebAssembly host is written and checked beside the mod (NOVA in Rust decides as NOVA in C# and is 1.26 times as fast), not in TF.BotLoader yet.
 
-**CPU.** Every `bot.json` declares it: `"rules": { "nodes_per_second": 300000 }`. BOT LEAGUE shows it and refuses a file without it. A bot that does not search gives a small number ([how to count it](tfbot.md)).
+**Reaction time and CPU.** Every `bot.json` declares both: `"reaction_ms": 67` (4 frames) and `"rules": { "nodes_per_second": 300000 }`. BOT LEAGUE shows them and refuses a file without them. A bot that does not search gives a small number ([how to count it](tfbot.md)).
 
 **Search.** Start with no weight at all: it already plays. Then change a few. Their names, meanings and ranges are in [BotParams.cs](../src/TfBotEngine/BotParams.cs): `Kill` is what a kill is worth, `KeepAway` how much it stays away from an armed enemy while it has no arrow. `NoShoot`, `NoJump` and `NoPlainDodge` at 1 are rules the bot never breaks. They are never learned: a bot that trains at home keeps them as your file says.
 

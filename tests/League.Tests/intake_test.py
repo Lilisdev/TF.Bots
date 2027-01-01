@@ -39,7 +39,7 @@ def zipped(entries):
 
 def bot(change=lambda m: None, files=None, more=(), raw=None):
     files = files or {}
-    m = {'format': 'tfbot/1', 'id': 'someone.scout', 'name': 'SCOUT', 'version': '1', 'author': 'Someone', 'modes': ['versus'], 'brain': {'kind': 'tfbots.search', 'version': 1}, 'rules': {'nodes_per_second': 300000},
+    m = {'format': 'tfbot/1', 'id': 'someone.scout', 'name': 'SCOUT', 'version': '1', 'author': 'Someone', 'modes': ['versus'], 'brain': {'kind': 'tfbots.search', 'version': 1}, 'rules': {'nodes_per_second': 300000}, 'reaction_ms': 67,
          'files': {n: 'sha256:' + hashlib.sha256(d).hexdigest() for n, d in files.items()}}
     change(m)
     return zipped([('bot.json', raw or json.dumps(m)), *files.items(), *more])
@@ -79,6 +79,7 @@ check(len(intake.WEIGHTS) > 50 and intake.WEIGHTS['Kill'] == (500, 5000), f'{len
 
 # What the game's reader refuses is refused here too (1/1): it would only play as a crash.
 # User, 1/1: « CPU is something a tfbot MUST declare ».
+refused('no reaction time', bot(lambda m: m.pop('reaction_ms')), 'reaction_ms')
 refused('no rules', bot(lambda m: m.pop('rules')), 'rules: missing')
 refused('no CPU', bot(lambda m: m.update(rules={'tick_hz': 60})), 'nodes_per_second')
 refused('tick_hz 0', bot(lambda m: m['rules'].update(tick_hz=0)), 'tick_hz')

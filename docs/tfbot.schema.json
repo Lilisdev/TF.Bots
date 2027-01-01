@@ -6,7 +6,8 @@
  "required": [
   "format",
   "brain",
-  "rules"
+  "rules",
+  "reaction_ms"
  ],
  "properties": {
   "format": {

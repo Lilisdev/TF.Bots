@@ -3,7 +3,7 @@
 A `.tfbot` is one TowerFall bot, in three parts:
 
 1. **What it declares.** Its name and version, where it plays (Versus, Co-op), and the two things that make a match fair:
-   - **its reaction time**, `reaction_ms`: how late it knows what the others do (0, 2, 4 or 6 game frames; 50 ms, 4 frames, when not given);
+   - **its reaction time**, `reaction_ms`: how late it knows what the others do (0, 2, 4 or 6 game frames). **Every bot must declare it.** One file, one reaction time: the same bot at another one is another version;
    - **its CPU**, `rules.nodes_per_second`: how much computing it needs. **Every bot must declare it**, one that does not search too: a small number then. The game's BOT CPU option and BOT LEAGUE only give it less, never more;
    - **its memory**, `rules.memory_mib`: how much memory it needs while it plays, its data included (64 MiB when not given).
 2. **Its code**: a brain that reads the game and gives **the inputs of the next game frames**, up to 30 ahead ([commands.md](commands.md)). The game plays one each frame and never waits for the code: a brain still thinking goes on with what it gave. In this version the code is in TF.BotLoader and the file names it (`brain.kind`: a search, a neural network, ECHO, NOVA, JIMMY, KEPLER); the file brings its data (weights, networks). In [version 2](tfbot-v2.md) the file brings its own code (WebAssembly).
@@ -61,7 +61,7 @@ The TF.Bots loader requires `format` and `brain`. Without `modes` it assumes Ver
 {
   "format": "tfbot/1", "id": "example.scout", "name": "SCOUT", "version": "1",
   "modes": ["versus"], "brain": { "kind": "tfbots.search", "version": 1 },
-  "rules": { "nodes_per_second": 300000 }
+  "reaction_ms": 67, "rules": { "nodes_per_second": 300000 }
 }
 ```
 
@@ -75,7 +75,7 @@ The TF.Bots loader requires `format` and `brain`. Without `modes` it assumes Ver
 | `updateCheckUrl` | string | Optional HTTPS link the game asks for a new version ("Updates" below). The bot is then shown as `NAME*`. |
 | `downloadUrl` | string | Optional HTTPS link to the newest `.tfbot`, used when the answer of `updateCheckUrl` gives no `url`. Alone, it does nothing. |
 | `modes` | array | **Required**, non-empty, no duplicates: `["versus"]`, `["coop"]` or `["versus", "coop"]`. It says where the bot can be picked: a Versus seat menu (Versus, Last Man Standing, Headhunters, Team Deathmatch) lists only bots with `"versus"`, a Co-op seat menu (Quest, Dark World) only bots with `"coop"`. A file without it, empty, or with any other value is refused. |
-| `reaction_ms` | integer | Optional, 0 to 500, default 50. **Its reaction time**, played in an even number of game frames, the one at or above it: 0 is 0 frames, 17 and 33 are 2, 50 and 67 are 4, 100 is 6. Another player's dash and shots reach the bot that long after they happened; everything else (archers, flying arrows, chests) in half of it. Its own archer is known at once. The bot is told that it sees late, never how late. The game's option, and BOT LEAGUE, may play it at another of 0, 2, 4, 6 frames. Applies to `tfbots.search`, `tfbots.neural` and `tfbots.echo`; the ported bots of other authors read the game as it is (0 frames). |
+| `reaction_ms` | integer | **Required**, 0 to 500. **Its reaction time**, one: the same bot at another one is another version. BOT LEAGUE refuses a file without it; the game still reads such a file made before (1/1), as if it said 50. It is played in an even number of game frames, the one at or above it: 0 is 0 frames, 17 and 33 are 2, 50 and 67 are 4, 100 is 6. Another player's dash and shots reach the bot that long after they happened; everything else (archers, flying arrows, chests) in half of it. Its own archer is known at once. The bot is told that it sees late, never how late. The game's option, and BOT LEAGUE, may play it at another of 0, 2, 4, 6 frames. Applies to `tfbots.search`, `tfbots.neural` and `tfbots.echo`; the ported bots of other authors read the game as it is (0 frames). |
 
 The two links are independent. Omit an unavailable link rather than writing `null` or an empty string. If present, each must be a well-formed absolute HTTPS URL with a host, at most 2048 UTF-16 code units, without user information, raw whitespace or control characters. An invalid link makes the manifest invalid. Older v1 readers ignore these new fields.
 

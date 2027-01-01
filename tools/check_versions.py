@@ -44,7 +44,9 @@ def history():
             rules = m.get('rules')
             if rules and (rules.get('nodes_per_second') == 300000 or not m['brain']['kind'].endswith('.search')):
                 rules = {k: v for k, v in rules.items() if k != 'nodes_per_second'} or None
-            plays = digest(json.dumps({**{k: m.get(k) for k in ('brain', 'reaction_ms', 'modes')}, 'rules': rules}, sort_keys=True).encode(), *(z.read(n) for n in names if n.endswith('.hfnn')))
+            # Nor saying the reaction time it had without a word, 4 frames.
+            reaction = None if m.get('reaction_ms') in (50, 67) else m.get('reaction_ms')
+            plays = digest(json.dumps({**{k: m.get(k) for k in ('brain', 'modes')}, 'reaction_ms': reaction, 'rules': rules}, sort_keys=True).encode(), *(z.read(n) for n in names if n.endswith('.hfnn')))
             entry = {'version': m['version'], 'name': m['name'], 'plays': plays, 'content': digest(*(z.read(n) for n in names)), 'since': day, 'commit': commit}
             seen = bots.setdefault(m['id'], [])
             if not seen or seen[-1]['content'] != entry['content']:
