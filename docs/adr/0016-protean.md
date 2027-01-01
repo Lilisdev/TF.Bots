@@ -28,3 +28,7 @@ A lesson's own rewards never decide anything: only the win rate does.
 Limits known from the start: 40 rounds tell a small gain from chance badly, so much of what it carries does nothing or a little harm; the forgetting is there for that. No progress is promised.
 
 Checks: `python3 tests/Training.Tests/protean_test.py`.
+
+## Its file learns (1/1/2027)
+
+User, 1/1: « protean should have two ** it updates by itself (directly in the .tfbot file) ». From p33 its `.tfbot` has `learning` (`mode` `online`): it is listed as PROTEAN** in the game and on the site, as a bot whose file changes by itself. The mod keeps its live copy (docs/tfbot.md, "Learning bots"); it learns weights only for `tfbots.search`, so the network is still changed by the evolution above, in new versions.

@@ -2,6 +2,12 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## Next
+
+- PROTEAN p33 is a learning file (`learning`, docs/tfbot.md): the game lists it as PROTEAN** (user, 1/1: « protean should have two ** it updates by itself (directly in the .tfbot file) »). Same network as p32. What changes its network is still its own evolution, off the game (ADR 0016), shipped as new versions; the game keeps its live copy, it does not train a network.
+- The search bots' planner is called Lili's Search in the texts (user, 1/1).
+- tfbot/2: the kit to write a bot in Rust (`rust/tfbot`), NOVA in Rust deciding as NOVA in C; the host's check times NOVA in C# beside them.
+
 ## TF.Bots 0.4.31, TF.BotLoader 0.4.20 (1/1/2027)
 
 - JIMMY no longer stalls the game: his path search kept its open list sorted again at each step (up to 241 ms for one decision, some 15 frames, on a PC); with a priority queue it finds the same path, and his worst decision in a match fell to 4 ms (one of 92 ms, his very first search). Measured in the game against PEBBLE: 4 rounds won of 4, as before.
