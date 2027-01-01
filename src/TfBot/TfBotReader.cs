@@ -373,7 +373,7 @@ public static class TfBotReader
 
     static TfBotRules Rules(Dictionary<string, JsonElement> r) => new()
     {
-        TickHz = Int(r, "tick_hz", false, 1, 10000), DecideHz = Int(r, "decide_hz", false, 1, 10000), TfEx = Bool(r, "tfex", false), NodesPerSecond = Int(r, "nodes_per_second", false, 1000, 100_000_000),
+        TickHz = Int(r, "tick_hz", false, 1, 10000), DecideHz = Int(r, "decide_hz", false, 1, 10000), TfEx = Bool(r, "tfex", false), NodesPerSecond = Int(r, "nodes_per_second", false, 1000, 100_000_000), MemoryMib = Int(r, "memory_mib", false, 1, 4096),
     };
 
     // ------------------------------------------------------------------ JSON helpers (duplicate keys refused)

@@ -510,6 +510,10 @@ static class Program
             Check(read.Where(f => f.Brain.Params.TryGetValue(rule, out var n) && n >= 1f).Select(f => f.Name).SequenceEqual(new[] { name }), $"{rule}: {name} alone");
         // User, 28/12: DRIFT goes fast and round the level, by wall hyperdashes and cancelled slides.
         Check(read.Single(f => f.Name == "DRIFT").Brain.Params is var l && l.GetValueOrDefault("Skate") >= 1 && l.GetValueOrDefault("StratTour") > 0 && l.GetValueOrDefault("StratPull") > 0 && l.GetValueOrDefault("Speed") > 0, "DRIFT's own ways");
+        // A bot declares its CPU and its memory (user, 1/1); out of their ranges the file is refused.
+        byte[] WithRules(JsonObject r) { var m = SearchManifest(); m["rules"] = r; return TfBotWriter.Pack(m, new Dictionary<string, byte[]>()); }
+        Check(TfBotReader.Read(WithRules(new JsonObject { ["nodes_per_second"] = 150000, ["memory_mib"] = 96 })).Rules is { NodesPerSecond: 150000, MemoryMib: 96 }, "CPU and memory are read from rules");
+        Check(Throws<TfBotException>(() => TfBotReader.Read(WithRules(new JsonObject { ["memory_mib"] = 0 }))) && Throws<TfBotException>(() => TfBotReader.Read(WithRules(new JsonObject { ["memory_mib"] = 5000 }))), "a memory out of 1 to 4096 MiB is refused");
         // ebe1kenobi's bots (1/1): a file of their kinds is read and seated, another version refused; a kind nobody knows still asks for a newer TF.Bots.
         foreach (string kind in new[] { TfBotReader.NovaKind, TfBotReader.JimmyKind, TfBotReader.KeplerKind })
         {

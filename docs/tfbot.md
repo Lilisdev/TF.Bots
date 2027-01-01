@@ -1,13 +1,15 @@
 # The `.tfbot` format, version 1
 
-Home of the format: this repository, TF.Bots. It holds the specification, the JSON Schema of the manifest ([tfbot.schema.json](tfbot.schema.json)), the reference reader and the FortRise mod that loads `.tfbot` files for Local Play.
+A `.tfbot` is one TowerFall bot, in three parts:
 
-A `.tfbot` file is one TowerFall bot: what it is called, which brain plays it, and the data that brain needs (weights, networks). It is read by the FortRise mod TF.BotLoader (TF.Bots before 0.4.0):
-- **Local Play:** it loads every `.tfbot` it finds and offers each one as a bot for a seat.
+1. **What it declares.** Its name and version, where it plays (Versus, Co-op), and the two things that make a match fair:
+   - **its reaction time**, `reaction_ms`: how late it knows what the others do (0, 2, 4 or 6 game frames; 50 ms, 4 frames, when not given);
+   - **its CPU**, `rules.nodes_per_second`: how much computing it needs (300,000 search nodes a second when not given). The game's BOT CPU option and BOT LEAGUE only give it less, never more;
+   - **its memory**, `rules.memory_mib`: how much memory it needs while it plays, its data included (64 MiB when not given).
+2. **Its code**: a brain that reads the game and gives **the inputs of the next game frames**, up to 30 ahead ([commands.md](commands.md)). The game plays one each frame and never waits for the code: a brain still thinking goes on with what it gave. In this version the code is in TF.BotLoader and the file names it (`brain.kind`: a search, a neural network, ECHO, NOVA, JIMMY, KEPLER); the file brings its data (weights, networks). In [version 2](tfbot-v2.md) the file brings its own code (WebAssembly).
+3. **Its look**, optional: its archer's pictures (`character`). Without one it wears PEBBLE's.
 
-A player adds a bot by dropping its `.tfbot` into the bots folder (see "Where the files go"). Nothing else is needed.
-
-To make a bot step by step and send it to the league: [bot-developers.md](bot-developers.md).
+A player adds a bot by dropping its `.tfbot` in the bots folder ("Where the files go"). It is read by TF.BotLoader; the JSON Schema of its manifest is [tfbot.schema.json](tfbot.schema.json). To make one and send it to the league: [bot-developers.md](bot-developers.md).
 
 ## Container
 
@@ -37,6 +39,7 @@ A `.tfbot` is a **ZIP archive**, chosen because any language reads it and any to
   "updateCheckUrl": "https://bots.example/oracle/latest.json",
   "downloadUrl": "https://bots.example/oracle/latest.tfbot",
   "modes": ["versus"],
+  "reaction_ms": 67,
   "brain": {
     "kind": "tfbots.search",
     "version": 1,
@@ -44,7 +47,7 @@ A `.tfbot` is a **ZIP archive**, chosen because any language reads it and any to
     "value_net": { "file": "value.hfnn", "weight": 0.5, "scale": 5000, "top_k": 6, "incremental": true },
     "models": { "walls": true, "blasts": true, "specials": ["drill", "bramble", "laser", "bolt", "feather", "prism"] }
   },
-  "rules": { "tick_hz": 240, "decide_hz": 60, "tfex": true },
+  "rules": { "nodes_per_second": 300000, "memory_mib": 64 },
   "files": { "value.hfnn": "sha256:2025b6acd8d5da6c8f245b9bad7d3068d5fe8842b1a0706d4e934e5f93aa56c4" }
 }
 ```
@@ -70,7 +73,7 @@ The TF.Bots loader requires `format` and `brain`. Without `modes` it assumes Ver
 | `updateCheckUrl` | string | Optional HTTPS link to check for a new version. |
 | `downloadUrl` | string | Optional HTTPS link to a replacement `.tfbot`. |
 | `modes` | array | **Required**, non-empty, no duplicates: `["versus"]`, `["coop"]` or `["versus", "coop"]`. It says where the bot can be picked: a Versus seat menu (Versus, Last Man Standing, Headhunters, Team Deathmatch) lists only bots with `"versus"`, a Co-op seat menu (Quest, Dark World) only bots with `"coop"`. A file without it, empty, or with any other value is refused. |
-| `reaction_ms` | integer | Optional, 0 to 500, default 50 (0 before TF.BotLoader 0.4.6). Played in an even number of game frames of 16.7 ms, the one at or above it, nothing drawn (TF.BotLoader 0.4.13; 0.4.12 played any whole number; before, a delay drawn within 5 ms of it): 50 is 4 frames, 17 and 33 are 2. Another player's dash and shots are known to the bot only that long after they were applied in the game; everything else (archers, arrows already flying, chests, items) in half of it (TF.BotLoader 0.4.12). The bot is told that it sees late, never how late; it may anticipate (`Anticipate`, 0 to 12 frames, 3 by default: how far it carries what it sees forward). Its own archer and shots are known at once. The options choose for every bot: 0, 2, 4 or 6 frames, 4 to start with. Applied to `tfbots.search` and `tfbots.neural`. |
+| `reaction_ms` | integer | Optional, 0 to 500, default 50. **Its reaction time**, played in an even number of game frames, the one at or above it: 0 is 0 frames, 17 and 33 are 2, 50 and 67 are 4, 100 is 6. Another player's dash and shots reach the bot that long after they happened; everything else (archers, flying arrows, chests) in half of it. Its own archer is known at once. The bot is told that it sees late, never how late. The game's option, and BOT LEAGUE, may play it at another of 0, 2, 4, 6 frames. Applies to `tfbots.search`, `tfbots.neural` and `tfbots.echo`; the ported bots of other authors read the game as it is (0 frames). |
 
 The two links are independent. Omit an unavailable link rather than writing `null` or an empty string. If present, each must be a well-formed absolute HTTPS URL with a host, at most 2048 UTF-16 code units, without user information, raw whitespace or control characters. An invalid link makes the manifest invalid. Older v1 readers ignore these new fields.
 
@@ -130,7 +133,7 @@ The look the bot brings with it. Without it, or when the reader finds anything w
 
 ### `brain`
 
-Which brain plays the bot, and with what data.
+Its code: which brain of TF.BotLoader plays the bot, and with what data. Every brain gives the inputs of the next frames, up to 30 ahead, computed beside the game ([commands.md](commands.md)).
 
 | Field | Meaning |
 |---|---|
@@ -151,12 +154,12 @@ The kinds `tfbots.*` were written `hyperfold.*` before TF.Bots 0.3.0. A reader t
 
 ### `rules`
 
-What the bot was made for:
-- `tick_hz`: 60, the game's own rate; 240 for a bot trained at that rate.
-- `decide_hz`: 60, meaning one decision per game frame, held over 4 ticks at 240 Hz.
-- `tfex`: historical, true for bots trained at 240 updates a second; read and ignored.
-
-Readers use these fields only to inform the player. The game's own rules always apply.
+| Field | Meaning |
+|---|---|
+| `nodes_per_second` | Optional, 1,000 to 100,000,000, default 300,000. **Its CPU**: the search nodes a second it needs to play as it was rated. The game gives it at most this: the option BOT CPU, a slow device or BOT LEAGUE only lower it. A bot that needs more than the option gives is not offered, except on a seat it already holds. |
+| `memory_mib` | Optional, 1 to 4,096, default 64. **Its memory**: the MiB it needs while it plays, its networks and tables included. TF.BotLoader 0.4.19 reads it and tells the host (`BotHost`); a device or a page short of memory can leave the bot out rather than run out in a match. Measured for our bots; a bot that needs more than it says may be refused later. |
+| `tick_hz`, `decide_hz` | Optional, informative: the rate it was trained at (60, the game's). |
+| `tfex` | Historical, read and ignored. |
 
 ### `files`
 
@@ -240,7 +243,7 @@ A learning `tfbots.search` bot (`learning.mode` `"online"`) tunes the weights it
 
 ## Safety
 
-A `.tfbot` holds only data: numbers, weights and text. It never holds code. The brains are the mod's own, compiled with it. A bad file can make a bot play badly; it cannot run anything.
+A version 1 file holds data only: numbers, weights, networks, pictures, text. The code that plays it is TF.BotLoader's, named by `brain.kind`: a bad file can make a bot play badly, it cannot run anything. Version 2 brings its own code, run in a sandbox with no file, clock or network ([tfbot-v2.md](tfbot-v2.md)).
 
 ## Versioning
 

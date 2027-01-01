@@ -69,6 +69,8 @@ public sealed class BotKind
     /// <summary>Where it comes from: "mod:NAME" (a mod brings it: unticking that mod takes it away), "player" (a file of the player),
     /// "update" (a browser update), "" for TF.Bots' own (user, 1/1: "show the current loaded bots ... added by mods hence cannot be unchecked").</summary>
     internal string From { get; set; } = "";
+    /// <summary>The memory it needs while it plays, in MiB, as its file says (rules.memory_mib; 64 when not given).</summary>
+    internal int MemoryMib { get; set; } = 64;
     /// <summary>Search nodes a second the bot asks (its file's rules.nodes_per_second; 0: <see cref="TF.Bots.Core.BotBrain.DefaultNodesPerSecond"/>).</summary>
     internal int NodesPerSecond { get; set; }
     readonly Func<string>? versionOf;
