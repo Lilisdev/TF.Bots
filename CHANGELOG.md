@@ -4,6 +4,8 @@ From 0.3.1 on (made, never delivered), a number is never used again for another 
 
 ## Next
 
+- BOT LEAGUE: a match is best of nine, to the first to five rounds on one random tower (user, 1/1: « the bot league is best of 9 »; it was best of five). The page says « NEXT MATCH: BO9 ».
+- BOT LEAGUE roster: a card counts each version at each reaction time, « 7 RATED » (user, 1/1: « reaction IS a version »).
 - PROTEAN p33 is a learning file (`learning`, docs/tfbot.md): the game lists it as PROTEAN** (user, 1/1: « protean should have two ** it updates by itself (directly in the .tfbot file) »). Same network as p32. What changes its network is still its own evolution, off the game (ADR 0016), shipped as new versions; the game keeps its live copy, it does not train a network.
 - The search bots' planner is called Lili's Search in the texts (user, 1/1).
 - tfbot/2: the kit to write a bot in Rust (`rust/tfbot`), NOVA in Rust deciding as NOVA in C; the host's check times NOVA in C# beside them.

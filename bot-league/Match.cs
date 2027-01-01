@@ -9,7 +9,8 @@ using TowerFall;
 namespace TF.HyperfoldBotLeague;
 
 /// <summary>One match of the bot league, as Quick Play's (user, 31/12: "1 random tower bo5 rounds last man standing"): Last Man Standing, one against one,
-/// with the tournament rules, on one tower drawn at random, to the first to three rounds.</summary>
+/// with the tournament rules, on one tower drawn at random, to the first to five rounds: best of nine (user, 1/1: « the bot league is best of 9 »;
+/// the game's Standard length, 5 rounds for two players, Quick's was 3).</summary>
 static class Match
 {
     /// <summary>The match being played, or null.</summary>
@@ -101,7 +102,7 @@ static class Match
         tower = open[random.Next(open.Count)];
         // Its own settings: the player's for VERSUS stay as they were.
         // Quick: to three rounds for two archers, half of the usual five rounded up.
-        var settings = new MatchSettings(GameData.VersusTowers[tower].GetLevelSystem(), Modes.LastManStanding, MatchSettings.MatchLengths.Quick) { RandomVersusTower = true, RandomLevelSeed = random.Next(1000000000) };
+        var settings = new MatchSettings(GameData.VersusTowers[tower].GetLevelSystem(), Modes.LastManStanding, MatchSettings.MatchLengths.Standard) { RandomVersusTower = true, RandomLevelSeed = random.Next(1000000000) };
         settings.Variants.TournamentRules();
         return settings;
     }

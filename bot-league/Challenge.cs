@@ -166,7 +166,7 @@ sealed class Challenge : Entity
         bool on = place == Place.Play;
         Draw.Rect(8f, 73f, 124f, 45f, on ? new Color(60, 48, 20) : new Color(28, 22, 44));
         Panels.Head(next.Card, 9, 74, 42, 43);
-        Panels.Text("NEXT MATCH: BO5", 55f, 77f, Panels.Grey);   // first to 3 rounds (user, 1/1: « bot league is supposed to be bo5 »)
+        Panels.Text("NEXT MATCH: BO9", 55f, 77f, Panels.Grey);   // first to 5 rounds (user, 1/1: « the bot league is best of 9 »; before, « bo5 »)
         Panels.Text(Panels.Fit(next.Name, 74f), 55f, 86f, Color.White);
         string rating = "RATING " + Ladder.Text(foe.Rating) + "  "; Panels.Text(rating, 55f, 95f, Color.White);
         Panels.Reaction(foe.ReactionMs, 55f + (int)TFGame.Font.MeasureString(rating).X, 95f, Color.White);
