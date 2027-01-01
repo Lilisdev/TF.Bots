@@ -5,7 +5,8 @@ From 0.3.1 on (made, never delivered), a number is never used again for another 
 ## 084: TF.Bots 0.4.42, TF.BotLoader 0.4.28, TF.HyperfoldBotLeague 0.1.43
 
 - A player cannot take a bot's look in the archer selection (user, 1/1).
-- Never the same bot twice in a local Versus match (user, 1/1): on a second seat it is shown `TAKEN` and does not sit.
+- Never the same bot twice in a local Versus match (user, 1/1): the options pass over a bot another seat has.
+- Options: each seat has its bot, then its version: the reaction time, and with BOT LEAGUE its CPU and its rating (user, 1/1). It replaces `REACTION TIME`, one for all; a saved one is kept until a version is chosen. For other mods: `BotHost.Rated`.
 - BOT LEAGUE: the CPU shown is the raw one (user, 1/1: « I want raw CPU measure »): the processor's instructions a bot takes for a second of the game, all its work, counted in matches (`950M/S`, `1.2G/S`; `-`: not measured). `rules.nodes_per_second` stays the limit of a search bot and is no longer shown.
 - BOT LEAGUE: the touch pad has a rating of its own; keyboard and controller share one, with the picture of the device used last (user, 1/1). The rating there was goes to the device of the next match. For other mods: `League.DeviceKind`, `On`, `HumanBoard`, `HumanRankOn`.
 - `tools/duel`: `TFBOTS_COUNT=1` counts them.

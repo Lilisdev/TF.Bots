@@ -590,22 +590,38 @@ def options(args, work):
     settings(work, {'Kind': ORACLE})
     swirl = 'SWIRL*'
     text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900,
-                    {'E2E_OPTIONS': f'TF.BotLoader|WAIT=4|PLAYER 2 BOT={swirl}|REACTION TIME=6 FRAMES|BOTS LEARN=OFF|PLAYER 3 BOT={swirl} TAKEN|PLAYER 3 BOT=OFF'})
+                    {'E2E_OPTIONS': f'TF.BotLoader|WAIT=4|PLAYER 2 BOT={swirl}|PLAYER 2 VERSION=6 FRAMES~|BOTS LEARN=OFF|PLAYER 3 BOT=ORACLE*|PLAYER 3 BOT=OFF'})
     in_menu(text)
     require('an ordinary computer sees no warning', bool(lines(text, '[TF.Bots] ORACLE is fast enough')) and 'may be slow' not in text and '[TF.Bots] shown: MAY BE' not in text)
     shown = lines(text, '[e2e] options shown: ')
     require('the page opens', bool(shown))
-    for title in ('PLAYER 2 BOT = ORACLE* |', 'PLAYER 3 BOT = OFF', 'PLAYER 4 BOT = OFF', 'REACTION TIME = 4 FRAMES', 'BOT CPU = 300K A SECOND', 'BOTS OWN LOOKS = ON', 'BOTS LEARN = ON', 'SEND MY MATCHES = ON', 'UPDATE BOTS = ON'):
+    for title in ('PLAYER 2 BOT = ORACLE* |', 'PLAYER 3 BOT = OFF', 'PLAYER 4 BOT = OFF', 'PLAYER 2 VERSION = 4 FRAMES', 'PLAYER 3 VERSION = -', 'BOT CPU = 300K A SECOND', 'BOTS OWN LOOKS = ON', 'BOTS LEARN = ON', 'SEND MY MATCHES = ON', 'UPDATE BOTS = ON'):
         require(f'it shows {title}', title in shown[0])
     require('no failure from player 1', not lines(text, '[e2e] FAIL'))
     offered = [m for m in re.findall(r'PLAYER 3 BOT = ([^|]*) \|', '\n'.join(shown))]
-    require(f'a bot already on seat 2 is said taken ({offered})', swirl + ' TAKEN' in offered)
-    require(f'every bot is offered once, by its name ({offered})', sorted({o.removesuffix(' TAKEN') for o in offered}) == sorted(['OFF', *shipped_names('versus')]) and not re.search(r'\(2\)', ' '.join(offered)))
+    # The bot of seat 2 is passed over (user, 1/1: never the same bot twice).
+    require(f'every bot is offered once, by its name, but the one of seat 2 ({offered})', sorted(set(offered)) == sorted({'OFF', *shipped_names('versus')} - {swirl}))
     saved = json.loads((work / 'launcher/Saves/TF.BotLoader/TF.BotLoader.settings.json').read_text())
-    require(f'the choices are saved ({saved})', (saved['Kind'], saved['ReactionMs'], saved['Learn'], saved['Seat3'], saved['SendMatches']) == ('lili.ricochet', 100, False, None, None))
+    require(f'the choices are saved ({saved})', (saved['Kind'], saved['KindMs'], saved['Learn'], saved['Seat3'], saved['SendMatches']) == ('lili.ricochet', 100, False, None, None))
     require('SWIRL plays, 6 frames late, without a restart', bool(lines(text, 'bot P2 SWIRL plays with a reaction time of 100 ms, 6 frames')))
     require('two seats only', bool(lines(text, '[e2e] seats joined: 1100')))
     require('the match reached a winner', bool(lines(text, '[e2e] match over: ')))
+
+
+def options_rated(args, work):
+    """With BOT LEAGUE installed the options say the CPU and the rating of a bot's version (user, 1/1)."""
+    install(LEAGUE, work / 'game/Mods')
+    settings(work, {'Kind': ORACLE})
+    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 300, {'E2E_OPTIONS': 'TF.BotLoader|WAIT=4|PLAYER 2 VERSION=6 FRAMES~|WAIT=4', **({'E2E_SHOTS': str(args.shots)} if args.shots else {})}, end='[e2e] seats joined')
+    in_menu(text)
+    require('no failure from player 1', not lines(text, '[e2e] FAIL'))
+    shown = lines(text, '[e2e] options shown: ')
+    for r in json.loads((REPO / 'bot-league/ranks.json').read_text()):
+        if r['id'] == ORACLE and 'version' not in r and r['reactionMs'] in (67, 100):
+            n = r.get('instructions')
+            cpu = '' if not n else f'{round(n / 1e6)}M/S  ' if n < 999_500_000 else f'{n / 1e9:.1f}G/S  '
+            said = f"PLAYER 2 VERSION = {round(r['reactionMs'] * 60 / 1000)} FRAMES  {cpu}{r['rating'] / 100:.1f} |"
+            require(f'it shows {said} ({shown})', any(said in s for s in shown))
 
 
 def removed_bot(args, work):
@@ -988,7 +1004,7 @@ def league_comes_back(args, work):
     require(f'the next bot is of its level, not of a new player ({near and near.group(1)})', near is not None and abs(float(near.group(1)) - 6.4) < 3)
 
 
-SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, own_look, shipped_looks, same_bot, bots_only, quest_look, wrong_look, look_off, options, removed_bot, slow_device, bot_updates, former_bot, bot_learns, learns_in_teams, server_yes, server_no, trained_bot, former_options, style_rules, bot_league, bot_league_next, league_left, league_as_given, league_drawn_large, league_comes_back, league_touch)}
+SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, own_look, shipped_looks, same_bot, bots_only, quest_look, wrong_look, look_off, options, removed_bot, slow_device, bot_updates, former_bot, options_rated, bot_learns, learns_in_teams, server_yes, server_no, trained_bot, former_options, style_rules, bot_league, bot_league_next, league_left, league_as_given, league_drawn_large, league_comes_back, league_touch)}
 
 
 def main():

@@ -15,7 +15,8 @@ static class OptionChecks
         check(Enumerable.Range(1, 3).All(i => BotOptions.IdAt(i, bots) == bots[i - 1].Item1 && BotOptions.NameOf(bots[i - 1].Item1, bots) == names[i]), "options: a pick is saved, and shown again, as that very bot");
         string?[] twice = [null, bots[0].Item1, bots[0].Item1, bots[1].Item1];
         check(!BotOptions.Taken(twice, 1) && BotOptions.Taken(twice, 2) && !BotOptions.Taken(twice, 3) && !BotOptions.Taken([null, null, null, null], 2), "options: never the same bot on two seats");
-        check(BotOptions.NamesFor(twice, 2, bots)[1] == names[1] + " TAKEN" && BotOptions.NamesFor(twice, 1, bots).SequenceEqual(names), "options: the second seat says TAKEN");
+check(BotOptions.Next([null, bots[0].Item1, null, null], 2, bots) == bots[1].Item1 && BotOptions.Next([null, bots[0].Item1, bots[2].Item1, null], 2, bots) == null && BotOptions.Next(twice, 1, bots) == bots[2].Item1, "options: the next bot is one no other seat has, then OFF");
+        check(BotOptions.Version(67, null) == "4 FRAMES" && BotOptions.Version(67, [["67", "950M/S", "9.5"]]) == "4 FRAMES  950M/S  9.5" && BotOptions.Version(67, [["67", "-", "9.5"]]) == "4 FRAMES  9.5", "options: a version says its reaction time, its CPU and its rating");
         check(BotOptions.IdAt(0, bots) == null && BotOptions.NameOf(null, bots) == "OFF" && BotOptions.IdAt(9, bots) == null, "options: OFF seats nobody");
         var kinds = new[] { ("old.oracle", "ORACLE", true), ("old.lone", "LONE", true), ("lili.oracle", "ORACLE", false), ("me.oracle", "ORACLE", false) };
         check(BotOptions.Offered(kinds, [null]).Select(k => k.Id).SequenceEqual(new[] { "lili.oracle", "me.oracle" }), "options: the bots to pick are files, not the built-in ones");

@@ -212,7 +212,8 @@ internal static class Script
         if (there < 0) { Fail("no option " + title); return true; }
         if (here != there) { Press(here < there ? Pad.Button.Down : Pad.Button.Up, 20); return true; }
         if (press) { long was = lastPress; Press(Pad.Button.Confirm, 40); if (lastPress != was) { Once($"option {title} pressed"); wish++; presses = 0; } return true; }
-        if (at.State == value) { Once($"option {title} is {value}"); wish++; presses = 0; return true; }
+        // VALUE~: starts with it.
+        if (at.State == value || value.EndsWith('~') && at.State.StartsWith(value[..^1], StringComparison.Ordinal)) { Once($"option {title} is {value}"); wish++; presses = 0; return true; }
         long before = lastPress; Press(Pad.Button.Confirm, 20); if (lastPress != before && ++presses > 30) Fail($"option {title} never says {value}");
         return true;
     }

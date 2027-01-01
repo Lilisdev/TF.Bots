@@ -32,6 +32,10 @@ public static class BotHost
         Synced = synced; Feed = feed; Managed = true;
     }
 
+    /// <summary>Set by a mod that has measured the bots (BOT LEAGUE): of a bot, by its id, a row for each reaction time: milliseconds, CPU and rating as they are shown
+    /// ("67", "950M/S", "9.5"). The options then say them beside each version (0.4.28).</summary>
+    public static Func<string, string[][]>? Rated { get; set; }
+
     public static PlayerInput Create(string? id) => new BotInput(id);
     /// <summary>A seat's reaction time in milliseconds (below 0: the bot's own, from its file).</summary>
     public static void SetReaction(PlayerInput? input, int ms) { if (input is BotInput bot) bot.ReactionChoice = ms < 0 ? null : ms; }

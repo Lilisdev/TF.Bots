@@ -26,6 +26,7 @@ ORACLE is the bot under test: it ships with TF.Bots, so the test needs no extra 
 | `shipped-looks` | the shipped bots that bring a look, three a match | every one wears its own, and moves about the level; the match is not played to its end |
 | `bots-only` | a player who scrolls through the archers | no bot's look is offered |
 | `same-bot` | the same bot saved on three seats | it sits once; the two other seats say TAKEN and stay empty |
+| `options-rated` | the options, with BOT LEAGUE | a version says its reaction time, its CPU and its rating |
 | `wrong-look` | the same, one picture spoilt | the log says why, the bot wears the look of PEBBLE |
 | `look-off` | the same good pictures, the option off | a free archer plays |
 | `options` | the page of TF.Bots walked with the pad: another bot, 50 ms, no learning | the page shows and saves the choices, the match obeys them |

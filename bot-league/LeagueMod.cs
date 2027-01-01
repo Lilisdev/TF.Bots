@@ -56,6 +56,13 @@ public sealed class LeagueMod : Mod
     internal static IReadOnlyList<Ladder.Rung> Ranks { get; private set; } = [];
     internal static void Say(string line) => mod.Logger.LogInformation("{line}", line);
 
+    static string[][] Rated(string id)
+    {
+        Bots.Bind();
+        return !Bots.Versions().TryGetValue(id, out var version) ? [] : Ladder.Installed(Ranks, new Dictionary<string, string> { [id] = version }).Where(r => r.Nodes == null)
+            .Select(r => new[] { r.ReactionMs.ToString(), Ladder.Cpu(r.Instructions), Ladder.Text(r.Rating) }).ToArray();
+    }
+
     public override ModuleSaveData CreateSaveData() => new LeagueSave { Scale = 2 };
 
     public LeagueMod(IModContent content, IModuleContext context, ILogger logger) : base(content, context, logger)
@@ -63,6 +70,8 @@ public sealed class LeagueMod : Mod
         mod = this;
         using var ranks = new StreamReader(typeof(LeagueMod).Assembly.GetManifestResourceStream("ranks.json")!);
         Ranks = Ladder.Read(ranks.ReadToEnd());
+        // TF.BotLoader 0.4.28: its options say the CPU and the rating of each version.
+        AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => a.GetName().Name == "TF.BotLoader")?.GetType("TF.Bots.BotHost")?.GetProperty("Rated")?.SetValue(null, (Func<string, string[][]>)Rated);
         NetplayDeclaration.Declare(this, m => logger.LogInformation("{m}", m));
         context.Harmony.PatchAll(typeof(LeagueMod).Assembly);
     }
