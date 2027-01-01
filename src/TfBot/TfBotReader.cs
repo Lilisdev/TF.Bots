@@ -97,7 +97,7 @@ public static class TfBotReader
         return Parse(manifest, data, source);
     }
 
-    public const int MaxReactionMs = 500, DefaultReactionMs = 50;
+    public const int MaxReactionMs = 500, DefaultReactionMs = 50, DefaultMemoryMib = 64;
 
     static byte[] ReadEntry(ZipArchiveEntry e, long size)
     {
@@ -141,10 +141,14 @@ public static class TfBotReader
             if (description != null && description.Length > MaxDescription) throw new TfBotException($"description longer than {MaxDescription} characters");
             var modes = root.ContainsKey("modes") ? Modes(root) : TfBotModes.Versus;
             var files = Files(root, data);
+            var rules = root.TryGetValue("rules", out var r) ? Rules(Obj(r, "rules")) : null;
+            // A bot never goes past the memory it declares (user, 1/1): its brain's data (networks, weights), held while it plays, must fit in it.
+            long brainBytes = files.Keys.Where(n => !n.EndsWith(".png", StringComparison.Ordinal)).Sum(n => (long)data[n].Length);
+            if (brainBytes > (long)(rules?.MemoryMib ?? DefaultMemoryMib) << 20)
+                throw new TfBotException($"rules.memory_mib: its data alone is {brainBytes >> 20} MiB, more than the {rules?.MemoryMib ?? DefaultMemoryMib} MiB it declares");
             var brain = Brain(Obj(Need(root, "brain"), "brain"), files, data);
             var learning = root.TryGetValue("learning", out var l) ? Learning(Obj(l, "learning")) : null;
             var lineage = root.TryGetValue("lineage", out var g) ? Lineage(Obj(g, "lineage")) : null;
-            var rules = root.TryGetValue("rules", out var r) ? Rules(Obj(r, "rules")) : null;
             var fileBytes = new Dictionary<string, byte[]>(StringComparer.Ordinal);
             foreach (var f in files.Keys) fileBytes[f] = data[f];
             string? why = null;

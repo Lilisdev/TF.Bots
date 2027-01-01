@@ -514,6 +514,9 @@ static class Program
         byte[] WithRules(JsonObject r) { var m = SearchManifest(); m["rules"] = r; return TfBotWriter.Pack(m, new Dictionary<string, byte[]>()); }
         Check(TfBotReader.Read(WithRules(new JsonObject { ["nodes_per_second"] = 150000, ["memory_mib"] = 96 })).Rules is { NodesPerSecond: 150000, MemoryMib: 96 }, "CPU and memory are read from rules");
         Check(Throws<TfBotException>(() => TfBotReader.Read(WithRules(new JsonObject { ["memory_mib"] = 0 }))) && Throws<TfBotException>(() => TfBotReader.Read(WithRules(new JsonObject { ["memory_mib"] = 5000 }))), "a memory out of 1 to 4096 MiB is refused");
+        { var m = SearchManifest(); m["rules"] = new JsonObject { ["memory_mib"] = 1 }; var big = new byte[(1 << 20) + 1]; m["brain"]!["value_net"] = new JsonObject { ["file"] = "value.hfnn", ["weight"] = 0.5, ["scale"] = 5000, ["top_k"] = 6, ["incremental"] = true };
+          string why = ""; try { TfBotReader.Read(TfBotWriter.Pack(m, new Dictionary<string, byte[]> { ["value.hfnn"] = big })); } catch (TfBotException e) { why = e.Message; }
+          Check(why.Contains("memory_mib"), "a bot whose data is more than the memory it declares is refused: " + why); }
         // ebe1kenobi's bots (1/1): a file of their kinds is read and seated, another version refused; a kind nobody knows still asks for a newer TF.Bots.
         foreach (string kind in new[] { TfBotReader.NovaKind, TfBotReader.JimmyKind, TfBotReader.KeplerKind })
         {
