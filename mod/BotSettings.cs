@@ -42,7 +42,9 @@ public sealed class BotSettings : ModuleSettings
         if (!BotHost.Managed)
         {
             BotRegistry.RaiseListing();
-            var bots = BotOptions.Offered(BotRegistry.For(BotModes.Versus).Where(k => !TF.Bots.Core.BotCosts.Search(k) || BotOptions.Fits(CpuMs, k.NodesPerSecond, TF.Bots.Core.BotCosts.NodesHere(k.Id))).Select(k => (k.Id, k.Label, BotRegistry.IsBuiltIn(k.Id))).ToArray(), [Kind, Seat3, Seat4]);
+            var bots = BotOptions.Offered(BotRegistry.For(BotModes.Versus)
+                // A bot already on a seat stays listed even when it asks more than BOT CPU or the device gives: the seat never says OFF while its bot plays (critique 1/1).
+                .Where(k => !TF.Bots.Core.BotCosts.Search(k) || k.Id == Kind || k.Id == Seat3 || k.Id == Seat4 || BotOptions.Fits(CpuMs, k.NodesPerSecond, TF.Bots.Core.BotCosts.NodesHere(k.Id))).Select(k => (k.Id, k.Label, BotRegistry.IsBuiltIn(k.Id))).ToArray(), [Kind, Seat3, Seat4]);
             var names = BotOptions.Names(bots);
             settings.CreateOptions(SeatTitle(1), BotOptions.NameOf(Kind, bots), names, pick => { Kind = BotOptions.IdAt(pick.Item2, bots); BotSeats.Apply(); }, BotOptions.SeatHint(Environment.ProcessorCount));
             settings.CreateOptions(SeatTitle(2), BotOptions.NameOf(Seat3, bots), names, pick => { Seat3 = BotOptions.IdAt(pick.Item2, bots); BotSeats.Apply(); }, BotOptions.SeatHint(Environment.ProcessorCount));
