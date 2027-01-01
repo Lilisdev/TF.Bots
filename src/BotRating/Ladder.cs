@@ -13,8 +13,7 @@ public static class Ladder
     /// <param name="Version">Of the bot; null: the version installed on this device.</param>
     /// <param name="Nodes">A variant's search nodes a second (ranks.json "nodesPerSecond"); null: what the bot's file asks (user, 1/1: « Une variante d'un bot
     /// peut changer donc le reaction time et le CPU (pour changer le score) »).</param>
-    /// <param name="Margin">How far the true rating may be, either way, 19 times out of 20 (ranks.json "margin"); null: not said.</param>
-    public sealed record Rung(string Id, int ReactionMs, int Rating, string? Version = null, int? Nodes = null, int? Margin = null);
+    public sealed record Rung(string Id, int ReactionMs, int Rating, string? Version = null, int? Nodes = null);
 
     public const double Start = Glicko.StartRating, Least = 0, Most = 3000;
     /// <summary>The shortest reaction time of a bot put against a person, in milliseconds.</summary>
@@ -34,8 +33,7 @@ public static class Ladder
     {
         using var all = JsonDocument.Parse(json);
         return all.RootElement.EnumerateArray().Select(r => new Rung(r.GetProperty("id").GetString()!, r.GetProperty("reactionMs").GetInt32(), r.GetProperty("rating").GetInt32(),
-            r.TryGetProperty("version", out var v) ? v.GetString() : null, r.TryGetProperty("nodesPerSecond", out var n) && n.TryGetInt32(out int nodes) && nodes > 0 ? nodes : null,
-            r.TryGetProperty("margin", out var w) && w.TryGetInt32(out int margin) && margin > 0 ? margin : null)).ToList();
+            r.TryGetProperty("version", out var v) ? v.GetString() : null, r.TryGetProperty("nodesPerSecond", out var n) && n.TryGetInt32(out int nodes) && nodes > 0 ? nodes : null)).ToList();
     }
 
     /// <summary>The ratings of the bots that are here (their version, by id), in the version that is here: said by its number, else by none. All without a number.</summary>

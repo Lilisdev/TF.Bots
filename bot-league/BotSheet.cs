@@ -62,8 +62,6 @@ sealed class BotSheet : Entity
     readonly string[] about;
     /// <summary>The reaction times of the table: all four rated, 0 to 6 frames (1/1: the 6 frames one was cut off).</summary>
     readonly List<int> reactions;
-    /// <summary>Under the installed version, how sure its ratings are: two that differ by less may be the same (user, 1/1: « how come swirl wirh more reaction time is better ? »).</summary>
-    readonly bool margins;
     /// <summary>The reaction times a person may fight it at, and the one chosen: first the one the league would give.</summary>
     readonly List<Ladder.Rung> foes;
     int foeAt;
@@ -78,9 +76,7 @@ sealed class BotSheet : Entity
         reactions = bot.Versions.SelectMany(v => v.Ratings).Select(r => r.ReactionMs).Distinct().OrderBy(ms => ms).Take(Columns).ToList();
         foes = bot.Foe == null ? [] : bot.Versions[0].Ratings.Where(r => r.ReactionMs >= Ladder.LeastReaction).ToList();
         foeAt = Math.Max(0, foes.IndexOf(bot.Foe!));
-        margins = bot.Versions[0].Ratings.Any(r => r.Margin != null);
         LeagueMod.Say($"bot sheet: {bot.Name} by {bot.Author}; {bot.Cpu()}; ".ToLowerInvariant() + string.Join("; ", bot.Versions.Select(v => $"version {v.Version}{(v.Here ? " installed" : "")}: {LeagueBot.Ratings(v.Ratings)}")).ToLowerInvariant()
-            + (margins ? "; margins " + string.Join(" ", bot.Versions[0].Ratings.Select(r => r.Margin is int m ? Ladder.Text(m) : "-")) : "")
             + $"; {bot.Record}; ".ToLowerInvariant() + (bot.Foe is { } foe ? $"fight at {foe.ReactionMs} ms" : "no fight"));
     }
 
@@ -127,21 +123,16 @@ sealed class BotSheet : Entity
         // Over the columns, what they are: the rating at each reaction time (a number of frames and a stopwatch).
         if (reactions.Count > 0) Panels.Right("RATING BY REACTION", RightEdge, 98f, Panels.Grey);
         for (int c = 0; c < reactions.Count; c++) Panels.ReactionRight(reactions[c], Column(c), 107f, Panels.Grey);
-        int under = Under, shown = Shown;
+        int shown = Shown;
         for (int i = 0; i < shown; i++)
         {
-            var (version, here, ratings) = bot.Versions[first + i]; float y = 117f + 10f * (i + (i > 0 ? under : 0)); var color = here ? Panels.Gold : Color.White;
+            var (version, here, ratings) = bot.Versions[first + i]; float y = 117f + 10f * i; var color = here ? Panels.Gold : Color.White;
             if (here) Draw.Rect(Left - 2, y - 1f, RightEdge - Left + 4, 9f, new Color(60, 48, 20));
             Panels.Text(Panels.Fit(Panels.Printable(version).ToUpperInvariant(), 52f), Left, y, color);
             if (ratings.Count == 0) Panels.Right("NOT RATED", RightEdge, y, Panels.Grey);
             else for (int c = 0; c < reactions.Count; c++) Panels.Right(ratings.Find(r => r.ReactionMs == reactions[c]) is { } r ? Ladder.Text(r.Rating) : "-", Column(c), y, color);
         }
-        if (under > 0)
-        {
-            Panels.Text("MARGIN", Left, 127f, Panels.Grey);
-            for (int c = 0; c < reactions.Count; c++) if (bot.Versions[0].Ratings.Find(r => r.ReactionMs == reactions[c])?.Margin is int m) Panels.Right("+-" + Ladder.Text(m), Column(c), 127f, Panels.Grey);
-        }
-        if (reactions.Count > 0 && shown + under < Rows) Panels.Text("FEWER FRAMES: IT REACTS FASTER", Left, 181f, Panels.Grey);
+        if (reactions.Count > 0 && shown < Rows) Panels.Text("FEWER FRAMES: IT REACTS FASTER", Left, 181f, Panels.Grey);
         Panels.Text(Panels.Fit("INSTALLED: " + Panels.Printable(bot.Installed).ToUpperInvariant(), RightEdge - Left), Left, 191f, Panels.Gold);
         if (Scrolls) Panels.Right($"{first + 1}-{first + shown} OF {bot.Versions.Count}", RightEdge, 191f, Panels.Grey);
         if (Foe is { } foe)
@@ -161,10 +152,8 @@ sealed class BotSheet : Entity
         Panels.Help((bot.Foe != null ? "CONFIRM: FIGHT   " : "") + (foes.Count > 1 ? "LEFT/RIGHT: REACTION   " : "") + (Scrolls ? "UP/DOWN: VERSIONS   " : "") + "BACK");
     }
 
-    /// <summary>The line of the margins, under the installed version: one version less is shown with it.</summary>
-    int Under => margins && first == 0 ? 1 : 0;
-    int Shown => Math.Min(Rows - Under, bot.Versions.Count - first);
-    bool Scrolls => bot.Versions.Count + (margins ? 1 : 0) > Rows;
+    int Shown => Math.Min(Rows, bot.Versions.Count - first);
+    bool Scrolls => bot.Versions.Count > Rows;
 
     float Column(int c) => RightEdge - 32f * (reactions.Count - 1 - c);
 

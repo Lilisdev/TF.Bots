@@ -854,10 +854,8 @@ def league(args, work, end):
     sheets = [m for m in said if m.startswith('bot sheet: ')]
     opened = [m for m in sheets if m.startswith('bot sheet: ') and ' by ' in m]
     require(f'CONFIRM opens the sheet of a bot: who made it, its versions with their ratings, the matches against it ({sheets})', len(opened) >= 2 and sheets.count('bot sheet: back') == 2
-            and all(re.match(r'bot sheet: \S+ by .+?; cpu \d+k/s; version \S+ installed: \d+ frames \d+\.\d(  \d+ frames \d+\.\d)*(; version \S+: [^;]+)*; margins \d+\.\d( \d+\.\d)*; you \d+ - \d+ against it; fight at \d+ ms$', m) for m in opened)
+            and all(re.match(r'bot sheet: \S+ by .+?; cpu \d+k/s; version \S+ installed: \d+ frames \d+\.\d(  \d+ frames \d+\.\d)*(; version \S+: [^;]+)*; you \d+ - \d+ against it; fight at \d+ ms$', m) for m in opened)
             and opened[0].startswith(f'bot sheet: {top[0]} by lili;') and opened[1].startswith(f'bot sheet: {top[6]} by lili;'))
-    # How sure the ratings are, one margin under each rating (user, 1/1: a bot rated better when slower).
-    require('the sheet: a margin for each rating of the installed version', all(len(re.search(r'margins ([^;]+)', m)[1].split()) == len(re.findall(r'\d+ frames', re.search(r'installed: ([^;]+)', m)[1])) for m in opened))
     # The CPU asked (user, 1/1): what the bot's file says; every bot says it.
     asks = {m['name'].lower(): f"cpu {m['rules']['nodes_per_second'] // 1000}k/s" for m in manifests()}
     require('the sheet and the next match say the CPU the bot asks', all(asks[re.match(r'bot sheet: (\S+)', m)[1]] == m.split('; ')[1] for m in opened)
