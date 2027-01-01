@@ -35,7 +35,10 @@ internal sealed class Pad : PlayerInput
     internal static readonly Pad Instance = new();
     internal enum Button { Confirm, Back, Start, Up, Down, Left, Right }
     readonly Dictionary<Button, long> pulses = new();
-    internal void Press(Button b) => pulses[b] = Script.Tick + 1;
+    /// <summary>E2E_DEVICES=KEYBOARD,TOUCH GAMEPAD,XINPUT: what the player holds, the next one at each press in the league's pages.</summary>
+    static readonly string[] devices = Environment.GetEnvironmentVariable("E2E_DEVICES") is { Length: > 0 } d ? d.Split(',') : [];
+    int held; string Held => devices.Length > 0 ? devices[held % devices.Length] : "";
+    internal void Press(Button b) { pulses[b] = Script.Tick + 1; held++; }
     bool P(Button b) => pulses.TryGetValue(b, out var t) && t == Script.Tick;
     static Subtexture Icon_ => TFGame.MenuAtlas["controls/xb360/player1"];
     static Subtexture Stick => TFGame.MenuAtlas["controls/xb360/stick"];
@@ -82,7 +85,7 @@ internal sealed class Pad : PlayerInput
     public override Subtexture LeftIcon => Stick;
     public override Subtexture RightIcon => Stick;
     public override bool Attached => true;
-    public override string Name => "E2E P1";
+    public override string Name => devices.Length > 0 ? Held : "E2E P1";
     public override string ID => "E2E-P1";
 
     long stateTick = -1;

@@ -18,14 +18,16 @@ sealed class Challenge : Entity
     const int Best = 100, Lines = 10, Across = 5, Down = 2;
     readonly MainMenu menu;
     readonly MenuItem? from;
-    readonly Ladder.Rung foe;
+    Ladder.Rung foe = null!;
     /// <summary>Every bot of this device that plays Versus: the rated ones first, best first.</summary>
-    readonly List<LeagueBot> roster;
-    readonly List<(LeagueBot Bot, int Rating)> top;
+    List<LeagueBot> roster = null!;
+    List<(LeagueBot Bot, int Rating)> top = null!;
     /// <summary>Null: no mod knows the people's ratings.</summary>
-    readonly List<(string Name, int Rating)>? humans;
-    readonly LeagueBot next;
-    readonly string[] mine;
+    List<(string Name, int Rating, string Device)>? humans;
+    /// <summary>The device the page was made for.</summary>
+    string device = "";
+    LeagueBot next = null!;
+    string[] mine = null!;
     Place place = Place.Play;
     int topAt, humanAt, rosterAt, topFrom, humanFrom, wait = 12, ticks;
     internal static bool Shown { get; private set; }
@@ -34,6 +36,13 @@ sealed class Challenge : Entity
     {
         this.menu = menu; this.from = from; this.foe = foe;
         Depth = -1000000;
+        Fill();
+    }
+
+    /// <summary>All that depends on the player's rating: the touch pad has its own.</summary>
+    void Fill()
+    {
+        device = Device.Kind;
         var me = LeagueMod.Level;
         var names = Bots.Names(); var about = Bots.About(); var authors = Bots.Authors(); var versions = Bots.Versions(); var heads = Bots.Heads();
         var best = Ladder.Top(Ladder.Installed(LeagueMod.Ranks, versions));
@@ -41,8 +50,9 @@ sealed class Challenge : Entity
         top = best.Take(Best).Select(b => (bots[b.Id], b.Rating)).ToList();
         roster = best.Select(b => bots[b.Id]).Concat(bots.Values.Where(b => best.All(x => x.Id != b.Id)).OrderBy(b => b.Name, StringComparer.Ordinal)).ToList();
         next = bots[foe.Id];
-        humans = Safe(() => League.HumanTop?.Invoke())?.Take(Best).Select(h => (Panels.Printable(h.Name ?? "").ToUpperInvariant(), h.Rating)).ToList();
-        string human = me.Placing ? "-" : Panels.Printable(Safe(() => League.HumanRank?.Invoke(me.Skill.Rating)) ?? "-");
+        humans = Safe(() => League.HumanBoard?.Invoke() ?? League.HumanTop?.Invoke().Select(h => (h.Name, h.Rating, "")).ToList())?.Take(Best)
+            .Select(h => (Panels.Printable(h.Name ?? "").ToUpperInvariant(), h.Rating, h.Device ?? "")).ToList();
+        string human = me.Placing ? "-" : Panels.Printable(Safe(() => League.HumanRankOn != null ? League.HumanRankOn(me.Skill.Rating, Device.Touch) : League.HumanRank?.Invoke(me.Skill.Rating)) ?? "-");
         mine =
         [
             me.Placing ? $"PLACEMENT {me.Matches}/{Ladder.Placements}" : $"RATING {Ladder.Text(me.Skill.Rating)}  BEST {Ladder.Text(me.BestRating)}",
@@ -50,6 +60,7 @@ sealed class Challenge : Entity
             $"WIN STREAK {me.Streak}  BEST {me.BestStreak}",
             $"WON {me.Wins} OF {me.Matches}",
         ];
+        LeagueMod.Say($"you on {device}: {string.Join("; ", mine)}".ToLowerInvariant());
         LeagueMod.Say($"page: next match {next.Name} at {foe.ReactionMs} ms, rating {Ladder.Text(foe.Rating)}, cpu {Ladder.Cpu(foe.Instructions)}; ".ToLowerInvariant() + string.Join("; ", mine).ToLowerInvariant()
             + $"; top bots {string.Join(", ", top.Select(b => $"{b.Bot.Name} {Ladder.Text(b.Rating)}"))}; top humans {(humans == null ? "not connected" : humans.Count)}; roster {roster.Count}; versions {string.Join(", ", roster.Where(b => b.Rated > 1).Select(b => $"{b.Name} {b.Rated}"))}".ToLowerInvariant());
     }
@@ -75,7 +86,15 @@ sealed class Challenge : Entity
     public override void Update()
     {
         base.Update();
-        ticks++;
+        ticks++; Device.Track();
+        if (device != Device.Kind && Match.Redraw() is { } other)
+        {
+            bool apart = (device == "touch") != Device.Touch;
+            foe = other; Fill();
+            if (place == Place.Humans && (humans == null || humanAt >= humans.Count)) (place, humanAt, humanFrom) = (Place.Play, 0, 0);
+            // The touch pad has its own next match: shown first, PLAY pressed again starts it.
+            if (apart && place == Place.Play && MenuInput.Confirm) return;
+        }
         if (wait > 0) { wait--; return; }
         var was = (place, topAt, humanAt, rosterAt);
         if (MenuInput.Left) GoLeft();
@@ -84,7 +103,7 @@ sealed class Challenge : Entity
         else if (MenuInput.Down) GoDown();
         else if (MenuInput.Confirm)
         {
-            if (place == Place.Play) { Match.Choose(foe); Fight(); return; }
+            if (place == Place.Play) { Match.Ask(); Match.Choose(foe); Fight(); return; }
             if (place == Place.Humans) { Sounds.ui_invalid.Play(); return; }   // a person has no sheet
             Sounds.ui_click.Play();
             Active = false;   // still drawn, under the sheet: that one comes an update later
@@ -174,6 +193,7 @@ sealed class Challenge : Entity
     void DrawYou()
     {
         Panels.Panel(0, 16, 140, 110, "YOU");
+        Draw.Rect(84f, 16f, 15f, 9f, Color.Black); Device.Picture(device, 87f, 17f);
         for (int i = 0; i < mine.Length; i++) Panels.Text(Panels.Fit(mine[i], 122f), 9f, 27f + 9f * i, i == 0 ? Panels.Gold : Color.White);
         bool on = place == Place.Play;
         Draw.Rect(8f, 73f, 124f, 45f, on ? new Color(60, 48, 20) : new Color(28, 22, 44));
@@ -206,12 +226,12 @@ sealed class Challenge : Entity
             for (int i = humanFrom; i < Math.Min(humans.Count, humanFrom + Lines); i++)
             {
                 bool on = place == Place.Humans && humanAt == i;
-                Row(237, i - humanFrom, i, humans[i].Name, Ladder.Text(humans[i].Rating), on ? Panels.Selected(ticks) : Color.White, on);
+                Row(237, i - humanFrom, i, humans[i].Name, Ladder.Text(humans[i].Rating), on ? Panels.Selected(ticks) : Color.White, on, humans[i].Device);
             }
             More(275f, humanFrom, humans.Count);
             return;
         }
-        Row(237, 0, -1, "YOU", LeagueMod.Level.Placing ? "-" : Ladder.Text(LeagueMod.Level.Skill.Rating), Panels.Gold, false);
+        Row(237, 0, -1, "YOU", LeagueMod.Level.Placing ? "-" : Ladder.Text(LeagueMod.Level.Skill.Rating), Panels.Gold, false, device);
         Panels.Centred("ONLINE RANKS:", 275f, 66f, Panels.Grey);
         Panels.Centred("NOT CONNECTED", 275f, 75f, Panels.Grey);
     }
@@ -223,12 +243,14 @@ sealed class Challenge : Entity
         if (from + Lines < count) Arrow(x + 6f, 120f, down: true);
     }
 
-    static void Row(int x, int line, int i, string name, string rating, Color color, bool on)
+    static void Row(int x, int line, int i, string name, string rating, Color color, bool on, string device = "")
     {
         float y = 27f + 9f * line;
         if (on) Draw.Rect(x, y - 1f, 76f, 9f, new Color(60, 48, 20));
         if (i >= 0) Panels.Right($"{i + 1}", x + (i < 99 ? 13f : 16f), y, Panels.Grey);
-        Panels.Text(Panels.Fit(name, 38f), x + 17f, y, color);
+        // The whole name of the one selected is said at the bottom of the page.
+        Panels.Text(Panels.Fit(name, device.Length > 0 ? 29f : 38f), x + 17f, y, color);
+        Device.Picture(device, x + 47f, y);
         Panels.Right(rating, x + 75f, y, Color.White);
     }
 

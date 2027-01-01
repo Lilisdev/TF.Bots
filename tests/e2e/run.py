@@ -820,11 +820,15 @@ def style_rules(args, work):
 LEAGUE = REPO / 'bot-league/bin/Release/net10.0'
 
 
-def league(args, work, end):
+def league(args, work, end, saved=None, env=()):
     """BOT LEAGUE: chosen in the main menu, a match at once; the level of the player changes at its end."""
     install(LEAGUE, work / 'game/Mods')
     settings(work, {'Kind': None})
-    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900, {'E2E_LEAGUE': end, **({'E2E_SHOTS': str(args.shots)} if args.shots else {})})
+    if saved:
+        f = work / 'launcher/Saves/TF.HyperfoldBotLeague/TF.HyperfoldBotLeague.saveData.json'
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(saved))
+    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 900, {'E2E_LEAGUE': end, **dict(env), **({'E2E_SHOTS': str(args.shots)} if args.shots else {})})
     in_menu(text)
     require('no failure from player 1', not lines(text, '[e2e] FAIL'))
     said = mod_messages(text, 'TF.HyperfoldBotLeague')
@@ -880,6 +884,15 @@ def bot_league(args, work):
     require('back in the main menu, on BOT LEAGUE', bool(lines(text, '[e2e] league: back, selected BotLeagueButton, bots left 0')))
     saved = json.loads((work / 'launcher/Saves/TF.HyperfoldBotLeague/TF.HyperfoldBotLeague.saveData.json').read_text())
     require(f'the level is saved ({saved})', saved['Matches'] == 1 and f"{saved['Rating'] / 100:.1f}" == end.group(3))
+
+
+def league_touch(args, work):
+    """The touch pad has a rating of its own (user, 1/1): somebody placed on the keyboard starts again there, and a match on it leaves the other rating alone."""
+    keys = {'Rating': 643.0, 'Deviation': 210.0, 'Volatility': 0.06, 'Matches': 12, 'Wins': 7, 'Streak': 2, 'BestStreak': 4, 'BestRating': 700.0, 'Against': {ORACLE: [1, 2]}, 'Scale': 2, 'Split': True}
+    text, starts, end = league(args, work, 'quit', keys, {'E2E_DEVICES': 'TOUCH GAMEPAD'})
+    now = json.loads((work / 'launcher/Saves/TF.HyperfoldBotLeague/TF.HyperfoldBotLeague.saveData.json').read_text())
+    require(f'the keyboard keeps its rating and matches ({now})', all(now[k] == keys[k] for k in ('Rating', 'Matches', 'Wins', 'Streak', 'BestRating')))
+    require('the match counts on the touch pad', now['Touch']['Matches'] == 1 and f"{now['Touch']['Skill']['Rating'] / 100:.1f}" == end.group(3))
 
 
 def bot_league_next(args, work):
@@ -951,15 +964,18 @@ def league_comes_back(args, work):
     saved.parent.mkdir(parents=True, exist_ok=True)
     saved.write_text(json.dumps({'Rating': 643.0, 'Deviation': 210.0, 'Volatility': 0.06, 'Matches': 12, 'Wins': 7, 'Streak': 2, 'ProbeRating': 700.0, 'ProbeDeviation': 220.0,
                                  'ProbeVolatility': 0.06, 'BestStreak': 4, 'Against': {ORACLE: [1, 2]}, 'Scale': 2}))
-    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 300, {'E2E_LEAGUE': 'quit', **({'E2E_SHOTS': str(args.shots)} if args.shots else {})}, end='[e2e] league: Challenge, Right')
+    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 300, {'E2E_LEAGUE': 'quit', 'E2E_DEVICES': 'KEYBOARD,TOUCH GAMEPAD,XINPUT', **({'E2E_SHOTS': str(args.shots)} if args.shots else {})}, end='[e2e] league: Challenge, Back')
     in_menu(text)
     page = [m for m in mod_messages(text, 'TF.HyperfoldBotLeague') if m.startswith('page: ')]
     require(f'the page shows the rating, the streaks and the matches saved ({page})', bool(page) and '; rating 6.4  best 6.4; human rank -; win streak 2  best 4; won 7 of 12; top bots ' in page[0])
+    # The device used last is shown (user, 1/1): this player takes another at each press. A save from before the touch pad had its own rating shows the same on each.
+    shown = [re.match(r'you on (\S+): (.*)', m).groups() for m in mod_messages(text, 'TF.HyperfoldBotLeague') if m.startswith('you on ')]
+    require(f'the device used last: touch pad, keyboard, controller ({shown})', {d for d, _ in shown} == {'touch', 'keyboard', 'controller'} and all(a[0] != b[0] for a, b in zip(shown, shown[1:])) and len({w for _, w in shown}) == 1)
     near = re.match(r'page: next match \S+ at \d+ ms, rating ([\d.]+), cpu', page[0])
     require(f'the next bot is of its level, not of a new player ({near and near.group(1)})', near is not None and abs(float(near.group(1)) - 6.4) < 3)
 
 
-SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, own_look, shipped_looks, same_bot, quest_look, wrong_look, look_off, options, removed_bot, slow_device, bot_updates, former_bot, bot_learns, learns_in_teams, server_yes, server_no, trained_bot, former_options, style_rules, bot_league, bot_league_next, league_left, league_as_given, league_drawn_large, league_comes_back)}
+SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, own_look, shipped_looks, same_bot, quest_look, wrong_look, look_off, options, removed_bot, slow_device, bot_updates, former_bot, bot_learns, learns_in_teams, server_yes, server_no, trained_bot, former_options, style_rules, bot_league, bot_league_next, league_left, league_as_given, league_drawn_large, league_comes_back, league_touch)}
 
 
 def main():

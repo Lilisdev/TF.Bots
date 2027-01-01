@@ -24,7 +24,9 @@ static class Match
     /// <summary>The bots met last, the newest at the end: the next one is another.</summary>
     static readonly List<string> met = new();
     /// <summary>The bot of the next match, drawn once: it is named at the end of a match, and leaving the page does not draw another.</summary>
-    static Ladder.Rung? upcoming;
+    static Ladder.Rung? upcoming { get => drawn[Device.Touch ? 1 : 0]; set => drawn[Device.Touch ? 1 : 0] = value; }
+    /// <summary>One for each rating: on keyboard or controller, on the touch pad.</summary>
+    static readonly Ladder.Rung?[] drawn = new Ladder.Rung?[2];
     /// <summary>Against this bot a win does not lengthen the streak.</summary>
     static bool easy;
     /// <summary>This match has changed the rating already.</summary>
@@ -54,7 +56,18 @@ static class Match
         var inputs = TFGame.PlayerInputs;
         asked = Array.FindIndex(inputs, p => Person(p) && p!.MenuConfirm);
         if (asked < 0) asked = Array.FindIndex(inputs, Person);
-        return asked >= 0 && (Chosen = Upcoming()) != null;
+        if (asked >= 0) Device.Hold(inputs[asked]);
+        return asked >= 0 && Redraw() != null;
+    }
+
+    /// <summary>The next match at the rating of the device used last.</summary>
+    internal static Ladder.Rung? Redraw() => Chosen = Upcoming();
+
+    /// <summary>On the page: who presses PLAY plays, on that device.</summary>
+    internal static void Ask()
+    {
+        int now = Array.FindIndex(TFGame.PlayerInputs, p => Person(p) && p!.MenuConfirm);
+        if (now >= 0) asked = now;
     }
 
     internal static bool Start(MainMenu menu)
@@ -64,6 +77,7 @@ static class Match
         int who = asked >= 0 && asked < inputs.Length && Person(inputs[asked]) ? asked : Array.FindIndex(inputs, Person);
         if (who < 0 || (Chosen ?? Upcoming()) is not { } rung) return false;
         seat = who;
+        Device.Hold(inputs[seat]); LeagueMod.Separate();
         // A free seat, else the last one whose controller does not play: it comes back afterwards.
         botSeat = Array.FindIndex(inputs, p => !Person(p));
         if (botSeat < 0) botSeat = seat == 3 ? 2 : 3;
@@ -133,6 +147,8 @@ static class Match
     static void Count(bool won)
     {
         var s = session!; counted = true;
+        // Begun on the touch pad, ended on another device: not a match of the touch pad.
+        if (Device.Touch) Device.Hold(TFGame.PlayerInputs[seat]);
         LeagueMod.Say($"rounds {s.Scores[s.GetScoreIndex(seat)]} - {s.Scores[s.GetScoreIndex(botSeat)]} against {foeName}, first to {s.MatchSettings.GoalScore}");
         var level = LeagueMod.Level; double was = level.Skill.Rating;
         float late = Bots.LateShare(TFGame.PlayerInputs[botSeat]); double counts = Ladder.Counted(foe.Rating, late);

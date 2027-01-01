@@ -19,7 +19,7 @@ sealed class LeagueBot
     internal readonly List<Ladder.BotVersion> Versions;
     /// <summary>What a person meets it at: the reaction time whose rating is the closest to theirs. Null: not rated.</summary>
     internal readonly Ladder.Rung? Foe;
-    internal readonly string Record;
+    internal string Record { get { var (won, lost) = LeagueMod.Level.Record(Id); return $"YOU {won} - {lost} AGAINST IT"; } }
     internal readonly string Installed;
     /// <summary>How many of its versions the league rates (user, 1/1: "in the Roster we should see how many versions of the bot there is in the league"; « reaction IS a version »).</summary>
     internal int Rated => Versions.Count(v => v.Rated != null);
@@ -32,8 +32,6 @@ sealed class LeagueBot
             (Card, Armed, Tint) = (ArcherData.Archers[look].Portraits.NotJoined, ArcherData.Archers[look].Portraits.Joined, ArcherData.Archers[look].ColorA);
         Versions = Ladder.Versions(LeagueMod.Ranks, id, version);
         Foe = Ladder.Pick(LeagueMod.Level.Target, Versions.Where(v => v.Fightable).Select(v => v.Rated!), new HashSet<string> { id }, null);
-        var (won, lost) = LeagueMod.Level.Record(id);
-        Record = $"YOU {won} - {lost} AGAINST IT";
     }
 
     /// <summary>Our bots' files name the account, Lilisdev; the page says Lili (user, 31/12: « write "By Lili" instead of by Lilisdev »).</summary>
@@ -76,7 +74,7 @@ sealed class BotSheet : Entity
     public override void Update()
     {
         base.Update();
-        ticks++;
+        ticks++; Device.Track();
         if (going > 0) { if (--going == 0) Fight(); return; }
         if (wait > 0) { wait--; return; }
         if (MenuInput.Down && at + 1 < bot.Versions.Count) Move(1);
@@ -94,7 +92,7 @@ sealed class BotSheet : Entity
         }
     }
 
-    void Fight() { Scene.Remove(this); Match.Choose(On.Rated!); page.Fight(); }
+    void Fight() { Match.Ask(); Scene.Remove(this); Match.Choose(On.Rated!); page.Fight(); }
 
     void Move(int by) { at += by; Follow(); Sounds.ui_move1.Play(); LeagueMod.Say("bot sheet: on " + Said(On).ToLowerInvariant()); }
     /// <summary>The list moves only as far as the version chosen needs.</summary>
