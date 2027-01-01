@@ -526,8 +526,8 @@ static class Program
         }
         Check(theirs.Select(f => f.Brain.Kind).OrderBy(k => k, StringComparer.Ordinal).SequenceEqual(new[] { TfBotReader.JimmyKind, TfBotReader.KeplerKind, TfBotReader.NovaKind }), "JIMMY, KEPLER and NOVA are shipped");
         Check(new TfBotBrain { Kind = "someone.else" }.WhyUnknown.Contains("newer"), "an unknown kind asks for a newer TF.Bots");
-        Check(files.Length == shipped && ours.Count == 11 && read.All(f => f.Brain.Known && !f.Learns) && read.Select(f => f.Id).Distinct().Count() == 11,
-            $"hyperfold-bots: {read.Count} shipped bots read ({string.Join(", ", read.Select(f => $"{f.Name} {f.Version} {f.ShortHash}"))})");
+        Check(files.Length == shipped && ours.Count == 11 && read.All(f => f.Brain.Known && f.Learns == (f.Id == "lili.protean")) && read.Select(f => f.Id).Distinct().Count() == 11,
+            $"hyperfold-bots: {read.Count} shipped bots read, only PROTEAN learns (user, 1/1: PROTEAN**) ({string.Join(", ", read.Select(f => $"{f.Name} {f.Version} {f.ShortHash}"))})");
     }
 
     static bool Throws<T>(Action a) where T : Exception
