@@ -3,7 +3,7 @@ resolver = "2"
 members = ["tfbot", "nova"]
 
 [profile.release]
-opt-level = 2
+opt-level = 3
 panic = "abort"
 lto = true
 codegen-units = 1

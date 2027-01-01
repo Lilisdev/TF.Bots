@@ -59,6 +59,8 @@ void Stopped(string what, byte[] wasm, string reason, WasmLimits? limits = null)
 {
     using var b = Load(wasm, limits); See(b, 1, 0, 10); var t = Stopwatch.StartNew(); bool planned = b.Think(1, out _); long ms = t.ElapsedMilliseconds;
     Check(!planned && b.Over == reason && ms < 5000, $"stopped: {what} ({b.Over}; {ms} ms)");
+    // Its time is counted against it, whether or not its work is.
+    Check(b.SpentMs >= (reason == "Interrupt" ? 250 : 0) && b.SpentMs <= ms + 50, $"  its time counted: {b.SpentMs:0} ms");
     See(b, 2, 0, 10); Check(!b.Think(1, out _) && b.Over == reason, $"  and left alone after");
 }
 
@@ -90,18 +92,21 @@ Refused("tfbot_init says no", () => Load(Brain(init: "(i32.const -3)")), "answer
 // Two places are asked for, the match's then the view's: one bad, the other good, each in turn.
 Refused("the match's place outside its memory", () => Load(Brain(alloc: "(global.set $top (i32.add (global.get $top) (i32.const 1))) (select (i32.const -16) (i32.const 2048) (i32.eq (global.get $top) (i32.const 1025)))")), "outside the memory");
 Refused("the view's place outside its memory", () => Load(Brain(alloc: "(global.set $top (i32.add (global.get $top) (i32.const 1))) (select (i32.const 2048) (i32.const -16) (i32.eq (global.get $top) (i32.const 1025)))")), "outside the memory");
-Refused("it never ends starting", () => Load(Brain(more: "(func $s (loop (br 0))) (start $s)"), new WasmLimits(InitWork: 5_000_000)), "OutOfFuel");
+Refused("it never ends starting", () => Load(Brain(more: "(func $s (loop (br 0))) (start $s)"), new WasmLimits(InitWork: 5_000_000, CountsWork: true)), "OutOfFuel");
+// The game's default counts no work: the clock stops it.
+Refused("it never ends starting, by time only", () => Load(Brain(more: "(func $s (loop (br 0))) (start $s)"), new WasmLimits(Slowest: 300)), "Interrupt");
 
 // Little work allowed: on a loaded machine the default 200 million steps once lasted longer than the 2 s limit, which stopped it first.
-Stopped("an endless loop", Brain("(loop (br 0)) (i32.const 1)"), "OutOfFuel", new WasmLimits(CallWork: 10_000_000));
+Stopped("an endless loop", Brain("(loop (br 0)) (i32.const 1)"), "OutOfFuel", new WasmLimits(CallWork: 10_000_000, CountsWork: true));
+Stopped("an endless loop, by time only (the game's default)", Brain("(loop (br 0)) (i32.const 1)"), "Interrupt", new WasmLimits(Slowest: 300));
 Stopped("an endless recursion", Brain("(call $r) (i32.const 1)", more: "(func $r (call $r) (call $r))"), "StackOverflow");
 Stopped("a read outside its memory", Brain("(i32.load (i32.const 9000000))"), "MemoryOutOfBounds");
 Stopped("giving up", Brain("unreachable"), "Unreachable");
 // It fails once and would play the next time: it is not asked again.
 Stopped("failing once", Brain("(if (i32.eqz (global.get $failed)) (then (global.set $failed (i32.const 1)) unreachable)) (call $walk) (i32.const 1)", more: "(global $failed (mut i32) (i32.const 0))"), "Unreachable");
 // Little counted work, much time: the clock stops it.
-Stopped("filling its memory over and over", Brain("(drop (memory.grow (i32.const 1000))) (loop (memory.fill (i32.const 65536) (i32.const 0) (i32.const 60000000)) (br 0)) (i32.const 1)"), "Interrupt", new WasmLimits(CallWork: long.MaxValue / 2, Slowest: 300));
-Stopped("reading its files over and over", Brain("(loop (drop (call $file_read (i32.const 600) (i32.const 7) (i32.const 65536) (i32.const 1048576))) (br 0)) (i32.const 1)", more: "(data (i32.const 600) \"big.bin\")", memory: "(memory (export \"memory\") 20)"), "OutOfFuel", new WasmLimits(CallWork: 10_000_000));
+Stopped("filling its memory over and over", Brain("(drop (memory.grow (i32.const 1000))) (loop (memory.fill (i32.const 65536) (i32.const 0) (i32.const 60000000)) (br 0)) (i32.const 1)"), "Interrupt", new WasmLimits(CallWork: long.MaxValue / 2, Slowest: 300, CountsWork: true));
+Stopped("reading its files over and over", Brain("(loop (drop (call $file_read (i32.const 600) (i32.const 7) (i32.const 65536) (i32.const 1048576))) (br 0)) (i32.const 1)", more: "(data (i32.const 600) \"big.bin\")", memory: "(memory (export \"memory\") 20)"), "OutOfFuel", new WasmLimits(CallWork: 10_000_000, CountsWork: true));
 using (var b = Load(Brain("(if (i32.eq (memory.grow (i32.const 2000)) (i32.const -1)) (then (call $walk))) (i32.const 1)"), new WasmLimits(MemoryMiB: 64)))
 { See(b, 1, 0, 1); Check(b.Think(1, out _) && b.Over == null, "more memory is refused to it, and it can go on"); }
 

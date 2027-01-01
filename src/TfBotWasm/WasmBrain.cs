@@ -12,7 +12,13 @@ public sealed class WasmBrainException : Exception { public WasmBrainException(s
 
 /// <summary>What a brain may use. <paramref name="InitWork"/> and <paramref name="CallWork"/>: WebAssembly instructions, about, for starting and for each
 /// later call; <paramref name="Slowest"/>: a call that lasts longer is stopped whatever it counted.</summary>
-public sealed record WasmLimits(int MemoryMiB = 64, long InitWork = 5_000_000_000, long CallWork = 200_000_000, int Slowest = 2000);
+/// <remarks><paramref name="CountsWork"/>: each instruction is counted against <paramref name="CallWork"/> (Wasmtime's fuel); without it, only <paramref name="Slowest"/>
+/// stops a call, which costs the brain nothing while it runs.
+/// <paramref name="CanonicalNaN"/>: every float result that is a NaN gets the same bits (work on each float instruction); a brain that never reads a NaN's
+/// bits decides the same without it (docs/tfbot-v2.md: NaN payloads are not observed).
+/// Defaults are the game's (1/1/2027, NOVA in Rust over 12 matches, 3 rounds in turn: 0.61 ms a frame by time only against 0.68 in C#, 0.73 with the work
+/// counted, 0.93 with the NaNs made the same too): the CPU a brain uses is its time (<see cref="WasmBrain.SpentMs"/>), the tests and training may count.</remarks>
+public sealed record WasmLimits(int MemoryMiB = 64, long InitWork = 5_000_000_000, long CallWork = 200_000_000, int Slowest = 2000, bool CountsWork = false, bool CanonicalNaN = false);
 
 /// <summary>One brain of <c>tfbot-abi/1</c> in its sandbox. Nothing it does throws here once it is loaded: it plans, or it is over
 /// (<see cref="Over"/>) for the match. One thread at a time.</summary>
@@ -20,8 +26,9 @@ public sealed class WasmBrain : IDisposable
 {
     public const int MaxModule = 16 << 20, MaxLogs = 100, MaxLogLine = 200;
     const int Tick = 20;
-    static readonly Lazy<Engine> shared = new(Start);
-    static Timer? clock;
+    static readonly Dictionary<(bool Fuel, bool NaN), Engine> engines = new();
+    static Engine For(bool fuel, bool nan) { lock (engines) { if (!engines.TryGetValue((fuel, nan), out var e)) engines[(fuel, nan)] = e = Start(fuel, nan); return e; } }
+    static readonly List<Timer> clocks = new();
 
     readonly Module module; readonly Store store; readonly Linker linker; readonly WasmLimits limits; readonly Action<string>? log;
     readonly IReadOnlyDictionary<string, byte[]> files;
@@ -29,15 +36,19 @@ public sealed class WasmBrain : IDisposable
     readonly byte[] view = new byte[BrainRecords.MaxViewBytes];
     readonly bool loaded; int lines;
 
+    /// <summary>Milliseconds it has thought for, all its calls together since it started: what its host counts against the CPU it declares
+    /// (a brain that spent more than its share waits until it is paid back).</summary>
+    public double SpentMs { get; private set; }
+
     /// <summary>Why it no longer thinks; null while it does.</summary>
     public string? Over { get; private set; }
 
-    static Engine Start()
+    static Engine Start(bool fuel, bool nan)
     {
         // Threads and relaxed SIMD do not give the same answers everywhere.
-        var engine = new Engine(new Config().WithFuelConsumption(true).WithEpochInterruption(true).WithWasmThreads(false).WithRelaxedSIMD(false, true).WithMemory64(false).WithMultiMemory(false)
-            .WithCraneliftNaNCanonicalization(true).WithMaximumStackSize(256 << 10));
-        clock = new Timer(_ => engine.IncrementEpoch(), null, Tick, Tick);
+        var engine = new Engine(new Config().WithFuelConsumption(fuel).WithEpochInterruption(true).WithWasmThreads(false).WithRelaxedSIMD(false, true).WithMemory64(false).WithMultiMemory(false)
+            .WithCraneliftNaNCanonicalization(nan).WithMaximumStackSize(256 << 10));
+        lock (clocks) clocks.Add(new Timer(_ => engine.IncrementEpoch(), null, Tick, Tick));
         return engine;
     }
 
@@ -48,7 +59,7 @@ public sealed class WasmBrain : IDisposable
         if (wasm.Length > MaxModule) throw new WasmBrainException($"module larger than {MaxModule} bytes");
         // Text is not a module: Wasmtime would read it.
         if (wasm.Length < 8 || !wasm.AsSpan(0, 4).SequenceEqual("\0asm"u8)) throw new WasmBrainException("not a WebAssembly module");
-        var engine = shared.Value;
+        var engine = For(this.limits.CountsWork, this.limits.CanonicalNaN);
         try { module = Module.FromBytes(engine, "brain", wasm); }
         catch (WasmtimeException e) { throw new WasmBrainException("not a module this host runs: " + First(e), e); }
         store = new Store(engine); linker = new Linker(engine);
@@ -110,15 +121,18 @@ public sealed class WasmBrain : IDisposable
 
     void Call(Action what)
     {
+        long from = System.Diagnostics.Stopwatch.GetTimestamp();
         try { Fuel(limits.CallWork); what(); }
         catch (WasmtimeException e) { Over = First(e); }
+        finally { SpentMs += System.Diagnostics.Stopwatch.GetElapsedTime(from).TotalMilliseconds; }
     }
 
-    void Fuel(long work) { store.Fuel = (ulong)work; store.SetEpochDeadline((ulong)(limits.Slowest / Tick + 1)); }
+    void Fuel(long work) { if (limits.CountsWork) store.Fuel = (ulong)work; store.SetEpochDeadline((ulong)(limits.Slowest / Tick + 1)); }
 
     /// <summary>What the host does for it counts as its own work.</summary>
     bool Pay(int bytes)
     {
+        if (!limits.CountsWork) return true;
         ulong cost = (ulong)bytes / 8 + 100, left = store.Fuel;
         store.Fuel = left > cost ? left - cost : 0;
         return left > cost;
