@@ -1,6 +1,6 @@
 # TF.Bots: architecture
 
-A bot is its `.tfbot` file ([ADR 0002](adr/0002-bot-logic-lives-in-tfbot.md)). The mod plays it in local matches. A separate server, not written yet, will improve it.
+A bot is its `.tfbot` file ([ADR 0002](adr/0002-bot-logic-lives-in-tfbot.md)). The mod plays it in local matches. A separate server (`server/`) improves it. The modules we are moving to: [ADR 0017](adr/0017-modules-and-end-to-end-tests.md).
 
 ```mermaid
 flowchart LR
@@ -9,7 +9,7 @@ flowchart LR
         MOD --> SEAT["a seat's controller"] --> GAME["TowerFall, local match"]
         GAME --> LIVE["live copy of a learning bot"] --> MOD
     end
-    subgraph SRV["TF.Bots server (to write)"]
+    subgraph SRV["TF.Bots server"]
         IN["matches received"] --> TRAIN["training"] --> DUEL{"beats the bot before?"}
         DUEL -->|yes| PUB["published .tfbot"]
     end

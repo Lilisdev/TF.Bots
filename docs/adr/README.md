@@ -15,3 +15,4 @@ One file per decision: context, decision, consequences. A decision is changed by
 | [0014](0014-tf-bots-is-a-package.md) | TF.Bots is a package, TF.BotLoader is the code | Accepted | 2026-12-30 |
 | [0015](0015-thirty-frames-of-commands.md) | Thirty frames of commands, and the game never waits | Accepted, partly done | 2026-12-30 |
 | [0016](0016-protean.md) | PROTEAN, a network that evolves | Accepted | 2026-12-30 |
+| [0017](0017-modules-and-end-to-end-tests.md) | Modules with a real boundary, proved by end-to-end tests | Accepted, not done yet | 2027-01-01 |
