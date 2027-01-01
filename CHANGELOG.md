@@ -4,6 +4,9 @@ From 0.3.1 on (made, never delivered), a number is never used again for another 
 
 ## Next
 
+- PROTEAN p32, the network that mutates itself, shipped as a .tfbot (its best version so far).
+- Other authors' bots (NOVA) wear PEBBLE's look, with a plain head and two dots for eyes.
+- BOT LEAGUE: no bot colours in TOP 10 BOTS nor on the next match, only in the roster.
 - DRIFT 1.1.4 keeps its two small pistols (the bow of 1.1.2 is taken back); RUMBLE 3.1.2 holds no weapon at all, as it never shoots.
 - New win portraits for DRIFT, ECHO, QUIVER and TRACE (DRIFT 1.1.3, ECHO dc153d, QUIVER 7ff7a4, TRACE 43e022), in their three shades.
 

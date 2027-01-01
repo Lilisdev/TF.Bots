@@ -168,7 +168,7 @@ sealed class Challenge : Entity
         Draw.Rect(8f, 73f, 124f, 45f, on ? new Color(60, 48, 20) : new Color(28, 22, 44));
         Panels.Head(next.Card, 9, 74, 42, 43);
         Panels.Text("NEXT MATCH: BO5", 55f, 77f, Panels.Grey);   // first to 3 rounds (user, 1/1: « bot league is supposed to be bo5 »)
-        Panels.Text(Panels.Fit(next.Name, 74f), 55f, 86f, next.Tint);
+        Panels.Text(Panels.Fit(next.Name, 74f), 55f, 86f, Color.White);
         string rating = Ladder.Text(foe.Rating) + "  "; Panels.Text(rating, 55f, 95f, Color.White);
         Panels.Reaction(foe.ReactionMs, 55f + (int)TFGame.Font.MeasureString(rating).X, 95f, Color.White);
         Panels.Text("CONFIRM: PLAY", 55f, 107f, on ? Panels.Selected(ticks) : Panels.Grey);
@@ -181,7 +181,7 @@ sealed class Challenge : Entity
         for (int i = 0; i < top.Count; i++)
         {
             bool on = place == Place.Top && topAt == i;
-            Row(147, i, top[i].Bot.Name, Ladder.Text(top[i].Rating), on ? Panels.Selected(ticks) : top[i].Bot.Tint, on);
+            Row(147, i, top[i].Bot.Name, Ladder.Text(top[i].Rating), on ? Panels.Selected(ticks) : Color.White, on);   // no bot colours in the ladder, only in the roster (user, 1/1)
         }
     }
 
