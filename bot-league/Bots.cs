@@ -45,7 +45,6 @@ static class Bots
     internal static Dictionary<string, string> About() => Versus().GroupBy(b => b[0]).ToDictionary(g => g.Key, g => g.First().Length > 7 ? g.First()[7] : "");
     internal static Dictionary<string, string> Authors() => Versus().GroupBy(b => b[0]).ToDictionary(g => g.Key, g => g.First().Length > 8 ? g.First()[8] : "");
     /// <summary>Its name as in the lists: with * or **, or its number.</summary>
-    internal static Dictionary<string, string> Labels() => Versus().GroupBy(b => b[0]).ToDictionary(g => g.Key, g => g.First().Length > 6 ? g.First()[6] : g.First()[1]);
 
     internal static Dictionary<string, string> Names() => Versus().GroupBy(b => b[0]).ToDictionary(g => g.Key, g => g.First()[1]);
 

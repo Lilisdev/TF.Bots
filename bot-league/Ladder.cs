@@ -94,7 +94,7 @@ public static class Ladder
     /// <summary>A reaction time as it is shown: in game frames (user, 31/12: "lets make reaction time in frames rather"); 50 ms are played as "4 FRAMES" (always an even number).</summary>
     /// <summary>Said as a reaction time, short (user, 1/1: « You say a number of frames in bot detail, without telling it is reaction time, instead write
     /// 4F reaction for instanxe »).</summary>
-    public static string ReactionText(int ms) => FramesText(ms).Split(' ')[0] + "F REACTION";
+    public static string ReactionText(int ms) => FramesOf(ms) + "F REACTION";
     /// <summary>The bots a list shows, by (id, name): TF.Bots' own ("hyperfold.") only where no file brings one of the same name (user, 1/1: "in the roster I see bots in double").</summary>
     public static IEnumerable<string> Shown(IEnumerable<(string Id, string Name)> bots)
     {
@@ -103,8 +103,9 @@ public static class Ladder
         return all.Where(b => !Own(b.Id) || !all.Any(o => !Own(o.Id) && o.Name == b.Name)).Select(b => b.Id);
     }
 
-    public static int FramesOf(int ms) => int.Parse(FramesText(ms).Split(' ')[0]);
-    public static string FramesText(int ms) => (int)Math.Round(ms * 60 / 1000.0, MidpointRounding.AwayFromZero) is var f && f > 0 ? $"{f + (f & 1)} FRAMES" : "0 FRAMES";   // always even, as the bots play it
+    /// <summary>A reaction time in frames: always even, as the bots play it.</summary>
+    public static int FramesOf(int ms) => (int)Math.Round(ms * 60 / 1000.0, MidpointRounding.AwayFromZero) is var f && f > 0 ? f + (f & 1) : 0;
+    public static string FramesText(int ms) => $"{FramesOf(ms)} FRAMES";
 
     public static string Text(double rating) => (rating / 100).ToString("0.0", CultureInfo.InvariantCulture);
     public static string Change(double before, double after) => ((after - before) / 100).ToString("+0.0;-0.0;+0.0", CultureInfo.InvariantCulture);
