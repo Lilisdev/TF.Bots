@@ -2,10 +2,11 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
-## 076: TF.Bots 0.4.34, TF.BotLoader 0.4.23, TF.HyperfoldBotLeague 0.1.34
+## 076: TF.Bots 0.4.34, TF.BotLoader 0.4.23, TF.HyperfoldBots 0.1.15, TF.HyperfoldBotLeague 0.1.34
 
 - A `.tfbot` may keep itself up to date (user, 1/1): when its file gives an `updateCheckUrl`, the game asks that address once a start and installs the newer version by itself, after checking it. Shown `NAME*`; `NAME**` changes by itself while it plays; no star, it never changes. The option UPDATE BOTS turns it off, FORMER NAME goes back. The mod uses the network, never the bot (docs/tfbot.md, "Updates").
 - End-to-end test `bot-updates`.
+- ECHO's face drawn again on its two cards: an eye, a nose and a mouth that can be read, a clean line between the man and the machine (user, 1/1).
 - The icon of BOT LEAGUE: two plain eyes that no longer seem to run, dithered shadows (user, 1/1).
 
 ## 075: TF.Bots 0.4.33, TF.BotLoader 0.4.22, TF.HyperfoldBots 0.1.14, TF.HyperfoldBotLeague 0.1.33
