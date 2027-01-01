@@ -131,6 +131,15 @@ static class Panels
     /// stops the drawing. Accents are taken off, anything else the font lacks becomes a space.</summary>
     internal static string Printable(string text)
     {
+        // Drawn each frame for the same few texts: made once (critique 1/1).
+        if (printed.TryGetValue(text, out var done)) return done;
+        if (printed.Count > 512) printed.Clear();
+        return printed[text] = MakePrintable(text);
+    }
+    static readonly System.Collections.Generic.Dictionary<string, string> printed = new();
+
+    static string MakePrintable(string text)
+    {
         var plain = new System.Text.StringBuilder();
         foreach (char c in text.Normalize(System.Text.NormalizationForm.FormD))
             if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark)
