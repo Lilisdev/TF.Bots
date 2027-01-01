@@ -401,15 +401,15 @@ public sealed class BotInput : PlayerInput
         double took = System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds;
         var prepared = (external as IPreparesAhead)?.Prepared;
         if (prepared != null) took = Math.Max(took, prepared.FreshMs);   // the device's time for a decision, wherever it was made
-        else { ownFrames++; ownLate += Math.Min((int)(took * 60 / 1000), 60); }
+        else { ownFrames++; ownLate += Math.Min((int)(took * 60 / 1000), 60); ownWorst = Math.Max(ownWorst, took); }
         if (kind.Id != CoopBrain.Id) BotCosts.Played(kind, external, took);
         moveX = Math.Sign(b.MoveX); moveY = Math.Sign(b.MoveY); aim = b.Aim;
         jump = b.Jump; shoot = b.Shoot; dodge = b.Dodge;
         itself = external as IPressesItself; pressAgain = external is NovaBot { NewFrame: true }; dodgeAgain = external is EchoBot { DodgeAgain: true };
-        if (externalLog++ % 120 == 0) Console.WriteLine($"[TF.Bots] bot {kind.Id} P{Index + 1}: at {me.X:0},{me.Y:0} move {moveX},{moveY} jump {jump} shoot {shoot} dodge {dodge}{(prepared == null ? "" : $", {prepared.Late} frames late of {prepared.Frames}")}");
+        if (externalLog++ % 120 == 0) Console.WriteLine($"[TF.Bots] bot {kind.Id} P{Index + 1}: at {me.X:0},{me.Y:0} move {moveX},{moveY} jump {jump} shoot {shoot} dodge {dodge}{(prepared == null ? FormattableString.Invariant($", worst {ownWorst:0.00} ms, {ownLate} frames late of {ownFrames}") : $", {prepared.Late} frames late of {prepared.Frames}")}");
         return true;
     }
-    long ownFrames, ownLate;
+    long ownFrames, ownLate; double ownWorst;
     /// <summary>Of the frames played since this bot took its seat, those that came while it was still computing: 0 to 1 (docs/commands.md).</summary>
     internal float LateShare { get
     {
