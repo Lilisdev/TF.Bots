@@ -66,6 +66,8 @@ public static class BotHost
             // Where it comes from (0.4.30): "mod:NAME" when a mod brings it, "player", "update" (browser update), "" for TF.Bots' own.
             k.From,
             // The memory it needs while it plays, in MiB (0.4.30; 64 when its file does not say).
-            k.MemoryMib.ToString() }).ToArray();
+            k.MemoryMib.ToString(),
+            // The middle of the head on its card, "x,y" (0.4.22).
+            $"{k.Head.X},{k.Head.Y}" }).ToArray();
     }
 }

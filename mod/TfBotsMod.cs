@@ -254,7 +254,7 @@ public sealed class TfBotsMod : Mod
 
     void List(TfBotFile placed, TfBotFile plays)
     {
-        if (BotRegistry.Find(placed.Id) is { } kind) { kind.Listed = BotOptions.Label(plays.Name, plays.Version, placed.Learns && Learning, shipped.ContainsKey(placed.Id)); kind.About = plays.Description ?? ""; kind.Author = plays.Author ?? ""; kind.NodesPerSecond = plays.Rules?.NodesPerSecond ?? 0; kind.From = FromOf(placed.Source); kind.MemoryMib = plays.Rules?.MemoryMib ?? 64; }
+        if (BotRegistry.Find(placed.Id) is { } kind) { kind.Listed = BotOptions.Label(plays.Name, plays.Version, placed.Learns && Learning, shipped.ContainsKey(placed.Id)); kind.About = plays.Description ?? ""; kind.Author = plays.Author ?? ""; kind.NodesPerSecond = plays.Rules?.NodesPerSecond ?? 0; kind.From = FromOf(placed.Source); kind.MemoryMib = plays.Rules?.MemoryMib ?? 64; kind.Head = placed.Character?.Head ?? kind.Head; }
     }
 
     string FromOf(string? source)

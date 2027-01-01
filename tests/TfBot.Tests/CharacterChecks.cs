@@ -157,6 +157,9 @@ static class CharacterChecks
         Loses("a sheet that cannot be opened", "cannot be opened", Sheets(new JsonArray(Two())), ("a.png", Png(320, 248, 33)), pair[1]);
         var odder = Sheets(new JsonArray(Two())); odder["gender"] = "none"; Loses("an unknown gender", "male, female or other", odder, pair);
         check(sheeted.Character!.BowOrigin == 2, "character: a bow is held at 2 when nothing is said");
+        check(sheeted.Character!.Head == (30, 27), "character: a head is at 30, 27 when nothing is said");
+        odder = Sheets(new JsonArray(Two())); odder["head"] = new JsonArray(24); Loses("a head with one number", "[x, y]", odder, pair);
+        odder = Sheets(new JsonArray(Two())); odder["head"] = new JsonArray(24, 120); Loses("a head off the card", "[x, y]", odder, pair);
         odder = Sheets(new JsonArray(Two())); odder["bow_origin"] = 13; Loses("a bow held outside its frame", "0 to 12", odder, pair);
         odder = Sheets(new JsonArray(Two())); odder["bow_origin"] = "6"; Loses("a bow's place in letters", "0 to 12", odder, pair);
         odder = Sheets(new JsonArray(Two())); odder["light_color"] = "C8ADF"; Loses("a wrong lighter colour", "RRGGBB", odder, pair);

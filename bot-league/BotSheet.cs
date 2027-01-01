@@ -13,6 +13,7 @@ sealed class LeagueBot
     internal readonly string Id, Name, Author, About;
     /// <summary>Its card without and with its weapon in hand; null: it has no look of its own.</summary>
     internal readonly Subtexture? Card, Armed;
+    internal readonly (int X, int Y) Head;
     internal readonly Color Tint = Color.White;
     internal readonly List<(string Version, bool Here, List<Ladder.Rung> Ratings)> Versions;
     /// <summary>What a person meets it at: the reaction time whose rating is the closest to theirs. Null: not rated.</summary>
@@ -23,9 +24,9 @@ sealed class LeagueBot
     /// <summary>What the league rates of this bot: each version at each reaction time is one (user, 1/1: « reaction IS a version »).</summary>
     internal int Rated => Versions.Sum(v => v.Ratings.Count);
 
-    internal LeagueBot(string id, string name, string author, string about, string version)
+    internal LeagueBot(string id, string name, string author, string about, string version, (int X, int Y) head)
     {
-        Id = id; Name = Panels.Printable(name); About = Panels.Printable(about).ToUpperInvariant();
+        Head = head; Id = id; Name = Panels.Printable(name); About = Panels.Printable(about).ToUpperInvariant();
         Author = Panels.Printable(AuthorShown(author)).ToUpperInvariant() is { Length: > 0 } by ? by : "UNKNOWN";
         if (Bots.Look(id, -1) is { } look && look >= 0 && look < ArcherData.Archers.Length)
             (Card, Armed, Tint) = (ArcherData.Archers[look].Portraits.NotJoined, ArcherData.Archers[look].Portraits.Joined, ArcherData.Archers[look].ColorA);

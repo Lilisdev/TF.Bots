@@ -74,6 +74,15 @@
      "type": "string",
      "pattern": "^[0-9A-Fa-f]{6}$"
     },
+    "head": {
+     "type": "array",
+     "items": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "minItems": 2,
+     "maxItems": 2
+    },
     "bow_origin": {
      "type": "integer",
      "minimum": 0,

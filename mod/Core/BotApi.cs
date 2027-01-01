@@ -71,6 +71,8 @@ public sealed class BotKind
     internal string From { get; set; } = "";
     /// <summary>The memory it needs while it plays, in MiB, as its file says (rules.memory_mib; 64 when not given).</summary>
     internal int MemoryMib { get; set; } = 64;
+    /// <summary>The middle of the head on the bot's card, as its file says it (docs/tfbot.md).</summary>
+    internal (int X, int Y) Head { get; set; } = (30, 27);
     /// <summary>Search nodes a second the bot asks (its file's rules.nodes_per_second; 0: <see cref="TF.Bots.Core.BotBrain.DefaultNodesPerSecond"/>).</summary>
     internal int NodesPerSecond { get; set; }
     readonly Func<string>? versionOf;

@@ -48,6 +48,9 @@ static class Bots
 
     internal static Dictionary<string, string> Names() => Versus().GroupBy(b => b[0]).ToDictionary(g => g.Key, g => g.First()[1]);
 
+    /// <summary>The middle of the head on each bot's card (TF.BotLoader 0.4.22).</summary>
+    internal static Dictionary<string, (int X, int Y)> Heads() => Versus().Where(b => b.Length > 11).GroupBy(b => b[0]).ToDictionary(g => g.Key, g => { var at = g.First()[11].Split(','); return (int.Parse(at[0]), int.Parse(at[1])); });
+
     internal static Dictionary<string, string> Versions() => Versus().GroupBy(b => b[0]).ToDictionary(g => g.Key, g => g.First()[2]);
 
     static Action<PlayerInput?, int>? setCpu, setNodes;

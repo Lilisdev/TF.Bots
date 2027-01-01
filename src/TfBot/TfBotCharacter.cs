@@ -62,6 +62,9 @@ public sealed class TfBotCharacter
     /// <summary>male, female or other: how the game's awards speak of the bot.</summary>
     public string Gender { get; init; } = "female";
 
+    /// <summary>The middle of the head on <c>card_free</c> (60 x 120): small pictures of the bot are centred on it.</summary>
+    public (int X, int Y) Head { get; init; } = (30, 27);
+
     /// <summary>Where the bow is held, from the left of its 12 x 10 frame, with <see cref="Sheets"/>: 2 for a bow, more for what is held by its middle.</summary>
     public int BowOrigin { get; init; } = 2;
 
@@ -94,6 +97,12 @@ public sealed class TfBotCharacter
             int? light = all.TryGetValue("light_color", out var lighter) ? Rgb(lighter, "light_color") : null;
             int bow = 2;
             if (all.TryGetValue("bow_origin", out var held) && (held.ValueKind != JsonValueKind.Number || !held.TryGetInt32(out bow) || bow is < 0 or > 12)) throw new TfBotException("character.bow_origin: 0 to 12 expected");
+            (int X, int Y) head = (30, 27);
+            if (all.TryGetValue("head", out var middle))
+            {
+                if (middle.ValueKind != JsonValueKind.Array || middle.GetArrayLength() != 2 || middle[0].ValueKind != JsonValueKind.Number || middle[1].ValueKind != JsonValueKind.Number
+                    || !middle[0].TryGetInt32(out head.X) || !middle[1].TryGetInt32(out head.Y) || head.X is < 0 or >= 60 || head.Y is < 0 or >= 120) throw new TfBotException("character.head: [x, y] on the 60 x 120 card expected");
+            }
             string gender = "female";
             if (all.TryGetValue("gender", out var g)) gender = g.ValueKind == JsonValueKind.String && g.GetString() is "male" or "female" or "other" ? g.GetString()! : throw new TfBotException("character.gender: male, female or other expected");
             if (all.TryGetValue("sheets", out var sheets))
@@ -110,7 +119,7 @@ public sealed class TfBotCharacter
                 }
                 var read = new List<Sheet>();
                 foreach (var one in sheets.EnumerateArray()) { var pair = TfBotReader.Obj(one, "character.sheets"); read.Add(new Sheet(One(pair, "atlas", SheetWidth, SheetHeight), One(pair, "menu", MenuWidth, MenuHeight))); }
-                return new TfBotCharacter { Sheets = read, BowOrigin = bow, Color = color, LightColor = light, Gender = gender, NameColors = names };
+                return new TfBotCharacter { Head = head, Sheets = read, BowOrigin = bow, Color = color, LightColor = light, Gender = gender, NameColors = names };
             }
             var pictures = new Dictionary<string, Picture>(StringComparer.Ordinal);
             foreach (var (part, v) in TfBotReader.Obj(TfBotReader.Need(all, "pictures"), "character.pictures"))
@@ -128,7 +137,7 @@ public sealed class TfBotCharacter
                 pictures[part] = new Picture(file, width, height);
             }
             if (Parts.Keys.FirstOrDefault(p => !pictures.ContainsKey(p)) is { } missing) throw new TfBotException($"character.pictures.{missing}: missing");
-            return new TfBotCharacter { Pictures = pictures, Color = color, LightColor = light, Gender = gender, NameColors = names };
+            return new TfBotCharacter { Head = head, Pictures = pictures, Color = color, LightColor = light, Gender = gender, NameColors = names };
         }
         // An escaped half of a surrogate pair fails only when the string is read.
         catch (Exception x) when (x is TfBotException or InvalidOperationException) { why = x.Message; return null; }

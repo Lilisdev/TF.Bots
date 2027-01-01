@@ -2,6 +2,12 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## 075: TF.Bots 0.4.33, TF.BotLoader 0.4.22, TF.HyperfoldBots 0.1.14, TF.HyperfoldBotLeague 0.1.33
+
+- Every bot wears a crown on its picture of victory, as the game's own archers do (user, 1/1). Drawn for us.
+- A picture of defeat shows one reaction: a drop of sweat (ECHO, QUIVER, SWIRL), a sigh (DRIFT, ORACLE, RUMBLE, TRACE, WARDEN, ZEALOT), or stars around the head (PEBBLE, NOVA, JIMMY, KEPLER, PROTEAN) (user, 1/1).
+- BOT LEAGUE: the small pictures are centred on the head of every bot; ZEALOT's was out of sight (user, 1/1). Where the head is comes from the file, `character.head`, instead of being guessed from the pixels.
+
 ## 074: TF.Bots 0.4.32, TF.BotLoader 0.4.21, TF.HyperfoldBots 0.1.13, TF.HyperfoldBotLeague 0.1.32
 
 - Every bot's gem in the archer select is a solid cut gem in its colour, shaded as the game's own archers' gems (user, 1/1: « bot gem in champ select are too low res »). New versions of all fourteen bots, same play.

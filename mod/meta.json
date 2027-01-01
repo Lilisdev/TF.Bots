@@ -1,7 +1,7 @@
 {
   "name": "TF.BotLoader",
   "displayName": "TF.BotLoader",
-  "version": "0.4.21",
+  "version": "0.4.22",
   "author": "Lilisdev",
   "description": "TowerFall bots as files: every .tfbot in <TowerFall>/Bots/, and in the bots folder of a mod that depends on this one, can be picked for a Local Play seat, in the modes its file allows. Includes the bot controllers and engines.",
   "dll": "TF.BotLoader.dll",

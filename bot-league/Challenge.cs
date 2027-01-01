@@ -33,9 +33,9 @@ sealed class Challenge : Entity
         this.menu = menu; this.from = from; this.foe = foe;
         Depth = -1000000;
         var me = LeagueMod.Level;
-        var names = Bots.Names(); var about = Bots.About(); var authors = Bots.Authors(); var versions = Bots.Versions();
+        var names = Bots.Names(); var about = Bots.About(); var authors = Bots.Authors(); var versions = Bots.Versions(); var heads = Bots.Heads();
         var best = Ladder.Top(Ladder.Installed(LeagueMod.Ranks, versions));
-        var bots = names.ToDictionary(n => n.Key, n => new LeagueBot(n.Key, n.Value, authors[n.Key], about[n.Key], versions[n.Key]));
+        var bots = names.ToDictionary(n => n.Key, n => new LeagueBot(n.Key, n.Value, authors[n.Key], about[n.Key], versions[n.Key], heads.GetValueOrDefault(n.Key, (30, 27))));
         top = best.Take(Best).Select(b => (bots[b.Id], b.Rating)).ToList();
         roster = best.Select(b => bots[b.Id]).Concat(bots.Values.Where(b => best.All(x => x.Id != b.Id)).OrderBy(b => b.Name, StringComparer.Ordinal)).ToList();
         next = bots[foe.Id];
@@ -165,7 +165,7 @@ sealed class Challenge : Entity
         for (int i = 0; i < mine.Length; i++) Panels.Text(Panels.Fit(mine[i], 122f), 9f, 27f + 9f * i, i == 0 ? Panels.Gold : Color.White);
         bool on = place == Place.Play;
         Draw.Rect(8f, 73f, 124f, 45f, on ? new Color(60, 48, 20) : new Color(28, 22, 44));
-        Panels.Head(next.Card, 9, 74, 42, 43);
+        Panels.Head(next.Card, next.Head, 9, 74, 42, 43);
         Panels.Text("NEXT MATCH: BO9", 55f, 77f, Panels.Grey);   // first to 5 rounds (user, 1/1: « the bot league is best of 9 »; before, « bo5 »)
         Panels.Text(Panels.Fit(next.Name, 74f), 55f, 86f, Color.White);
         string rating = "RATING " + Ladder.Text(foe.Rating) + "  "; Panels.Text(rating, 55f, 95f, Color.White);
@@ -210,7 +210,7 @@ sealed class Challenge : Entity
         for (int i = first; i < last; i++)
         {
             int x = 9 + 61 * ((i - first) % Across), y = 136 + 41 * ((i - first) / Across); var bot = roster[i]; bool on = place == Place.Roster && rosterAt == i;
-            Panels.Head(bot.Card, x, y, 58, 39);
+            Panels.Head(bot.Card, bot.Head, x, y, 58, 39, covered: 9);
             Panels.Centred(Panels.Fit(bot.Name, 54f), x + 29f, y + 31f, on ? Color.White : bot.Tint);
             Panels.Frame(x, y, 58, 39, on ? Panels.Selected(ticks) : new Color(70, 64, 90), on);
             if (bot.Rated > 1) Panels.Right($"{bot.Rated} RATED", x + 56f, y + 2f, on ? Color.White : Panels.Gold);   // each version at each reaction time (user, 1/1: « reaction IS a version »)
