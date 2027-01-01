@@ -192,7 +192,7 @@ internal sealed class NeuralBot : TF.Bots.IBotBrain, IPreparesAhead
     {
         // The level as it is now; the buttons reach the archer after the bot ping (BotInput.Late), in 60 Hz frames:
         // the last `ping` frames' buttons still reach it, oldest first.
-        int ping = (int)Math.Round((BotHost.InMatch() ? BotHost.InputDelay() : BotHost.Delay()) * tm);
+        int ping = (int)Math.Round((BotInput.Carried ? BotInput.CarriedDelay(view.Index) : BotHost.Delay()) * tm);
         // Before the archer's first frames: no buttons (Bot.Arena's empty ping ring).
         ping = Math.Min(ping, sent.Length - 1);
         for (int k = ping; k >= 1; k--) scene.Pending.Add(sentCount >= k ? sent[(sentCount - k) % sent.Length] : default);

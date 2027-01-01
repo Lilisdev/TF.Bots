@@ -29,9 +29,9 @@ internal static class BotDeathCauses
             if (i < 0 || i >= TFGame.PlayerInputs.Length || __instance.Dead) return;
             // A kill by a bot (user, 09/12: "analyse all games, especially against humans"): the
             // same line for the archer the bot killed, so tools/bot_report.py counts both sides.
-            if (TFGame.PlayerInputs[i] is not BotInput)
+            if (BotInput.At(i) == null)
             {
-                if (killerIndex >= 0 && killerIndex < TFGame.PlayerInputs.Length && killerIndex != i && TFGame.PlayerInputs[killerIndex] is BotInput && logged++ <= 400)
+                if (killerIndex >= 0 && killerIndex != i && BotInput.At(killerIndex) != null && logged++ <= 400)
                     Console.WriteLine($"[TF.Bots] bot kill P{killerIndex + 1}: P{i + 1} ({Who(i)}) {deathCause} at {__instance.X:0},{__instance.Y:0} (arrows {__instance.Arrows.Count}, state {__instance.State}, ground {__instance.OnGround})");
                 return;
             }

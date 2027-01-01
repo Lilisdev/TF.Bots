@@ -53,6 +53,11 @@ public static class BotHost
     public static bool IsBot(PlayerInput? input) => input is BotInput;
     /// <summary>How much this bot struggled to compute since it took its seat, 0 to 1 (docs/commands.md).</summary>
     public static float LateShare(PlayerInput? input) => (input as BotInput)?.LateShare ?? 0f;
+    /// <summary>A host mod that puts controllers of its own in TFGame.PlayerInputs during a match, and reads the bot's buttons by GetState once an update, says which player the
+    /// bot is (that of Level.GetPlayer) and by how many 60 Hz frames its buttons reach the archer. Called when the match begins; <paramref name="seat"/> -1 when it ends: the seat is
+    /// again the place in TFGame.PlayerInputs (0.4.28). False: not a bot, or no such seat.</summary>
+    public static bool Sit(PlayerInput? input, int seat, int inputDelay) => input is BotInput bot && bot.Sit(seat, inputDelay);
+
     /// <summary>How many bots this device can compute, each on its own core, one left for the game. A mod that seats bots itself asks it before adding one;
     /// a bot computed elsewhere (a server, another player's device) does not count.</summary>
     public static int MostBots() => BotOptions.Most(Environment.ProcessorCount);

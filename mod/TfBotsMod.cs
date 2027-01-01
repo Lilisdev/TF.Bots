@@ -300,7 +300,7 @@ public sealed class TfBotsMod : Mod
             int winner = session.GetWinner();
             if (winner < 0) return;
             reported = session;
-            if (BotHost.InMatch() || !Learning) return;
+            if (TF.Bots.Core.BotInput.Carried || !Learning) return;
             var results = new Dictionary<string, TfBotGameResult?>(StringComparer.Ordinal);
             if (!ReferenceEquals(seatsSession, session)) return;
             for (int seat = 0; seat < seatKinds.Length; seat++)

@@ -363,6 +363,18 @@ def doings(text, seat):
     return int(m[1]), int(m[2])
 
 
+def carried_bot(args, work):
+    """A netplay engine holds the bot's seat with a controller of its own, 4 frames late: the bot, told its seat (BotHost.Sit), plays."""
+    settings(work, {'Kind': ORACLE})
+    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 400, {'E2E_CARRIED': '1'}, end='[e2e] the archers were seen')
+    in_menu(text)
+    require('the seat is given', bool(lines(text, '[e2e] seat 2 carried: True')))
+    held = [l.split(' controller: ', 1)[1] for l in lines(text, '[e2e] seat 2 controller: ')]
+    require(f'the seat is the one of the engine ({held})', held == ['Carrier CARRIER'])
+    places, arrows = doings(text, 2)
+    require(f'the bot plays: {places} places, {arrows} arrows', places >= 20 and arrows >= 1)
+
+
 def own_look(args, work):
     text, worn = dressed(args, work)
     require(f'the bot wears its own look ({worn})', worn == [(looked(args)['name'] if args.look else 'ORACLE') + ' BOT'])
@@ -1004,7 +1016,7 @@ def league_comes_back(args, work):
     require(f'the next bot is of its level, not of a new player ({near and near.group(1)})', near is not None and abs(float(near.group(1)) - 6.4) < 3)
 
 
-SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, own_look, shipped_looks, same_bot, bots_only, quest_look, wrong_look, look_off, options, removed_bot, slow_device, bot_updates, former_bot, options_rated, bot_learns, learns_in_teams, server_yes, server_no, trained_bot, former_options, style_rules, bot_league, bot_league_next, league_left, league_as_given, league_drawn_large, league_comes_back, league_touch)}
+SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, carried_bot, own_look, shipped_looks, same_bot, bots_only, quest_look, wrong_look, look_off, options, removed_bot, slow_device, bot_updates, former_bot, options_rated, bot_learns, learns_in_teams, server_yes, server_no, trained_bot, former_options, style_rules, bot_league, bot_league_next, league_left, league_as_given, league_drawn_large, league_comes_back, league_touch)}
 
 
 def main():

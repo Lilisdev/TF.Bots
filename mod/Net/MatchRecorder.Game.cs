@@ -23,7 +23,7 @@ internal static class MatchRecorder
     internal static void Enter(Level now)
     {
         level = null; round = null;
-        if (now.Session is not { } s || !(Online.Allowed || Folder != null) || BotHost.InMatch() || ModeOf(s.MatchSettings.Mode) is not { } mode) return;
+        if (now.Session is not { } s || !(Online.Allowed || Folder != null) || TF.Bots.Core.BotInput.Carried || ModeOf(s.MatchSettings.Mode) is not { } mode) return;
         if (!ReferenceEquals(s, session)) { session = s; match = null; total = 0; spoilt = s.RoundIndex != 0; }
         if (spoilt) return;
         var seats = Seats(s, mode);

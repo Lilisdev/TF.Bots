@@ -30,7 +30,7 @@ public sealed class Player1Mod : Mod
 }
 
 /// <summary>Player 1's controller: one-update button pulses in menus, a simple play script in levels.</summary>
-internal sealed class Pad : PlayerInput
+internal class Pad : PlayerInput
 {
     internal static readonly Pad Instance = new();
     internal enum Button { Confirm, Back, Start, Up, Down, Left, Right }
@@ -106,6 +106,30 @@ internal sealed class Pad : PlayerInput
         };
         prevJump = jump; prevShoot = shoot; prevDodge = dodge;
         return state;
+    }
+}
+
+/// <summary>E2E_CARRIED=1: a netplay engine that puts its own controller on the bot's seat: it reads the bot once an update and plays its buttons 4 frames later,
+/// and tells the bot its seat by BotHost.Sit, as such a mod does.</summary>
+internal sealed class Carrier(PlayerInput bot) : Pad
+{
+    const int Delay = 4;
+    readonly Queue<InputState> late = new(); InputState now; long read = -1;
+    public override string Name => "CARRIER";
+    public override InputState GetState()
+    {
+        if (read == Script.Tick) return now;
+        read = Script.Tick; late.Enqueue(bot.GetState());
+        now = late.Count > Delay ? late.Dequeue() : default;
+        return now;
+    }
+
+    internal static void Take(int seat)
+    {
+        if (TFGame.PlayerInputs[seat] is not { } held || held is Pad) return;
+        var host = AppDomain.CurrentDomain.GetAssemblies().First(a => a.GetName().Name == "TF.BotLoader").GetType("TF.Bots.BotHost")!;
+        Script.Say($"seat {seat + 1} carried: {host.GetMethod("Sit")!.Invoke(null, [held, seat, Delay])}");
+        TFGame.PlayerInputs[seat] = new Carrier(held);
     }
 }
 
@@ -426,6 +450,7 @@ internal static class Script
 
     internal static void Level(Level level)
     {
+        if (Environment.GetEnvironmentVariable("E2E_CARRIED") == "1") Carrier.Take(1);
         var s = level.Session;
         if (League != "")
         {
