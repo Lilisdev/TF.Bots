@@ -65,8 +65,8 @@ def refused(what, data, words):
 for f in sorted((ROOT / 'hyperfold-bots/bots').glob('*.tfbot')):
     with zipfile.ZipFile(f) as z:
         inside = [(n, z.read(n)) for n in z.namelist()]
-    refused(f.name, f.read_bytes(), 'kept for our own bots')
     m = json.loads(dict(inside)['bot.json'])
+    refused(f.name, f.read_bytes(), 'kept for our own bots' if m['id'].startswith('lili.') else 'never code')
     m['id'] = 'test.copy'
     reason = intake.check(zipped([(n, json.dumps(m) if n == 'bot.json' else d) for n, d in inside]))[1]
     ours = m['brain']['kind'] in intake.KINDS
