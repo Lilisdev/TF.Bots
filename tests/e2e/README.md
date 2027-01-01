@@ -23,7 +23,7 @@ ORACLE is the bot under test: it ships with TF.Bots, so the test needs no extra 
 | `player-file` | a copy of ORACLE in `Bots/` under the same id | the player's copy wins over the shipped one |
 | `refused-file` | a corrupted `.tfbot` in `Bots/` | refused with a reason, the game goes on, the other bots load |
 | `own-look` | ORACLE's file with twelve pictures drawn by the test | seat 2 wears them and plays to a winner |
-| `shipped-looks` | the shipped bots that bring a look, three a match | every one wears its own; the match is not played to its end |
+| `shipped-looks` | the shipped bots that bring a look, three a match | every one wears its own, and moves about the level; the match is not played to its end |
 | `same-bot` | ORACLE in seats 2, 3 and 4 | it wears its look in all three, each in another shade; the match is not played to its end |
 | `wrong-look` | the same, one picture spoilt | the log says why, the bot wears the look of PEBBLE |
 | `look-off` | the same good pictures, the option off | a free archer plays |
@@ -32,10 +32,11 @@ ORACLE is the bot under test: it ships with TF.Bots, so the test needs no extra 
 | `server-yes` | the real server on this machine, a newer ORACLE published; player 1 says yes | the update is installed, the match played with it is on the server |
 | `server-no` | the same; player 1 says no | nothing leaves, nothing waits, nothing is installed |
 | `bot-updates` | a file in `Bots/` that gives its `updateCheckUrl`, its author's page on this machine | shown as `NAME*`, the new version installed without a question, a spoilt one refused, nothing asked with the option off |
+| `former-bot` | a bot its author updated, then the button FORMER NAME | the version before plays at once; the next start does not install the one left again |
 | `bot-learns` | PROTEAN in seat 2, two matches with a restart between them, then the option BOTS LEARN off | its live `.tfbot` tries a mutation in the first, judges it after the second and remembers it; its placed file never changes; off, nothing changes and it loses its stars |
 | `league-comes-back` | the save of a player who has 12 matches of BOT LEAGUE | its page shows its rating, streaks and matches, and a bot of its level |
 | `trained-bot` | only with `--trained DIR --trained-key FILE` (and `--trained-bot ID` for another bot than ORACLE): what `training/improve.py` published after a duel won | that bot is offered, installed and played; the training reads the match |
-| `quest-look` | ORACLE chosen for seat 2, the archer selection of Quest | seat 2 is PEBBLE, in its own look, from the seats to the level |
+| `quest-look` | ORACLE chosen for seat 2, the archer selection of Quest | seat 2 is PEBBLE, in its own look, from the seats to the level; it moves and shoots there |
 | `removed-file` | the player's file removed between two starts | the bot falls back to the shipped copy at the next start |
 
 ## Requirements

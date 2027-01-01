@@ -348,6 +348,13 @@ def dressed(args, work, spoil=None, **options):
     return text, [l.split('seat 2 archer: ', 1)[1] for l in lines(text, '[e2e] seat 2 archer: ')]
 
 
+def doings(text, seat):
+    """Places a seat went to and arrows it shot in the first twenty seconds."""
+    m = re.search(rf'\[e2e\] seat {seat} so far: places (\d+), arrows (\d+)', text)
+    require(f'what seat {seat} did was seen', m is not None)
+    return int(m[1]), int(m[2])
+
+
 def own_look(args, work):
     text, worn = dressed(args, work)
     require(f'the bot wears its own look ({worn})', worn == [(looked(args)['name'] if args.look else 'ORACLE') + ' BOT'])
@@ -373,6 +380,9 @@ def shipped_looks(args, work):
         for seat, (_, name) in enumerate(table, 2):
             worn = [l.split(' archer: ', 1)[1] for l in lines(text, f'[e2e] seat {seat} archer: ')]
             require(f'seat {seat} wears the look of {name} ({worn})', worn == [name + ' BOT'])
+            places, arrows = doings(text, seat)
+            print(f'  {name}: {places} places, {arrows} arrows', flush=True)
+            require(f'{name} plays: it went to {places} places', places >= 5)
         # Who aims depends on the match: whoever did had an arrow in its archer's own two colours, and no other.
         for said in lines(text, ' aims in '):
             shown, own = said.split(' aims in ', 1)[1].split(', its archer in ')
@@ -404,6 +414,8 @@ def quest_look(args, work):
     require(f'seat 2 wears the look of PEBBLE ({worn})', worn == ['PEBBLE BOT'])
     named = [l.split(' controller: ', 1)[1] for l in lines(text, '[e2e] seat 2 controller: ')]
     require(f'its card says PEBBLE ({named})', named == ['BotInput PEBBLE'])
+    places, arrows = doings(text, 2)
+    require(f'it plays the Quest: {places} places, {arrows} arrows', places >= 10 and arrows >= 1)
 
 
 def wrong_look(args, work):
@@ -683,6 +695,34 @@ def bot_updates(args, work):
         require(f'with the option off nothing is asked ({author.asked})', not author.asked and installed.read_bytes() == second)
 
 
+def former_bot(args, work):
+    """FORMER NAME goes back to the version before an update, and the update left is not installed again."""
+    link = {'updateCheckUrl': 'https://bots.example/scout.json'}
+    first, second = scout('1', **link), scout('2', **link)
+    bots = work / 'game/Bots'
+    bots.mkdir()
+    (bots / 'scout.tfbot').write_bytes(first)
+    installed = bots / '.updates/e2e.scout/current.tfbot'
+
+    def start(name, page, end):
+        settings(work, {'Kind': None, 'SendMatches': False})
+        text = run_game(args, work / 'game', work / 'launcher', work / f'{name}.log', 200, {'TFBOTS_UPDATES': 'http://127.0.0.1:8791', 'E2E_OPTIONS': 'TF.BotLoader|WAIT=4|' + page}, end=end)
+        in_menu(text)
+        require(f'{name}: {end}', bool(lines(text, end)))
+        return text
+
+    with Author() as author:
+        author.publishes(2, '2', second)
+        start('newer', 'PLAYER 2 BOT=SCOUT*', '[e2e] option PLAYER 2 BOT is SCOUT*')
+        require('the new version is in place', installed.is_file() and installed.read_bytes() == second)
+        text = start('back', 'PRESS=FORMER SCOUT|WAIT=2|PLAYER 2 BOT=SCOUT*', '[e2e] option PLAYER 2 BOT is SCOUT*')
+        require('it played the new one until then', bool(lines(text, 'e2e.scout: SCOUT 2 ')))
+        require('the version before is back at once', bool(lines(text, 'e2e.scout: SCOUT 1 ')) and not installed.exists())
+        text = start('after', 'PLAYER 2 BOT=SCOUT*', '[e2e] option PLAYER 2 BOT is SCOUT*')
+        require(f'the next start asks, and does not install again what the player left ({author.asked})', '/scout.json' in author.asked and not installed.exists() and not lines(text, 'e2e.scout: SCOUT 2 '))
+        require('FORMER SCOUT is gone from the page', 'FORMER SCOUT' not in text)
+
+
 def bot_learns(args, work):
     """PROTEAN changes by itself from match to match, in its own file, and goes on where it was after a restart."""
     with zipfile.ZipFile(REPO / 'hyperfold-bots/bots/protean.tfbot') as z:
@@ -833,7 +873,7 @@ def league_comes_back(args, work):
     require(f'the next bot is of its level, not of a new player ({near and near.group(1)})', near is not None and abs(float(near.group(1)) - 6.4) < 3)
 
 
-SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, own_look, shipped_looks, same_bot, quest_look, wrong_look, look_off, options, removed_bot, slow_device, bot_updates, bot_learns, server_yes, server_no, trained_bot, former_options, style_rules, bot_league, bot_league_next, league_comes_back)}
+SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, own_look, shipped_looks, same_bot, quest_look, wrong_look, look_off, options, removed_bot, slow_device, bot_updates, former_bot, bot_learns, server_yes, server_no, trained_bot, former_options, style_rules, bot_league, bot_league_next, league_comes_back)}
 
 
 def main():

@@ -200,9 +200,12 @@ internal static class Script
         var (title, value) = (wishes[wish].Split('=')[0], wishes[wish].Split('=')[1]);
         // WAIT=N: N seconds without a touch, then the picture, if E2E_SHOTS names a folder.
         if (title == "WAIT") { if (++waited >= int.Parse(value) * 60) { waited = 0; Shot($"options-{wish}"); wish++; } return true; }
+        // PRESS=TITLE: a line that is a button.
+        bool press = title == "PRESS"; if (press) title = value;
         int here = lines.IndexOf(at), there = lines.FindIndex(b => Title(b) == title);
         if (there < 0) { Fail("no option " + title); return true; }
         if (here != there) { Press(here < there ? Pad.Button.Down : Pad.Button.Up, 20); return true; }
+        if (press) { long was = lastPress; Press(Pad.Button.Confirm, 40); if (lastPress != was) { Once($"option {title} pressed"); wish++; presses = 0; } return true; }
         if (at.State == value) { Once($"option {title} is {value}"); wish++; presses = 0; return true; }
         long before = lastPress; Press(Pad.Button.Confirm, 20); if (lastPress != before && ++presses > 30) Fail($"option {title} never says {value}");
         return true;
@@ -316,6 +319,18 @@ internal static class Script
     static void Fail(string why) { Say("FAIL " + why); matchDone = true; exiting = true; doneAt = Tick; }
 
     static readonly int[] aims = new int[4];
+    /// <summary>What each bot did so far, as seen on screen: the places it went to, the arrows it shot.</summary>
+    static readonly HashSet<(int, int)>[] places = [new(), new(), new(), new()]; static readonly int[] shots = new int[4], arrowsSeen = new int[4];
+    static void Doings(Level level)
+    {
+        var arrows = level.Layers.Values.SelectMany(l => l.Entities).OfType<Arrow>().ToList();
+        for (int i = 1; i < 4; i++)
+        {
+            if (level.GetPlayer(i) is not { Dead: false } p) continue;
+            places[i].Add(((int)p.X / 10, (int)p.Y / 10));
+            int count = arrows.Count(a => a.PlayerIndex == i); if (count > arrowsSeen[i]) shots[i] += count - arrowsSeen[i]; arrowsSeen[i] = count;
+        }
+    }
 
     /// <summary>What the game counts for each seat: a dodge followed by a jump within 16 frames of game time is a hyperdash, one that catches an arrow is a catch;
     /// cut: the archer died, or the round ended, before it was known.</summary>
@@ -390,6 +405,7 @@ internal static class Script
             lastP2ArrowCount = count;
         }
         Moves(level, s);
+        Doings(level);
         // A bot aiming: the arrow it shows, by its colours, and the first picture of each seat.
         for (int i = 1; i < 4; i++)
             if (level.GetPlayer(i) is { Dead: false } p && Traverse.Create(p).Field<Image>("aimer").Value is { Visible: true } aimer)
@@ -401,7 +417,11 @@ internal static class Script
         if (inLevel is 5 or 25) Shot("names-" + inLevel);
         if (!scoresShot && level.Layers.Values.SelectMany(l => l.Entities).OfType<VersusRoundResults>().Any() && ++scoresSeen == 40) { scoresShot = true; Shot("scores"); }
         if (inLevel == 60) Say("archers: " + string.Join('/', TFGame.Characters.Select((c, i) => TFGame.Players[i] ? c.ToString() : "-")));
-        if (++inLevel == 1300) Say("the archers were seen");
+        if (++inLevel == 1300)
+        {
+            for (int i = 1; i < 4; i++) if (TFGame.Players[i]) Say($"seat {i + 1} so far: places {places[i].Count}, arrows {shots[i]}");
+            Say("the archers were seen");
+        }
         int winner = s.GetWinner();
         // E2E_ROUNDS=N: enough after N rounds, whoever leads.
         bool enough = Rounds > 0 && s.RoundIndex >= Rounds && !matchDone;
