@@ -2,6 +2,11 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## Next
+
+- DRIFT 1.1.4 keeps its two small pistols (the bow of 1.1.2 is taken back); RUMBLE 3.1.2 holds no weapon at all, as it never shoots.
+- New win portraits for DRIFT, ECHO, QUIVER and TRACE (DRIFT 1.1.3, ECHO dc153d, QUIVER 7ff7a4, TRACE 43e022), in their three shades.
+
 ## TF.Bots 0.4.29, TF.BotLoader 0.4.18, TF.HyperfoldBots 0.1.11, TF.HyperfoldBotLeague 0.1.30
 
 (TF.Bots 0.4.28, TF.BotLoader 0.4.17, TF.HyperfoldBots 0.1.10, TF.HyperfoldBotLeague 0.1.29: made, never delivered.)
