@@ -896,7 +896,7 @@ def bot_league_next(args, work):
 def league_left(args, work):
     """Leaving a match after a round is a defeat, said before (critique 1/1)."""
     text, starts, end = league(args, work, 'leave')
-    require('the pause menu says it', bool(lines(text, '[e2e] pause menu: RESUME, QUIT: A LOSS')))
+    require('the pause menu says it', bool(lines(text, '[e2e] pause menu: RESUME, SETTINGS, QUIT: A LOSS')))
     require('the match left is lost', end.group(1) == 'lost')
     saved = json.loads((work / 'launcher/Saves/TF.HyperfoldBotLeague/TF.HyperfoldBotLeague.saveData.json').read_text())
     require(f'it is saved ({saved})', saved['Matches'] == 1 and saved['Wins'] == 0 and saved['Streak'] == 0)
@@ -928,7 +928,7 @@ def league_comes_back(args, work):
     saved.parent.mkdir(parents=True, exist_ok=True)
     saved.write_text(json.dumps({'Rating': 643.0, 'Deviation': 210.0, 'Volatility': 0.06, 'Matches': 12, 'Wins': 7, 'Streak': 2, 'ProbeRating': 700.0, 'ProbeDeviation': 220.0,
                                  'ProbeVolatility': 0.06, 'BestStreak': 4, 'Against': {ORACLE: [1, 2]}, 'Scale': 2}))
-    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 300, {'E2E_LEAGUE': 'quit'}, end='page: next match')
+    text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 300, {'E2E_LEAGUE': 'quit', **({'E2E_SHOTS': str(args.shots)} if args.shots else {})}, end='[e2e] league: Challenge, Right')
     in_menu(text)
     page = [m for m in mod_messages(text, 'TF.HyperfoldBotLeague') if m.startswith('page: ')]
     require(f'the page shows the rating, the streaks and the matches saved ({page})', bool(page) and '; rating 6.4  best 6.4; human rank -; win streak 2  best 4; won 7 of 12; bots beaten 1/' in page[0])

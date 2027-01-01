@@ -2,6 +2,11 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## 078: TF.Bots 0.4.36, TF.HyperfoldBotLeague 0.1.36
+
+- BOT LEAGUE: the crown of a bot beaten is under the number of versions, not behind it.
+- End-to-end test `learns-in-teams`.
+
 ## 077: TF.Bots 0.4.35, TF.BotLoader 0.4.24, TF.HyperfoldBots 0.1.16, TF.HyperfoldBotLeague 0.1.35
 
 - ECHO's face is the one its artist drew again (user, 1/1: « Echo face changed too much »): 076's is gone, only a thin mouth is added on the two cards.
