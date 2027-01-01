@@ -100,7 +100,7 @@ foreach (int rating in new[] { 50, 700, 1000, 1240, 2200 })
 var variants = Ladder.Read("""[{"id":"a","reactionMs":67,"rating":1000},{"id":"a","reactionMs":67,"rating":700,"nodesPerSecond":75000},{"id":"a","reactionMs":67,"rating":600,"version":"0.9","nodesPerSecond":75000}]""");
 Check(variants[1].Nodes == 75000 && variants[0].Nodes == null, "ranks.json: a variant says its nodes a second");
 var vrows = Ladder.Versions(variants, "a", "1.0");
-Check(vrows.Count == 3 && vrows[0].Version == "1.0" && vrows[0].Ratings.Single().Rating == 1000 && vrows[1].Version == "1.0 75K" && vrows[1].Here && vrows[1].Ratings.Single().Rating == 700 && vrows[2].Version == "0.9 75K" && !vrows[2].Here,
+Check(vrows.Count == 3 && vrows[0] is { Number: "1.0", Here: true, Rated: { Rating: 1000, Nodes: null } } && vrows[1] is { Number: "1.0", Fightable: true, Rated: { Rating: 700, Nodes: 75000 } } && vrows[2] is { Number: "0.9", Here: false, Fightable: false },
     "a variant at another computing is a row of its own, and a foe of its own (user, 1/1)");
 Check(Ladder.Installed(variants, new Dictionary<string, string> { ["a"] = "1.0" }).Count == 2, "the installed bot and its variant are two foes");
 // Each bot once in the roster (1/1): TF.Bots' own WARDEN is hidden by the file's WARDEN; its own PEBBLE stays when no file brings one.
@@ -109,10 +109,10 @@ Check(Ladder.Shown([("hyperfold.warden", "WARDEN"), ("lili.warden", "WARDEN"), (
 Check(Ladder.FramesOf(0) == 0 && Ladder.FramesOf(33) == 2 && Ladder.FramesOf(50) == 4 && Ladder.FramesOf(67) == 4 && Ladder.FramesOf(100) == 6, "frames of a reaction time: 0, 2, 4, 6");
 // A bot rated at 0 frames only (NOVA): its sheet lists that rating, and nobody meets it in the league (the sheet then says so).
 var zeroOnly = new List<Ladder.Rung> { new("n", 0, 288) };
-Check(Ladder.Versions(zeroOnly, "n", "1") is [{ Here: true, Ratings: [{ ReactionMs: 0 }] }] && Ladder.Pick(300, zeroOnly, new HashSet<string> { "n" }, null) == null, "a bot rated at 0 frames only shows it, and is never met");
+Check(Ladder.Versions(zeroOnly, "n", "1") is [{ Here: true, Fightable: false, Rated.ReactionMs: 0 }] && Ladder.Pick(300, zeroOnly, new HashSet<string> { "n" }, null) == null, "a bot rated at 0 frames only shows it, and is never met");
 // What the league rates of a bot, each version at each reaction time (the card's « 7 VERSIONS », user 1/1: « reaction IS a version »).
 var many = new List<Ladder.Rung> { new("s", 67, 1100), new("s", 0, 1000), new("s", 67, 900, "2"), new("s", 67, 800, "3"), new("t", 67, 700) };
-Check(Ladder.Versions(many, "s", "4").Sum(v => v.Ratings.Count) == 4 && Ladder.Versions(many, "t", "1").Sum(v => v.Ratings.Count) == 1, "rated: 4 for s (3 versions, one at two reaction times), 1 for t");
+Check(Ladder.Versions(many, "s", "4").Select(v => (v.Number, v.Rated!.ReactionMs)).SequenceEqual([("4", 67), ("4", 0), ("2", 67), ("3", 67)]) && Ladder.Versions(many, "t", "1").Count == 1, "another reaction time is another version: 4 for s, 1 for t");
 Check(Ladder.ReactionText(67) == "4F REACTION" && Ladder.ReactionText(0) == "0F REACTION" && Ladder.ReactionText(100) == "6F REACTION", "a reaction time says it is one: 4F REACTION");
 Check(Ladder.Shown(1234, 0) == "PLACEMENT 0/10" && Ladder.Shown(1234, 9) == "PLACEMENT 9/10" && Ladder.Shown(1234, 10) == "RATING 12.3", "the rating is shown after ten placement matches");
 Check(Ladder.FirstProbe.Rating == 1000 && Ladder.Pick(Ladder.FirstProbe.Rating, ranks, shipped, null) is { } mid && ranks.Where(r => r.ReactionMs >= 50).All(r => Math.Abs(r.Rating - 1000) >= Math.Abs(mid.Rating - 1000)), "the first placement match: a bot of the middle of the league");
@@ -141,8 +141,8 @@ Check(Ladder.Pick(700, read, all, null) is { Rating: 900, Version: null }, "a pe
 Check(Ladder.Top(installed).SequenceEqual([("b", 1100), ("a", 900)]), "the best bots: each once, by its best rating at 50 ms or slower");
 Check(Ladder.Top(Ladder.Installed(ranks, shipped.ToDictionary(id => id, _ => "x"))) is var best && best.Count == shipped.Count - own.Count && best.Zip(best.Skip(1)).All(p => p.First.Rating >= p.Second.Rating), "our bots are all in the table, best first");
 var versions = Ladder.Versions(read, "a", "1.1");
-Check(versions.Count == 2 && versions[0] is { Version: "1.1", Here: true, Ratings: [{ ReactionMs: 0 }, { ReactionMs: 50, Rating: 900 }] } && versions[1] is { Version: "1.0", Here: false, Ratings: [{ Rating: 700 }] }, "every version of a bot, the installed one first, its ratings by reaction time");
-Check(Ladder.Versions(read, "z", "3") is [{ Version: "3", Here: true, Ratings: [] }], "a bot without a rating has its installed version");
+Check(versions.Count == 3 && versions[0] is { Number: "1.1", Fightable: true, Rated: { ReactionMs: 50, Rating: 900 } } && versions[1] is { Number: "1.1", Here: true, Fightable: false, Rated.ReactionMs: 0 } && versions[2] is { Number: "1.0", Here: false, Rated.Rating: 700 }, "every version of a bot: those a person may fight, the others installed, then those not here");
+Check(Ladder.Versions(read, "z", "3") is [{ Number: "3", Here: true, Rated: null }], "a bot without a rating has its installed version");
 
 // A player's progress: placements, streaks, its record against a bot; an old or broken save is mended.
 var me = new Progress();

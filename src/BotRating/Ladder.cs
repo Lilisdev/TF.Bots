@@ -45,19 +45,24 @@ public static class Ladder
     public static List<(string Id, int Rating)> Top(IEnumerable<Rung> installed) => installed.Where(r => r.Version == null && r.ReactionMs >= LeastReaction)
         .GroupBy(r => r.Id).Select(g => (Id: g.Key, Rating: g.Max(r => r.Rating))).OrderByDescending(b => b.Rating).ThenBy(b => b.Id, StringComparer.Ordinal).ToList();
 
-    /// <summary>Every version known of a bot, the installed one first, then as in ranks.json, with its ratings by reaction time.
-    /// A variant at another computing is a row of its own, said by its nodes a second ("1.0 75K").</summary>
-    public static List<(string Version, bool Here, List<Rung> Ratings)> Versions(IReadOnlyCollection<Rung> rungs, string id, string installed)
+    /// <summary>A version of a bot, as the league knows it: a number, one reaction time, one computing, one rating (user, 1/1: « reaction time is per version »,
+    /// « there should not be a version with multiple reaction times in an array »).</summary>
+    /// <param name="Here">This device can play it.</param>
+    /// <param name="Rated">Its reaction time and its rating; null: the installed bot has none.</param>
+    public sealed record BotVersion(string Number, bool Here, Rung? Rated)
     {
-        var here = Installed(rungs, new Dictionary<string, string> { [id] = installed });
-        var rows = new List<(string, bool, List<Rung>)> { (installed, true, here.Where(r => r.Nodes == null).OrderBy(r => r.ReactionMs).ToList()) };
-        rows.AddRange(here.Where(r => r.Nodes != null).GroupBy(r => r.Nodes!.Value).OrderByDescending(g => g.Key).Select(g => (Variant(installed, g.Key), true, g.OrderBy(r => r.ReactionMs).ToList())));
-        rows.AddRange(rungs.Where(r => r.Id == id && r.Version != null && r.Version != installed).GroupBy(r => (r.Version!, r.Nodes)).Select(g => (g.Key.Nodes is int n ? Variant(g.Key.Item1, n) : g.Key.Item1, false, g.OrderBy(r => r.ReactionMs).ToList())));
-        return rows;
+        /// <summary>A person may fight it: it is here, and not too fast for a person.</summary>
+        public bool Fightable => Here && Rated is { } r && r.ReactionMs >= LeastReaction;
     }
 
-    /// <summary>A version at a variant's computing: "1.0 75K".</summary>
-    public static string Variant(string version, int nodes) => $"{version} {nodes / 1000}K";
+    /// <summary>Every version of a bot: those a person may fight, the others this device has, then those it does not have; each time the best first.</summary>
+    public static List<BotVersion> Versions(IReadOnlyCollection<Rung> rungs, string id, string installed)
+    {
+        var here = Installed(rungs, new Dictionary<string, string> { [id] = installed }).Select(r => new BotVersion(installed, true, r)).ToList();
+        if (here.Count == 0) here.Add(new(installed, true, null));
+        return here.Concat(rungs.Where(r => r.Id == id && r.Version != null && r.Version != installed).Select(r => new BotVersion(r.Version!, false, r)))
+            .OrderByDescending(v => v.Fightable).ThenByDescending(v => v.Here).ThenByDescending(v => v.Rated?.Rating).ThenBy(v => v.Rated?.ReactionMs).ToList();
+    }
 
     /// <summary>The closest to the rating among the bots that are here, another than the last one when one is as close; null: none is here.
     /// Else another within <see cref="Apart"/> more (1/1): below ECHO the next bot is some 400 points further, and a player

@@ -2,6 +2,10 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## 082: TF.Bots 0.4.40, TF.HyperfoldBotLeague 0.1.40
+
+- BOT LEAGUE: a version of a bot has one reaction time, one CPU and one rating, and is one line on the bot's page (user, 1/1: « reaction time is per version »). Up and down choose the version to fight. The table with a column for each reaction time is gone.
+
 ## 081: TF.Bots 0.4.39, TF.BotLoader 0.4.26, TF.HyperfoldBots 0.1.18, TF.HyperfoldBotLeague 0.1.39
 
 - ECHO's page in BOT LEAGUE shows the drawings made for it, 100 x 200 (user, 1/1): one when the page opens, the other a moment before the match.
