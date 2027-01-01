@@ -42,8 +42,6 @@ public static class BotLooks
 
     internal static bool IsLook(int archer) => archers.Values.Any(a => a.Contains(archer));
 
-    /// <summary>One of the other shades: a player who scrolls through the archers does not meet them.</summary>
-    internal static bool IsShade(int archer) => archers.Values.Any(a => Array.IndexOf(a, archer) > 0);
 
     /// <summary>Makes the archers. Throws when the game or FortRise refuses: the caller says so, and the bot wears PEBBLE's.</summary>
     internal static void Make(IModRegistry r, TfBotFile bot)
@@ -321,11 +319,11 @@ static class BotDresses
     }
 }
 
-/// <summary>The arrows of the archer selection pass over the other shades: they are there for the same bot in several seats.</summary>
+/// <summary>The arrows of the archer selection pass over the bots' looks: a person cannot take one (user, 1/1: « non selectable archer »).</summary>
 [HarmonyPatch(typeof(UnlockData), nameof(UnlockData.GetArcherUnlocked))]
-static class BotShades
+static class BotsOnly
 {
-    static void Postfix(int archerID, ref bool __result) { if (BotLooks.IsShade(archerID)) __result = false; }
+    static void Postfix(int archerID, ref bool __result) { if (BotLooks.IsLook(archerID)) __result = false; }
 }
 
 /// <summary>The bot's name under its portrait. Once it has joined, the name is in ColorB and the frame in ColorA; before, the name is in ColorA.</summary>
