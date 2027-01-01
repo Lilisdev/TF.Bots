@@ -1,12 +1,12 @@
 {
   "name": "TF.Bots",
   "displayName": "TF.Bots",
-  "version": "0.4.30",
+  "version": "0.4.31",
   "author": "Lilisdev",
   "description": "Everything about bots, without any code of its own: it asks for the mods below, and holds the formats (protocols, schema) and an SDK for those who make bots.",
   "dependencies": [
     { "name": "FortRise", "version": "5.5.0-beta.4" },
-    { "name": "TF.BotLoader", "version": "0.4.19" },
+    { "name": "TF.BotLoader", "version": "0.4.20" },
     { "name": "TF.HyperfoldBots", "version": "0.1.12" }
   ],
   "optionalDependencies": [

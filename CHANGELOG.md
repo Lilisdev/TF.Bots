@@ -2,6 +2,11 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## TF.Bots 0.4.31, TF.BotLoader 0.4.20 (1/1/2027)
+
+- JIMMY no longer stalls the game: his path search kept its open list sorted again at each step (up to 241 ms for one decision, some 15 frames, on a PC); with a priority queue it finds the same path, and his worst decision in a match fell to 4 ms (one of 92 ms, his very first search). Measured in the game against PEBBLE: 4 rounds won of 4, as before.
+- The log says the worst decision and the late frames of a brain computed on the game's thread (NOVA, JIMMY, KEPLER).
+
 ## TF.Bots 0.4.30, TF.BotLoader 0.4.19, TF.HyperfoldBots 0.1.12, TF.HyperfoldBotLeague 0.1.31 (1/1/2027)
 
 - BotHost.List gives where each bot comes from, last field: "mod:NAME" (a mod brings it), "player", "update" (a browser update), "" for TF.Bots' own; a host page can show the loaded bots and which mod to untick.
