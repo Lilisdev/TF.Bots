@@ -4,6 +4,8 @@ From 0.3.1 on (made, never delivered), a number is never used again for another 
 
 ## Next
 
+- Every bot's gem in the archer select is a solid cut gem in its colour, shaded as the game's own archers' gems (user, 1/1: « bot gem in champ select are too low res »). New versions of all fourteen bots, same play.
+- NOVA, JIMMY, KEPLER and PROTEAN, bots without an archer of their own, wear a simple PEBBLE (user, 1/1): the same standing picture on both cards, eyes closed before the seat is chosen, open once it is; the same head for a win and a loss, only the eyes change (^ ^ and x x). PEBBLE keeps its lively portraits. PROTEAN had no look: it has this one.
 - QUIVER 7ff7a5: its aiming crossbow is a bit smaller (user, 1/1): one pixel shorter at the front and at each end of its arms, in its three shades. Same play.
 - BOT LEAGUE: a match is best of nine, to the first to five rounds on one random tower (user, 1/1: « the bot league is best of 9 »; it was best of five). The page says « NEXT MATCH: BO9 ».
 - BOT LEAGUE roster: a card counts each version at each reaction time, « 7 RATED » (user, 1/1: « reaction IS a version »).
