@@ -2,6 +2,10 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## 087: TF.Bots 0.4.45, TF.BotLoader 0.4.29, TF.HyperfoldBots 0.1.21
+
+- The archer shared by the bots is called DEFAULT BOT (user, 2/1). NOVA, KEPLER, JIMMY and PROTEAN have no archer of their own and wear it, as any bot whose file brings none; PEBBLE wears its alt. Their files no longer hold a copy of it. They play as before.
+
 ## 086: TF.Bots 0.4.44, TF.HyperfoldBotLeague 0.1.45
 
 - BOT LEAGUE: the device used last is shown by the game's own icon, at its full size (user, 2/1); at half its size in the lines of TOP 100 HUMANS. Before, small drawings of ours.

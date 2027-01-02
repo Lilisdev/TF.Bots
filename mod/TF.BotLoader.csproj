@@ -12,13 +12,14 @@
     <AssemblyName>TF.BotLoader</AssemblyName>
     <RootNamespace>TF.Bots</RootNamespace>
     <!-- The same as meta.json's (tests/TfBot.Tests checks it). -->
-    <Version>0.4.28</Version>
+    <Version>0.4.29</Version>
     <TowerFallRefs Condition="'$(TowerFallRefs)' == ''">$(MSBuildThisFileDirectory)../.refs/towerfall</TowerFallRefs>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="../src/TfBotEngine/BotValue.bin" LogicalName="TF.Bots.Core.BotValue.bin" />
     <EmbeddedResource Include="../src/TfBotEngine/NeuralPolicy.bin" LogicalName="TF.Bots.Core.NeuralPolicy.bin" />
     <!-- PEBBLE's look alone: the brain it names is this mod's own code. -->
+    <EmbeddedResource Include="Core/Default.tfbot" LogicalName="TF.Bots.Core.Default.tfbot" />
     <EmbeddedResource Include="Core/Pebble.tfbot" LogicalName="TF.Bots.Core.Pebble.tfbot" />
     <Reference Include="0Harmony"><HintPath>$(TowerFallRefs)/0Harmony.dll</HintPath><Private>false</Private></Reference>
     <!-- One DLL: these modules are built in. Each compiles alone in its own project, which keeps the game out of them (docs/adr/0017). -->

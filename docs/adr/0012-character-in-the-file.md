@@ -9,7 +9,7 @@ A bot takes whichever archer is free. It should be possible to give it a look of
 ## Decision
 - An optional top-level field `character` in `bot.json`, naming PNG entries of the same zip, each listed in `files` with its hash.
 - **The format stays `tfbot/1`.** Readers ignore a top-level field they do not know, and take any well-named entry that `files` lists. Checked on 2026-12-25 with today's reader, on a bot with a `character` and a PNG: it is read, and plays as before. Older readers were not tried.
-- What is missing or wrong in `character` costs the bot its look, never its seat: it plays with PEBBLE's (a free archer before 0.3.10), and the log says why.
+- What is missing or wrong in `character` costs the bot its look, never its seat: it plays with DEFAULT BOT (PEBBLE's look before TF.BotLoader 0.4.29), and the log says why.
 - The look is an option of the player's, and changes nothing in how the bot plays: same box, same speed, same decisions.
 - Pictures are the author's own. Nothing drawn from TowerFall's files goes in a `.tfbot`, nor in this repository.
 - Limits, before a picture is opened: PNG only, its size read from its header first, 1,024 x 1,024 pixels and 1 MiB at most each.

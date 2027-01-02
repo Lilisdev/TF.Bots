@@ -14,7 +14,7 @@ import subprocess
 import zipfile
 from pathlib import Path
 
-PLACES = ('hyperfold-bots/bots', 'mod/bots', 'mod/Core/Pebble.tfbot')
+PLACES = ('hyperfold-bots/bots', 'mod/bots', 'mod/Core/Pebble.tfbot', 'mod/Core/Default.tfbot')
 
 
 def git(*args):

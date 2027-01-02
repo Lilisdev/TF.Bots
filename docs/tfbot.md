@@ -8,7 +8,7 @@ A `.tfbot` is one TowerFall bot, in three parts:
    - **its memory**, `rules.memory_mib`: how much memory it needs while it plays, its data included (64 MiB when not given).
 2. **Its code**: a brain that reads the game and gives **the inputs of the next game frames**, up to 30 ahead ([commands.md](commands.md)). The game plays one each frame and never waits for the code: a brain still thinking goes on with what it gave. In this version the code is in TF.BotLoader and the file names it (`brain.kind`: a search, a neural network, ECHO, NOVA, JIMMY, KEPLER); the file brings its data (weights, networks). In [version 2](tfbot-v2.md) the file brings its own code (WebAssembly).
    A bot **never goes past** what it declares (user, 1/1). CPU: its nodes are counted, not timed; each frame brings a sixtieth of its rate, a plan is made only with the nodes there, and what a plan spends over is paid back before the next one, so over any stretch it spends at most its rate (BOT CPU, a slow device or BOT LEAGUE give it less). This holds for the search bots; the networks (TRACE, ECHO, PROTEAN) and the ported bots (NOVA, JIMMY, KEPLER) do a fixed work a decision and are not counted yet. Memory: a file whose brain data alone is more than `memory_mib` is refused when it is read.
-3. **Its look**, optional: its archer's pictures (`character`). Without one it wears PEBBLE's.
+3. **Its look**, optional: its archer's pictures (`character`). Without one it wears DEFAULT BOT.
 
 A player adds a bot by dropping its `.tfbot` in the bots folder ("Where the files go"). It is read by TF.BotLoader; the JSON Schema of its manifest is [tfbot.schema.json](tfbot.schema.json). To make one and send it to the league: [bot-developers.md](bot-developers.md).
 
@@ -104,7 +104,7 @@ From TF.BotLoader 0.4.23, unless the option UPDATE BOTS is off, the game asks `u
 
 ### `character` (optional)
 
-The look the bot brings with it. Without it, or when the reader finds anything wrong in it, the bot wears the look of PEBBLE, white, which TF.Bots brings (a free archer before 0.3.10): it never loses its seat for it.
+The look the bot brings with it. Without it, or when the reader finds anything wrong in it, the bot wears DEFAULT BOT, the white archer TF.BotLoader brings (PEBBLE's look before 0.4.29): it never loses its seat for it.
 
 ```json
 "character": { "color": "B9A3F0", "pictures": { "body": "body.png", "head": "head.png", "...": "..." } }
@@ -114,13 +114,13 @@ The look the bot brings with it. Without it, or when the reader finds anything w
 - `name_colors`, optional: up to three `RRGGBB`, the colour of the bot's name (under its portrait, P2 to P4 above it and beside the scores) with the plain look, then with `_dark`, then with `_light`. TF.Bots before 0.3.2 ignores it.
 - `light_color`, optional: `RRGGBB`, the lighter colour that goes with `color`; made from it otherwise. `gender`, optional: `male`, `female` (the default) or `other`, for the game's awards. TF.Bots before 0.3.13 ignores both.
 - `head`, optional: `[x, y]`, the middle of the head on `card_free` (60 x 120), `[30, 27]` otherwise. Small pictures of the bot, as in BOT LEAGUE, are centred on it. TF.BotLoader before 0.4.22 ignores it.
-- `sheets`, instead of `pictures`: see below. TF.Bots before 0.3.13 does not read it, and the bot wears PEBBLE's look.
+- `sheets`, instead of `pictures`: see below. TF.Bots before 0.3.13 does not read it, and the bot wears the default look.
 - `pictures`: every part below (`corpse` may be left out: the green archer's body then; TF.Bots before 0.3.6 ignores it), and its entry in this file. Another part's name is `[a-z0-9_-]`, 1 to 32 characters. Each entry ends with `.png` and is listed in `files`, as any other entry.
 - Other shades, optional: a part's name followed by `_dark` or `_light` (`body_dark`), of the part's own size. The same bot in two or three seats wears the plain look, then the dark one, then the light one; a part without its shade is the plain one. Several parts may name the same entry. TF.Bots before 0.3.2 ignores them: the second seat takes a free archer. From 0.3.2 to 0.3.6 the third shade was called `_grey`: that name is no longer read, and the third seat takes a free archer.
 - A picture is a PNG of 8 bits a channel, with opacity, not interlaced, of 1,024 x 1,024 pixels and 1 MiB at most. Its size is read from its header before it is opened.
 - Your own pictures only: nothing taken from TowerFall's files.
 - It changes nothing in how the bot plays.
-- In Versus, unless the option BOTS OWN LOOKS is off, or other seats wear all its shades already. In Quest and Dark World another bot plays, PEBBLE, in its own look. A look added or changed while the game runs is worn from the next start.
+- In Versus, unless the option BOTS OWN LOOKS is off, or other seats wear all its shades already. In Quest and Dark World another bot plays, PEBBLE, in the alt of DEFAULT BOT. A look added or changed while the game runs is worn from the next start.
 - A player cannot take a bot's look: the archer selection passes over it. Before TF.BotLoader 0.4.28 it could be picked.
 - `tools/character.py` puts pictures in a `.tfbot`. Why it is so: [ADR 0012](adr/0012-character-in-the-file.md). A part or a field a reader does not know is ignored.
 

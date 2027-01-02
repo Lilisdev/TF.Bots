@@ -29,7 +29,7 @@ ORACLE is the bot under test: it ships with TF.Bots, so the test needs no extra 
 | `alike-bots` | NOVA, JIMMY and KEPLER in one match | they share a drawing: each takes another grey |
 | `same-bot` | the same bot saved on three seats | it sits once; the two other seats say TAKEN and stay empty |
 | `options-rated` | the options, with BOT LEAGUE | a version says its reaction time, its CPU and its rating |
-| `wrong-look` | the same, one picture spoilt | the log says why, the bot wears the look of PEBBLE |
+| `wrong-look` | the same, one picture spoilt | the log says why, the bot wears DEFAULT BOT |
 | `look-off` | the same good pictures, the option off | a free archer plays |
 | `options` | the page of TF.Bots walked with the pad: another bot, 50 ms, no learning | the page shows and saves the choices, the match obeys them |
 | `slow-device` | a device pretended 40 times slower (`TFBOTS_PREVIEW=slowdevice`): ORACLE chosen, then TRACE (timed only when it plays) | the orange warning for ORACLE alone, TRACE plays |
@@ -42,7 +42,7 @@ ORACLE is the bot under test: it ships with TF.Bots, so the test needs no extra 
 | `league-closed` | a match of BOT LEAGUE, the game closed on the first screen of its end | the match counts, the new rating is saved |
 | `league-comes-back` | the save of a player who has 12 matches of BOT LEAGUE | its page shows its rating, streaks and matches, and a bot of its level |
 | `trained-bot` | only with `--trained DIR --trained-key FILE` (and `--trained-bot ID` for another bot than ORACLE): what `training/improve.py` published after a duel won | that bot is offered, installed and played; the training reads the match |
-| `quest-look` | ORACLE chosen for seat 2, the archer selection of Quest | seat 2 is PEBBLE, in its own look, from the seats to the level; it moves and shoots there |
+| `quest-look` | ORACLE chosen for seat 2, the archer selection of Quest | seat 2 is PEBBLE, in the alt of DEFAULT BOT, from the seats to the level; it moves and shoots there |
 | `removed-file` | the player's file removed between two starts | the bot falls back to the shipped copy at the next start |
 
 ## Requirements

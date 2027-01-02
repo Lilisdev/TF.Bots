@@ -413,14 +413,22 @@ def shipped_looks(args, work):
 
 
 def alike_bots(args, work):
-    """Three bots that wear PEBBLE's simple form in one match: three greys, and each its own name."""
-    table = [('ebe1kenobi.nova', 'NOVA'), ('ebe1kenobi.jimmy', 'JIMMY'), ('ebe1kenobi.kepler', 'KEPLER')]
-    settings(work, dict(zip(('Kind', 'Seat3', 'Seat4'), (i for i, _ in table))))
+    """Three bots without an archer of their own in one match: DEFAULT BOT (user, 2/1), in three greys."""
+    default_bots(args, work, ('ebe1kenobi.nova', 'ebe1kenobi.jimmy', 'ebe1kenobi.kepler'))
+
+
+def default_alt(args, work):
+    """PEBBLE wears the alt of DEFAULT BOT (user, 2/1), beside two bots that wear it plain."""
+    default_bots(args, work, ('lili.pebble', 'ebe1kenobi.nova', 'lili.protean'))
+
+
+def default_bots(args, work, table):
+    settings(work, dict(zip(('Kind', 'Seat3', 'Seat4'), table)))
     text = run_game(args, work / 'game', work / 'launcher', work / 'game.log', 280, {'E2E_SHOTS': str(args.shots)} if args.shots else {}, end='[e2e] the archers were seen')
     in_menu(text)
-    for seat, (_, name) in enumerate(table, 2):
+    for seat, bot in enumerate(table, 2):
         worn = [l.split(' archer: ', 1)[1] for l in lines(text, f'[e2e] seat {seat} archer: ')]
-        require(f'seat {seat} wears the look of {name} ({worn})', worn == [name + ' BOT'])
+        require(f'seat {seat}, {bot}, wears DEFAULT BOT ({worn})', worn == ['DEFAULT BOT'])
     greys = [l.split(' portrait: ', 1)[1] for l in lines(text, ' portrait: ')]
     require(f'three portraits, all different ({greys})', len(greys) == 3 and len(set(greys)) == 3)
 
@@ -457,7 +465,7 @@ def quest_look(args, work):
     require('no failure from player 1', not lines(text, '[e2e] FAIL'))
     require('Quest was chosen', bool(lines(text, '[e2e] selection of Quest')))
     worn = [l.split(' archer: ', 1)[1] for l in lines(text, '[e2e] seat 2 archer: ')]
-    require(f'seat 2 wears the look of PEBBLE ({worn})', worn == ['PEBBLE BOT'])
+    require(f'seat 2 wears DEFAULT BOT, its alt ({worn})', worn == ['DEFAULT BOT'])
     named = [l.split(' controller: ', 1)[1] for l in lines(text, '[e2e] seat 2 controller: ')]
     require(f'its card says PEBBLE ({named})', named == ['BotInput PEBBLE'])
     places, arrows = doings(text, 2)
@@ -468,7 +476,7 @@ def wrong_look(args, work):
     """A picture whose header is right and whose pixels are not."""
     text, worn = dressed(args, work, {'body': drawn((80, 60), 1)[:60] + bytes(20)})
     require('the log says why', any('plays without its own look: ' in m and 'body.png' in m for m in mod_messages(text)))
-    require(f'the bot wears the look of PEBBLE ({worn})', worn == ['PEBBLE BOT'])
+    require(f'the bot wears DEFAULT BOT ({worn})', worn == ['DEFAULT BOT'])
 
 
 def look_off(args, work):
@@ -1037,7 +1045,7 @@ def league_comes_back(args, work):
     require(f'the next bot is of its level, not of a new player ({near and near.group(1)})', near is not None and abs(float(near.group(1)) - 6.4) < 3)
 
 
-SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, carried_bot, own_look, shipped_looks, alike_bots, same_bot, bots_only, quest_look, wrong_look, look_off, options, removed_bot, slow_device, bot_updates, former_bot, options_rated, bot_learns, learns_in_teams, server_yes, server_no, trained_bot, former_options, style_rules, bot_league, bot_league_next, league_left, league_closed, league_as_given, league_drawn_large, league_comes_back, league_touch)}
+SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, carried_bot, own_look, shipped_looks, alike_bots, default_alt, same_bot, bots_only, quest_look, wrong_look, look_off, options, removed_bot, slow_device, bot_updates, former_bot, options_rated, bot_learns, learns_in_teams, server_yes, server_no, trained_bot, former_options, style_rules, bot_league, bot_league_next, league_left, league_closed, league_as_given, league_drawn_large, league_comes_back, league_touch)}
 
 
 def main():

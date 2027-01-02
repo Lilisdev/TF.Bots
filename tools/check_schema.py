@@ -39,7 +39,7 @@ def wrong(v, s, at=''):
 
 if __name__ == '__main__':
     schema, failed, seen = json.loads((ROOT / 'docs/tfbot.schema.json').read_text()), 0, 0
-    for f in [*sorted((ROOT / 'hyperfold-bots/bots').glob('*.tfbot')), ROOT / 'mod/Core/Pebble.tfbot']:
+    for f in [*sorted((ROOT / 'hyperfold-bots/bots').glob('*.tfbot')), ROOT / 'mod/Core/Default.tfbot', ROOT / 'mod/Core/Pebble.tfbot']:
         with zipfile.ZipFile(f) as z:
             m = json.loads(z.read('bot.json'))
         seen += 1

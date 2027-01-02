@@ -23,19 +23,25 @@ public static class BotLooks
     /// <summary>By archer made here, the colour its name is written in, when its file gives one.</summary>
     static readonly Dictionary<int, Color> names = new();
 
-    /// <summary>The archer (index in ArcherData.Archers) that is this bot's own look, or null. For a host mod that dresses the seats itself.</summary>
-    public static int? ArcherOf(string? botId) => botId != null && archers.TryGetValue(botId, out var a) ? a[0] : null;
+    /// <summary>DEFAULT BOT, the archer of the bots that have none of their own (user, 2/1: NOVA, KEPLER, JIMMY). PEBBLE wears its alt, in Versus as in Quest and Dark World.</summary>
+    internal const string Default = "hyperfold.default", Pebble = "lili.pebble";
 
-    /// <summary>By archer, what makes two bots look alike in a level: their colour and the grey. PEBBLE and the bots that wear its simple form (user, 2/1).</summary>
+    /// <summary>The archers this bot wears: its own, or DEFAULT BOT's. Empty: nothing could be made.</summary>
+    static int[] WornBy(string botId) => archers.TryGetValue(botId, out var own) || botId == Pebble && archers.TryGetValue(CoopBrain.Id, out own) || archers.TryGetValue(Default, out own) ? own : [];
+
+    /// <summary>The archer (index in ArcherData.Archers) this bot wears first, its own or DEFAULT BOT, or null. For a host mod that dresses the seats itself.</summary>
+    public static int? ArcherOf(string? botId) => botId != null && WornBy(botId) is [var first, ..] ? first : null;
+
+    /// <summary>By archer, what makes two bots look alike in a level: their colour and the grey. DEFAULT BOT and its alt (user, 2/1).</summary>
     static readonly Dictionary<int, string> alike = new();
 
     /// <summary>The first of this bot's archers that nobody wears, or null: the same bot in several seats (PEBBLE in Quest and Dark World) takes another shade in each,
-    /// and so do two bots that look alike. A bot without a look of its own wears PEBBLE's (user, 28/12: "default bot art").</summary>
+    /// and so do two bots that look alike. A bot without a look of its own wears DEFAULT BOT.</summary>
     public static int? FreeArcherOf(string? botId, Func<int, bool> taken)
     {
-        if (botId == null || !archers.TryGetValue(botId, out var all) && !archers.TryGetValue(CoopBrain.Id, out all)) return null;
+        if (botId == null) return null;
         int? free = null;
-        foreach (int a in all)
+        foreach (int a in WornBy(botId))
         {
             if (taken(a)) continue;
             if (!alike.Any(o => o.Key != a && o.Value == alike[a] && taken(o.Key))) return a;
@@ -53,7 +59,7 @@ public static class BotLooks
     internal static bool IsLook(int archer) => archers.Values.Any(a => a.Contains(archer));
 
 
-    /// <summary>Makes the archers. Throws when the game or FortRise refuses: the caller says so, and the bot wears PEBBLE's.</summary>
+    /// <summary>Makes the archers. Throws when the game or FortRise refuses: the caller says so, and the bot wears DEFAULT BOT.</summary>
     internal static void Make(IModRegistry r, TfBotFile bot)
     {
         if (bot.Character is not { } look || archers.ContainsKey(bot.Id)) return;
@@ -313,7 +319,7 @@ public static class BotLooks
     }
 }
 
-/// <summary>In Quest and Dark World every bot seat is PEBBLE, whatever it was given: it wears that look.</summary>
+/// <summary>In Quest and Dark World every bot seat is PEBBLE, whatever it was given: it wears the alt of DEFAULT BOT.</summary>
 [HarmonyPatch(typeof(RollcallElement), nameof(RollcallElement.Update))]
 static class BotDresses
 {

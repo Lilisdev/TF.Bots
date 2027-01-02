@@ -174,10 +174,13 @@ static class CharacterChecks
         check(TfBotCharacter.SheetParts.Count == 27 && TfBotCharacter.SheetParts.Values.All(p => p.X >= 0 && p.Y >= 0 && p.X + p.Width <= (p.Menu ? 256 : 320) && p.Y + p.Height <= (p.Menu ? 162 : 248))
             && !TfBotCharacter.SheetParts.Values.Any(p => TfBotCharacter.SheetParts.Values.Count(q => q.Menu == p.Menu && q.X < p.X + p.Width && p.X < q.X + q.Width && q.Y < p.Y + p.Height && p.Y < q.Y + q.Height) != 1), "character: the 27 pictures of the sheets are inside them, none over another");
 
-        // PEBBLE's look, compiled in the mod: whole, in three shades, no brain of its own to play.
+        // DEFAULT BOT and its alt, which PEBBLE wears, compiled in the mod: whole, in three shades, no brain of their own to play.
         string at0 = AppContext.BaseDirectory; while (at0.Length > 3 && !File.Exists(Path.Combine(at0, "mod", "Core", "Pebble.tfbot"))) at0 = Path.GetDirectoryName(at0)!;
-        var pebble = TfBotReader.Read(File.ReadAllBytes(Path.Combine(at0, "mod", "Core", "Pebble.tfbot")));
-        check(pebble is { Id: "hyperfold.coop", Name: "PEBBLE", Brain.Known: false, CharacterWhy: null, Character: { } d } && d.Sheets.Count == 3 && d.NameColors.Count == 3, $"PEBBLE's own look is read ({pebble.CharacterWhy ?? "whole"})");
+        foreach (var (file, id) in new[] { ("Default", "hyperfold.default"), ("Pebble", "hyperfold.coop") })
+        {
+        var pebble = TfBotReader.Read(File.ReadAllBytes(Path.Combine(at0, "mod", "Core", file + ".tfbot")));
+        check(pebble is { Name: "DEFAULT", Brain.Known: false, CharacterWhy: null, Character: { } d } && d.Sheets.Count == 3 && d.NameColors.Count == 3 && pebble.Id == id, $"the look {file} is read ({pebble.CharacterWhy ?? "whole"})");
+        }
 
         // A learning bot keeps its look from one generation to the next.
         string dir = Path.Combine(Path.GetTempPath(), "tfbot-character-" + Guid.NewGuid().ToString("N"));
