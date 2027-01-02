@@ -193,8 +193,8 @@ sealed class Challenge : Entity
     void DrawYou()
     {
         Panels.Panel(0, 16, 140, 110, "YOU");
-        Draw.Rect(84f, 16f, 15f, 9f, Color.Black); Device.Picture(device, 87f, 17f);
-        for (int i = 0; i < mine.Length; i++) Panels.Text(Panels.Fit(mine[i], 122f), 9f, 27f + 9f * i, i == 0 ? Panels.Gold : Color.White);
+        for (int i = 0; i < mine.Length; i++) Panels.Text(Panels.Fit(mine[i], i == mine.Length - 1 ? 90f : 122f), 9f, 27f + 9f * i, i == 0 ? Panels.Gold : Color.White);
+        Device.Icon(102f, 52f);   // at the right of the last line, above the next match
         bool on = place == Place.Play;
         Draw.Rect(8f, 73f, 124f, 45f, on ? new Color(60, 48, 20) : new Color(28, 22, 44));
         Panels.Head(next.Card, next.Head, 9, 74, 42, 43);
@@ -249,8 +249,8 @@ sealed class Challenge : Entity
         if (on) Draw.Rect(x, y - 1f, 76f, 9f, new Color(60, 48, 20));
         if (i >= 0) Panels.Right($"{i + 1}", x + (i < 99 ? 13f : 16f), y, Panels.Grey);
         // The whole name of the one selected is said at the bottom of the page.
-        Panels.Text(Panels.Fit(name, device.Length > 0 ? 29f : 38f), x + 17f, y, color);
-        Device.Picture(device, x + 47f, y);
+        Panels.Text(Panels.Fit(name, device.Length > 0 ? 26f : 38f), x + 17f, y, color);
+        Device.Small(device, x + 44f, y);
         Panels.Right(rating, x + 75f, y, Color.White);
     }
 

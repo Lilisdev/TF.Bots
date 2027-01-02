@@ -40,7 +40,7 @@ internal class Pad : PlayerInput
     int held; string Held => devices.Length > 0 ? devices[held % devices.Length] : "";
     internal void Press(Button b) { pulses[b] = Script.Tick + 1; held++; }
     bool P(Button b) => pulses.TryGetValue(b, out var t) && t == Script.Tick;
-    static Subtexture Icon_ => TFGame.MenuAtlas["controls/xb360/player1"];
+    Subtexture Icon_ => TFGame.MenuAtlas[Held == "KEYBOARD" ? "controls/keyboard/icon" : "controls/xb360/player1"];
     static Subtexture Stick => TFGame.MenuAtlas["controls/xb360/stick"];
 
     public override bool MenuConfirm => P(Button.Confirm);
@@ -280,15 +280,15 @@ internal static class Script
             : [(Pad.Button.Confirm, "Challenge", "league-page-2")],
     ];
 
-    /// <summary>E2E_LEAGUE=next: as a mod that knows the people's ratings does, through the public name League.HumanTop: 120 people, best first.</summary>
+    /// <summary>E2E_LEAGUE=next: as a mod that knows the people's ratings does, through the public name League.HumanBoard: 120 people, best first, each on a device.</summary>
     static bool peopleGiven;
     static void GivePeople()
     {
         if (peopleGiven || League != "next") return;
         peopleGiven = true;
-        IReadOnlyList<(string Name, int Rating)> people = Enumerable.Range(1, 120).Select(n => ($"ARCHER{n}", 2000 - 10 * n)).ToList();
-        var top = AppDomain.CurrentDomain.GetAssemblies().First(a => a.GetName().Name == "TF.HyperfoldBotLeague").GetType("TF.HyperfoldBotLeague.League")!.GetProperty("HumanTop")!;
-        top.SetValue(null, (Func<IReadOnlyList<(string Name, int Rating)>>)(() => people));
+        IReadOnlyList<(string Name, int Rating, string Device)> people = Enumerable.Range(1, 120).Select(n => ($"ARCHER{n}", 2000 - 10 * n, (n % 3) switch { 0 => "keyboard", 1 => "controller", _ => "touch" })).ToList();
+        var top = AppDomain.CurrentDomain.GetAssemblies().First(a => a.GetName().Name == "TF.HyperfoldBotLeague").GetType("TF.HyperfoldBotLeague.League")!.GetProperty("HumanBoard")!;
+        top.SetValue(null, (Func<IReadOnlyList<(string Name, int Rating, string Device)>>)(() => people));
     }
 
     static void LeagueMenu(MainMenu menu)
