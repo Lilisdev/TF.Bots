@@ -13,14 +13,16 @@ namespace TfBotsDuel;
 internal static class Cost
 {
     internal static readonly bool On = Environment.GetEnvironmentVariable("TFBOTS_COUNT") == "1";
-    static int file = -1, depth; static bool opened; static long from, second; static double ms; static long began; static int updates;
+    /// <summary>A counter follows the thread that opened it, and no other: one for each.</summary>
+    [ThreadStatic] static int file, depth; [ThreadStatic] static bool opened; [ThreadStatic] static long from, began;
+    static long second; static double ms; static int updates;
     static readonly List<long> seconds = new();
 
     static long Read()
     {
         if (!opened)
         {
-            opened = true; var attr = new byte[64];
+            opened = true; file = -1; var attr = new byte[64];
             BitConverter.TryWriteBytes(attr.AsSpan(4), attr.Length); BitConverter.TryWriteBytes(attr.AsSpan(8), 1L); BitConverter.TryWriteBytes(attr.AsSpan(40), 0x60L);   // instructions, not the kernel's
             file = (int)syscall(298, attr, 0, -1, -1, 0);
             if (file < 0) Duel.Say("FAIL this machine does not count instructions");
@@ -32,15 +34,19 @@ internal static class Cost
     internal static void Leave() { if (--depth == 0) { second += Read() - from; ms += System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds; } }
 
     /// <summary>Only once the round has started: what is made ready before is not counted.</summary>
-    internal static void Update(Level level) { if (!(level.Session.RoundLogic?.RoundStarted ?? false)) { second = 0; ms = 0; return; } if (++updates % 60 == 0) { seconds.Add(second); second = 0; } }
+    internal static void Update(Level level) { if (!(level.Session.RoundLogic?.RoundStarted ?? false)) { second = 0; ms = 0; return; } if (++updates % 60 == 0) { if (second == 0) Duel.Say("FAIL a second without one instruction counted"); seconds.Add(second); second = 0; } }
     internal static void Round()
     {
         if (seconds.Count > 0) Duel.Say(FormattableString.Invariant($"cost {seconds.Count} s, {ms:0} ms, instructions {string.Join(' ', seconds)}"));
         seconds.Clear(); second = 0; ms = 0; updates = 0;
     }
 
-    [DllImport("libc", SetLastError = true)] static extern long syscall(long number, byte[] attr, int pid, int cpu, int group, ulong flags);
-    [DllImport("libc")] static extern nint read(int file, byte[] to, nint count);
+    // By hand: FortRise looks for a mod's DllImport in its own folders, and does not find the system's.
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate long Syscall(long number, byte[] attr, int pid, int cpu, int group, ulong flags);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate nint ReadFile(int file, byte[] to, nint count);
+    static readonly nint libc = NativeLibrary.Load("libc.so.6");
+    static readonly Syscall syscall = Marshal.GetDelegateForFunctionPointer<Syscall>(NativeLibrary.GetExport(libc, "syscall"));
+    static readonly ReadFile read = Marshal.GetDelegateForFunctionPointer<ReadFile>(NativeLibrary.GetExport(libc, "read"));
 }
 
 [HarmonyPatch]

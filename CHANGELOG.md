@@ -9,6 +9,7 @@ From 0.3.1 on (made, never delivered), a number is never used again for another 
 - Never the same bot twice in a local Versus match (user, 1/1): the options pass over a bot another seat has.
 - Options: each seat has its bot, then its version: the reaction time, and with BOT LEAGUE its CPU and its rating (user, 1/1). It replaces `REACTION TIME`, one for all; a saved one is kept until a version is chosen. For other mods: `BotHost.Rated`.
 - BOT LEAGUE: the CPU shown is the raw one (user, 1/1: « I want raw CPU measure »): the processor's instructions a bot takes for a second of the game, all its work, counted in matches (`950M/S`, `1.2G/S`; `-`: not measured). `rules.nodes_per_second` stays the limit of a search bot and is no longer shown.
+- BOT LEAGUE: the CPU of every version is measured in the real game, and the ratings count twelve more duels of SWIRL, QUIVER and ZEALOT against themselves (480 rounds): nothing shows that a longer reaction makes a bot better.
 - BOT LEAGUE: the touch pad has a rating of its own; keyboard and controller share one, with the picture of the device used last (user, 1/1). The rating there was goes to the device of the next match. For other mods: `League.DeviceKind`, `On`, `HumanBoard`, `HumanRankOn`.
 - For netplay engines: `BotHost.Sit(bot, seat, inputDelay)` says which player a bot is when `TFGame.PlayerInputs` does not hold it.
 - `tools/duel`: `TFBOTS_COUNT=1` counts them.
