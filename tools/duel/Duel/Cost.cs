@@ -13,7 +13,9 @@ namespace TfBotsDuel;
 internal static class Cost
 {
     internal static readonly bool On = Environment.GetEnvironmentVariable("TFBOTS_COUNT") == "1";
-    static int file = -1, depth; static bool opened; static long from, second; static double ms; static long began; static int updates;
+    /// <summary>A counter follows the thread that opened it, and no other: one for each.</summary>
+    [ThreadStatic] static int file, depth; [ThreadStatic] static bool opened; [ThreadStatic] static long from, began;
+    static long second; static double ms; static int updates;
     static readonly List<long> seconds = new();
 
     static long Read()
