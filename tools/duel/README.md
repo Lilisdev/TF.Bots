@@ -33,6 +33,12 @@ A shipped bot is replaced by its new version only by this rule (28/12/2026), whi
 It stops at the first bot against which this fails: the answer is no already. 100 matches tell a small gain from chance badly: against one bot, an equal version does better about once in two.
 All the bots together make it rare for an equal version, and hard for one that is only a little better.
 
+## The league's games
+
+"A bot in the league must have at least 100 games versus any other bot in the league" (user, 2 January 2027). A game is a round of `duel.py`, half of them with the seats exchanged, both bots
+at 4 frames of reaction time (0 for a bot rated at 0 only). A new bot, or a version that plays otherwise, plays its 100 games against each of the others. All the pairs go forward together,
+20 games at a time; the number is fixed before and no series is stopped for its score.
+
 ## Elo
 
 `elo.py ORACLE:RUMBLE:d1.json "ORACLE 50 ms:RUMBLE:d2.json" ...` turns finished duels into a table: no bot has a fixed rating, 1000 is their average (`--average A,B`: the average of these). It takes duels of the
