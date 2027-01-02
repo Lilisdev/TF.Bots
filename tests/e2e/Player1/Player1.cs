@@ -140,6 +140,8 @@ internal static class Script
     static object? lastScene;
     static bool movesSaid;
     static readonly int Rounds = int.TryParse(Environment.GetEnvironmentVariable("E2E_ROUNDS"), out int rounds) ? rounds : 0;
+    /// <summary>E2E_LEAGUE=close: the game is closed on the first screen of the end, nothing pressed there.</summary>
+    static bool closing;
     static bool leagueNext;   // seen once: each later frame would put the exit off
     static bool matchDone, exiting, endChosen, startPressed;
     static readonly HashSet<string> said = new();
@@ -462,7 +464,8 @@ internal static class Script
         {
             if (ReferenceEquals(s, leagueGone)) return;   // the tower just left
             leagueFirst ??= s;
-            if (leagueNext) return;
+            if (leagueNext || closing) return;
+            if (League == "close" && level.Layers.Values.SelectMany(l => l.Entities).OfType<VersusMatchResults>().Any()) { closing = matchDone = exiting = true; doneAt = Tick; Say("league: closed on the end screen"); return; }
             if (!ReferenceEquals(s, leagueFirst) && level.GetPlayer(1) != null) { leagueNext = true; Say("league: next match"); matchDone = exiting = true; doneAt = Tick; return; }
         }
         // Who plays seat 2, as the game sees it once the match runs (any mod may have assigned it).

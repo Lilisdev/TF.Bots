@@ -2,6 +2,10 @@
 
 From 0.3.1 on (made, never delivered), a number is never used again for another content.
 
+## 085: TF.Bots 0.4.43, TF.HyperfoldBotLeague 0.1.44
+
+- BOT LEAGUE: the new rating is saved as soon as the match ends. Before, it was only once the end screens were passed: closing the game on them lost the match.
+
 ## 084: TF.Bots 0.4.42, TF.BotLoader 0.4.28, TF.HyperfoldBots 0.1.20, TF.HyperfoldBotLeague 0.1.43
 
 - A player cannot take a bot's look in the archer selection (user, 1/1).

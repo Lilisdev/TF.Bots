@@ -1,7 +1,7 @@
 {
   "name": "TF.Bots",
   "displayName": "TF.Bots",
-  "version": "0.4.42",
+  "version": "0.4.43",
   "author": "Lilisdev",
   "description": "Everything about bots, without any code of its own: it asks for the mods below, and holds the formats (protocols, schema) and an SDK for those who make bots.",
   "dependencies": [
@@ -10,7 +10,7 @@
     { "name": "TF.HyperfoldBots", "version": "0.1.20" }
   ],
   "optionalDependencies": [
-    { "name": "TF.HyperfoldBotLeague", "version": "0.1.43" },
+    { "name": "TF.HyperfoldBotLeague", "version": "0.1.44" },
     { "name": "TF.NetBots", "version": "0.1.2" }
   ]
 }

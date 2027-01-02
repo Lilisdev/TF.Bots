@@ -139,6 +139,8 @@ static class Match
     {
         if (counted || session is not { } s || s.GetWinner() is not (>= 0 and var winner)) return;
         Count(winner == s.GetScoreIndex(seat));
+        // Written at once: the game's own save waits for the screens of the end, and somebody who closed the game on them kept the former rating.
+        s.CurrentLevel.Add(new Saver());
     }
 
     /// <summary>A round was finished: leaving now is a defeat (critique 1/1: a lost match left with QUIT cost nothing).</summary>

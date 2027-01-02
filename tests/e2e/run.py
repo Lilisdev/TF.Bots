@@ -976,6 +976,14 @@ def league_left(args, work):
     require('back in the main menu, on BOT LEAGUE', bool(lines(text, '[e2e] league: back, selected BotLeagueButton, bots left 0')))
 
 
+def league_closed(args, work):
+    """The game closed on the first screen of the end: the match counts all the same."""
+    text, starts, end = league(args, work, 'close')
+    require('closed before anything was pressed there', bool(lines(text, '[e2e] league: closed on the end screen')) and not lines(text, '[e2e] end menu'))
+    saved = json.loads((work / 'launcher/Saves/TF.HyperfoldBotLeague/TF.HyperfoldBotLeague.saveData.json').read_text())
+    require(f'it is saved ({saved})', saved['Matches'] == 1 and f"{saved['Rating'] / 100:.1f}" == end.group(3))
+
+
 def league_as_given(args, work):
     """A bot that changes by itself is met as its file gives it, the one that was rated, and learns nothing there."""
     install(LEAGUE, work / 'game/Mods')
@@ -1029,7 +1037,7 @@ def league_comes_back(args, work):
     require(f'the next bot is of its level, not of a new player ({near and near.group(1)})', near is not None and abs(float(near.group(1)) - 6.4) < 3)
 
 
-SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, carried_bot, own_look, shipped_looks, alike_bots, same_bot, bots_only, quest_look, wrong_look, look_off, options, removed_bot, slow_device, bot_updates, former_bot, options_rated, bot_learns, learns_in_teams, server_yes, server_no, trained_bot, former_options, style_rules, bot_league, bot_league_next, league_left, league_as_given, league_drawn_large, league_comes_back, league_touch)}
+SCENARIOS = {f.__name__.replace('_', '-'): f for f in (standalone_load, loader_alone, oracle_plays, player_file, refused_file, removed_file, carried_bot, own_look, shipped_looks, alike_bots, same_bot, bots_only, quest_look, wrong_look, look_off, options, removed_bot, slow_device, bot_updates, former_bot, options_rated, bot_learns, learns_in_teams, server_yes, server_no, trained_bot, former_options, style_rules, bot_league, bot_league_next, league_left, league_closed, league_as_given, league_drawn_large, league_comes_back, league_touch)}
 
 
 def main():
